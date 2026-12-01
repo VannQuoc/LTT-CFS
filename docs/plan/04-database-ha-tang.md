@@ -1,7 +1,8 @@
 # Plan 4 — Database, tài khoản, phân quyền và hạ tầng
 
-> Trạng thái: BẢN NHÁP **v0.3** · Phụ thuộc: Plan 1, Plan 3
-> v0.3: Valkey → **Valkey** (chạy trong Docker); thêm **§14 ma trận trường hợp biên** (tài khoản, nhóm/quyền, nội dung, confession, chặn, media, nhắn tin, đồng bộ, hệ thống); bổ sung xử lý xoá tài khoản xuyên service, lên lớp/ra trường, đếm tham chiếu media.
+> Trạng thái: BẢN NHÁP **v0.4** · Phụ thuộc: Plan 1, Plan 3
+> v0.4: dữ liệu cho **nội dung nhạy cảm** (mức nhạy cảm của media, cài đặt người dùng, cài đặt trường, danh sách chặn theo hash); cấu hình PostgreSQL theo VPS Linux 6 GB; chi phí có thêm VPS Linux; trường hợp biên cho ảnh nhạy cảm và cho việc chạy trên hai máy (§14.6, §14.8).
+> v0.3: Garnet → **Valkey** (chạy trong Docker); thêm **§14 ma trận trường hợp biên** (tài khoản, nhóm/quyền, nội dung, confession, chặn, media, nhắn tin, đồng bộ, hệ thống); bổ sung xử lý xoá tài khoản xuyên service, lên lớp/ra trường, đếm tham chiếu media.
 > v0.2: phân quyền viết lại theo **mô hình Discord** (role, tag, huy hiệu, ghi đè theo không gian) + **nhóm kiểu VNOJ** (vào lớp/CLB để xem feed riêng); mỗi loại tài khoản có năng lực riêng; mỗi service một database; NATS JetStream; nghiên cứu **online/presence và đồng bộ** theo Slack, Discord, WhatsApp, Telegram; media nhiều kho miễn phí; bỏ mã hoá ổ đĩa, bỏ dữ liệu phụ huynh, bỏ xác minh ảnh thẻ (để sau).
 
 ## 1. Các kho dữ liệu
@@ -140,11 +141,13 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 
 **identity**: `users(email, email_verified_at, phone_optional, password_hash, birth_date, status, platform_admin)`, `oauth_identities(provider, subject)`, `sessions(user_id, refresh_hash, family_id, device, expires_at, revoked_at)`, `email_otps(user_id, code_hash, purpose, expires_at, attempts)`.
 
-**community**: `accounts(type, handle, display_name, avatar, bio, privacy, school_id)`, `account_managers(account_id, user_id, role)`, `groups(type, parent_id, school_id, name, join_policy, visibility)`, `spaces(group_id, kind, name)`, `memberships(group_id, user_id, status, joined_at, timeout_until)`, `roles(group_id, name, color, position, permissions bigint)`, `member_roles`, `space_overwrites(space_id, target_type, target_id, allow bigint, deny bigint)`, `tags(group_id, name, self_assignable)`, `member_tags`, `badges(kind, issuer)`, `account_badges`, `follows`, `friendships`, `blocks`, `mutes`.
+**community**: `accounts(type, handle, display_name, avatar, bio, privacy, school_id)`, `account_settings(account_id, sensitive_warning boolean default true, …)`, `school_settings(school_id, key, value jsonb)` (ví dụ `sensitive_media.auto_scan`, ngưỡng quét, `sensitive_media.allow_user_disable_warning`, `confession.pre_moderation`, `auth.email_otp_required`), `account_managers(account_id, user_id, role)`, `groups(type, parent_id, school_id, name, join_policy, visibility)`, `spaces(group_id, kind, name)`, `memberships(group_id, user_id, status, joined_at, timeout_until)`, `roles(group_id, name, color, position, permissions bigint)`, `member_roles`, `space_overwrites(space_id, target_type, target_id, allow bigint, deny bigint)`, `tags(group_id, name, self_assignable)`, `member_tags`, `badges(kind, issuer)`, `account_badges`, `follows`, `friendships`, `blocks`, `mutes`.
 
-**content**: `posts(author_account_id, posted_as, space_id, audience_key, kind, body, attachments jsonb, expires_at, edited_at, counters)`, `comments(post_id, parent_id, depth ≤ 2)`, `reactions(target_type, target_id, account_id, kind)` (khoá duy nhất), `anonymous_authorship(content_type, content_id, user_id)` (chỉ truy cập qua use case có quyền + nhật ký), `confession_counters(school_id, last_number)`, `stories(account_id, media_id, audience, expires_at)`, `story_views`.
+**content**: `posts(author_account_id, posted_as, space_id, audience_key, kind, body, attachments jsonb, has_sensitive_media, expires_at, edited_at, counters)`, `comments(post_id, parent_id, depth ≤ 2)`, `reactions(target_type, target_id, account_id, kind)` (khoá duy nhất), `anonymous_authorship(content_type, content_id, user_id)` (chỉ truy cập qua use case có quyền + nhật ký), `confession_counters(school_id, last_number)`, `stories(account_id, media_id, audience, expires_at)`, `story_views`.
 
 **messaging**: `conversations(type: direct|group|anonymous|broadcast, last_seq)`, `conversation_members(conversation_id, user_id, last_read_seq, last_delivered_seq, muted_until, role)`, `messages(conversation_id, seq, sender_id, kind, body, client_message_id, revoked_at)` (phân vùng theo tháng), `user_events(user_id, pts, type, payload, created_at)` (giữ 14 ngày), `view_once(message_id, media_id, viewed_at)`.
+
+**media**: `media_assets(owner_account_id, bucket, object_key, content_hash, phash, sensitivity none|sensitive|restricted, sensitivity_source author|scanner|reports|mod, scan_score, ref_count, variants jsonb, blurhash)`, `media_blocklist(content_hash, phash, reason, case_id)` (ảnh đã bị xoá vì vi phạm, chặn upload lại).
 
 **moderation**: `reports`, `cases`, `actions`, `sanctions`, `keyword_rules`, `audit_log` (user DB chỉ có quyền INSERT).
 
@@ -246,13 +249,13 @@ Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị 
 - CI chạy migration trên DB trống và DB có dữ liệu mẫu.
 - Seed cho dev: 1 trường, 3 khối, 30 lớp, 10 CLB, 300 học sinh giả, bài viết, tin nhắn.
 
-## 12. Cấu hình PostgreSQL khởi đầu (6 GB dùng chung)
+## 12. Cấu hình PostgreSQL khởi đầu (VPS Linux 6 GB, dùng chung với các service)
 
 ```
-shared_buffers = 384MB
-effective_cache_size = 1536MB
-work_mem = 6MB
-maintenance_work_mem = 128MB
+shared_buffers = 768MB
+effective_cache_size = 3GB
+work_mem = 8MB
+maintenance_work_mem = 256MB
 max_connections = 100          # 10 service × pool 5–10
 wal_level = replica
 archive_mode = on
@@ -260,14 +263,15 @@ max_wal_size = 2GB
 random_page_cost = 1.1
 shared_preload_libraries = 'pg_stat_statements'
 ```
-Sẽ hiệu chỉnh sau kiểm thử tải.
+Staging trên VPS Windows dùng giá trị thấp hơn (đặt trong `staging.env`). Sẽ hiệu chỉnh sau kiểm thử tải.
 
 ## 13. Dịch vụ đi kèm và chi phí
 
 | Dịch vụ | Chi phí |
 |---|---|
-| VPS Windows | Chi phí hiện tại |
-| Tên miền | ~300.000đ/năm |
+| VPS Linux (production, thuê mới: KVM, 4 vCPU / 6–8 GB, Ubuntu) | Theo báo giá nhà cung cấp; thường rẻ hơn VPS Windows cùng cấu hình |
+| VPS Windows (staging, dự phòng nguội) | Chi phí hiện tại |
+| Tên miền (dự kiến `lttcfs.xyz`) | ~300.000–400.000đ/năm; năm đầu thường rẻ hơn, xem kỹ **giá gia hạn** trước khi mua |
 | Cloudflare Free (DNS, Tunnel, cache, WAF cơ bản) | 0đ |
 | Cloudflare R2 | 0đ trong 10 GB |
 | Backblaze B2 (backup) | 0đ trong 10 GB |
@@ -352,7 +356,16 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Ảnh HEIC từ iPhone | Client nén lại thành JPEG/WebP trước khi upload; server từ chối định dạng không hỗ trợ với thông báo rõ |
 | Ảnh xoay sai | Xoay theo EXIF rồi mới xoá EXIF |
 | File giả đuôi | Kiểm tra magic bytes, không tin đuôi file hay `Content-Type` |
-| Ảnh nhạy cảm bị làm mờ nhầm | Người đăng bấm "Yêu cầu xem lại" → vào hàng đợi mod |
+| Ảnh bị bộ quét đánh dấu nhầm | Người đăng bấm "Yêu cầu xem xét lại" → vào hàng đợi mod; trong lúc chờ, mức hiện tại giữ nguyên |
+| Người đăng tự gỡ đánh dấu nhạy cảm mà bộ quét hoặc mod đã đặt | Không cho phép: người đăng chỉ được nâng mức, không được hạ |
+| Bộ quét lỗi hoặc quá tải | Thử lại; sau 3 lần đặt `sensitive` + đưa vào hàng đợi mod (không cho hiện thẳng) |
+| Upload lại ảnh đã bị xoá vì vi phạm (kể cả đã đổi kích thước) | Chặn ngay nhờ `media_blocklist` theo hash nội dung và pHash |
+| Một ảnh dùng chung (khử trùng lặp) ở nhiều bài, một bài bị đánh dấu | Mức nhạy cảm gắn với file, nên áp dụng cho mọi bài dùng file đó |
+| Ảnh nhạy cảm làm avatar hoặc ảnh bìa | Từ chối khi upload nếu bộ quét chấm từ `sensitive` trở lên; nếu lọt qua và bị báo cáo, mod gỡ |
+| Ảnh nhạy cảm trong link chia sẻ, trang SEO, push | Không bao giờ dùng làm `og:image`, ảnh thu nhỏ trong push hay thông báo |
+| Người dùng tắt cảnh báo, rồi trường tắt quyền tự tắt cảnh báo | Cài đặt của trường thắng; công tắc của người dùng bị khoá kèm dòng giải thích |
+| Ảnh `restricted` trong tin nhắn hoặc ảnh xem một lần | Người nhận thấy "Ảnh đang chờ kiểm duyệt"; ảnh xem một lần không bị tính là đã xem |
+| Người xem bấm "Xem ảnh" rồi lướt đi | Lựa chọn chỉ giữ trong phiên xem màn hình đó; quay lại thấy màn che như cũ |
 | Kho R2 gần đầy | Cảnh báo ở 80%; StoragePool chuyển file mới sang kho kế tiếp |
 
 ### 14.7. Nhắn tin và đồng bộ
@@ -375,5 +388,11 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Valkey khởi động lại, mất cache | Hệ thống vẫn đúng: quyền và feed tính lại từ DB; presence trống vài giây rồi tự điền lại |
 | NATS tạm dừng | Outbox giữ sự kiện trong DB, relay phát lại khi NATS trở lại |
 | Migration chạy giữa lúc đang có traffic | Chỉ migration tương thích ngược; thay đổi khoá bảng lớn chạy ngoài giờ cao điểm, có ghi chú review |
-| Giờ máy lệch | chrony trong VM; mọi so sánh hết hạn dùng giờ của PostgreSQL |
+| Giờ máy lệch | `chrony` trên máy chủ (và trong máy ảo staging); mọi so sánh hết hạn dùng giờ của PostgreSQL |
+| Cổng do Docker publish đi vòng qua tường lửa `ufw` | Stack không publish cổng nào ra Internet; CI chặn file stack có `ports:` mở ra ngoài; `verify.sh` quét cổng đang mở sau mỗi lần dựng máy |
+| Chuyển máy: hai connector Cloudflare Tunnel cùng chạy nhưng trỏ về hai database khác nhau | Runbook bắt buộc chặn ghi ở máy cũ trước khi bật connector ở máy mới; connector của máy cũ tắt ngay sau khi kiểm tra xong |
+| Staging dùng nhầm bí mật của production (gửi email thật, ghi vào bucket thật) | Bí mật tách riêng theo môi trường; staging dùng bucket và tunnel riêng; email ở staging chỉ gửi tới danh sách địa chỉ cho phép |
+| Script có ký tự xuống dòng kiểu Windows (CRLF) chạy lỗi trong container Linux | `.gitattributes` ép LF; CI kiểm tra không có file CRLF trong repo |
+| VPS Linux tự khởi động lại sau khi cài bản vá | Chỉ trong khung 3–5 giờ sáng Chủ nhật; Swarm tự chạy lại stack; cảnh báo nếu stack chưa khoẻ sau 5 phút |
+| Máy staging (WSL2) không tự chạy sau khi Windows khởi động lại | Chấp nhận với staging; khi máy này phải thay production thì bật Task Scheduler khởi động WSL và tắt `vmIdleTimeout` (Plan 3 §7.4) |
 

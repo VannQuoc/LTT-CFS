@@ -1,6 +1,7 @@
 # Plan 5 — Roadmap và điều phối AI agent
 
-> Trạng thái: BẢN NHÁP **v0.3** · Phụ thuộc: Plan 1–4, Plan 6, Plan 7
+> Trạng thái: BẢN NHÁP **v0.4** · Phụ thuộc: Plan 1–4, Plan 6, Plan 7
+> v0.4: P0 bắt đầu bằng **thuê và dựng VPS Linux production** (không còn phụ thuộc kiểm tra ảo hoá lồng); VPS Windows dựng làm staging; thêm tiêu chí diễn tập chuyển máy; thương hiệu đã chốt nên P0 làm token thật thay vì so phương án font.
 > v0.3: P0 bắt đầu bằng kiểm tra ảo hoá lồng + dựng VM/Docker; **§4 điều phối viết lại chi tiết**: kênh giao tiếp, nhịp làm việc với người, hàng đợi quyết định, giới hạn việc chờ duyệt, bàn giao giữa agent, xử lý bất đồng, đo chất lượng từng agent.
 > v0.2: dồn sức cho **lõi** (core) trước, tính năng nâng cao phát hành dần theo phiên bản; thêm phần **điều phối AI agent** (Claude, Codex) chi tiết; bỏ cổng pháp lý; xác minh ảnh thẻ để sau.
 
@@ -10,7 +11,7 @@
 2. **Tiến độ đo bằng tiêu chí, không bằng ngày.**
 3. **Mỗi giai đoạn kết thúc bằng bản chạy thật** cho nhóm thử nghiệm.
 4. **Tính năng nâng cao là "gói tính năng"** cắm vào điểm mở rộng của lõi (Plan 1 §5), phát hành sau feature flag, từng phiên bản một.
-5. **Thiết kế giao diện được duyệt trước khi làm màn hình** (Plan 2 §4).
+5. **Thiết kế giao diện được duyệt trước khi làm màn hình** (Plan 2 §15).
 
 ## 2. Các giai đoạn
 
@@ -22,13 +23,13 @@
 | Agent kit | Đóng gói rule/skill/docs theo Plan 7 (bước đầu tiên, trước khi viết code nghiệp vụ) |
 | Monorepo | pnpm + Turborepo, `packages/contracts`, `service-kit`, `db-kit`, `testing`, generators |
 | Service mẫu | Một service "mẫu vàng" (golden template) đầy đủ: phân lớp, outbox, consumer, health, trace, test; generator sinh service mới từ mẫu này |
-| Hạ tầng VPS | **Bước 0: kiểm tra ảo hoá lồng** (Plan 1 §4.4) → bật Hyper-V, tạo VM Ubuntu bằng script `ops/hyperv/` → cài Docker Swarm, Tailscale bằng `ops/vm/` → stack hạ tầng (PostgreSQL, NATS, Valkey, Caddy, cloudflared, Alloy, runner) |
+| Hạ tầng | **Bước 0: thuê VPS Linux** theo yêu cầu ở Plan 1 §4.4, kiểm tra `systemd-detect-virt` → dựng bằng `ops/hosts/linux/bootstrap.sh` + `verify.sh` (Plan 3 §7.3) → stack production (PostgreSQL, NATS, Valkey, Caddy, cloudflared, Alloy, runner). **Staging trên VPS Windows**: thử máy ảo Hyper-V, không được thì WSL2 (`ops/hosts/windows/`, Plan 3 §7.4) |
 | CI/CD | Toàn bộ cổng chất lượng ở Plan 6; deploy staging + production, deploy lần lượt không downtime |
 | Quan sát | Log, trace xuyên service, cảnh báo về Telegram/email |
 | Sao lưu | Backup + WAL lên B2, **một lần diễn tập khôi phục thành công** |
-| Thiết kế | Bảng tham chiếu, token, 2 phương án font, Storybook với component nền |
+| Thiết kế | Token theo thương hiệu đã chốt (Xanh đồng phục, Lexend + font hệ thống), bảng tham chiếu, Storybook với component nền |
 
-**Tiêu chí hoàn thành**: VM tự chạy lại sau khi khởi động lại host mà không cần đăng nhập; một request đi qua Cloudflare → Caddy → gateway → service mẫu → NATS → service khác, thấy trọn trace trên Grafana Cloud; CI xanh; đã thử deploy không downtime và khôi phục từ backup; cảnh báo nhận được khi tắt thử một service; agent làm thử 3 task mẫu với kit và đạt yêu cầu review.
+**Tiêu chí hoàn thành**: VPS Linux khởi động lại thì stack tự chạy lại và khoẻ trong 5 phút; `verify.sh` xác nhận không có cổng nào mở ra Internet ngoài Tailscale; **diễn tập chuyển máy** thành công một lần (khôi phục production lên staging Windows, smoke test đạt, ghi thời gian); một request đi qua Cloudflare → Caddy → gateway → service mẫu → NATS → service khác, thấy trọn trace trên Grafana Cloud; CI xanh; đã thử deploy không downtime và khôi phục từ backup; cảnh báo nhận được khi tắt thử một service; agent làm thử 3 task mẫu với kit và đạt yêu cầu review.
 
 ### P1 — Lõi xã hội
 | Service | Nội dung |
@@ -180,8 +181,8 @@ Issue "Sẵn sàng" → điều phối giao → agent đọc kit + issue → wor
 - Phiên bản phát hành theo SemVer, có changelog sinh từ Conventional Commits.
 
 ## 6. Việc ngay sau khi plan được duyệt
-1. **Kiểm tra ảo hoá lồng trên VPS** (Plan 1 §4.4) — quyết định cách chạy Docker.
-2. Ghi ADR-0001…0011.
+1. **Thuê VPS Linux** theo bảng yêu cầu ở Plan 1 §4.4 (KVM, Ubuntu Server LTS, 4 vCPU / 6–8 GB).
+2. Ghi ADR-0001…0012.
 3. Đóng gói **agent kit** (Plan 7) và chạy thử với 3 task mẫu.
-4. Đăng ký tên miền, cấu hình Cloudflare, tạo bucket R2 và B2, tài khoản Grafana Cloud.
+4. Mua tên miền sớm (dự kiến `lttcfs.xyz`, để tên miền có thời gian "già" trước khi gửi email OTP), cấu hình Cloudflare, tạo bucket R2 và B2, tài khoản Grafana Cloud.
 5. Điều phối tạo bộ issue cho P0.

@@ -1,7 +1,8 @@
-# Plan 3 — Backend (Node.js microservices, Docker) trên VPS Windows Server
+# Plan 3 — Backend (Node.js microservices, Docker) và triển khai
 
-> Trạng thái: BẢN NHÁP **v0.3** · Phụ thuộc: Plan 1 (kiến trúc, §4.4 cách chạy Docker), Plan 4 (dữ liệu, quyền, presence)
-> v0.3: viết lại phần hạ tầng cho **Docker Swarm trong máy ảo Ubuntu trên Hyper-V** (§7); Valkey → **Valkey**; thêm thiết kế thông báo, rate limit, tìm kiếm, tắt êm (graceful shutdown); thêm bước scale bằng Rust; sao lưu bằng pgBackRest; quan sát qua Grafana Cloud.
+> Trạng thái: BẢN NHÁP **v0.4** · Phụ thuộc: Plan 1 (kiến trúc, §4.4 máy chủ), Plan 4 (dữ liệu, quyền, presence)
+> v0.4: production chạy **thẳng trên VPS Linux** (§7 viết lại: yêu cầu máy, các bước dựng máy, tường lửa với Docker), VPS Windows làm staging và dự phòng nguội; runbook chuyển máy (§11); thiết kế **nội dung nhạy cảm** có cảnh báo kiểu Facebook và các công tắc (§5.16); lưu ý email cho tên miền mới (§4.1). File đổi tên từ `03-backend-windows-server.md`.
+> v0.3: viết lại phần hạ tầng cho **Docker Swarm trong máy ảo Ubuntu trên Hyper-V** (§7); Garnet → **Valkey**; thêm thiết kế thông báo, rate limit, tìm kiếm, tắt êm (graceful shutdown); thêm bước scale bằng Rust; sao lưu bằng pgBackRest; quan sát qua Grafana Cloud.
 > v0.2: viết lại cho **Node.js + NestJS + microservices**; auth theo góp ý (Google, OTP email bật/tắt, SĐT chỉ là thông tin); phần tính năng lõi được nghiên cứu sâu theo cách các nền tảng lớn làm; thêm phần **kỹ thuật hiệu năng**; mở rộng phần scale.
 
 ## 1. Mục tiêu vận hành
@@ -40,8 +41,10 @@ ops/
   stack/                       # docker-stack.yml (production), compose.dev.yml, compose.ci.yml
   docker/                      # Dockerfile mẫu dùng chung, .dockerignore
   caddy/  cloudflared/  postgres/  nats/  valkey/  alloy/
-  hyperv/                      # script PowerShell tạo/cấu hình VM trên host Windows
-  vm/                          # cloud-init / script cài Ubuntu + Docker + Tailscale
+  hosts/
+    linux/                     # bootstrap.sh dựng VPS Linux production (chạy lại được) + script kiểm tra
+    windows/                   # dựng staging trên VPS Windows: máy ảo Ubuntu (Hyper-V) hoặc WSL2
+  env/                         # production.env, staging.env: khác biệt duy nhất giữa hai máy
   scripts/  runbooks/
 docs/
 ```
@@ -89,6 +92,7 @@ Quy tắc phụ thuộc (test kiến trúc kiểm tra): `domain` không import g
 - **SĐT**: chỉ là thông tin hồ sơ tuỳ chọn, không xác thực, không bắt buộc.
 - **Xác minh email bằng OTP**: công tắc cấu hình (toàn nền tảng hoặc theo trường). Mã 6 số, hết hạn 10 phút, tối đa 5 lần nhập sai, giới hạn gửi lại.
 - Email gửi qua interface `MailTransport` với 2 cách cài đặt: **SMTP của tên miền** (ví dụ hộp thư của tên miền riêng) và **dịch vụ giá rẻ** (Amazon SES ~0,1 USD/1.000 email, hoặc gói miễn phí của Brevo/Resend). Đổi bằng cấu hình.
+- **Tên miền gửi thư** (dự kiến `lttcfs.xyz`): đuôi `.xyz` không tự làm thư vào thư rác, nhưng mọi tên miền **mới đăng ký** đều bị bộ lọc nghi ngờ trong khoảng 30 ngày đầu, và một số hệ thống lọc khắt khe với các đuôi mới. Vì vậy: mua tên miền sớm (≥ 1 tháng trước khi mở cho người dùng); gửi từ tên miền phụ riêng (ví dụ `mail.lttcfs.xyz`) để uy tín tách khỏi tên miền chính; cấu hình **SPF, DKIM, DMARC**; dùng dịch vụ email giao dịch có uy tín thay vì tự chạy máy chủ thư; thử gửi tới Gmail và Outlook (phần lớn học sinh dùng Gmail) trước khi bật OTP bắt buộc. Đăng nhập Google không phụ thuộc email nên vẫn chạy nếu email gặp trục trặc.
 
 ### 4.2. Token
 - **Access token** JWT ký bất đối xứng (EdDSA), sống 10 phút. Gateway kiểm tra; service phía sau cũng tự kiểm tra bằng khoá công khai (không tin mù quáng mạng nội bộ).
@@ -187,7 +191,7 @@ Theo mô hình kiểu Discord (chi tiết Plan 4 §4): **role** (mang quyền, c
 
 ### 5.11. Xử lý media
 1. Client xin phiếu upload → `media` trả **URL đã ký** để upload thẳng lên R2 (không đi qua VPS).
-2. Client báo xong → `media` (worker) kiểm tra loại file thật, **xoá EXIF/GPS**, quét nhạy cảm (model NSFW chạy ONNX Runtime trên CPU), tạo các kích thước 320/720/1080 dạng WebP/AVIF bằng `sharp` (libvips), tính blurhash, **không giữ ảnh gốc** (cạnh dài tối đa 1600 px).
+2. Client báo xong → `media` (worker) kiểm tra loại file thật, **xoá EXIF/GPS**, chấm mức nhạy cảm (§5.16), tạo các kích thước 320/720/1080 dạng WebP/AVIF bằng `sharp` (libvips), tính blurhash, **không giữ ảnh gốc** (cạnh dài tối đa 1600 px).
 3. Video story: ≤ 15 s, 720p, client nén trước; worker dùng ffmpeg với **tối đa 1 job cùng lúc**.
 4. Khử trùng lặp theo hash nội dung (cùng một ảnh đăng nhiều lần chỉ lưu một bản).
 
@@ -218,6 +222,40 @@ Theo mô hình kiểu Discord (chi tiết Plan 4 §4): **role** (mang quyền, c
 - `realtime`: gửi gói "server sắp khởi động lại, kết nối lại sau X ms" (X ngẫu nhiên 1–10 s để client không ồ ạt kết nối lại cùng lúc), rồi đóng kết nối.
 - Khởi động: chỉ báo sẵn sàng khi đã kết nối được DB, NATS, Valkey và chạy xong việc khởi tạo; Swarm chỉ chuyển lưu lượng sang bản mới khi health check đạt.
 
+### 5.16. Nội dung nhạy cảm (ảnh, video)
+
+**Các nền tảng lớn làm thế nào:**
+- **Facebook, Instagram**: ảnh bạo lực, máu me, gây sốc được phủ **màn cảnh báo** ("Nội dung nhạy cảm", bấm để xem); còn ảnh khoả thân, tình dục thì **bị gỡ**, không chỉ cảnh báo. Instagram có mục "Kiểm soát nội dung nhạy cảm", tài khoản dưới 18 tuổi bị đặt ở mức chặt nhất.
+- **X**: người đăng tự đánh dấu "nội dung nhạy cảm"; người xem chọn có muốn thấy cảnh báo hay không.
+- **Telegram**: công tắc bật/tắt lọc nội dung nhạy cảm trong cài đặt.
+
+**Ba mức cho mỗi ảnh/video** (`media_assets.sensitivity`):
+
+| Mức | Người khác thấy gì | Ví dụ | Ai đặt |
+|---|---|---|---|
+| `none` | Bình thường | Phần lớn ảnh | Mặc định |
+| `sensitive` | **Ảnh mờ + cảnh báo**: "Nội dung nhạy cảm. Ảnh này có thể khiến một số người khó chịu." và nút "Xem ảnh"; xem xong có "Ẩn lại" | Vết thương, máu, tai nạn, ảnh gây sốc, hở hang nhẹ | Người đăng tự đánh dấu; bộ quét (điểm trung bình); mod; đủ N báo cáo "nhạy cảm" từ những người khác nhau |
+| `restricted` | **Ẩn hẳn**, chỉ người đăng và mod thấy, kèm dòng "Ảnh đang chờ kiểm duyệt"; không có nút xem | Khoả thân, tình dục rõ ràng | Bộ quét (điểm cao); mod |
+
+Mức cao nhất thắng. Người đăng chỉ được **nâng** mức (tự đánh dấu), không được hạ mức do bộ quét hoặc mod đặt; muốn hạ thì bấm "Yêu cầu xem xét lại", yêu cầu vào hàng đợi mod.
+
+**Các công tắc:**
+
+| Công tắc | Ai chỉnh | Mặc định |
+|---|---|---|
+| Bộ quét tự động (bật/tắt, ngưỡng cho `sensitive` và `restricted`) | Admin trường | Bật |
+| Ẩn chờ mod với mức `restricted` | Admin trường | Bật. Plan khuyến nghị **không tắt** (lý do ở Plan 1 §6) |
+| "Cảnh báo trước nội dung nhạy cảm" | Từng người dùng, trong Cài đặt > Nội dung | Bật. Tắt thì ảnh `sensitive` hiện thẳng; ảnh `restricted` không đổi |
+| Cho phép người dùng tắt cảnh báo | Admin trường | Cho phép |
+
+**Bộ quét**: model phân loại ảnh khoả thân/tình dục mã nguồn mở, chạy ONNX Runtime trên CPU trong worker của `media` (vài trăm ms mỗi ảnh, 1–2 job cùng lúc). Model cụ thể chọn ở P1 bằng một bộ ảnh thử, đo tỉ lệ bắt nhầm và bỏ sót rồi mới đặt ngưỡng. Giới hạn cần biết: model loại này **không nhận ra máu me, bạo lực**, nên mức `sensitive` cho các loại đó chủ yếu đến từ người đăng tự đánh dấu và báo cáo. Video story: quét 3–5 khung hình. Bộ quét lỗi thì thử lại; sau 3 lần vẫn lỗi thì đặt `sensitive` và đưa vào hàng đợi mod, an toàn hơn là cho hiện thẳng.
+
+**Client không tải ảnh thật trước khi người xem bấm**: API trả `sensitivity` kèm blurhash; ảnh mờ dựng từ blurhash, URL ảnh thật chỉ được tải khi bấm "Xem ảnh". Vừa không lộ ảnh ngoài ý muốn, vừa đỡ tốn băng thông. Với `restricted`, API **không trả URL** cho người không có quyền.
+
+**Áp dụng ở mọi nơi có ảnh**: feed, chi tiết bài, confession, bình luận, story (màn cảnh báo toàn màn hình trước khi phát), tin nhắn (người nhận thấy màn che, người gửi thấy bình thường), ảnh xem một lần (cảnh báo trước khi mở), kết quả tìm kiếm và lưới ảnh trên hồ sơ (hiện mờ). **Không bao giờ** dùng ảnh nhạy cảm cho: ảnh xem trước khi chia sẻ link (`og:image`), trang công khai có SEO, ảnh thu nhỏ trong push và thông báo, avatar và ảnh bìa (bộ quét chấm từ `sensitive` trở lên thì từ chối ngay lúc upload).
+
+**Sự kiện**: `media.sensitivity.changed.v1` → `content` cập nhật cờ `has_sensitive_media` trên bài để lọc nhanh; `notification` bỏ ảnh thu nhỏ khỏi các thông báo đã tạo; `moderation` mở mục trong hàng đợi khi lên `restricted`. Mod xác nhận ảnh `restricted` vi phạm thì xoá, đồng thời ghi **hash nội dung và hash cảm quan (pHash, bắt được cả ảnh đã đổi kích thước)** vào danh sách chặn để lần upload lại bị chặn ngay.
+
 ## 6. Kỹ thuật hiệu năng (tinh thần "tối ưu kiểu WhatsApp")
 
 WhatsApp nổi tiếng vì phục vụ hàng trăm triệu người với vài chục kỹ sư nhờ: **đo mọi thứ, loại bỏ việc thừa, tối thiểu RAM mỗi kết nối, giao thức gọn, lưu-rồi-chuyển**. Áp dụng:
@@ -235,25 +273,48 @@ WhatsApp nổi tiếng vì phục vụ hàng trăm triệu người với vài c
 | RAM | `--max-old-space-size` riêng cho từng service; không giữ dữ liệu lớn trong bộ nhớ process |
 | Việc nặng | Đẩy vào hàng đợi (JetStream) cho worker xử lý, giới hạn số job đồng thời |
 
-## 7. Hạ tầng chạy: Windows host → máy ảo Ubuntu → Docker Swarm
+## 7. Hạ tầng chạy: VPS Linux (production) và VPS Windows (staging)
 
-### 7.1. Ba lớp và trách nhiệm
+### 7.1. Hai máy, một stack
 
-| Lớp | Chạy gì | Trách nhiệm |
-|---|---|---|
-| **Windows Server (host)** | Hyper-V, Tailscale (quản trị), Windows Update | Chỉ "chở" máy ảo. Không cài ứng dụng của dự án lên đây |
-| **VM Ubuntu Server LTS** (Hyper-V thế hệ 2) | Docker Engine (Swarm 1 node), Tailscale, chrony | Toàn bộ hệ thống chạy ở đây |
-| **Docker Swarm stack** | Mọi service + PostgreSQL, NATS, Valkey, Caddy, cloudflared, Grafana Alloy | Khởi động lại khi lỗi, health check, cập nhật lần lượt, quay lui, secret, giới hạn RAM |
+| Máy | Vai trò | Lớp chạy | Ghi chú |
+|---|---|---|---|
+| **VPS Linux** (thuê mới) | **Production** | Ubuntu Server LTS → Docker Engine (Swarm 1 node) → stack | Không có lớp máy ảo |
+| **VPS Windows** (đang có) | **Staging** + **dự phòng nguội** | Windows Server → máy ảo Ubuntu trên Hyper-V (hoặc WSL2) → Docker Engine → stack | Tắt được khi không dùng |
 
-### 7.2. Cấu hình máy ảo (script trong `ops/hyperv/`, chạy lại được)
-- **RAM cố định 4 GB** (không dùng Dynamic Memory: PostgreSQL và giới hạn RAM của container cần con số ổn định). 4 vCPU.
-- **Hai ổ ảo**: ổ hệ điều hành (40 GB) và **ổ dữ liệu riêng** (VHDX cố định kích thước) gắn vào `/var/lib/docker` — tách dữ liệu khỏi hệ điều hành, dễ sao lưu/di chuyển, VHDX cố định cho I/O ổn định hơn loại tự giãn.
-- **Automatic Start Action = Start** (VM tự chạy khi host khởi động, không cần ai đăng nhập) và **Automatic Stop Action = Shut Down** (khi Windows Update khởi động lại host, VM được tắt đúng cách → PostgreSQL ghi xong dữ liệu, không hỏng).
-- Bật Integration Services (đồng bộ giờ, tắt máy êm); trong VM chạy `chrony` để giờ luôn chính xác (quan trọng cho token, streak, hết hạn nội dung).
-- Mạng: **Internal switch + NAT** của Hyper-V, VM có IP tĩnh nội bộ, đi ra Internet qua NAT. **Không cần mở cổng vào nào** vì cloudflared kết nối ra ngoài.
-- Không dùng checkpoint của Hyper-V để sao lưu database (không đảm bảo nhất quán); dùng pgBackRest (§11).
+Hai máy chạy **cùng image, cùng `ops/stack/docker-stack.yml`**; khác biệt duy nhất nằm trong `ops/env/production.env`, `ops/env/staging.env` (tên miền, giới hạn RAM, số bản) và các secret. Quy tắc để chuyển qua lại giữa hai hệ điều hành: Plan 1 §4.4.
 
-### 7.3. Docker Swarm stack
+### 7.2. Yêu cầu VPS Linux
+
+Bảng yêu cầu đầy đủ ở Plan 1 §4.4. Tóm tắt: VPS loại **KVM** (không thuê OpenVZ/LXC), **không cần bật ảo hoá lồng**; Ubuntu Server 26.04 LTS hoặc 24.04 LTS; 4 vCPU / 6–8 GB; SSD/NVMe ≥ 80 GB; 1 IPv4; đặt ở Việt Nam hoặc Singapore. Kiểm tra ngay khi nhận máy:
+
+```
+systemd-detect-virt      # phải ra kvm (hoặc vmware, xen, microsoft); ra openvz/lxc thì trả máy
+nproc && free -h && df -h /
+```
+
+### 7.3. Dựng máy Linux (script `ops/hosts/linux/bootstrap.sh`, chạy lại được)
+
+1. **Tài khoản**: tạo user quản trị riêng; SSH chỉ bằng khoá; tắt đăng nhập bằng mật khẩu và đăng nhập root.
+2. **Docker**: cài Docker Engine, Compose plugin, Buildx từ **kho apt chính thức của Docker**. Gỡ trước các gói không chính thức nếu có (`docker.io`, `docker-compose`, `podman-docker`, `containerd`, `runc`); không dùng bản snap. Sau đó `docker swarm init`.
+3. **Tailscale**: đăng nhập máy vào tailnet; SSH quản trị chỉ đi qua Tailscale. Kiểm tra vào được qua Tailscale rồi mới đóng cổng 22 với Internet.
+4. **Tường lửa `ufw`**: chặn mọi kết nối vào, chỉ cho phép qua giao diện Tailscale. **Lưu ý quan trọng**: cổng do Docker publish **đi vòng qua ufw** (Docker tự thêm luật iptables). Vì vậy stack **không publish cổng nào** ra Internet: cloudflared kết nối ra ngoài tới Cloudflare nên không cần cổng vào. Nếu buộc phải publish (ví dụ công cụ quản trị), chỉ bind `127.0.0.1` hoặc lọc trong chain `DOCKER-USER`. CI có bước kiểm tra file stack không chứa `ports:` mở ra ngoài. Nếu nhà cung cấp có tường lửa ở tầng mạng thì bật thêm, chỉ để mở cổng UDP của Tailscale.
+5. **Cập nhật**: `unattended-upgrades` tự cài bản vá bảo mật; nếu cần khởi động lại thì làm trong khung 3–5 giờ sáng Chủ nhật. Mọi container có `restart_policy`, Swarm tự chạy lại stack sau khi máy khởi động.
+6. **Giờ hệ thống**: `chrony` đồng bộ giờ (quan trọng cho token, streak, hết hạn nội dung); múi giờ máy để UTC, ứng dụng tự đổi sang giờ Việt Nam khi hiển thị.
+7. **Bộ nhớ**: swap file 2 GB với `vm.swappiness=10`, chỉ là lưới an toàn để tránh hệ điều hành giết process khi có đỉnh tải bất thường, không phải RAM để dùng thường xuyên.
+8. **Giới hạn hệ thống cho WebSocket**: tăng số file được mở (`nofile`) cho Docker daemon và container, `net.core.somaxconn`, dải cổng tạm.
+9. **Log**: journald tối đa 500 MB; Docker log driver `local` có xoay vòng.
+10. **Ổ dữ liệu**: nếu nhà cung cấp bán thêm ổ (block storage) thì gắn vào `/var/lib/docker` để tách dữ liệu khỏi ổ hệ điều hành; không thì dùng chung ổ.
+11. **Kiểm tra cuối** (`ops/hosts/linux/verify.sh`): Docker chạy, Swarm sẵn sàng, ufw đúng luật, không có cổng nào mở ra Internet ngoài cổng của Tailscale, giờ đồng bộ, swap bật. Khi có từ 3 máy trở lên, chuyển script sang Ansible với cùng các bước.
+
+### 7.4. Dựng staging trên VPS Windows (`ops/hosts/windows/`)
+
+- Bước kiểm tra ảo hoá lồng của v0.3 giờ chỉ quyết định cách chạy staging: chạy được máy ảo Hyper-V thì dùng **máy ảo Ubuntu** với cấu hình của v0.3 (RAM cố định, ổ dữ liệu riêng, Automatic Start/Stop Action, internal switch + NAT, `chrony`); không được thì dùng **WSL2 + Docker Engine**. Nhược điểm của WSL2 (không tự chạy khi chưa có ai đăng nhập, tự tắt khi rảnh) chấp nhận được cho staging, nhưng khi phải dùng máy này thay production thì cần đặt lịch khởi động WSL bằng Task Scheduler và tắt `vmIdleTimeout`.
+- Bên trong máy ảo/WSL chạy cùng `bootstrap.sh` như máy Linux (bỏ qua các bước không áp dụng), nên môi trường Docker giống hệt production.
+- Bỏ phương án "chạy native Windows" của v0.2/v0.3, vì không dùng chung được image và file stack với production.
+- Windows host: tài khoản admin riêng, RDP chỉ qua Tailscale, Windows Update trong khung bảo trì.
+
+### 7.5. Docker Swarm stack
 - Một file `ops/stack/docker-stack.yml` khai báo toàn bộ hệ thống; `compose.dev.yml` cho máy dev dùng cùng image.
 - Mọi service ứng dụng:
   - `deploy.resources.limits.memory` cứng (ví dụ 128 MB cho service nghiệp vụ), và `NODE_OPTIONS=--max-old-space-size` ≈ 75% giới hạn để Node dọn rác trước khi bị hệ điều hành giết.
@@ -261,34 +322,34 @@ WhatsApp nổi tiếng vì phục vụ hàng trăm triệu người với vài c
   - `update_config: order: start-first, failure_action: rollback, monitor: 30s` → bản mới chạy và khoẻ thì bản cũ mới tắt; lỗi thì tự quay lại.
   - `restart_policy: on-failure` với giới hạn số lần.
   - `stop_grace_period: 25s` cho tắt êm (§5.15).
-- Mạng overlay riêng cho từng nhóm: `edge` (cloudflared, Caddy, web, gateway, realtime), `app` (service với nhau), `data` (DB, NATS, Valkey chỉ nối với service cần). PostgreSQL/NATS/Valkey **không publish cổng** ra ngoài VM.
+- Mạng overlay riêng cho từng nhóm: `edge` (cloudflared, Caddy, web, gateway, realtime), `app` (service với nhau), `data` (DB, NATS, Valkey chỉ nối với service cần). PostgreSQL/NATS/Valkey **không publish cổng** ra ngoài máy (xem lưu ý về ufw ở §7.3).
 - **Docker secrets** cho mật khẩu DB, khoá JWT, khoá R2/B2; không đưa bí mật vào biến môi trường thường hay image.
 - Log driver `local` có giới hạn dung lượng (tránh đầy ổ vì log).
 
-### 7.4. Image
+### 7.6. Image
 - **Multi-stage build**: stage build dùng `pnpm deploy --filter <service>` để chỉ lấy đúng phụ thuộc của service; stage chạy dùng `node:26-bookworm-slim` (có glibc cho `sharp`, uWebSockets.js, ONNX Runtime), chạy bằng user không phải root, `tini` làm init để chuyển tín hiệu đúng.
 - Mục tiêu: image service nghiệp vụ ≤ 200 MB; các service chia sẻ lớp nền nên tải về nhanh.
 - Mỗi image gắn nhãn phiên bản git; quét lỗ hổng bằng Trivy và lint Dockerfile bằng hadolint trong CI.
-- Registry: GitHub Container Registry. Nếu vượt hạn mức miễn phí cho repo private thì build image ngay trên VM bằng runner (không cần registry) — chọn khi thiết lập P0.
+- Registry: GitHub Container Registry. Nếu vượt hạn mức miễn phí cho repo private thì build image ngay trên máy chủ bằng runner (không cần registry); chọn khi thiết lập P0.
 
-### 7.5. Cấu hình các thành phần hạ tầng
+### 7.7. Cấu hình các thành phần hạ tầng
 
 | Thành phần | Image | Cấu hình chính |
 |---|---|---|
 | PostgreSQL 18 | `postgres:18` (+ PostGIS cho `campus`) | Volume riêng trên ổ dữ liệu; `shm_size` 256 MB; cấu hình ở Plan 4 §12; mỗi service một database + user riêng chỉ có quyền trên database đó |
 | NATS 2.x | `nats` chính thức | JetStream bật, lưu file trên volume, giới hạn bộ nhớ/đĩa cho stream; tài khoản/quyền subject riêng cho từng service |
-| Valkey 9 | `valkey/valkey` | `maxmemory 192mb`; cache dùng `allkeys-lru` hoặc khoá có TTL; **tắt lưu đĩa** (dữ liệu tạm, mất không sao) hoặc RDB thưa nếu muốn giữ hàng chờ khi khởi động lại; mật khẩu + ACL theo service |
+| Valkey 9 | `valkey/valkey` | `maxmemory 256mb`; cache dùng `allkeys-lru` hoặc khoá có TTL; **tắt lưu đĩa** (dữ liệu tạm, mất không sao) hoặc RDB thưa nếu muốn giữ hàng chờ khi khởi động lại; mật khẩu + ACL theo service |
 | Caddy 2 | `caddy` | `/` → web, `/api/*` → gateway, `/ws` → realtime; nén; giới hạn kích thước body |
-| cloudflared | `cloudflare/cloudflared` | Tunnel tới Caddy; 2 bản để dự phòng |
+| cloudflared | `cloudflare/cloudflared` | Tunnel tới Caddy; 2 bản để dự phòng; token tunnel là Docker secret. Production và staging dùng **hai tunnel khác nhau** (`lttcfs.xyz` và `staging.lttcfs.xyz`) |
 | Grafana Alloy | `grafana/alloy` | Thu log container + metrics + trace (OTLP), gửi lên Grafana Cloud |
 
-### 7.6. Bảo mật máy chủ
-- **Không mở cổng vào nào** trên VPS: web qua Cloudflare Tunnel; quản trị (RDP host, SSH VM) chỉ qua **Tailscale**. Tường lửa Windows chặn RDP từ Internet.
-- Windows host: tài khoản admin riêng, mật khẩu mạnh, khoá khi đăng nhập sai; Windows Update trong khung bảo trì (3–5 giờ sáng Chủ nhật) — VM tự tắt/bật đúng cách nhờ §7.2.
-- VM: SSH chỉ bằng khoá, tắt đăng nhập root, `unattended-upgrades` cho bản vá bảo mật, `ufw` chỉ cho phép Tailscale.
+### 7.8. Bảo mật máy chủ
+- **Không mở cổng vào nào** ra Internet ở cả hai máy: web đi qua Cloudflare Tunnel; quản trị (SSH máy Linux, RDP máy Windows) chỉ qua **Tailscale**.
+- Máy Linux: các bước 1, 3, 4, 5 ở §7.3. Máy Windows: §7.4.
 - Container: user không phải root, file hệ thống chỉ đọc khi được, không mount Docker socket vào service ứng dụng.
+- Bí mật production và staging tách riêng; staging không bao giờ dùng khoá R2/B2 hay khoá JWT của production.
 
-### 7.7. Băng thông
+### 7.9. Băng thông
 Ảnh/video và bản đồ không đi qua VPS (R2 + CDN). File tĩnh của Next.js được Cloudflare cache. Chỉ JSON API và WebSocket đi qua VPS — vài GB/tháng ở quy mô 1 trường.
 
 ## 8. Chịu tải và mở rộng (lộ trình có số đo)
@@ -300,7 +361,7 @@ Nguyên tắc: **chỉ bước sang bước sau khi số đo chứng minh bướ
 | 0. Tối ưu | Luôn luôn | Index, truy vấn, cache, payload, gộp lô |
 | 1. Tinh chỉnh | RAM > 80% hoặc GC nhiều | Giới hạn heap, pool, gộp service ít tải vào một container |
 | 2. Nhiều bản service nóng | CPU một service > 70% kéo dài | Tăng `replicas` trong stack (service stateless), Swarm tự cân bằng tải |
-| 3. Nâng VPS lên 8 GB (hoặc chuyển sang VPS Linux để bỏ lớp Windows) | Mở cho toàn trường + bước 1 không đủ | Tăng RAM cấp cho VM |
+| 3. Nâng VPS Linux lên 8 GB | Mở cho toàn trường + bước 1 không đủ | Nâng gói VPS, tăng giới hạn RAM trong `production.env` |
 | 4. Tách PostgreSQL ra máy riêng | DB chiếm > 50% tài nguyên | VPS Linux rẻ cho DB; mỗi service chỉ đổi chuỗi kết nối |
 | 5. Nhiều máy ứng dụng | Một máy không đủ | Thêm node vào Swarm (cùng file stack), NATS cluster 3 node, `realtime` nhiều bản (định tuyến qua NATS subject); khi > 3–5 node cân nhắc Kubernetes (k3s) |
 | 6. Bản sao đọc DB | Đọc feed/tìm kiếm chiếm ưu thế | Replica cho `content` |
@@ -311,29 +372,31 @@ Kiểm thử tải k6 trước mỗi lần mở rộng người dùng: 500 ngư�
 
 ## 9. Triển khai (CI/CD)
 1. GitHub Actions: lint, test, build image cho service bị ảnh hưởng (Turborepo), quét Trivy, đẩy lên registry với tag = commit.
-2. **Self-hosted runner chạy trong VM** (user riêng, chỉ có quyền chạy `docker stack deploy`), chỉ nhận job deploy đã được duyệt (GitHub Environment protection).
+2. **Self-hosted runner** trên mỗi máy (user riêng, chỉ có quyền chạy `docker stack deploy`), chỉ nhận job deploy đã được duyệt (GitHub Environment protection). Thứ tự: deploy staging (VPS Windows) → smoke test → deploy production (VPS Linux).
 3. Trình tự deploy (script trong repo, chạy lại được):
    - Chạy migration bằng một container chạy-một-lần (chỉ migration tương thích ngược).
    - `docker stack deploy` với tag mới → Swarm cập nhật **từng service, từng bản**, start-first, theo dõi health 30 s, lỗi thì tự quay lui.
    - Smoke test sau deploy (health, đăng nhập tài khoản test, đọc feed); lỗi → `docker service rollback`.
-4. Staging: một stack thứ hai trên cùng VM (database riêng, tên miền phụ, giới hạn RAM thấp hơn), bật khi cần thử rồi tắt để tiết kiệm RAM.
+4. Staging: chạy trên VPS Windows (§7.4), database riêng, tên miền phụ `staging.lttcfs.xyz`, dữ liệu giả hoặc bản khôi phục đã được xoá thông tin cá nhân; tắt khi không dùng.
 
 ## 10. Giám sát
 - Log có cấu trúc **Pino** (JSON) → Grafana Alloy → **Grafana Cloud** (gói miễn phí). Không log nội dung tin nhắn, mật khẩu, token, vị trí, định danh người đăng ẩn danh.
-- **OpenTelemetry**: trace xuyên service (gateway → content → NATS → notification), metrics: độ trễ, lỗi, event loop lag, heap, số kết nối WebSocket, độ tồn consumer NATS, RAM từng container, RAM VM và host.
+- **OpenTelemetry**: trace xuyên service (gateway → content → NATS → notification), metrics: độ trễ, lỗi, event loop lag, heap, số kết nối WebSocket, độ tồn consumer NATS, RAM từng container, RAM máy chủ.
 - Health: `/health/live`, `/health/ready` cho mọi service.
 - Giám sát từ ngoài: UptimeRobot/Better Stack (miễn phí), báo qua Telegram/email.
-- Cảnh báo: RAM VM > 85%, container bị giết vì hết RAM (OOM), ổ dữ liệu > 80%, 5xx > 1%, p95 vượt ngân sách, consumer NATS tồn > 1.000 tin, backup lỗi, event loop lag > 200 ms, service khởi động lại liên tục.
+- Cảnh báo: RAM máy chủ > 85%, container bị giết vì hết RAM (OOM), ổ dữ liệu > 80%, 5xx > 1%, p95 vượt ngân sách, consumer NATS tồn > 1.000 tin, backup lỗi, event loop lag > 200 ms, service khởi động lại liên tục.
 - Nếu sau này không muốn dùng dịch vụ ngoài: chạy Grafana + Loki + Tempo ngay trong stack (tốn thêm ~500 MB RAM).
 
 ## 11. Sao lưu và khôi phục
 - **pgBackRest** (container): sao lưu đầy đủ hằng tuần, sao lưu chênh lệch hằng ngày, **lưu trữ WAL liên tục** → khôi phục về bất kỳ thời điểm nào (PITR). Kho lưu: **Backblaze B2** (khác nhà cung cấp với media), mã hoá phía client.
 - Giữ 7 ngày / 4 tuần / 3 tháng. Sao lưu cả volume JetStream (sự kiện chưa xử lý) và file cấu hình.
 - Diễn tập khôi phục hằng tháng bằng script: dựng PostgreSQL tạm, khôi phục, chạy kiểm tra số liệu, ghi kết quả.
-- Runbook "VPS chết hẳn": dựng VPS mới → chạy `ops/hyperv/` tạo VM → chạy `ops/vm/` cài Docker → `docker stack deploy` → pgBackRest khôi phục → trỏ Tunnel. Mục tiêu ≤ 2 giờ.
+- Runbook **"VPS Linux chết hẳn"** (dự phòng nguội): trên VPS Windows dừng staging → pgBackRest khôi phục bản production mới nhất từ B2 → `docker stack deploy` với `production.env` → bật cloudflared bằng token tunnel production → smoke test. Mục tiêu ≤ 1 giờ. Song song dựng VPS Linux mới bằng `bootstrap.sh` rồi chuyển về theo runbook dưới.
+- Runbook **"chuyển máy có kế hoạch"** (Linux ↔ Windows, hoặc sang VPS mới): bật chế độ bảo trì ở máy cũ (chỉ đọc, chặn ghi) → đẩy nốt WAL lên B2 → khôi phục ở máy mới tới thời điểm cuối → deploy stack → bật cloudflared ở máy mới, kiểm tra → tắt cloudflared và stack ở máy cũ. Cloudflare Tunnel cho nhiều connector chạy cùng một tunnel nên **không phải đổi DNS**; chặn ghi ở máy cũ trước để hai database không lệch nhau.
+- Diễn tập chuyển máy cuối mỗi giai đoạn roadmap, ghi thời gian thực tế vào runbook.
 
 ## 12. Bảo trì
 - Renovate tạo PR cập nhật phụ thuộc và image nền hằng tuần; CI kiểm tra.
-- Vá bảo mật Ubuntu tự động; Windows Update theo khung bảo trì; nâng bản lớn PostgreSQL/Node theo kế hoạch.
+- Vá bảo mật Ubuntu tự động trên cả hai máy; Windows Update (chỉ máy staging) theo khung bảo trì; nâng bản lớn PostgreSQL/Node theo kế hoạch.
 - Autovacuum + theo dõi bảng phình; `REINDEX CONCURRENTLY` khi cần; dọn image/volume không dùng (`docker system prune` theo lịch, có loại trừ).
-- Runbook trong `ops/runbooks/`: hết RAM, đầy ổ, DB chậm, NATS tồn, mất kết nối realtime hàng loạt, bị spam, VM không tự khởi động sau khi host khởi động lại.
+- Runbook trong `ops/runbooks/`: hết RAM, đầy ổ, DB chậm, NATS tồn, mất kết nối realtime hàng loạt, bị spam, chuyển máy, máy staging không tự chạy lại sau khi Windows khởi động lại.

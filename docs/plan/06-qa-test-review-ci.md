@@ -1,6 +1,7 @@
 # Plan 6 — QA: tự test, tự kiểm tra, code review, CI
 
-> Trạng thái: BẢN NHÁP **v0.3** · Áp dụng cho **mọi** thay đổi, do người hay AI agent (Claude, Codex) viết.
+> Trạng thái: BẢN NHÁP **v0.4** · Áp dụng cho **mọi** thay đổi, do người hay AI agent (Claude, Codex) viết.
+> v0.4: thêm job `portability` (repo và file stack chạy được trên cả Linux lẫn Windows, không publish cổng ra ngoài); staging nay ở VPS Windows, production ở VPS Linux; test bất biến cho ảnh nhạy cảm; diễn tập chuyển máy.
 > v0.3: CI chạy **cùng image Docker** với production (production nay là Linux container) → bỏ job smoke trên Windows, thêm smoke trên stack staging, quét image (Trivy) và lint Dockerfile (hadolint); test trường hợp biên lấy từ Plan 4 §14.
 > v0.2: viết lại cho Node.js/microservices; thêm phần riêng cho **Claude Code và Codex** (hook, review chéo, chống "lách test"); test hợp đồng giữa service; bỏ phần pháp lý.
 
@@ -104,7 +105,8 @@ CI tự động gắn cờ, cần anh duyệt riêng, khi PR:
 | `web-quality` | Bundle budget, axe a11y trên Storybook, Lighthouse CI | Có (Lighthouse cảnh báo ở P0, chặn từ P1) |
 | `security` | `pnpm audit`, CodeQL, secret scanning, gitleaks | Có với mức High/Critical |
 | `test-integrity` | Phát hiện các dấu hiệu ở §5 | Gắn nhãn, cần duyệt |
-| `staging-smoke` | Deploy stack staging trên VM, chạy smoke + kiểm tra cập nhật lần lượt/quay lui | Hằng đêm + trước phát hành |
+| `portability` | File stack không có `ports:` mở ra Internet, không bind mount đường dẫn của máy chủ; repo không có file xuống dòng CRLF, không có tên file chỉ khác chữ hoa/thường, không có symlink (Plan 1 §4.4) | Có |
+| `staging-smoke` | Deploy stack staging trên VPS Windows, chạy smoke + kiểm tra cập nhật lần lượt/quay lui | Hằng đêm + trước phát hành |
 | `perf-smoke` | k6 ngắn trên staging cho đường nóng | Hằng đêm, cảnh báo khi vượt ngân sách |
 
 Mục tiêu thời gian CI cho một PR: ≤ 15 phút.
@@ -137,10 +139,12 @@ Merge `main` → staging tự động. Tag `vX.Y.Z` → production sau khi anh b
 - **Đồng bộ chat**: mất mạng, gửi lại, nhiều thiết bị → không mất, không trùng, đúng thứ tự.
 - **Vị trí**: không có toạ độ trong DB/log (quét regex log).
 - **Trường hợp biên**: mỗi dòng trong Plan 4 §14 có ít nhất một test; thêm dòng mới vào ma trận khi phát hiện tình huống mới.
+- **Ảnh nhạy cảm**: API không bao giờ trả URL của ảnh `restricted` cho người không có quyền; ảnh có mức khác `none` không bao giờ xuất hiện trong `og:image`, trang SEO, payload push hay ảnh thu nhỏ của thông báo; người đăng không hạ được mức do bộ quét hoặc mod đặt.
 - **Hạ tầng**: tắt đột ngột từng container (PostgreSQL, NATS, Valkey, một service) trên staging → hệ thống hồi phục đúng như Plan 4 §14.8.
+- **Chuyển máy**: cuối mỗi giai đoạn khôi phục bản sao lưu production lên VPS Windows theo runbook (Plan 3 §11), smoke test đạt, ghi thời gian thực tế.
 
 ### 7.2. Kiểm thử tải chuẩn
-500 người dùng ảo (70% feed, 20% chat, 10% đăng/bình luận), 500 kết nối WebSocket, 30 phút, staging cấu hình như production. Đạt khi: p95 trong ngân sách, lỗi < 0,1%, RAM < 85%, RAM ổn định (không rò rỉ), số gói presence/giây trong giới hạn thiết kế.
+500 người dùng ảo (70% feed, 20% chat, 10% đăng/bình luận), 500 kết nối WebSocket, 30 phút. Chạy trên **VPS Linux production** trong khung bảo trì với database dữ liệu giả riêng (trước ra mắt máy chưa có người dùng thật); staging trên VPS Windows có thêm lớp máy ảo nên chỉ dùng cho k6 ngắn hằng đêm, số đo ở đó không đại diện cho production. Đạt khi: p95 trong ngân sách, lỗi < 0,1%, RAM < 85%, RAM ổn định (không rò rỉ), số gói presence/giây trong giới hạn thiết kế.
 
 ### 7.3. Dữ liệu test
 Sinh giả bằng factory (tên, lớp, nội dung tiếng Việt). **Không dùng dữ liệu thật của học sinh** ngoài production.

@@ -1,10 +1,11 @@
 # Plan 2 — Frontend UI/UX
 
-> Trạng thái: BẢN NHÁP **v0.3** · Phụ thuộc: Plan 1 (stack), Plan 4 (nhóm, quyền)
+> Trạng thái: BẢN NHÁP **v0.4** · Phụ thuộc: Plan 1 (stack), Plan 4 (nhóm, quyền)
 > v0.2: chuyển sang Next.js; design system chi tiết; quy tắc chống "AI slop"; màn hình nhóm/role; quy trình duyệt thiết kế.
 > v0.3: **khôi phục các phần mạnh của v0.1** đã bị rút gọn (nguyên tắc nền, chi tiết từng màn hình, PWA/push/offline, realtime phía client, bảo mật client, đường lên app native); thêm **§4 tách bạch bài viết thường và confession**; tên app chốt là **LTT Confession**; có **bản HTML xem nhanh** màu và font.
+> v0.4: **chốt thương hiệu**: màu Xanh đồng phục, **Lexend cho tiêu đề + font hệ thống (San Francisco trên máy Apple) cho thân bài**, đủ sáng và tối, thẻ confession nhiều màu (§3.1, §3.2); thêm **màn cảnh báo ảnh nhạy cảm** kiểu Facebook (§3.10).
 
-**Bản xem nhanh màu và font**: [`docs/design/explorations/brand-explorer.html`](../design/explorations/brand-explorer.html) — 7 hướng màu × 6 font × sáng/tối × 2 kiểu thẻ confession, trên 4 màn hình mẫu (Trang chủ, Tab Confession, Soạn confession, Tin nhắn). Chọn xong bấm "Sao chép lựa chọn" để gửi lại.
+**Bản xem nhanh màu và font**: [`docs/design/explorations/brand-explorer.html`](../design/explorations/brand-explorer.html). Trang mở sẵn lựa chọn đã chốt (Xanh đồng phục, Lexend + font hệ thống, thẻ nhiều màu); các phương án khác vẫn còn để so sánh. Có thêm mẫu ảnh nhạy cảm trong Trang chủ.
 
 ## 1. Nguyên tắc nền
 
@@ -34,7 +35,7 @@ Không được:
 1. Dùng **gradient** cho nền, nút, chữ, viền (ngoại lệ duy nhất: skeleton khi tải).
 2. Bo góc lớn đồng loạt. Chỉ dùng thang bo góc ở §3.4.
 3. Đổ bóng cho thẻ nằm trên mặt phẳng. Phân tách bằng **đường kẻ mảnh** hoặc khoảng trắng; bóng chỉ cho lớp nổi (menu, sheet, toast, dialog).
-4. Dùng hơn **một họ font**, hoặc trọng lượng ngoài 400/500/600/700.
+4. Dùng font ngoài **hai font đã chốt** (Lexend cho tiêu đề, font hệ thống cho thân bài), dùng Lexend cho đoạn văn dài, hoặc trọng lượng ngoài 400/500/600/700.
 5. Trộn bộ icon, trộn icon viền/đặc tuỳ tiện, icon lệch kích thước.
 6. Kính mờ tràn lan, nền chấm bi, khối màu trang trí, hình minh hoạ 3D chung chung.
 7. Chữ thừa: tiêu đề phụ giải thích điều hiển nhiên, khẩu hiệu sáo rỗng, emoji trong nhãn nút/tiêu đề, nhãn VIẾT HOA TOÀN BỘ.
@@ -62,24 +63,29 @@ Phải:
 | `fg` | #121214 | #F1F1F3 | Chữ chính |
 | `fg-muted` | #686873 | #9B9BA5 | Thời gian, số đếm, chú thích (vẫn đạt AA) |
 | `border` | #E4E4E8 | #2B2B30 | Đường kẻ mảnh |
-| `accent` / `accent-ink` / `on-accent` | theo hướng màu đã chọn | | Nút chính / chữ-icon nhấn / chữ trên nút |
-| `like`, `verified`, `danger`, `success`, `warning` | | | Trạng thái |
+| `accent` | #2350D8 | #7EA2FF | Nền nút chính, vòng story chưa xem, chấm thông báo, bong bóng tin gửi đi |
+| `accent-ink` | #1F47C2 | #9BB7FF | Chữ và icon màu nhấn trên nền thường (link, nút phụ, streak, huy hiệu xác minh) |
+| `on-accent` | #FFFFFF | #061336 | Chữ trên nền `accent` |
+| `like`, `danger`, `success`, `warning` | | | Trạng thái |
 | `cfs-1` … `cfs-6` (+ màu chữ đi kèm) | Nền đặc cho thẻ confession, mỗi màu đã kiểm tra tương phản | Phiên bản tối riêng | §4 |
 
-**Bảy hướng màu thương hiệu** (xem trong bản HTML), đặt tên theo hình ảnh học trò:
-
-| Hướng | Màu nhấn (sáng / tối) | Tính cách |
-|---|---|---|
-| Mực tím | #5B3CDB / #9C88FF | Mực tím học trò, viết tay, thư từ — hợp chất confession |
-| Hoa phượng | #D9401F / #FF7A5C | Đỏ cam mùa hè, nhiều năng lượng |
-| Bảng xanh | #17775A / #4CC79C | Điềm tĩnh, dễ chịu khi dùng lâu |
-| Xanh đồng phục | #2350D8 / #7EA2FF | Tin cậy, quen thuộc |
-| Nắng sân trường | #F0AD12 / #FFC53D | Vui tươi; chữ trên nút phải màu tối |
-| Hồng thư tay | #D93A75 / #FF7EAE | Mềm mại, đậm chất confession |
-| Than chì | đen / trắng | Không màu nhấn, như Threads; màu đến hoàn toàn từ nội dung |
+**Màu thương hiệu đã chốt: Xanh đồng phục** (xanh dương của áo đồng phục; tin cậy, quen thuộc). Quy tắc đi kèm:
+- Màu nhấn chiếm không quá ~10% diện tích màn hình (§2): chỉ cho hành động chính, trạng thái đang chọn, thông báo chưa đọc. Khung giao diện vẫn gần như đơn sắc; màu đến từ nội dung và thẻ confession.
+- **Huy hiệu xác minh dùng luôn `accent-ink`**, không thêm một màu xanh thứ hai gần giống (hai sắc xanh lệch nhau là lỗi nhất quán dễ thấy).
+- Cặp màu đã kiểm tra tương phản: chữ trắng trên #2350D8 và chữ #061336 trên #7EA2FF đều đạt AA cho chữ thường; `accent-ink` trên `bg` đạt AA ở cả sáng và tối. Kiểm tra lại bằng công cụ trong CI khi đóng băng token.
+- Sáu hướng màu còn lại (Mực tím, Hoa phượng, Bảng xanh, Nắng sân trường, Hồng thư tay, Than chì) vẫn nằm trong bản HTML để tham khảo, không dùng trong sản phẩm.
 
 ### 3.2. Chữ
-- **Một họ font**. Sáu phương án trong bản HTML: Be Vietnam Pro, Inter, Manrope, Plus Jakarta Sans, Lexend, font hệ thống. Font được chọn sẽ **tự host** (chỉ bộ ký tự Latin + tiếng Việt, ~50 KB), không gọi Google Fonts lúc chạy.
+- **Hai font, mỗi font một việc** (đã chốt):
+
+| Font | Dùng cho | Không dùng cho |
+|---|---|---|
+| **Lexend** (tự host) | Wordmark "LTT Confession", tiêu đề màn hình và mục, số #CFS, số lớn (thống kê, streak) | Đoạn văn dài: thân bài, bình luận, tin nhắn, ô nhập |
+| **Font hệ thống** | Mọi chữ còn lại: thân bài, bình luận, tin nhắn, nút, ô nhập, nhãn | Wordmark |
+
+- **Font hệ thống** khai báo: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif`. Kết quả: **San Francisco trên iPhone, iPad, Mac**; Roboto trên Android; Segoe UI trên Windows. Cả ba có đủ dấu tiếng Việt và không tốn byte tải về.
+- **Vì sao không nhúng thẳng San Francisco**: giấy phép của Apple chỉ cho dùng SF trên nền tảng của Apple, không cho nhúng làm web font trên trang web. Khai báo ở trên là cách hợp lệ duy nhất để người dùng iPhone/Mac thấy SF. Hệ quả: máy Android và Windows thấy font hệ thống của máy đó, hình dạng hơi khác. Nếu sau này muốn mọi máy giống hệt nhau, thay thân bài bằng **Inter** (dáng gần SF, tự host ~50–80 KB) chỉ bằng cách đổi một token.
+- **Lexend tự host**: chỉ bộ ký tự Latin + tiếng Việt, trọng lượng 500/600/700 (~40–60 KB), `font-display: swap` kèm font dự phòng đã chỉnh `size-adjust` để chữ không nhảy khi font tải xong. Không gọi Google Fonts lúc chạy. Lexend rộng hơn font hệ thống, nên tiêu đề dài nhất bằng tiếng Việt phải được thử ở 390 px.
 - Thang cỡ chữ: 12 · 13 · 15 · 17 · 20 · 24 · 28. **Thân bài 15 px** (như Threads).
 - Chiều cao dòng ≥ 1,45 cho thân bài vì dấu chồng tiếng Việt (Ở, Ỗ, ặ) dễ bị cắt hoặc chạm dòng trên.
 - Số đếm dùng `tabular-nums` để không nhảy khi thay đổi.
@@ -125,7 +131,17 @@ Phải:
 ### 3.9. Bộ component
 Xây trong **Storybook** trước khi ghép màn hình; đủ trạng thái, sáng/tối, test a11y tự động. Nền: **Radix UI primitives** tự style bằng token (không dùng nguyên giao diện mặc định của shadcn/ui).
 
-Danh sách: Button, IconButton, Input, Textarea tự giãn, Avatar (ẩn danh, online), RoleBadge, Tag, VerifiedBadge, Sheet, Popover, Dialog, Toast, Tabs, SegmentedControl, Skeleton, EmptyState, ErrorState, MediaGrid, ImageViewer, ReactionPicker, **PostCard**, **ConfessionCard**, CommentThread, **AnonymousCommentThread**, Composer (2 chế độ), ChatBubble, MessageInput, StoryRing, StoryViewer, GroupHeader, MemberRow, RoleEditor, PermissionToggleList, MapPin, RatingStars, TimetableGrid.
+Danh sách: Button, IconButton, Input, Textarea tự giãn, Avatar (ẩn danh, online), RoleBadge, Tag, VerifiedBadge, Sheet, Popover, Dialog, Toast, Tabs, SegmentedControl, Skeleton, EmptyState, ErrorState, MediaGrid, ImageViewer, **SensitiveMediaCover**, ReactionPicker, **PostCard**, **ConfessionCard**, CommentThread, **AnonymousCommentThread**, Composer (2 chế độ), ChatBubble, MessageInput, StoryRing, StoryViewer, GroupHeader, MemberRow, RoleEditor, PermissionToggleList, MapPin, RatingStars, TimetableGrid.
+
+### 3.10. Ảnh nhạy cảm (màn cảnh báo kiểu Facebook)
+Thiết kế dữ liệu và các công tắc ở Plan 3 §5.16. Phía giao diện:
+- **Mức `sensitive`**: ảnh hiện mờ (dựng từ blurhash, chưa tải ảnh thật), phủ một lớp tối nhẹ, ở giữa có icon `eye-slash`, dòng đậm **"Nội dung nhạy cảm"**, dòng phụ "Ảnh này có thể khiến một số người khó chịu." và nút viền **"Xem ảnh"**. Bấm thì tải ảnh thật; góc ảnh có nút "Ẩn lại". Album nhiều ảnh: một màn che cho cả album.
+- **Mức `restricted`**: người khác không thấy ảnh, chỉ thấy dòng "Ảnh đang chờ kiểm duyệt" ở vị trí ảnh. Người đăng thấy ảnh kèm nhãn "Chỉ bạn và người kiểm duyệt thấy ảnh này" và nút "Yêu cầu xem xét lại".
+- **Story, ảnh xem một lần, video**: màn cảnh báo toàn khung trước khi phát, cùng câu chữ.
+- **Soạn bài**: trong menu của từng ảnh có công tắc "Đánh dấu nội dung nhạy cảm"; nếu bộ quét đánh dấu sau khi đăng, người đăng nhận thông báo kèm lý do và cách yêu cầu xem xét lại.
+- **Cài đặt > Nội dung**: công tắc "Cảnh báo trước nội dung nhạy cảm" (bật sẵn), mô tả rõ: tắt thì ảnh nhạy cảm hiện ngay, ảnh đang chờ kiểm duyệt vẫn bị ẩn.
+- Thẻ confession dùng cùng màn che; màu chữ của màn che không đổi theo màu thẻ để luôn đọc được.
+- Không bao giờ hiện ảnh nhạy cảm trong ảnh xem trước của thông báo, ảnh chia sẻ link, avatar.
 
 ## 4. Tách bạch bài viết thường và confession
 
@@ -138,7 +154,7 @@ Mục tiêu: người dùng **nhìn một giây là biết** đâu là confessio
 | Danh tính | Avatar, tên, tag lớp, huy hiệu | **Không avatar người**; biểu tượng mặt nạ + số **#CFS 1284** |
 | Nguồn | Trang cá nhân / nhóm / trang tổ chức | Trang confession của trường |
 | Bình luận | Hiện tên thật | Có thể bình luận ẩn danh; mỗi người giữ **một biệt danh cố định trong luồng** ("Ẩn danh 1", "Ẩn danh 2"); người đăng confession hiện là "Tác giả" |
-| Màu | Không màu riêng | 6 màu luân phiên theo số #CFS, hoặc một màu theo thương hiệu (chọn trong bản HTML) |
+| Màu | Không màu riêng | **6 màu luân phiên theo số #CFS** (đã chốt kiểu nhiều màu); mỗi màu có bản sáng và tối riêng, đã kiểm tra tương phản chữ |
 
 ### 4.2. Nơi xuất hiện
 - **Tab Confession** riêng trong Trang chủ (chỉ confession) với nút "Viết confession".
@@ -221,11 +237,11 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Màn hình | Nội dung |
 |---|---|
 | Feed | Cuộn vô hạn, ảo hoá danh sách; nút "Có bài mới" thay vì tự chèn (tránh nhảy nội dung) |
-| Thẻ bài viết | Avatar, tên, nhãn loại tài khoản (✓ Trường, CLB, Lớp), role màu nếu đăng trong nhóm, nội dung, media, cảm xúc, bình luận, chia sẻ, menu ⋯ (báo cáo, ẩn, chặn) |
+| Thẻ bài viết | Avatar, tên, nhãn loại tài khoản (✓ Trường, CLB, Lớp), role màu nếu đăng trong nhóm, nội dung, media (ảnh nhạy cảm có màn che, §3.10), cảm xúc, bình luận, chia sẻ, menu ⋯ (báo cáo, ẩn, chặn) |
 | Thẻ confession | §4.1 |
 | Chi tiết bài | Bình luận luồng 2 cấp như Threads, trả lời, cảm xúc cho bình luận |
 | Chi tiết confession | Như trên, thêm công tắc "Bình luận ẩn danh", biệt danh cố định, nhãn "Tác giả" |
-| Soạn bài | Văn bản, tối đa 10 ảnh, gắn thẻ, chọn nơi đăng + phạm vi (Công khai / Trường / Nhóm công khai / Nhóm chỉ thành viên / Người theo dõi), hẹn giờ tự xoá (P3), xem trước |
+| Soạn bài | Văn bản, tối đa 10 ảnh (mỗi ảnh có công tắc "Đánh dấu nội dung nhạy cảm"), gắn thẻ, chọn nơi đăng + phạm vi (Công khai / Trường / Nhóm công khai / Nhóm chỉ thành viên / Người theo dõi), hẹn giờ tự xoá (P3), xem trước |
 | Soạn confession | §4.3 |
 | Hồ sơ | Ảnh bìa, avatar, tiểu sử, huy hiệu, tag ("12A1", "Đội tuyển Toán"), tab Bài viết / Trả lời / Media |
 | Trang tổ chức | Hồ sơ trường/CLB/lớp/trang confession: bài chính thức, nhiều người quản lý, "đăng với tư cách" |
@@ -250,7 +266,8 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 ### 8.4. Kiểm duyệt (P1, chỉ mod)
 - Hàng đợi báo cáo sắp theo mức độ, xem ngữ cảnh (bài gốc, bình luận xung quanh, lịch sử vi phạm).
 - Xử lý theo bậc: ẩn, xoá, cảnh cáo, hạn chế tính năng, khoá tạm, khoá vĩnh viễn; mỗi hành động có lý do.
-- Hàng đợi đóng góp (TKB, quán ăn); hàng đợi confession (nếu trường bật duyệt trước).
+- Hàng đợi đóng góp (TKB, quán ăn); hàng đợi confession (nếu trường bật duyệt trước); **hàng đợi ảnh nhạy cảm** (ảnh `restricted` do bộ quét chặn, yêu cầu xem xét lại của người đăng): xác nhận, hạ mức, hoặc xoá.
+- Cài đặt trường: bật/tắt bộ quét tự động, ngưỡng, có cho người dùng tắt cảnh báo hay không (Plan 3 §5.16).
 - Quản lý người dùng, role toàn trường, tài khoản tổ chức.
 - Nhật ký hành động (chỉ đọc); xem danh tính ẩn danh (chỉ quyền đặc biệt, bắt nhập lý do).
 - Phím tắt bàn phím trên desktop.
@@ -302,7 +319,7 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Giới hạn trên web | Thông báo rõ: chỉ cập nhật khi đang mở app |
 
 ### 8.10. Cài đặt và an toàn
-Quyền riêng tư (ai nhắn tin, ai xem bài, ẩn online, tắt confession ở luồng chung), danh sách chặn, từ khoá ẩn, thông báo theo loại, giao diện sáng/tối, tải dữ liệu của tôi, xoá tài khoản, trung tâm an toàn (quy tắc cộng đồng, cách báo cáo).
+Quyền riêng tư (ai nhắn tin, ai xem bài, ẩn online, tắt confession ở luồng chung), **nội dung** (cảnh báo trước nội dung nhạy cảm, §3.10), danh sách chặn, từ khoá ẩn, thông báo theo loại, giao diện sáng/tối, tải dữ liệu của tôi, xoá tài khoản, trung tâm an toàn (quy tắc cộng đồng, cách báo cáo).
 
 ## 9. Realtime phía client
 - Một kết nối WebSocket cho cả app, mở sau khi đăng nhập.
@@ -357,7 +374,7 @@ packages/
 Quy tắc: `features/A` không import nội bộ `features/B` (ESLint boundaries); `features/post` và `features/confession` tách riêng (§4.4).
 
 ## 15. Quy trình duyệt thiết kế (cổng trước khi làm màn hình)
-1. **Bản HTML xem nhanh** màu/font (đã có) → anh chọn hướng màu, font, kiểu thẻ confession.
+1. **Bản HTML xem nhanh** màu/font → **đã chốt ngày 02/12/2026**: Xanh đồng phục, Lexend + font hệ thống, sáng và tối, thẻ confession nhiều màu.
 2. Bảng tham chiếu có chú thích từ Threads, Instagram, Messenger, Discord, Telegram.
 3. **6 màn hình chính dựng bằng code thật** ở 390 px và 1280 px, sáng và tối: Feed, Chi tiết confession, Soạn bài (2 chế độ), Chat, Trang nhóm lớp, Hồ sơ.
 4. Duyệt nhiều vòng, góp ý trực tiếp trên bản dựng.

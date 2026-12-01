@@ -1,6 +1,7 @@
 # Plan 7 — Bộ kit cho AI agent (rule, skill, docs)
 
-> Trạng thái: BẢN NHÁP **v0.3** · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
+> Trạng thái: BẢN NHÁP **v0.4** · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
+> v0.4: `infrastructure.md` theo mô hình VPS Linux (production) + VPS Windows (staging); thêm skill `host-bootstrap`; `new-service` bỏ phần WinSW.
 > v0.3: thêm skill cho Docker/stack và ghi chú bàn giao; thêm `docs/architecture/edge-cases.md` (ma trận trường hợp biên) và quy trình điều phối.
 > Mục tiêu: khi Claude hoặc Codex mở repo, chúng có **đủ ngữ cảnh để làm đúng ngay lần đầu và nhất quán với nhau**. Thiếu ngữ cảnh là nguyên nhân số một khiến agent tạo ra code lệch kiến trúc, lệch phong cách, hoặc "chế" lại thứ đã có.
 
@@ -33,7 +34,7 @@ docs/
     data-ownership.md             # bảng nào thuộc service nào
     glossary.md                   # thuật ngữ Việt ↔ tên trong code (nhóm=group, không gian=space, cảm xúc=reaction…)
     edge-cases.md                 # ma trận trường hợp biên (từ Plan 4 §14), mỗi dòng trỏ tới test
-    infrastructure.md             # host Windows → VM Ubuntu → Docker Swarm, sơ đồ mạng, ngân sách RAM
+    infrastructure.md             # VPS Linux (production) và VPS Windows (staging), sơ đồ mạng, ngân sách RAM, quy tắc chạy được trên cả hai
   process/
     orchestration.md              # vai trò, kênh giao tiếp, cổng duyệt, WIP, bàn giao (Plan 5 §4)
     handoff-template.md           # mẫu ghi chú bàn giao
@@ -82,7 +83,7 @@ tools/generators/                 # sinh khung code
 |---|---|---|
 | `write-task-spec` | Planner tạo issue | Mẫu issue, cách chia task, xác định phụ thuộc |
 | `write-feature-rfc` | Đề xuất tính năng mới | Mẫu RFC, bảng quyết định "module mới hay service mới" |
-| `new-service` | Tạo service | Chạy generator, đăng ký Caddy/WinSW/CI, AGENTS.md của service |
+| `new-service` | Tạo service | Chạy generator, đăng ký vào Caddy, file stack, CI; AGENTS.md của service |
 | `new-endpoint` | Thêm API | Contract → use case → controller → quyền → test → sinh client |
 | `new-event` | Thêm sự kiện | Schema, outbox, consumer, inbox, cập nhật event catalog |
 | `db-migration` | Đổi schema | Mở rộng → di chuyển → thu hẹp, index, EXPLAIN, seed |
@@ -95,6 +96,7 @@ tools/generators/                 # sinh khung code
 | `e2e-flow` | Thêm luồng E2E | Playwright, dữ liệu, ổn định (không phụ thuộc thời gian) |
 | `perf-check` | Đụng đường nóng | k6 smoke, đọc trace, ghi số trước/sau |
 | `review-pr` | Review chéo | Checklist Plan 6 §4.3, cách phân loại nhận xét |
+| `host-bootstrap` | Dựng hoặc sửa máy chủ | Sửa `ops/hosts/linux/bootstrap.sh`/`verify.sh` hoặc `ops/hosts/windows/`, chạy lại được, không publish cổng, kiểm tra trên staging trước |
 | `docker-service` | Thêm/sửa service trong stack | Dockerfile mẫu, giới hạn RAM, healthcheck, update_config, secret, mạng overlay |
 | `handoff` | Dừng giữa chừng hoặc kết thúc phiên | Viết ghi chú bàn giao theo mẫu; đọc ghi chú khi nhận việc |
 | `owner-question` | Cần anh quyết định | Mẫu câu hỏi gom: bối cảnh, phương án, đề xuất, hệ quả; chuyển sang việc khác trong lúc chờ |

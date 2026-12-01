@@ -44,7 +44,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* ---------- Sân khấu: mọi thứ bên trong dùng token của app ---------- */
 .stage{
-  --font:"Be Vietnam Pro";
+  --font:"Be Vietnam Pro"; --font-head:"Be Vietnam Pro";
   --bg:#FFFFFF; --bg-subtle:#F4F4F6; --bg-elev:#FFFFFF; --fg:#121214; --fg-muted:#686873; --border:#E4E4E8;
   --like:#E5484D; --verified:#2F7CF6;
   --c1:#FFE3D3; --c1t:#4A1D0A; --c2:#E1ECFF; --c2t:#0F2550; --c3:#E2F4E6; --c3t:#0E3B1E;
@@ -83,6 +83,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* Bản mẫu chữ */
 .specimen{background:var(--bg);color:var(--fg);font-family:var(--font),var(--sys);border-radius:16px;padding:22px 22px 18px;border:1px solid var(--border);display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 32px}
+.specimen .s28,.specimen .s20,.wordmark,.cfs-no,.sheet-top b{font-family:var(--font-head),var(--sys)}
 .specimen .s28{font-size:28px;line-height:1.2;font-weight:700;letter-spacing:-.01em}
 .specimen .s20{font-size:20px;line-height:1.3;font-weight:600}
 .specimen .s15{font-size:15px;line-height:1.5;font-weight:400;max-width:52ch}
@@ -170,6 +171,23 @@ button{font:inherit;color:inherit;cursor:pointer}
 .toast{position:absolute;left:12px;right:12px;bottom:78px;background:var(--fg);color:var(--bg);border-radius:12px;padding:11px 12px 11px 14px;display:flex;align-items:center;justify-content:space-between;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 .toast button{border:0;background:none;color:inherit;font-weight:700;font-size:13.5px;font-family:inherit;opacity:.95}
 
+.font-note{margin:4px 0 0;color:var(--ink-2);font-size:13px;max-width:80ch}
+
+/* Ảnh nhạy cảm: ảnh mờ + màn cảnh báo, bấm "Xem ảnh" mới hiện */
+.sens{position:relative;margin-top:10px;border-radius:10px;height:170px;overflow:hidden;background:#B4A08C}
+.sens-bg{position:absolute;inset:0;background:#B4A08C;filter:blur(14px);transform:scale(1.15)}
+.sens-bg::before{content:"";position:absolute;left:18%;top:34%;width:44%;height:58%;border-radius:40% 40% 18% 18%;background:#D79C84}
+.sens-bg::after{content:"";position:absolute;right:12%;top:12%;width:30%;height:44%;border-radius:50%;background:#6E7C92}
+.sens-cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;padding:16px;color:#fff;background:rgba(10,12,20,.42)}
+.sens-cover .i{font-size:24px;margin-bottom:2px}
+.sens-cover b{font-weight:600;font-size:14.5px}
+.sens-cover small{font-size:12.5px;opacity:.92;max-width:230px;line-height:1.35}
+.sens-btn{margin-top:8px;border:1px solid rgba(255,255,255,.8);background:transparent;color:#fff;border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;font-family:inherit}
+.sens-hide{position:absolute;right:8px;top:8px;display:none;border:0;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;background:rgba(10,12,20,.62);color:#fff;font-family:inherit}
+.sens.shown .sens-bg{filter:none;transform:none}
+.sens.shown .sens-cover{display:none}
+.sens.shown .sens-hide{display:inline-flex}
+
 /* Soạn bài */
 .sheet-top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;font-size:15px}
 .sheet-top b{font-weight:600}
@@ -233,8 +251,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="f-eye-slash" viewBox="0 0 256 256"><path d="M96.68,57.87a4,4,0,0,1,2.08-6.6A130.13,130.13,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41a8,8,0,0,1,0,6.5c-.35.79-8.82,19.57-27.65,38.4q-4.28,4.26-8.79,8.07a4,4,0,0,1-5.55-.36ZM213.92,210.62a8,8,0,1,1-11.84,10.76L180,197.13A127.21,127.21,0,0,1,128,208c-34.88,0-66.57-13.26-91.66-38.34C17.51,150.83,9,132.05,8.69,131.26a8,8,0,0,1,0-6.5C9,124,17.51,105.18,36.34,86.35a135,135,0,0,1,25-19.78L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-65.49-48.25-52.69-58a40,40,0,0,0,52.69,58Z"/></symbol><symbol id="f-fire" viewBox="0 0 256 256"><path d="M143.38,17.85a8,8,0,0,0-12.63,3.41l-22,60.41L84.59,58.26a8,8,0,0,0-11.93.89C51,87.53,40,116.08,40,144a88,88,0,0,0,176,0C216,84.55,165.21,36,143.38,17.85Zm40.51,135.49a57.6,57.6,0,0,1-46.56,46.55A7.65,7.65,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68Z"/></symbol><symbol id="f-heart" viewBox="0 0 256 256"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></symbol><symbol id="f-house" viewBox="0 0 256 256"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></symbol><symbol id="f-mask-happy" viewBox="0 0 256 256"><path d="M217,34.8a15.94,15.94,0,0,0-14.82-1.71C188.15,38.55,159.82,47.71,128,47.71S67.84,38.55,53.79,33.09A16,16,0,0,0,32,48v55.77c0,35.84,9.65,69.65,27.18,95.18,18.16,26.46,42.6,41,68.82,41s50.66-14.57,68.82-41C214.35,173.44,224,139.63,224,103.79V48A16,16,0,0,0,217,34.8ZM78,133.33A8,8,0,1,1,66,122.66C71.75,116.28,82.18,112,92,112s20.25,4.28,26,10.66A8,8,0,1,1,106,133.33c-2.68-3-8.85-5.33-14-5.33S80.64,130.34,78,133.33Zm90.49,47.86a52.9,52.9,0,0,1-80.9,0A8,8,0,1,1,99.72,170.8a36.89,36.89,0,0,0,56.56,0,8,8,0,0,1,12.17,10.39ZM189.34,134a8,8,0,0,1-11.3-.63c-2.68-3-8.85-5.33-14-5.33s-11.36,2.34-14,5.33A8,8,0,1,1,138,122.66c5.71-6.38,16.14-10.66,26-10.66s20.25,4.28,26,10.66A8,8,0,0,1,189.34,134Z"/></symbol><symbol id="f-paper-plane-right" viewBox="0 0 256 256"><path d="M240,127.89a16,16,0,0,1-8.18,14L63.9,237.9A16.15,16.15,0,0,1,56,240a16,16,0,0,1-15-21.33l27-79.95A4,4,0,0,1,71.72,136H144a8,8,0,0,0,8-8.53,8.19,8.19,0,0,0-8.26-7.47h-72a4,4,0,0,1-3.79-2.72l-27-79.94A16,16,0,0,1,63.84,18.07l168,95.89A16,16,0,0,1,240,127.89Z"/></symbol><symbol id="f-seal-check" viewBox="0 0 256 256"><path d="M225.86,102.82c-3.77-3.94-7.67-8-9.14-11.57-1.36-3.27-1.44-8.69-1.52-13.94-.15-9.76-.31-20.82-8-28.51s-18.75-7.85-28.51-8c-5.25-.08-10.67-.16-13.94-1.52-3.56-1.47-7.63-5.37-11.57-9.14C146.28,23.51,138.44,16,128,16s-18.27,7.51-25.18,14.14c-3.94,3.77-8,7.67-11.57,9.14C88,40.64,82.56,40.72,77.31,40.8c-9.76.15-20.82.31-28.51,8S41,67.55,40.8,77.31c-.08,5.25-.16,10.67-1.52,13.94-1.47,3.56-5.37,7.63-9.14,11.57C23.51,109.72,16,117.56,16,128s7.51,18.27,14.14,25.18c3.77,3.94,7.67,8,9.14,11.57,1.36,3.27,1.44,8.69,1.52,13.94.15,9.76.31,20.82,8,28.51s18.75,7.85,28.51,8c5.25.08,10.67.16,13.94,1.52,3.56,1.47,7.63,5.37,11.57,9.14C109.72,232.49,117.56,240,128,240s18.27-7.51,25.18-14.14c3.94-3.77,8-7.67,11.57-9.14,3.27-1.36,8.69-1.44,13.94-1.52,9.76-.15,20.82-.31,28.51-8s7.85-18.75,8-28.51c.08-5.25.16-10.67,1.52-13.94,1.47-3.56,5.37-7.63,9.14-11.57C232.49,146.28,240,138.44,240,128S232.49,109.73,225.86,102.82Zm-52.2,6.84-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></symbol><symbol id="r-bell" viewBox="0 0 256 256"><path d="M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z"/></symbol><symbol id="r-buildings" viewBox="0 0 256 256"><path d="M240,208H224V96a16,16,0,0,0-16-16H144V32a16,16,0,0,0-24.88-13.32L39.12,72A16,16,0,0,0,32,85.34V208H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM208,96V208H144V96ZM48,85.34,128,32V208H48ZM112,112v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm-32,0v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm0,56v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Zm32,0v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Z"/></symbol><symbol id="r-caret-left" viewBox="0 0 256 256"><path d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/></symbol><symbol id="r-chart-bar" viewBox="0 0 256 256"><path d="M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z"/></symbol><symbol id="r-chat-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></symbol><symbol id="r-chat-teardrop" viewBox="0 0 256 256"><path d="M132,24A100.11,100.11,0,0,0,32,124v84a16,16,0,0,0,16,16h84a100,100,0,0,0,0-200Zm0,184H48V124a84,84,0,1,1,84,84Z"/></symbol><symbol id="r-compass" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216ZM172.42,72.84l-64,32a8.05,8.05,0,0,0-3.58,3.58l-32,64A8,8,0,0,0,80,184a8.1,8.1,0,0,0,3.58-.84l64-32a8.05,8.05,0,0,0,3.58-3.58l32-64a8,8,0,0,0-10.74-10.74ZM138,138,97.89,158.11,118,118l40.15-20.07Z"/></symbol><symbol id="r-file-pdf" viewBox="0 0 256 256"><path d="M224,152a8,8,0,0,1-8,8H192v16h16a8,8,0,0,1,0,16H192v16a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8h32A8,8,0,0,1,224,152ZM92,172a28,28,0,0,1-28,28H56v8a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8H64A28,28,0,0,1,92,172Zm-16,0a12,12,0,0,0-12-12H56v24h8A12,12,0,0,0,76,172Zm88,8a36,36,0,0,1-36,36H112a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8h16A36,36,0,0,1,164,180Zm-16,0a20,20,0,0,0-20-20h-8v40h8A20,20,0,0,0,148,180ZM40,112V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88v24a8,8,0,0,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0ZM160,80h28.69L160,51.31Z"/></symbol><symbol id="r-heart" viewBox="0 0 256 256"><path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40ZM128,214.8C109.74,204.16,32,155.69,32,102A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46C224,155.61,146.24,204.15,128,214.8Z"/></symbol><symbol id="r-image" viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200ZM144,100a12,12,0,1,1,12,12A12,12,0,0,1,144,100Z"/></symbol><symbol id="r-lock-simple" viewBox="0 0 256 256"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"/></symbol><symbol id="r-magnifying-glass" viewBox="0 0 256 256"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol><symbol id="r-paper-plane-tilt" viewBox="0 0 256 256"><path d="M227.32,28.68a16,16,0,0,0-15.66-4.08l-.15,0L19.57,82.84a16,16,0,0,0-2.49,29.8L102,154l41.3,84.87A15.86,15.86,0,0,0,157.74,248q.69,0,1.38-.06a15.88,15.88,0,0,0,14-11.51l58.2-191.94c0-.05,0-.1,0-.15A16,16,0,0,0,227.32,28.68ZM157.83,231.85l-.05.14,0-.07-40.06-82.3,48-48a8,8,0,0,0-11.31-11.31l-48,48L24.08,98.25l-.07,0,.14,0L216,40Z"/></symbol><symbol id="r-pencil-simple-line" viewBox="0 0 256 256"><path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.32l112-112A16,16,0,0,0,227.32,73.37ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.69,147.32,64l24-24L216,84.69Z"/></symbol><symbol id="r-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol><symbol id="r-plus-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48-88a8,8,0,0,1-8,8H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32A8,8,0,0,1,176,128Z"/></symbol><symbol id="r-user" viewBox="0 0 256 256"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></symbol><symbol id="r-user-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM74.08,197.5a64,64,0,0,1,107.84,0,87.83,87.83,0,0,1-107.84,0ZM96,120a32,32,0,1,1,32,32A32,32,0,0,1,96,120Zm97.76,66.41a79.66,79.66,0,0,0-36.06-28.75,48,48,0,1,0-59.4,0,79.66,79.66,0,0,0-36.06,28.75,88,88,0,1,1,131.52,0Z"/></symbol></svg>
 <div class="wrap">
   <header class="intro">
-    <h1>LTT Confession: chọn màu thương hiệu và font</h1>
-    <p>Chọn một màu, một font và chế độ sáng hoặc tối. Bốn màn hình bên dưới đổi theo ngay. Chọn xong, bấm "Sao chép lựa chọn" rồi gửi lại cho Claude.</p>
+    <h1>LTT Confession: màu thương hiệu và font</h1>
+    <p>Đã chốt ngày 02/12/2026: <strong>Xanh đồng phục</strong>, <strong>Lexend</strong> cho tiêu đề và <strong>font hệ thống</strong> cho thân bài (San Francisco trên iPhone, iPad, Mac), đủ sáng và tối, thẻ confession nhiều màu. Trang mở sẵn lựa chọn này; các phương án khác vẫn bấm thử được để so sánh.</p>
   </header>
 
   <section class="controls" aria-label="Tuỳ chọn">
@@ -256,10 +274,11 @@ button{font:inherit;color:inherit;cursor:pointer}
         <div class="opts" role="group" aria-labelledby="lbl-k" id="opt-k"></div>
       </div>
     </div>
-    <div class="now"><span>Đang xem: <strong id="now"></strong></span><button class="copy" id="copy" type="button">Sao chép lựa chọn</button></div>
+    <div class="now"><span>Đang xem: <strong id="now"></strong></span><button class="copy" id="copy" type="button">Sao chép lựa chọn</button><button class="copy" id="reset" type="button">Về lựa chọn đã chốt</button></div>
   </section>
 
   <p class="palette-note" id="pnote"></p>
+  <p class="font-note" id="fnote"></p>
 
   <div class="stage" id="stage" data-c="muctim" data-theme="light" data-cfs="multi">
 
@@ -284,7 +303,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="frames">
       <!-- 1. Trang chủ -->
       <figure class="frame" style="margin:0">
-        <figcaption><strong>Trang chủ</strong>: bài thường và confession nằm chung một luồng</figcaption>
+        <figcaption><strong>Trang chủ</strong>: bài thường và confession chung một luồng, kèm mẫu ảnh nhạy cảm</figcaption>
         <div class="phone">
           <div class="scroll">
             <div class="topbar">
@@ -326,6 +345,25 @@ button{font:inherit;color:inherit;cursor:pointer}
                 <div class="body">Lịch thi học kỳ I khối 10, 11, 12 đã có. Các em xem chi tiết trong tệp đính kèm.</div>
                 <div class="file"><svg class="i" aria-hidden="true"><use href="#r-file-pdf"/></svg><div>Lich-thi-HKI.pdf<small>Tin trường, 248 KB</small></div></div>
                 <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>1,2K</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>86</span></div>
+              </div>
+            </article>
+
+            <article class="post">
+              <div class="av a3">GH</div>
+              <div>
+                <div class="meta"><b>Gia Huy</b><span class="tag">11A5</span><span class="time">3 giờ</span></div>
+                <div class="body">Hôm qua đá bóng bị trật chân, sáng nay sưng to thế này. Ai biết chỗ nắn chân nào gần trường không?</div>
+                <div class="sens" role="group" aria-label="Ảnh nhạy cảm">
+                  <div class="sens-bg" role="img" aria-label="Ảnh minh hoạ"></div>
+                  <div class="sens-cover">
+                    <svg class="i" aria-hidden="true"><use href="#f-eye-slash"/></svg>
+                    <b>Nội dung nhạy cảm</b>
+                    <small>Ảnh này có thể khiến một số người khó chịu.</small>
+                    <button class="sens-btn" type="button">Xem ảnh</button>
+                  </div>
+                  <button class="sens-hide" type="button">Ẩn lại</button>
+                </div>
+                <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>9</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>14</span></div>
               </div>
             </article>
 
@@ -438,6 +476,14 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div><b>Soạn bài không thể nhầm</b><p>Chọn chế độ Confession thì cả khung soạn đổi màu, có dòng nhắc danh tính được ẩn, và nút đổi thành "Gửi confession".</p></div>
     <div><b>Có chỗ riêng</b><p>Tab Confession chỉ hiện confession và có nút viết riêng. Ở luồng chung, người dùng có thể tắt confession trong cài đặt.</p></div>
   </section>
+
+  <section class="legend" aria-label="Ảnh nhạy cảm">
+    <h2>Ảnh nhạy cảm</h2>
+    <div><b>Cảnh báo trước, xem khi muốn</b><p>Ảnh bị đánh dấu nhạy cảm hiện mờ, kèm cảnh báo và nút "Xem ảnh". App chưa tải ảnh thật cho tới khi người xem bấm. Bấm thử ở bài của Gia Huy.</p></div>
+    <div><b>Ai đánh dấu</b><p>Người đăng tự đánh dấu, bộ quét tự động, nhiều người báo cáo, hoặc người kiểm duyệt. Người đăng không tự gỡ được dấu do bộ quét hay kiểm duyệt đặt.</p></div>
+    <div><b>Bật tắt được</b><p>Mỗi người tắt được cảnh báo trong Cài đặt. Mỗi trường bật tắt được bộ quét tự động và quyết định có cho người dùng tắt cảnh báo hay không.</p></div>
+    <div><b>Ảnh khoả thân, tình dục</b><p>Không có nút xem: ảnh bị ẩn hẳn, chỉ người đăng và người kiểm duyệt thấy, cho tới khi được xem xét.</p></div>
+  </section>
 </div>
 
 <script>
@@ -451,7 +497,9 @@ button{font:inherit;color:inherit;cursor:pointer}
     {k:"hongthu", n:"Hồng thư tay",     sw:"#D93A75", d:"Hồng của lá thư tay. Đậm chất confession, mềm mại, hợp với bạn trẻ."},
     {k:"thanchi", n:"Than chì",         sw:"#18181B", d:"Không dùng màu nhấn, chỉ đen trắng như Threads. Màu sắc hoàn toàn đến từ nội dung."}
   ];
+  var SYS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif';
   var F = [
+    {k:"lexsys",n:"Lexend + hệ thống (SF)", v:SYS, h:'"Lexend"'},
     {k:"bevn",  n:"Be Vietnam Pro",     v:'"Be Vietnam Pro"'},
     {k:"inter", n:"Inter",              v:'"Inter"'},
     {k:"manrope",n:"Manrope",           v:'"Manrope"'},
@@ -463,7 +511,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   var K = [{k:"multi",n:"Nhiều màu"},{k:"brand",n:"Một màu theo thương hiệu"}];
 
   var stage = document.getElementById("stage");
-  var state = {c:"muctim", f:"bevn", t:"light", k:"multi"};
+  var CHOSEN = {c:"dongphuc", f:"lexsys", t:"light", k:"multi"};
+  var state = {c:CHOSEN.c, f:CHOSEN.f, t:CHOSEN.t, k:CHOSEN.k};
 
   function readHash(){
     var h = location.hash.replace(/^#/, "");
@@ -472,7 +521,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       if (kv.length === 2 && state.hasOwnProperty(kv[0])) state[kv[0]] = decodeURIComponent(kv[1]);
     });
   }
-  try { var saved = JSON.parse(localStorage.getItem("ltt-brand") || "null"); if (saved) Object.assign(state, saved); } catch(e) {}
+  try { var saved = JSON.parse(localStorage.getItem("ltt-brand-v2") || "null"); if (saved) Object.assign(state, saved); } catch(e) {}
   readHash();
 
   function find(list, k){ for (var i=0;i<list.length;i++) if (list[i].k===k) return list[i]; return list[0]; }
@@ -488,12 +537,24 @@ button{font:inherit;color:inherit;cursor:pointer}
     });
   }
   build("opt-c", C, "c", function(b,it){ b.innerHTML = '<span class="sw" style="background:'+it.sw+'"></span>'+it.n; });
-  build("opt-f", F, "f", function(b,it){ b.classList.add("fontopt"); b.innerHTML = '<b style="font-family:'+it.v+',system-ui">Aa</b>'+it.n; });
+  build("opt-f", F, "f", function(b,it){
+    b.classList.add("fontopt");
+    var aa = document.createElement("b"); aa.textContent = "Aa"; aa.style.fontFamily = (it.h || it.v) + ", system-ui";
+    b.appendChild(aa); b.appendChild(document.createTextNode(it.n));
+  });
   build("opt-t", T, "t", function(b,it){ b.classList.add("plain"); b.textContent = it.n; });
   build("opt-k", K, "k", function(b,it){ b.classList.add("plain"); b.textContent = it.n; });
 
   function mark(id, val){
     document.querySelectorAll("#"+id+" .opt").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.k===val)); });
+  }
+
+  function sysName(){
+    var ua = navigator.userAgent || "";
+    if (/iPhone|iPad|Macintosh|Mac OS X/.test(ua)) return "San Francisco";
+    if (/Android/.test(ua)) return "Roboto";
+    if (/Windows/.test(ua)) return "Segoe UI";
+    return "font mặc định của hệ điều hành";
   }
 
   function label(){
@@ -502,15 +563,28 @@ button{font:inherit;color:inherit;cursor:pointer}
 
   function apply(){
     stage.dataset.c = state.c; stage.dataset.theme = state.t; stage.dataset.cfs = state.k;
-    stage.style.setProperty("--font", find(F,state.f).v);
+    var fo = find(F,state.f);
+    stage.style.setProperty("--font", fo.v);
+    stage.style.setProperty("--font-head", fo.h || fo.v);
+    document.getElementById("fnote").textContent = fo.k === "lexsys"
+      ? "Tiêu đề, tên app và số #CFS dùng Lexend; thân bài dùng font hệ thống của máy. Máy bạn đang xem sẽ hiện " + sysName() + ". Trên iPhone, iPad, Mac là San Francisco."
+      : "";
     document.documentElement.dataset.page = state.t;
     mark("opt-c", state.c); mark("opt-f", state.f); mark("opt-t", state.t); mark("opt-k", state.k);
     document.getElementById("now").textContent = label();
     document.getElementById("pnote").textContent = find(C,state.c).n + ": " + find(C,state.c).d;
     var hash = "c="+state.c+"&f="+state.f+"&t="+state.t+"&k="+state.k;
     try { history.replaceState(null, "", "#"+hash); } catch(e) {}
-    try { localStorage.setItem("ltt-brand", JSON.stringify(state)); } catch(e) {}
+    try { localStorage.setItem("ltt-brand-v2", JSON.stringify(state)); } catch(e) {}
   }
+
+  document.getElementById("reset").addEventListener("click", function(){
+    state.c = CHOSEN.c; state.f = CHOSEN.f; state.t = CHOSEN.t; state.k = CHOSEN.k; apply();
+  });
+  document.querySelectorAll(".sens").forEach(function(box){
+    box.querySelector(".sens-btn").addEventListener("click", function(){ box.classList.add("shown"); });
+    box.querySelector(".sens-hide").addEventListener("click", function(){ box.classList.remove("shown"); });
+  });
 
   document.getElementById("copy").addEventListener("click", function(){
     var txt = "LTT Confession chọn: " + label();

@@ -1,15 +1,16 @@
 # Plan 1 — Tổng quan và kiến trúc hệ thống
 
-> Trạng thái: BẢN NHÁP **v0.3** · Ngày: 2026-12-01
+> Trạng thái: BẢN NHÁP **v0.4** · Ngày: 2026-12-02
 > v0.2: chuyển sang **microservices + Node.js**, frontend **Next.js**, bỏ phần pháp lý, kiểm duyệt theo hướng **xử lý khi có báo cáo**, thêm nguyên tắc mở rộng tính năng.
 > v0.3: **chạy toàn bộ bằng Docker** trong một máy ảo Linux trên VPS Windows (§4.4); Garnet đổi thành **Valkey**; thêm **đường lên Rust** cho phần nóng (§4.1).
+> v0.4: **production chạy trên VPS Linux** (Docker chạy thẳng, không lớp máy ảo), VPS Windows làm staging và máy dự phòng; quy tắc để chuyển qua lại giữa hai hệ điều hành (§4.4); ảnh nhạy cảm hiện **cảnh báo kiểu Facebook**, bật tắt được (§6); tên miền dự kiến `lttcfs.xyz`.
 
 ## 1. Mục tiêu
 
 Mạng xã hội riêng cho học sinh THPT, lấy confession làm hạt nhân, kèm tiện ích học đường. Hệ thống phải:
 
 - **Lõi thật vững**: tài khoản, nhóm/phân quyền, bài viết, feed, nhắn tin, realtime phải đúng và nhanh ngay từ đầu, vì mọi tính năng sau xây trên đó.
-- **Tối ưu đến mức "cực đoan"** để chạy tốt trên VPS Windows 4 vCPU / 6 GB, không giải quyết vấn đề bằng cách nâng phần cứng.
+- **Tối ưu đến mức "cực đoan"** để chạy tốt trên một VPS 4 vCPU / 6 GB, không giải quyết vấn đề bằng cách nâng phần cứng.
 - **Mở rộng tính năng không chồng chéo**: thêm tính năng mới là thêm module/service theo khuôn có sẵn, không sửa lung tung phần lõi.
 - **Chuẩn production**: kiến trúc microservices, quan sát được (log/metrics/trace), deploy không downtime, sao lưu và khôi phục đã diễn tập.
 - **Dễ giao việc cho AI agent** (Claude, Codex): ranh giới service rõ, hợp đồng (contract) có kiểu, quy ước chặt, CI bắt lỗi trước khi người duyệt.
@@ -25,8 +26,9 @@ Mạng xã hội riêng cho học sinh THPT, lấy confession làm hạt nhân, 
 |---|---|
 | Người dùng | 1 trường (~1.500 học sinh), ra mắt 5–10 người quen; sau này nhiều trường trên 1 hệ thống |
 | Tải để thiết kế | ~900 hoạt động/ngày, đỉnh 300–500 online, ~100 request/giây, 500 kết nối WebSocket |
-| Server | 1 VPS Windows Server (KVM, AMD EPYC 7V12), **4 vCPU / 6 GB RAM**, CPU báo hỗ trợ ảo hoá → **chạy Docker trong máy ảo Linux** (cần kiểm tra ảo hoá lồng, §4.4) |
-| Ngân sách | Gần 0đ ngoài tiền VPS; đã có Cloudflare R2 (gói free 10 GB) |
+| Server | **Production: 1 VPS Linux thuê mới** (Ubuntu Server LTS, KVM, 4 vCPU / 6–8 GB), Docker chạy thẳng. **Staging + dự phòng: VPS Windows Server đang có** (KVM, AMD EPYC 7V12, 4 vCPU / 6 GB). Chi tiết §4.4 |
+| Tên miền | Dự kiến **`lttcfs.xyz`** (chưa chốt) |
+| Ngân sách | Gần 0đ ngoài tiền VPS và tên miền; Cloudflare R2, Backblaze B2, Grafana Cloud đều dùng gói miễn phí |
 | Đội ngũ | Chủ dự án (senior, quen production Windows) + AI agent (Claude, Codex) |
 | Nền tảng | Web (Next.js, có SEO cơ bản) trước; app native iOS/Android (React Native) sau |
 | Pháp lý | Tạm thời không làm phần tuân thủ pháp lý; vẫn giữ các nguyên tắc riêng tư và an toàn cơ bản (§6) |
@@ -52,23 +54,25 @@ Dù vậy, microservices mang lại đúng thứ anh muốn: **mỗi service đ�
                               │    Cloudflare     │ DNS, TLS, chống DDoS, cache (gói Free)
                               └──┬─────────────┬──┘
                 ảnh/video (CDN)  │             │  HTML + API + WebSocket (qua Cloudflare Tunnel, không mở cổng vào)
-   ┌─────────────────────────────▼─┐   ┌───────▼──────────── VPS Windows Server (host) ─────────────────────────┐
-   │ Cloudflare R2                  │   │  Chỉ chạy Hyper-V + công cụ quản trị (Tailscale)                      │
-   │ (media, vòng đời tự xoá)       │   │  ┌──────────────── Máy ảo Ubuntu Server LTS (tự khởi động) ─────────┐ │
-   └────────────────────────────────┘   │  │  Docker Engine, chế độ Swarm 1 node                               │ │
-                ▲ upload trực tiếp      │  │                                                                    │ │
-                │ bằng URL đã ký        │  │  cloudflared ─► Caddy ─┬─► web (Next.js)                           │ │
-                                        │  │                        ├─► gateway ──HTTP nội bộ──┐                │ │
-                                        │  │                        └─► realtime (uWS)         │                │ │
-                                        │  │        ┌──────────┬──────────┬─────────┬─────────┴─┬──────────┐    │ │
-                                        │  │     identity  community  content  messaging   media  notification │ │
-                                        │  │               moderation  campus                                   │ │
-                                        │  │        └──────────┴─────┬────┴─────────┴───────────┴──────────┘    │ │
-                                        │  │   PostgreSQL 18 ◄───────┼──────► NATS JetStream     Valkey         │ │
-                                        │  │   (mỗi service 1 DB)    │        (sự kiện, job)     (cache,        │ │
-                                        │  │                         │                           presence)      │ │
-                                        │  └────────────────────────────────────────────────────────────────────┘ │
-                                        └─────────────────────────────────────────────────────────────────────────┘
+   ┌─────────────────────────────▼─┐   ┌───────▼ VPS Linux: production (Ubuntu Server LTS) ───────────────────────┐
+   │ Cloudflare R2                  │   │ Docker Engine chạy thẳng, chế độ Swarm 1 node; Tailscale để quản trị    │
+   │ (media, vòng đời tự xoá)       │   │                                                                         │
+   └────────────────────────────────┘   │ cloudflared ─► Caddy ─┬─► web (Next.js)                                 │
+                ▲ upload trực tiếp      │                       ├─► gateway ──HTTP nội bộ──┐                      │
+                │ bằng URL đã ký        │                       └─► realtime (uWS)         │                      │
+                                        │       ┌──────────┬──────────┬─────────┬─────────┴─┬──────────┐          │
+                                        │    identity  community  content  messaging   media  notification        │
+                                        │              moderation  campus                                         │
+                                        │       └──────────┴─────┬────┴─────────┴───────────┴──────────┘          │
+                                        │  PostgreSQL 18 ◄───────┼──────► NATS JetStream     Valkey               │
+                                        │  (mỗi service 1 DB)    │        (sự kiện, job)     (cache, presence)    │
+                                        └──────────────┬──────────────────────────────────────────────────────────┘
+                                                       │ sao lưu liên tục (pgBackRest)
+                                        ┌──────────────▼───────────┐    ┌───────────────────────────────────────┐
+                                        │ Backblaze B2             │───►│ VPS Windows: staging + dự phòng nguội │
+                                        │ (bản sao lưu, mã hoá)    │    │ cùng image, cùng file stack, chạy     │
+                                        └──────────────────────────┘    │ trong máy ảo Ubuntu (hoặc WSL2)       │
+                                                                        └───────────────────────────────────────┘
 ```
 
 ### 3.3. Danh sách service
@@ -131,10 +135,10 @@ So sánh cho dự án này:
 | RAM mỗi process | ~70–120 MB | ~15–40 MB | ~5–20 MB | ~50–90 MB |
 | Tốc độ phát triển, thư viện, tài liệu | **Nhiều nhất** | Tốt | Chậm hơn | Đang lớn |
 | AI agent viết đúng | **Rất tốt** | Tốt | Trung bình | Tốt (nhưng ít dữ liệu hơn) |
-| Chạy production trên Windows | Ổn định | Ổn định | Ổn định | Còn mới, ít người chạy production trên Windows |
+| Chạy trong container Linux (production) | Ổn định, phổ biến nhất | Ổn định | Ổn định | Chạy được, ít người dùng production hơn |
 | Dùng chung code với Next.js / React Native | **Có** (một ngôn ngữ cho toàn bộ) | Không | Không | Có |
 
-**Đề xuất**: **Node.js + TypeScript cho toàn bộ hệ thống ở giai đoạn đầu**, vì đúng như anh nói: hệ sinh thái lớn nhất, AI agent viết tốt nhất, một ngôn ngữ cho backend + web + app. Chỗ duy nhất cần hiệu năng mạng cao là `realtime`, dùng **uWebSockets.js** (lõi C++, nhanh và ít RAM hơn nhiều so với Socket.IO/ws). Nếu đo thực tế thấy một service nóng nào đó vượt khả năng Node, kiến trúc microservices cho phép **viết lại riêng service đó bằng Go** mà không ảnh hưởng phần còn lại.
+**Đề xuất**: **Node.js + TypeScript cho toàn bộ hệ thống ở giai đoạn đầu**, vì đúng như anh nói: hệ sinh thái lớn nhất, AI agent viết tốt nhất, một ngôn ngữ cho backend + web + app. Chỗ duy nhất cần hiệu năng mạng cao là `realtime`, dùng **uWebSockets.js** (lõi C++, nhanh và ít RAM hơn nhiều so với Socket.IO/ws). Nếu đo thực tế thấy một service nóng nào đó vượt khả năng Node, kiến trúc microservices cho phép **viết lại riêng service đó bằng Rust** (xem ngay dưới) mà không ảnh hưởng phần còn lại.
 
 #### Đường lên Rust (theo cách Discord làm)
 
@@ -174,46 +178,66 @@ Discord không viết lại cả hệ thống bằng Rust. Họ làm hai việc 
 | Web | **Next.js 16** (App Router) + React 19 | Bản stable mới nhất khi bắt đầu P0, ghim phiên bản |
 | App native (sau) | React Native + Expo | Dùng chung `contracts`, `api-client`, design token |
 | Reverse proxy | **Caddy** (container) | Cấu hình bằng `Caddyfile` trong repo, hỗ trợ WebSocket tốt |
-| Lớp chạy | **Máy ảo Ubuntu Server LTS trên Hyper-V** của VPS Windows | §4.4 |
+| Máy chủ | Production: **VPS Linux, Docker chạy thẳng trên Ubuntu Server LTS**. Staging: VPS Windows (máy ảo Ubuntu hoặc WSL2) | §4.4 |
 | Container | **Docker Engine + Docker Swarm (1 node)**; Docker Compose cho máy dev và CI | Swarm cho cập nhật lần lượt, health check, secret, giới hạn RAM; Mirantis đã gia hạn hỗ trợ Swarm thêm 5 năm từ 2025 |
 | Monorepo | pnpm workspaces + Turborepo | Build/test có cache, chỉ chạy phần bị ảnh hưởng |
 | Media | Cloudflare R2 (+ kho phụ khi cần, Plan 4) | Upload trực tiếp, CDN miễn phí băng thông |
 | Quan sát | Pino (log) + OpenTelemetry; gửi lên **Grafana Cloud gói miễn phí** để không tốn RAM VPS | Plan 3 §10 |
 
-### 4.4. Docker trên VPS Windows: chạy thế nào cho ổn định
+### 4.4. Máy chủ: VPS Linux cho production, VPS Windows cho staging
 
-Kết quả anh gửi (KVM, `VirtualizationFirmwareEnabled = True`) cho thấy nhà cung cấp **có thể** đã bật ảo hoá lồng (nested virtualization). Đây là điều kiện để chạy Linux container trên Windows. Có ba cách:
+Vòng 4 anh đồng ý thuê thêm một VPS Linux, với điều kiện chuyển qua lại giữa hai hệ điều hành không gặp vấn đề. Phân vai:
 
-| Cách | Mô tả | Ổn định cho production | Ghi chú |
-|---|---|---|---|
-| **A. Máy ảo Ubuntu trên Hyper-V** (đề xuất) | Bật Hyper-V trên VPS, tạo một VM Ubuntu Server, cài Docker Engine trong VM | **Tốt nhất**: VM tự khởi động cùng máy (Automatic Start Action), không phụ thuộc ai đăng nhập, IP/mạng ổn định, đúng cách chạy server Linux thông thường | Tốn thêm ~300–500 MB RAM cho hệ điều hành của VM |
-| B. WSL2 + Docker Engine | Cài WSL2 (`wsl --install`), chạy Docker Engine trong distro | **Kém hơn**: WSL2 được thiết kế cho máy dev. VM của WSL tự tắt khi rảnh (`vmIdleTimeout`), không tự chạy khi khởi động máy nếu chưa có ai đăng nhập (đã có người gặp lỗi này khi chạy production trên Windows Server 2025), card mạng ảo đôi khi phải khởi động lại | Chỉ dùng nếu cách A không được |
-| C. Không Docker (native Windows, như v0.2) | Chạy Node, PostgreSQL… như Windows Service | Ổn định nhưng không tận dụng được Docker | Phương án dự phòng cuối |
-| ~~Docker Desktop~~ | | **Không dùng**: Docker không hỗ trợ Docker Desktop trên Windows Server | |
-| ~~Windows container~~ | Docker Engine chạy container Windows | Không chạy được image Linux (PostgreSQL, NATS, Valkey, Node) | |
+| Máy | Vai trò | Cách chạy Docker |
+|---|---|---|
+| **VPS Linux (thuê mới)** | **Production** | Docker Engine chạy thẳng trên Ubuntu Server LTS, chế độ Swarm 1 node. Không có lớp máy ảo |
+| **VPS Windows (đang có)** | **Staging** và **máy dự phòng nguội**: nhận bản khôi phục hằng tháng, thay production khi VPS Linux hỏng | Máy ảo Ubuntu trên Hyper-V nếu VPS cho ảo hoá lồng (cách A của v0.3); không thì WSL2 + Docker Engine, chấp nhận được cho staging |
 
-**Bước kiểm tra đầu tiên của P0** (anh làm hoặc giao cho agent qua RDP, ~15 phút):
-1. Xem phiên bản: `Get-ComputerInfo | Select WindowsProductName, OsBuildNumber` (Hyper-V cần Windows Server 2016 trở lên; WSL2 cần 2022 trở lên).
-2. Cài Hyper-V: `Install-WindowsFeature -Name Hyper-V -IncludeManagementTools -Restart`.
-3. Tạo thử một VM Ubuntu nhỏ và khởi động. **Nếu VM chạy được → cách A.** Nếu báo lỗi thiếu hỗ trợ ảo hoá → hỏi nhà cung cấp bật "nested virtualization" cho VPS, hoặc thử cách B, cuối cùng là C.
+Vì sao production nên ở Linux:
+- Docker trên Linux dùng thẳng tính năng của nhân Linux (namespaces, cgroups), **không cần ảo hoá hay máy ảo**. Bỏ được lớp Windows + Hyper-V (~1,8 GB RAM) và lớp VM, ít thứ có thể hỏng hơn.
+- Đây là cách chạy phổ biến nhất của PostgreSQL, NATS, Valkey, Node trong container: tài liệu và kinh nghiệm cộng đồng nhiều nhất, ít bất ngờ nhất.
+- VPS Linux cùng cấu hình thường rẻ hơn vì không có license Windows.
 
-**Gợi ý thêm (cân nhắc một lần):** nếu VPS chỉ dùng cho dự án này, một **VPS Linux** cùng cấu hình thường rẻ hơn và dư ra ~2 GB RAM (không có Windows + Hyper-V). Toàn bộ thiết kế Docker giữ nguyên, chỉ bỏ lớp máy ảo. Nếu anh cần giữ Windows thì cách A vẫn chạy tốt.
+#### Yêu cầu khi thuê VPS Linux
 
-**Ngân sách RAM với cách A** (6 GB):
+| Hạng mục | Yêu cầu |
+|---|---|
+| Loại ảo hoá của VPS | **KVM** (hoặc VMware, Xen, Hyper-V: loại ảo hoá đầy đủ). **Không thuê loại OpenVZ/LXC**: đó là VPS dạng container, dùng chung nhân với máy chủ của nhà cung cấp, Docker thường không chạy được hoặc thiếu tính năng. **Không cần bật ảo hoá lồng** như bên Windows. Kiểm tra khi nhận máy: lệnh `systemd-detect-virt` phải in ra `kvm` (hoặc `vmware`, `xen`, `microsoft`) |
+| Hệ điều hành | Ubuntu Server **26.04 LTS**, hoặc 24.04 LTS nếu nhà cung cấp chưa có. Cả hai nằm trong danh sách Docker hỗ trợ chính thức |
+| CPU / RAM | 4 vCPU / **6 GB là đủ** (bảng RAM bên dưới); 8 GB nếu chênh giá ít, để sau này thêm service hoặc chạy staging trên cùng máy |
+| Ổ đĩa | SSD hoặc NVMe, ≥ 80 GB |
+| Mạng | 1 IPv4; băng thông không giới hạn hoặc ≥ 2 TB/tháng; đặt ở Việt Nam (hoặc Singapore) cho độ trễ thấp |
+| Nên có | Snapshot do nhà cung cấp làm, console khẩn cấp (VNC) khi lỡ khoá SSH, tường lửa ở tầng nhà cung cấp |
+
+**Công cụ trên máy Linux**: chỉ cài tối thiểu lên máy, mọi thứ khác chạy trong container. Trên máy: Docker Engine + Compose + Buildx (từ kho apt chính thức của Docker), Tailscale để quản trị, tường lửa `ufw`, `unattended-upgrades` tự vá bảo mật, `chrony` đồng bộ giờ. **cloudflared chạy như một container trong stack**, giống hệt khi chạy trên Windows; Cloudflare có image chính thức và hỗ trợ Linux đầy đủ. Grafana Alloy và pgBackRest cũng là container. Các bước dựng máy ở Plan 3 §7.3.
+
+#### Chuyển qua lại giữa hai hệ điều hành
+
+Làm được, vì mọi thành phần của hệ thống đều chạy trong **container Linux**: máy Linux chạy container trực tiếp, máy Windows chạy chúng trong một máy ảo Ubuntu (hoặc WSL2). Hai bên dùng **cùng image, cùng file stack**, chỉ khác file cấu hình môi trường và giới hạn RAM. Điều kiện là giữ đúng các quy tắc sau (có kiểm tra trong CI ở chỗ làm được):
+
+1. **Không gì của ứng dụng cài thẳng lên máy chủ.** Phần riêng của từng máy chỉ nằm trong `ops/hosts/linux/` và `ops/hosts/windows/`: script dựng máy, chạy lại bao nhiêu lần cũng ra cùng kết quả.
+2. **Dữ liệu không dính vào máy**: database ở volume Docker và được sao lưu liên tục lên B2; media ở R2; Valkey chỉ chứa dữ liệu tạm. Đổi máy là khôi phục từ bản sao lưu, không phải chép thư mục.
+3. **Không bind mount đường dẫn của máy chủ** (`C:\…`, `/home/…`). Cấu hình đưa vào bằng Docker configs, bí mật bằng Docker secrets.
+4. **Repo dùng được trên cả Windows lẫn Linux**: `.gitattributes` ép kiểu xuống dòng LF; tên file chữ thường, không có hai file chỉ khác nhau chữ hoa/thường; không dùng symlink; script công cụ viết bằng Node/TypeScript hoặc chạy trong container, không phụ thuộc bash hay PowerShell.
+5. **Cùng kiến trúc CPU** (cả hai máy đều x86-64). Nếu sau này dùng máy ARM, CI build image đa kiến trúc bằng Buildx.
+6. **Cloudflare Tunnel cho phép nhiều connector cùng chạy một tunnel**, nên chuyển máy không phải đổi DNS: bật cloudflared ở máy mới, kiểm tra, rồi tắt ở máy cũ. Trước đó phải dừng ghi ở máy cũ để hai database không lệch nhau (Plan 3 §11).
+7. **Diễn tập chuyển máy** cuối mỗi giai đoạn roadmap: khôi phục bản sao lưu production lên VPS Windows, chạy smoke test, ghi lại thời gian (mục tiêu ≤ 1 giờ).
+
+Máy dev (của anh và agent): Windows 10/11 dùng Docker Desktop với WSL2 (Docker Desktop chỉ không hỗ trợ Windows Server, bản Windows thường thì được), để mã nguồn trong ổ của WSL cho nhanh; macOS dùng Docker Desktop hoặc OrbStack; Linux dùng Docker Engine.
+
+#### Ngân sách RAM trên VPS Linux 6 GB
 
 | Thành phần | RAM |
 |---|---|
-| Windows Server + Hyper-V (host) | ~1,8 GB |
-| VM Ubuntu (cấp cố định) | **4,0 GB**, trong đó: |
-| ↳ Ubuntu Server + Docker Engine | ~350 MB |
-| ↳ PostgreSQL | ~800 MB |
-| ↳ Valkey 192 MB, NATS 64 MB, Caddy + cloudflared 80 MB | ~340 MB |
-| ↳ `web` 220 MB, `gateway` 110 MB, `realtime` 90 MB | ~420 MB |
-| ↳ 8 service nghiệp vụ × ~90 MB | ~720 MB |
-| ↳ Agent thu thập log/metrics (Grafana Alloy) | ~100 MB |
-| ↳ Dư cho đỉnh tải, bộ đệm đĩa | ~1,2 GB |
+| Ubuntu Server + Docker Engine | ~400 MB |
+| PostgreSQL | ~1,2 GB (rộng hơn mức 800 MB của v0.3) |
+| Valkey 256 MB, NATS 64 MB, Caddy + cloudflared 80 MB | ~400 MB |
+| `web` 220 MB, `gateway` 110 MB, `realtime` 90 MB | ~420 MB |
+| 8 service nghiệp vụ × ~90 MB | ~720 MB |
+| Grafana Alloy (gửi log/metrics lên Grafana Cloud) | ~100 MB |
+| Dư cho đỉnh tải và bộ đệm đĩa | **~2,7 GB** |
 
-Log và metrics được gửi lên **Grafana Cloud gói miễn phí** thay vì chạy Seq/Grafana trên VPS, tiết kiệm ~300–500 MB. Khi thiếu RAM, các service ít tải có thể gộp vào một container (§7).
+Phần dư tăng từ ~1,2 GB (v0.3, máy ảo trên Windows) lên ~2,7 GB, nên chưa cần gộp service. Staging trên VPS Windows dùng cùng stack với giới hạn RAM thấp hơn.
 
 ## 5. Nguyên tắc để thêm tính năng không chồng chéo
 
@@ -236,7 +260,7 @@ Phần pháp lý đã gỡ theo yêu cầu. Giữ lại những nguyên tắc k�
 
 1. **Ẩn danh với người dùng, truy vết được với hệ thống**: confession/đánh giá ẩn danh lưu người đăng ở bảng tách riêng; chỉ mod được cấp quyền đặc biệt mới xem, có ghi nhật ký.
 2. **Kiểm duyệt theo báo cáo** (report-driven): nội dung đăng ngay, mod chỉ xử lý khi có báo cáo hoặc vấn đề lớn. Confession mặc định **đăng ngay**; có công tắc chuyển sang "duyệt trước" theo trường nếu cần.
-3. **Một quy tắc tự động duy nhất bật mặc định**: ảnh khoả thân/tình dục bị **làm mờ và ẩn chờ mod xem** (quét tự động khi upload). Lý do: người dùng là học sinh, đây là loại nội dung mà một sự cố duy nhất cũng đủ gây hậu quả nghiêm trọng cho dự án. Có thể tắt theo cấu hình nếu anh muốn.
+3. **Ảnh nhạy cảm: cảnh báo kiểu Facebook, bật tắt được** (chi tiết Plan 3 §5.16). Ảnh bị đánh dấu nhạy cảm (người đăng tự đánh dấu, bộ quét tự động, báo cáo, hoặc mod) hiện mờ kèm dòng "Nội dung nhạy cảm" và nút "Xem ảnh". Người dùng tắt được cảnh báo cho riêng mình trong cài đặt; mỗi trường bật tắt được bộ quét tự động. Riêng ảnh bộ quét chấm là **khoả thân/tình dục rõ ràng** thì ẩn hẳn chờ mod xem, không có nút xem: phần lớn người dùng dưới 18 tuổi nên loại ảnh này có thể là nội dung phạm pháp, và Facebook cũng gỡ loại ảnh này chứ không chỉ cảnh báo.
 4. **Chặn, báo cáo, tắt tiếng** có mặt ở mọi chỗ có tương tác giữa người với người.
 5. **Vị trí bạn bè**: mặc định tắt, chỉ chia sẻ với người được chọn, có chế độ ẩn, không lưu lịch sử.
 6. **Ảnh xem một lần, bài tự xoá**: xoá thật khỏi DB và kho media khi hết hạn; thông báo rõ là người khác vẫn có thể chụp màn hình.
@@ -247,8 +271,11 @@ Phần pháp lý đã gỡ theo yêu cầu. Giữ lại những nguyên tắc k�
 
 | Rủi ro | Mức | Giảm thiểu |
 |---|---|---|
-| 10+ container trên 6 GB RAM (có thêm lớp VM) | Trung bình | Giới hạn RAM cứng cho từng container, giới hạn heap Node, đẩy quan sát lên Grafana Cloud, có phương án gộp service ít tải |
-| VPS không hỗ trợ ảo hoá lồng | Thấp–trung bình | Kiểm tra ngay đầu P0 (§4.4); dự phòng WSL2 rồi native Windows; thiết kế không phụ thuộc cách chạy |
+| 10+ container trên 6 GB RAM | Thấp–trung bình | Không còn lớp VM nên dư ~2,7 GB; giới hạn RAM cứng cho từng container, giới hạn heap Node, đẩy quan sát lên Grafana Cloud, có phương án gộp service ít tải |
+| VPS Linux hỏng hẳn | Thấp | VPS Windows là máy dự phòng nguội: khôi phục từ B2 và chuyển connector Cloudflare Tunnel, mục tiêu ≤ 1 giờ, diễn tập mỗi giai đoạn (§4.4) |
+| Lệch môi trường giữa hai máy | Thấp–trung bình | Cùng image, cùng file stack; phần riêng của máy chỉ ở `ops/hosts/`; smoke test sau mỗi lần deploy ở cả staging và production |
+| Cổng Docker publish đi vòng qua tường lửa `ufw` | Trung bình nếu không biết | Stack không publish cổng nào ra Internet (cloudflared kết nối ra ngoài); CI chặn file stack có `ports:` công khai (Plan 3 §7.3) |
+| Tên miền mới bị bộ lọc thư rác nghi ngờ (email OTP vào thư rác) | Trung bình | Mua tên miền sớm, cấu hình SPF/DKIM/DMARC, gửi qua dịch vụ email giao dịch có uy tín, thử với Gmail/Outlook trước khi ra mắt (Plan 3 §4.1) |
 | Lỗi nhất quán dữ liệu giữa service | Trung bình | Outbox, idempotency, test hợp đồng, công cụ phát lại sự kiện |
 | Realtime/presence làm chậm toàn hệ thống | Trung bình | Thiết kế theo cách Slack/Discord (Plan 4 §7): chỉ đẩy online cho người đang hiển thị trên màn hình, gộp và giảm tần suất |
 | Mất dữ liệu | Trung bình | Backup + WAL ra nhà cung cấp khác, diễn tập khôi phục |
@@ -265,8 +292,9 @@ Ghi vào `docs/adr/` sau khi plan được duyệt:
 - ADR-0004: NATS JetStream + transactional outbox thay cho Kafka
 - ADR-0005: Mỗi service một database PostgreSQL
 - ADR-0006: Valkey làm cache/presence
-- ADR-0007: Docker Swarm 1 node trong máy ảo Ubuntu trên Hyper-V; Caddy + Cloudflare Tunnel
+- ADR-0007: Docker Swarm 1 node chạy thẳng trên VPS Linux (production), VPS Windows làm staging và dự phòng; quy tắc chạy được trên cả hai; Caddy + Cloudflare Tunnel
 - ADR-0008: Media trên Cloudflare R2, upload trực tiếp, kho lưu trữ có thể mở rộng nhiều nhà cung cấp
 - ADR-0009: Mô hình phân quyền kiểu Discord (role, tag, huy hiệu, ghi đè theo không gian)
 - ADR-0010: Đồng bộ kiểu Telegram (số thứ tự sự kiện theo người dùng + lấy phần chênh lệch)
 - ADR-0011: Tiêu chí viết lại một service/hàm bằng Rust
+- ADR-0012: Nội dung nhạy cảm ba mức (bình thường, cảnh báo, ẩn chờ mod) và các công tắc

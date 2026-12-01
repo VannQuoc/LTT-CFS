@@ -1,6 +1,6 @@
 # Bộ kế hoạch LTT-CFS
 
-> Trạng thái: **BẢN NHÁP v0.3 — chờ duyệt vòng 3**. Plan chỉ được chốt khi cả chủ dự án và Claude cùng duyệt.
+> Trạng thái: **BẢN NHÁP v0.4, chờ duyệt vòng 4**. Plan chỉ được chốt khi cả chủ dự án và Claude cùng duyệt.
 
 **LTT Confession** (repo LTT-CFS) là mạng xã hội kiểu confession dành cho học sinh THPT (bắt đầu với THPT Lý Tự Trọng, ~1.500 học sinh), sau này mở rộng thành nhiều trường trên cùng một hệ thống.
 
@@ -8,13 +8,35 @@
 |---|------|----------|
 | 1 | [01-tong-quan-kien-truc.md](01-tong-quan-kien-truc.md) | Mục tiêu, kiến trúc microservices, danh sách service, giao tiếp, chọn công nghệ, nguyên tắc mở rộng tính năng, an toàn |
 | 2 | [02-frontend-ui-ux.md](02-frontend-ui-ux.md) | Định hướng thẩm mỹ, quy tắc chống "AI slop", design system, quy trình duyệt thiết kế, Next.js, SEO, màn hình |
-| 3 | [03-backend-windows-server.md](03-backend-windows-server.md) | Cấu trúc service, API, auth, thiết kế tính năng lõi, kỹ thuật hiệu năng, hạ tầng Windows → VM Ubuntu → Docker Swarm, scale, deploy |
+| 3 | [03-backend-va-trien-khai.md](03-backend-va-trien-khai.md) | Cấu trúc service, API, auth, thiết kế tính năng lõi (kể cả nội dung nhạy cảm), kỹ thuật hiệu năng, hạ tầng VPS Linux + staging Windows, scale, deploy, chuyển máy |
 | 4 | [04-database-ha-tang.md](04-database-ha-tang.md) | Database theo service, phân quyền kiểu Discord, nhóm kiểu VNOJ, sự kiện, presence/đồng bộ, Valkey, media, ma trận trường hợp biên |
 | 5 | [05-roadmap.md](05-roadmap.md) | Giai đoạn và tiêu chí, điều phối AI agent |
 | 6 | [06-qa-test-review-ci.md](06-qa-test-review-ci.md) | Tự kiểm tra, review chéo Claude ↔ Codex, chống lách test, CI/CD, chiến lược test |
 | 7 | [07-agent-kit.md](07-agent-kit.md) | Bộ rule/skill/docs cho AI agent, đóng gói sau khi plan được duyệt |
 
-Bản xem nhanh màu và font: [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html)
+Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html)
+
+## Quyết định vòng 4 (trả lời R1–R7, ngày 02/12/2026)
+
+| Mã | Câu trả lời | Đưa vào plan |
+|---|---|---|
+| R1, R7 | Sẵn sàng thuê thêm VPS Linux nếu chuyển qua lại giữa hai hệ điều hành không gặp vấn đề | **Production trên VPS Linux** (Docker chạy thẳng, không cần ảo hoá lồng), VPS Windows làm staging và dự phòng nguội; yêu cầu VPS, công cụ, cloudflared, 7 quy tắc chạy được trên cả hai máy (Plan 1 §4.4, Plan 3 §7, §11) |
+| R2 | Xanh đồng phục + Lexend + San Francisco, sáng/tối, thẻ confession nhiều màu | Token màu chốt; **Lexend cho tiêu đề, font hệ thống cho thân bài** (hiện SF trên máy Apple, vì Apple không cho nhúng SF làm web font) (Plan 2 §3.1, §3.2) |
+| R3 | Danh sách service tạm ổn | Giữ nguyên, xem lại khi có số đo |
+| R4 | Bật tắt được, người khác thấy cảnh báo ảnh nhạy cảm như Facebook | Ba mức `none` / `sensitive` (mờ + cảnh báo + "Xem ảnh") / `restricted` (ẩn chờ mod); công tắc cho trường và cho từng người (Plan 3 §5.16, Plan 2 §3.10, Plan 4 §5, §14.6) |
+| R5 | Đồng ý B2 + Grafana Cloud | Giữ |
+| R6 | Dự kiến `lttcfs.xyz` | Ghi vào plan; lưu ý email cho tên miền mới (Plan 3 §4.1) |
+
+## Thay đổi v0.3 → v0.4
+
+| Chủ đề | v0.3 | v0.4 |
+|---|---|---|
+| Máy chủ | Máy ảo Ubuntu trên Hyper-V của VPS Windows | **VPS Linux cho production**, VPS Windows cho staging + dự phòng nguội; RAM dư tăng từ ~1,2 GB lên ~2,7 GB |
+| Chuyển máy | — | Quy tắc chạy được trên cả hai hệ điều hành, runbook chuyển máy không đổi DNS (nhiều connector Cloudflare Tunnel), diễn tập mỗi giai đoạn, job CI `portability` |
+| Dựng máy | Script Hyper-V + VM | `ops/hosts/linux/bootstrap.sh` + `verify.sh` (11 bước), lưu ý cổng Docker đi vòng qua `ufw` |
+| Thương hiệu | 7 hướng màu × 6 font để chọn | Chốt Xanh đồng phục, Lexend + font hệ thống, thẻ nhiều màu; huy hiệu xác minh dùng `accent-ink` |
+| Ảnh nhạy cảm | Tự làm mờ và ẩn chờ mod | Cảnh báo kiểu Facebook, ba mức, các công tắc, không tải ảnh thật trước khi bấm, danh sách chặn theo hash |
+| File | `03-backend-windows-server.md` | Đổi tên thành `03-backend-va-trien-khai.md` |
 
 ## Thay đổi v0.2 → v0.3 (theo góp ý vòng 2)
 
@@ -47,14 +69,13 @@ Bản xem nhanh màu và font: [../design/explorations/brand-explorer.html](../d
 | Mã hoá, phụ huynh, ảnh thẻ | Có | **Bỏ** / để sau |
 | AI agent | Mẫu task | Vai trò, review chéo Claude ↔ Codex, chống lách test, **Plan 7 agent kit** |
 
-## Các điểm cần chủ dự án chốt ở vòng 3
+## Các điểm cần chủ dự án chốt ở vòng 4
 
 | Mã | Câu hỏi | Đề xuất |
 |---|---|---|
-| R1 | Chạy thử bước kiểm tra ảo hoá lồng (Plan 1 §4.4: cài Hyper-V, tạo thử VM Ubuntu) và báo kết quả | Nếu VM chạy được → cách A (máy ảo Ubuntu + Docker) |
-| R2 | Chọn màu, font, kiểu thẻ confession trong bản HTML | Gửi lại dòng "Sao chép lựa chọn" |
-| R3 | Danh sách ~10 service ở Plan 1 §3.3 đã ổn chưa? | Giữ như đề xuất |
-| R4 | Giữ quy tắc tự làm mờ ảnh khoả thân/tình dục chờ mod xem? | **Giữ** |
-| R5 | Backup lên Backblaze B2, log/metrics lên Grafana Cloud (cả hai gói miễn phí)? | **Có** |
-| R6 | Tên miền chính thức? | Cần để cấu hình Cloudflare và email |
-| R7 | (Tuỳ chọn) Có cân nhắc VPS Linux thay vì Windows không? | Không bắt buộc; Linux rẻ hơn và dư ~2 GB RAM, thiết kế Docker giữ nguyên |
+| S1 | VPS Windows giữ làm staging + máy dự phòng, hay ngừng thuê khi đã có VPS Linux? | **Giữ** nếu chi phí chấp nhận được: có chỗ thử trước khi lên production và có máy thay thế khi VPS Linux hỏng |
+| S2 | Thân bài dùng font hệ thống (SF trên máy Apple, Roboto/Segoe UI trên máy khác) hay Inter để mọi máy giống nhau? | **Font hệ thống**: không tốn byte tải, cảm giác như app gốc trên từng máy |
+| S3 | Ảnh khoả thân/tình dục rõ ràng bị ẩn chờ mod (không chỉ cảnh báo), đồng ý không? | **Đồng ý**: phần lớn người dùng dưới 18 tuổi, Facebook cũng gỡ loại ảnh này |
+| S4 | Cho phép tạo nhánh `main` (một commit README) để mở PR cho bộ plan? | Có |
+| S5 | Còn góp ý nào khác không, hay duyệt v0.4 để chuyển sang ghi ADR và đóng gói agent kit (Plan 7)? | Duyệt khi S1–S3 đã rõ |
+
