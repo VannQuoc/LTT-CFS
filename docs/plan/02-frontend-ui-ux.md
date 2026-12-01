@@ -1,215 +1,276 @@
 # Plan 2 — Frontend UI/UX
 
-> Trạng thái: BẢN NHÁP v0.1 · Phụ thuộc: Plan 1 (stack), Plan 4 (mô hình dữ liệu)
+> Trạng thái: BẢN NHÁP **v0.2** · Phụ thuộc: Plan 1 (stack), Plan 4 (nhóm, quyền)
+> Thay đổi so với v0.1: chuyển sang **Next.js**; viết lại design system chi tiết; thêm **bộ quy tắc chống "AI slop"**; thêm màn hình nhóm/lớp/CLB, quản lý role; thêm **quy trình duyệt thiết kế** trước khi làm tính năng.
+> Phần này dự kiến cần nhiều vòng duyệt. Màu thương hiệu và tên app chưa chốt; mọi chỗ dùng màu nhấn đều đi qua token nên đổi sau không tốn công.
 
-## 1. Nguyên tắc thiết kế
+## 1. Định hướng thẩm mỹ
 
-1. **Mobile-first, một tay**: >90% học sinh dùng điện thoại. Mọi thao tác chính nằm trong vùng ngón cái (thanh điều hướng dưới, nút đăng nổi). Desktop là bản mở rộng của mobile (bố cục 2–3 cột), không phải ngược lại.
-2. **Nhanh trên máy yếu và mạng 4G chập chờn**: điện thoại Android tầm trung/thấp là chuẩn để đo, không phải iPhone đời mới.
-3. **Quen thuộc**: học sinh đã quen Threads, Instagram, Messenger. Dùng lại các mẫu tương tác quen thuộc (vuốt story, nhấn giữ để react, kéo xuống để làm mới) thay vì sáng tạo cử chỉ mới.
-4. **Có bản sắc riêng**: confession là trung tâm, nên giao diện confession phải nổi bật (thẻ màu, số thứ tự `#CFS1234` như các trang confession truyền thống).
-5. **An toàn hiện diện rõ**: nút báo cáo/chặn luôn ở chỗ dễ tìm; trạng thái ẩn danh luôn được hiển thị rõ ("Bạn đang đăng ẩn danh").
-6. **Tiếng Việt là mặc định**, chuẩn bị sẵn i18n.
-7. **Truy cập được (accessibility)**: tương phản WCAG AA, cỡ chữ theo cài đặt hệ thống, có nhãn cho trình đọc màn hình, vùng chạm ≥ 44×44 px.
+**"Nội dung là trung tâm, khung giao diện im lặng."** Giống cách Threads, Instagram, Telegram làm: khung (thanh điều hướng, nút, đường kẻ) gần như đơn sắc; màu sắc đến từ nội dung (ảnh, thẻ confession, avatar). Màu nhấn duy nhất chỉ dùng cho hành động chính, trạng thái chưa đọc, và vài tín hiệu quan trọng.
 
-## 2. Stack frontend
+Ba tính từ dẫn hướng: **gọn — nhanh — có chủ ý**. Mọi chi tiết (bo góc, bóng, chuyển động, câu chữ) phải có lý do; không có thì bỏ.
 
-| Hạng mục | Chọn | Ghi chú |
+### 1.1. Học từ các ứng dụng lớn (mượn mẫu tương tác, không sao chép hình ảnh)
+
+| Lấy từ | Mẫu tương tác |
+|---|---|
+| Threads / X | Thẻ bài viết dạng luồng, đường nối trả lời, cột nội dung ~600 px, bấm giữ để thả cảm xúc |
+| Instagram | Dải story, trình xem story (chạm trái/phải, giữ để dừng, vuốt xuống để đóng), lưới media trên hồ sơ, icon viền ↔ icon đặc khi đang chọn |
+| Messenger / Telegram | Bong bóng gom nhóm theo người gửi, trả lời trích dẫn bằng vuốt, trạng thái gửi/đã nhận/đã xem, cuộn lên tải tin cũ mượt |
+| Discord | Trang nhóm có tab, danh sách thành viên theo role, trình chỉnh role (màu, thứ tự kéo thả, bật/tắt quyền theo nhóm), huy hiệu |
+| Gmail / Linear | Thông báo dạng toast có "Hoàn tác" thay cho hộp thoại xác nhận; phím tắt cho mod trên desktop |
+
+## 2. Bộ quy tắc chống "AI slop" (bắt buộc, dùng làm checklist review UI)
+
+Không được:
+1. Dùng **gradient** cho nền, nút, chữ, viền. (Ngoại lệ duy nhất: hiệu ứng skeleton khi tải.)
+2. Bo góc lớn đồng loạt cho mọi thứ. Chỉ dùng thang bo góc ở §3.4.
+3. Đổ bóng cho thẻ nằm trên mặt phẳng. Phân tách bằng **đường kẻ mảnh** hoặc khoảng trắng; bóng chỉ dành cho lớp nổi (menu, sheet, toast, dialog).
+4. Dùng hơn **một họ font**, hoặc trọng lượng chữ ngoài 400/500/600/700.
+5. Trộn bộ icon, trộn icon viền và đặc tuỳ tiện, icon lệch kích thước.
+6. Hiệu ứng kính mờ (glassmorphism) tràn lan; nền chấm bi, khối màu trang trí, hình minh hoạ 3D chung chung.
+7. Chữ thừa: tiêu đề phụ giải thích điều hiển nhiên ("Đây là nơi bạn xem bài viết"), câu khẩu hiệu sáo rỗng, emoji trong nhãn nút/tiêu đề.
+8. Căn giữa đoạn văn dài, chữ xám nhạt trên nền xám (thiếu tương phản).
+9. Mỗi màn hình một kiểu khoảng cách. Mọi khoảng cách lấy từ thang 4 px.
+10. Hộp thoại xác nhận cho hành động hoàn tác được (dùng toast "Hoàn tác").
+11. Spinner toàn màn hình. Dùng skeleton có đúng hình dạng nội dung.
+12. Chuyển động trang trí không mang thông tin (nảy, lắc, xoay vô cớ).
+13. Màu nhấn dùng cho hơn ~10% diện tích màn hình.
+
+Phải:
+- Mỗi màn hình có đủ 4 trạng thái: **đang tải, rỗng, lỗi, có dữ liệu**.
+- Mỗi component đẹp ở cả **sáng và tối**, ở **390 px và 1280 px**, với **chữ tiếng Việt dài nhất có thể** (tên lớp, tên CLB dài, câu có nhiều dấu).
+- Mỗi thay đổi UI kèm ảnh chụp trước/sau trong PR.
+
+## 3. Design system
+
+### 3.1. Màu (token ngữ nghĩa, không dùng mã màu trực tiếp trong component)
+
+| Token | Sáng | Tối | Dùng cho |
+|---|---|---|---|
+| `bg` | #FFFFFF | #0F0F10 | Nền chính |
+| `bg-subtle` | #F6F6F7 | #18181A | Nền ô nhập, vùng phụ |
+| `bg-elevated` | #FFFFFF | #1E1E21 | Sheet, menu, dialog |
+| `fg` | #0F0F10 | #F3F3F4 | Chữ chính |
+| `fg-muted` | #6B6B73 | #9A9AA3 | Thời gian, số đếm, chú thích (vẫn đạt AA) |
+| `border` | #E6E6E9 | #2A2A2E | Đường kẻ mảnh |
+| `accent` | (chờ chốt màu thương hiệu) | | Nút chính, chưa đọc, link |
+| `danger` / `success` / `warning` | | | Trạng thái |
+| `cfs-1` … `cfs-8` | 8 màu nền đặc cho thẻ confession | phiên bản tối riêng | Mỗi màu đã kiểm tra tương phản với chữ |
+
+Giá trị trên là điểm khởi đầu để làm bản mẫu, sẽ chốt qua vòng duyệt.
+
+### 3.2. Chữ
+
+- **Một họ font**. Hai phương án sẽ được dựng mẫu thật để anh chọn:
+  - **A. Be Vietnam Pro** (tự host, biến thể variable, chỉ giữ bộ ký tự Latin + tiếng Việt, ~50 KB): dấu tiếng Việt được thiết kế chuẩn, có bản sắc riêng, hiển thị giống nhau trên mọi máy.
+  - **B. Font hệ thống** (SF Pro trên iOS, Roboto trên Android, Segoe UI trên Windows): không phải tải, cảm giác "native" như Instagram/Threads, nhưng mỗi máy hiển thị hơi khác.
+  - Đề xuất: **A**, quyết định sau khi xem mẫu.
+- Thang cỡ chữ cố định: 12 · 13 · 15 · 17 · 20 · 24 · 28. **Thân bài 15 px** (như Threads), tiêu đề màn hình 20/24.
+- Chiều cao dòng ≥ 1,45 cho thân bài: chữ tiếng Việt có dấu chồng (Ở, Ỗ, ặ) dễ bị cắt hoặc chạm dòng trên nếu dòng quá sát.
+- Số đếm (like, bình luận) dùng chữ số đều độ rộng (`tabular-nums`) để không nhảy khi thay đổi.
+
+### 3.3. Icon
+- **Một bộ duy nhất: Phosphor Icons** (có cặp Regular/Fill đồng bộ, phù hợp mẫu "viền khi thường, đặc khi đang chọn"). Không dùng Lucide/Heroicons song song.
+- Kích thước: 24 (thanh điều hướng), 20 (trong nút, thanh công cụ), 16 (thông tin phụ). Nét đồng nhất.
+- Icon tự vẽ thêm (ví dụ icon confession) phải vẽ trên cùng lưới và độ dày nét.
+
+### 3.4. Khoảng cách, bo góc, đường kẻ, lớp nổi
+- Khoảng cách: thang 4 px (4, 8, 12, 16, 20, 24, 32, 40, 48).
+- Bo góc: **6** (ô nhập, nút nhỏ) · **10** (ảnh trong bài, thẻ) · **16** (sheet, dialog) · **tròn** (avatar, nút dạng viên thuốc). Không có giá trị khác.
+- Đường kẻ: 1 px `border` (0,5 px trên màn hình mật độ cao).
+- Bóng: 2 mức, chỉ cho lớp nổi.
+
+### 3.5. Chuyển động
+- Thư viện: **Motion** (motion.dev) cho chuyển động có lò xo; CSS transition cho thay đổi đơn giản.
+- Thời lượng: 120 ms (phản hồi nhỏ: đổi màu, nhấn), 200 ms (xuất hiện/biến mất), lò xo cho sheet và toast (mượt, không nảy quá).
+- Vi tương tác có nghĩa: tim "bật" nhẹ khi thả cảm xúc, tin nhắn trượt vào khi gửi, story chuyển cảnh, hiệu ứng hiện danh tính trong chat ẩn danh.
+- Tôn trọng `prefers-reduced-motion`: thay chuyển động bằng mờ dần.
+
+### 3.6. Lớp nổi: toast, popup, sheet
+| Thành phần | Mobile | Desktop | Quy tắc |
+|---|---|---|---|
+| Toast | Phía dưới, trên thanh điều hướng | Góc dưới/giữa trên | Tối đa 3 xếp chồng, tự ẩn 4 s, có nút hành động ("Hoàn tác", "Xem") |
+| Menu ngữ cảnh (⋯) | **Bottom sheet** kéo để đóng | Popover cạnh nút | Hành động nguy hiểm màu `danger`, nằm cuối |
+| Dialog | Chỉ cho hành động không hoàn tác được (xoá tài khoản, rời nhóm có dữ liệu) | Như mobile | Nút chính nói rõ hành động ("Xoá bài"), không dùng "OK" |
+| Sheet soạn bài | Toàn màn hình trượt lên | Dialog giữa màn hình | Giữ bản nháp khi lỡ tay đóng |
+
+### 3.7. Bố cục
+- Mobile: một cột, thanh điều hướng dưới 5 mục, tôn trọng vùng an toàn (tai thỏ, thanh home iOS).
+- Desktop: thanh điều hướng dọc trái (72 px thu gọn / 240 px mở rộng) · cột nội dung 600 px · cột phải 320 px (tin trường, nhóm của bạn, gợi ý).
+- Điểm ngắt: 640 / 1024 / 1280.
+
+### 3.8. Câu chữ (UX writing tiếng Việt)
+- Xưng **"bạn"**, giọng thân thiện nhưng không trẻ con, không lạm dụng dấu chấm than.
+- Nhãn nút là **động từ ngắn**: "Đăng", "Gửi", "Tham gia", "Lưu". Không dùng "Xác nhận" chung chung.
+- Viết hoa chữ đầu câu, không Viết Hoa Mọi Chữ.
+- Thông báo lỗi nói **chuyện gì xảy ra + làm gì tiếp**: "Không gửi được ảnh vì mạng yếu. Thử lại?" — không dùng "Oops!", "Đã xảy ra lỗi".
+- Thời gian tương đối: "vừa xong", "5 phút", "3 giờ", "Hôm qua", sau 7 ngày hiện ngày cụ thể.
+- Số lớn: 1.234 → "1,2K", 1.200.000 → "1,2M".
+- Một **bảng thuật ngữ** cố định (ví dụ: luôn là "bài viết", không lẫn "post/bài đăng"; "cảm xúc" cho reaction; "nhóm" cho lớp/CLB/khối) nằm trong `docs/design/copy.md`, agent bắt buộc tuân theo.
+
+### 3.9. Bộ component
+Xây trong **Storybook** trước khi ghép vào màn hình; mỗi component có đủ trạng thái, sáng/tối, test accessibility tự động.
+
+Nền tảng: dùng **Radix UI primitives** (không style, có sẵn accessibility) và tự style bằng token. Không dùng nguyên giao diện mặc định của shadcn/ui, vì đó chính là "vẻ ngoài AI" quen thuộc; có thể tham khảo cấu trúc code của nó.
+
+Danh sách: Button, IconButton, Input, Textarea tự giãn, Avatar (kèm trạng thái ẩn danh, online), RoleBadge, Tag, VerifiedBadge, Card, Sheet, Popover, Dialog, Toast, Tabs, Skeleton, EmptyState, ErrorState, MediaGrid, ImageViewer, ReactionPicker, PostCard, ConfessionCard, CommentThread, Composer, ChatBubble, MessageInput, StoryRing, StoryViewer, GroupHeader, MemberRow, RoleEditor, PermissionToggleList, MapPin, RatingStars, TimetableGrid.
+
+## 4. Quy trình duyệt thiết kế (cổng bắt buộc trước khi làm tính năng)
+
+1. **Bảng tham chiếu**: ảnh chụp có chú thích từ Threads, Instagram, Messenger, Discord, Telegram, ghi rõ mượn mẫu nào và vì sao.
+2. **Token v1 + 2 phương án font** dựng thành trang mẫu.
+3. **6 màn hình chính dựng bằng code thật** (không phải ảnh tĩnh) ở 390 px và 1280 px, sáng và tối: Feed, Chi tiết bài, Soạn confession, Chat, Trang nhóm lớp, Hồ sơ.
+4. Anh duyệt theo từng vòng, góp ý trực tiếp trên bản dựng.
+5. **Đóng băng design system v1** → mới bắt đầu làm màn hình tính năng. Thay đổi sau đó đi qua PR riêng có ảnh trước/sau.
+
+## 5. Stack frontend
+
+| Hạng mục | Chọn |
+|---|---|
+| Framework | **Next.js 16 (App Router)** + React 19 + TypeScript strict |
+| Render | Trang công khai: render phía server + cache (ISR). Phần app: Server Component cho khung + dữ liệu đầu, Client Component cho phần tương tác |
+| Dữ liệu | Client API sinh từ `packages/contracts`; TanStack Query cho dữ liệu tương tác (feed vô hạn, cập nhật lạc quan) |
+| Style | Tailwind CSS v4 với token dạng CSS variables |
+| Component | Radix UI primitives, Motion, Phosphor Icons, Vaul (sheet), Sonner (toast, style lại theo token) |
+| Form | React Hook Form + Zod (dùng chung schema với backend) |
+| Realtime | Client WebSocket tự viết (giao thức Plan 3 §6), tự kết nối lại, đồng bộ phần lỡ |
+| Bản đồ | MapLibre GL + PMTiles trên R2 |
+| PWA | Manifest, service worker, Web Push |
+| Test | Vitest + Testing Library, Storybook, Playwright |
+
+Nguyên tắc: **không dùng Server Actions cho nghiệp vụ** — mọi thao tác đi qua API của `gateway`, để app native sau này dùng lại được.
+
+Ảnh: **không dùng tính năng tối ưu ảnh của Next.js trên server** (tốn CPU của VPS); service `media` đã tạo sẵn các kích thước, Next.js chỉ trỏ tới CDN.
+
+## 6. SEO cơ bản
+
+| Trang | Index Google? | Cách render |
 |---|---|---|
-| Framework | React 19 + TypeScript (strict) + Vite | SPA tĩnh, IIS/Cloudflare phục vụ |
-| Router | TanStack Router | Định tuyến có kiểu, tải trước dữ liệu theo route |
-| Dữ liệu server | TanStack Query | Cache, phân trang vô hạn, cập nhật lạc quan (optimistic) |
-| Trạng thái client | Zustand (ít dùng) | Chỉ cho trạng thái UI toàn cục (chủ đề, phiên) |
-| Client API | **Sinh tự động từ OpenAPI** của backend (`packages/api-client`) | Không viết tay kiểu dữ liệu API |
-| Realtime | `@microsoft/signalr` | Tự kết nối lại, fallback |
-| Style | Tailwind CSS v4 + design token (CSS variables) | Token dùng lại cho app native |
-| Component nền | Radix UI primitives (không style) | Accessibility có sẵn, ta tự style |
-| Form | React Hook Form + Zod | Schema validate dùng chung |
-| Bản đồ | MapLibre GL JS | Vector tiles từ R2 |
-| PWA | vite-plugin-pwa (Workbox) | Cài lên màn hình chính, cache offline, Web Push |
-| Test | Vitest + Testing Library, Playwright (E2E), Storybook (component) | Xem Plan 6 |
+| Trang giới thiệu | Có | Tĩnh |
+| Tin trường (công khai) | Có | ISR, cập nhật khi có tin mới |
+| Quán ăn quanh trường | Có | ISR |
+| Trang công khai của CLB (nếu CLB chọn công khai) | Tuỳ chọn | ISR |
+| Hồ sơ cá nhân, bài viết, confession | **Không** (mặc định `noindex`) | — |
+| Đánh giá giáo viên | **Không** | — |
 
-## 3. Kiến trúc thông tin và điều hướng
+Có: metadata, Open Graph (ảnh xem trước khi chia sẻ link lên Facebook/Zalo), sitemap, robots.txt, dữ liệu có cấu trúc (schema.org) cho tin và địa điểm.
 
-Thanh điều hướng dưới (mobile), 5 mục:
+## 7. Kiến trúc thông tin và điều hướng
 
+Thanh điều hướng dưới (mobile):
 ```
-[ Trang chủ ]  [ Khám phá ]  [ (+) Đăng ]  [ Tin nhắn ]  [ Cá nhân ]
+[ Trang chủ ]  [ Khám phá ]  [ (+) ]  [ Tin nhắn ]  [ Cá nhân ]
 ```
+- **Trang chủ**: dải story → tab `Dành cho bạn · Đang theo dõi · Confession · Trường mình`.
+- **Khám phá**: tìm kiếm, **Nhóm** (lớp, khối, CLB), tiện ích (Thời khoá biểu, Giáo viên, Quán ăn, Tin trường).
+- **(+)**: Bài viết · Confession · Story — chọn nơi đăng (trang cá nhân, nhóm, trang tổ chức mình quản lý).
+- **Tin nhắn**: danh sách chat, yêu cầu tin nhắn, (sau) ghép đôi ẩn danh.
+- **Cá nhân**: hồ sơ, nhóm của tôi, cài đặt.
 
-- **Trang chủ**: dải story trên cùng → tab `Dành cho bạn | Đang theo dõi | Confession | Trường mình`.
-- **Khám phá**: tìm kiếm, tiện ích học đường (Thời khoá biểu, Giáo viên, Quán ăn, Tin trường), CLB/lớp/khối.
-- **(+) Đăng**: bảng chọn — Bài viết · Confession · Story · Đánh giá.
-- **Tin nhắn**: danh sách chat, tab "Ghép đôi ẩn danh", yêu cầu tin nhắn.
-- **Cá nhân**: hồ sơ, cài đặt, quyền riêng tư, vị trí bạn bè.
+## 8. Danh sách màn hình
 
-Desktop: thanh điều hướng chuyển sang cột trái; cột phải hiển thị tin trường, sự kiện, gợi ý.
+Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** story/nội dung tạm · **P4** tiện ích · **P5+** nâng cao.
 
-## 4. Danh sách màn hình
-
-Ký hiệu giai đoạn theo Plan 5: **P1** = MVP … **P6** = sau cùng.
-
-### 4.1. Tài khoản và khởi đầu (P0–P1)
-| Màn hình | Nội dung chính |
+### 8.1. Tài khoản (P1)
+| Màn hình | Nội dung |
 |---|---|
-| Chào mừng | Giới thiệu ngắn, Đăng ký / Đăng nhập |
-| Đăng ký | Email (hoặc SĐT khi bật Q3), mật khẩu, ngày sinh, chọn trường, đồng ý điều khoản + chính sách quyền riêng tư |
-| Đồng ý của phụ huynh | Nếu dưới 16 tuổi hoặc theo yêu cầu pháp lý: nhập email phụ huynh → phụ huynh xác nhận |
-| Xác minh học sinh | Chọn lớp, nhập mã mời của lớp/trường, hoặc gửi ảnh thẻ học sinh cho mod duyệt (ảnh xoá sau khi duyệt) |
-| Onboarding | Chọn ảnh đại diện, tên hiển thị, gợi ý theo dõi (lớp, CLB, tài khoản trường) |
-| Đăng nhập / Quên mật khẩu | Có giới hạn số lần thử, thông báo chung chung để chống dò tài khoản |
+| Chào mừng | Giới thiệu ngắn, Tiếp tục với Google, Đăng ký bằng email |
+| Đăng ký | Email, mật khẩu, tên hiển thị, ngày sinh, trường; SĐT tuỳ chọn |
+| Xác minh email bằng OTP | Chỉ khi bật cấu hình; nhập mã 6 số, gửi lại sau 60 s |
+| Onboarding | Avatar, handle, chọn lớp/CLB để tham gia, gợi ý theo dõi |
+| Đăng nhập, quên mật khẩu | Giới hạn số lần thử, thông báo chung để chống dò tài khoản |
+| Thiết bị đang đăng nhập | Danh sách phiên, đăng xuất từ xa |
 
-### 4.2. Nội dung (P1)
-| Màn hình | Nội dung chính |
+### 8.2. Nội dung (P1)
+| Màn hình | Nội dung |
 |---|---|
-| Feed | Danh sách bài cuộn vô hạn, ảo hoá danh sách (chỉ render phần đang thấy) |
-| Thẻ bài viết | Avatar (hoặc mặt nạ ẩn danh), tên, nhãn loại tài khoản (✓ Trường, CLB, Lớp), nội dung, ảnh, react, bình luận, chia sẻ, menu ⋯ (báo cáo, ẩn, chặn) |
-| Thẻ confession | Màu nền riêng, mã `#CFS1234`, không có avatar, trạng thái "đã duyệt" |
-| Chi tiết bài | Bình luận dạng luồng 2 cấp (như Threads), trả lời, react bình luận |
-| Soạn bài | Văn bản, tối đa 10 ảnh, gắn thẻ, chọn phạm vi (Công khai trong trường / Bạn bè / Không gian chung), **hẹn giờ tự xoá** (P3), xem trước |
-| Soạn confession | Ô nhập lớn, nhắc nhở quy tắc, cảnh báo nếu nội dung chứa tên riêng/số điện thoại, trạng thái "chờ duyệt" sau khi gửi |
-| Hồ sơ | Ảnh bìa, avatar, tiểu sử, nhãn lớp/CLB, tab Bài viết / Trả lời / Media |
-| Trang tổ chức | Hồ sơ CLB/lớp/khối/trường: thành viên, quản trị viên, bài đăng chính thức |
+| Feed | Cuộn vô hạn, ảo hoá danh sách, "Có bài mới" khi có realtime |
+| Thẻ bài viết | Avatar/mặt nạ ẩn danh, tên, huy hiệu, role màu (nếu đăng trong nhóm), nội dung, media, cảm xúc, bình luận, chia sẻ, menu ⋯ |
+| Thẻ confession | Nền màu `cfs-*`, số `#CFS1234`, không avatar |
+| Chi tiết bài | Bình luận luồng 2 cấp, trả lời, cảm xúc cho bình luận |
+| Soạn bài | Văn bản, tối đa 10 ảnh, chọn nơi đăng + phạm vi người xem (Công khai / Trường / Nhóm – công khai / Nhóm – chỉ thành viên / Người theo dõi), hẹn giờ tự xoá (P3) |
+| Soạn confession | Ô nhập lớn, chọn trường/nhóm, nhắc quy tắc ngắn gọn |
+| Hồ sơ | Ảnh bìa, avatar, tiểu sử, **huy hiệu xác minh**, **tag** (ví dụ "12A1", "Đội tuyển Toán"), tab Bài viết / Trả lời / Media |
 | Thông báo | Nhóm theo loại, đánh dấu đã đọc |
-| Tìm kiếm | Người, bài viết, CLB, quán ăn; gõ không dấu vẫn ra kết quả có dấu |
+| Tìm kiếm | Người, bài viết, nhóm; gõ không dấu vẫn ra kết quả có dấu |
 
-### 4.3. Story (P3)
-| Màn hình | Nội dung chính |
+### 8.3. Nhóm: lớp, khối, CLB (P1) — theo mô hình "vào nhóm để xem nội dung riêng"
+| Màn hình | Nội dung |
 |---|---|
-| Dải story | Vòng tròn avatar, viền màu nếu chưa xem |
-| Trình xem story | Toàn màn hình, chạm trái/phải để chuyển, nhấn giữ để dừng, vuốt xuống để đóng, trả lời bằng tin nhắn |
-| Tạo story | Chụp/chọn ảnh hoặc video ngắn (≤ 15 giây), thêm chữ/sticker, chọn người xem (Mọi người / Bạn thân) |
-| Ai đã xem | Chỉ chủ story thấy |
+| Danh sách nhóm | Nhóm của tôi, gợi ý (lớp mình, khối mình), tìm nhóm |
+| Trang nhóm | Ảnh bìa, tên, loại nhóm, số thành viên, nút **Tham gia / Đã gửi yêu cầu / Đã tham gia** |
+| Tab "Công khai" | Feed ai cũng xem được (theo cài đặt nhóm) |
+| Tab "Thành viên" 🔒 | Feed **chỉ thành viên** — người ngoài thấy màn hình khoá kèm nút tham gia |
+| Tab "Thông báo" | Chỉ role có quyền mới đăng được (ví dụ lớp trưởng, ban chủ nhiệm CLB) |
+| Thành viên | Danh sách nhóm theo role (giống Discord), tìm thành viên |
+| Giới thiệu | Mô tả, quy định nhóm, quản trị viên |
+| Cài đặt nhóm | Thông tin, chính sách tham gia (mở / cần duyệt / mã mời / chỉ học sinh trường), duyệt yêu cầu |
+| **Quản lý role** | Danh sách role kéo thả thứ tự, màu, icon; bật/tắt quyền theo nhóm quyền; gán role cho thành viên |
+| Quản lý tag | Tạo tag, cho phép thành viên tự gắn hay chỉ quản trị gắn |
+| Quyền theo không gian | Ghi đè quyền cho từng tab/không gian (ví dụ: tab Thông báo chỉ role "Ban cán sự" được đăng) |
 
-### 4.4. Tin nhắn (P2)
-| Màn hình | Nội dung chính |
-|---|---|
-| Danh sách chat | Ảnh, tin cuối, thời gian, chưa đọc, **biểu tượng streak 🔥 + số ngày** |
-| Hộp thoại | Bong bóng, đang gõ, đã xem, gửi ảnh, react tin nhắn, trả lời trích dẫn, thu hồi |
-| Ảnh xem một lần | Hiện dạng ô mờ "Nhấn để xem"; khi xem: toàn màn hình, đếm ngược, không có nút tải; sau khi đóng hiện "Đã xem" |
-| Chat nhóm | Tên nhóm, thành viên, quản trị nhóm |
-| Yêu cầu tin nhắn | Tin từ người lạ vào hộp riêng, chấp nhận/từ chối/báo cáo |
+### 8.4. Trang tổ chức (P1)
+Trang của trường, CLB, lớp, trang confession: hồ sơ riêng, bài đăng chính thức, nhiều người quản lý. Người quản lý chuyển "đăng với tư cách" giữa tài khoản cá nhân và trang.
 
-### 4.5. Ghép đôi ẩn danh (P5)
-| Màn hình | Nội dung chính |
-|---|---|
-| Giới thiệu & quy tắc | Giải thích rõ: ẩn danh, chỉ học sinh đã xác minh của trường, cách báo cáo |
-| Tìm người | Chọn sở thích (tuỳ chọn), nút "Tìm bạn", hoạt ảnh chờ, huỷ |
-| Chat ẩn danh | Biệt danh + avatar ngẫu nhiên, thanh trên có nút **"Muốn làm quen"**, **Kết thúc**, **Báo cáo** |
-| Hiện danh tính | Khi một bên bấm "Muốn làm quen": bên kia thấy lời mời; chỉ khi **cả hai đồng ý** mới hiện hồ sơ và chuyển thành chat thường. Hiệu ứng hiện danh tính |
-| Kết thúc | Đánh giá nhanh cuộc trò chuyện (để phát hiện người xấu), không cho ghép lại cùng người nếu bị báo cáo |
+### 8.5. Kiểm duyệt (P1, chỉ mod)
+Hàng đợi báo cáo (sắp theo mức độ), xem ngữ cảnh, xử lý (ẩn, xoá, cảnh cáo, hạn chế, khoá), nhật ký hành động, quản lý người dùng/role toàn trường, phím tắt bàn phím.
 
-### 4.6. Tiện ích học đường (P4)
-| Màn hình | Nội dung chính |
-|---|---|
-| Thời khoá biểu | Chọn lớp → xem theo tuần (dạng lưới) hoặc theo ngày (dạng danh sách), "Tiết tiếp theo" nổi bật. Nếu chỉ có file gốc (PDF/ảnh) → hiện trình xem file |
-| Đóng góp TKB | Upload file Word/PDF/Excel/ảnh hoặc nhập lưới tay → chờ mod duyệt |
-| Danh sách giáo viên | Tìm theo tên/môn, điểm trung bình, số đánh giá |
-| Chi tiết giáo viên | Điểm theo tiêu chí (dễ hiểu, nhiệt tình, công bằng…), danh sách đánh giá, nút "Viết đánh giá" (chọn ẩn danh/công khai) |
-| Tin trường | Bài từ tài khoản trường + tin crawl từ website trường (ghi nguồn, link gốc) |
-| Quán ăn — bản đồ | Bản đồ quanh trường, ghim theo loại (cơm, trà sữa, ăn vặt…), lọc theo giá/điểm/khoảng cách, bottom sheet danh sách |
-| Chi tiết quán | Ảnh, giá tham khảo, giờ mở cửa, điểm, đánh giá, chỉ đường (mở Google Maps/Apple Maps) |
-| Đề xuất quán mới | Ghim vị trí, thông tin → mod duyệt |
+### 8.6. Tin nhắn (P2)
+Danh sách chat (tin cuối, chưa đọc, online, streak 🔥), hộp thoại (đang gõ, trạng thái gửi/đã nhận/đã xem, cảm xúc, trả lời trích dẫn, thu hồi, gửi ảnh), chat nhóm, yêu cầu tin nhắn từ người lạ.
 
-### 4.7. Vị trí bạn bè (P6)
-| Màn hình | Nội dung chính |
-|---|---|
-| Giới thiệu & đồng ý | Giải thích dữ liệu nào được chia sẻ, với ai, bao lâu; công tắc bật rõ ràng |
-| Bản đồ bạn bè | Avatar bạn bè trên bản đồ, "cập nhật X phút trước", pin (nếu có) |
-| Cài đặt chia sẻ | Chọn người được xem, độ chính xác (chính xác / khu vực ~1 km), **chế độ ẩn**, tự tắt sau N giờ |
-| Giới hạn trên web | Thông báo rõ: vị trí chỉ cập nhật khi đang mở app (web không chạy nền) |
+### 8.7. Story và nội dung tạm (P3)
+Dải story, trình xem story, tạo story (ảnh/video ≤ 15 s, chữ, sticker, người xem), ai đã xem; ảnh xem một lần trong chat ("Nhấn để xem" → toàn màn hình, đếm ngược → "Đã xem"); hẹn giờ tự xoá khi soạn bài.
 
-### 4.8. Cài đặt và an toàn (P1, bổ sung dần)
-- Quyền riêng tư (ai được nhắn tin, ai xem bài, tài khoản riêng tư).
-- Danh sách chặn, từ khoá ẩn.
-- Tải xuống dữ liệu của tôi, Xoá tài khoản.
-- Trung tâm an toàn: quy tắc cộng đồng, cách báo cáo, đường dây hỗ trợ 111.
+### 8.8. Tiện ích học đường (P4)
+Thời khoá biểu (chọn lớp, xem tuần/ngày, "tiết tiếp theo", trình xem file gốc, đóng góp + mod duyệt), giáo viên (danh sách, chi tiết, đánh giá ẩn danh/công khai), tin trường, quán ăn (bản đồ + bottom sheet danh sách, lọc, chi tiết, đánh giá, đề xuất quán mới).
 
-### 4.9. Màn hình kiểm duyệt (P1, chỉ mod/admin)
-- Hàng đợi confession chờ duyệt (duyệt/từ chối/sửa nhẹ có ghi chú).
-- Hàng đợi báo cáo (theo mức độ ưu tiên), xem ngữ cảnh, xử phạt theo bậc.
-- Hàng đợi đóng góp (TKB, quán ăn, xác minh học sinh).
-- Quản lý người dùng, vai trò, tài khoản tổ chức.
-- Nhật ký hành động của mod (chỉ đọc).
-- Phím tắt bàn phím cho mod dùng trên desktop.
+### 8.9. Nâng cao (P5+, làm dần)
+Ghép đôi ẩn danh (tìm, chat với biệt danh, "Muốn làm quen", hiện danh tính khi cả hai đồng ý), vị trí bạn bè (đồng ý, bản đồ, chọn người xem, chế độ ẩn, thông báo giới hạn trên web), streak.
 
-## 5. Design system
+### 8.10. Cài đặt
+Quyền riêng tư (ai nhắn tin, ai xem bài, ẩn trạng thái online), danh sách chặn, thông báo, giao diện sáng/tối, tải dữ liệu của tôi, xoá tài khoản.
 
-### 5.1. Token
-- **Màu**: bảng màu chính (thương hiệu trường, chốt sau), trung tính 50–950, ngữ nghĩa (thành công, cảnh báo, nguy hiểm, thông tin), màu riêng cho thẻ confession (6–8 màu pastel). Có **chế độ tối** ngay từ đầu (học sinh dùng nhiều buổi tối).
-- **Chữ**: font hỗ trợ tiếng Việt đầy đủ dấu (Be Vietnam Pro hoặc Inter), thang cỡ chữ 12/14/16/18/20/24/30; tự host font (không gọi Google Fonts lúc chạy để tiết kiệm request).
-- **Khoảng cách**: thang 4 px. **Bo góc**: 6/12/20/full. **Đổ bóng**: 3 mức.
-- **Chuyển động**: 150–250 ms, tôn trọng `prefers-reduced-motion`.
-- Token được định nghĩa trong một file nguồn (JSON) và sinh ra CSS variables cho web, sau này sinh ra theme cho React Native.
-
-### 5.2. Bộ component (được làm trong Storybook trước khi ghép vào màn hình)
-Button, IconButton, Input, Textarea (tự giãn), Avatar (kèm trạng thái ẩn danh), Badge loại tài khoản, Card, Sheet (bottom sheet), Dialog, Toast, Tabs, Skeleton, EmptyState, ErrorState, MediaGrid, ImageViewer, ReactionPicker, CommentThread, ChatBubble, StoryRing, MapPin, RatingStars, TimetableGrid.
-
-Mỗi component có đủ: trạng thái loading/rỗng/lỗi, chế độ sáng/tối, test accessibility tự động.
-
-## 6. Hiệu năng (ngân sách bắt buộc, CI kiểm tra)
+## 9. Hiệu năng (ngân sách, CI kiểm tra)
 
 | Chỉ số | Ngân sách |
 |---|---|
-| JS tải ban đầu (gzip) | ≤ 170 KB |
-| LCP trên Moto G Power giả lập, 4G chậm | ≤ 2,5 s |
+| JS tải ban đầu trang app (gzip) | ≤ 180 KB |
+| LCP (Android tầm trung giả lập, 4G chậm) | ≤ 2,5 s |
 | INP | ≤ 200 ms |
 | CLS | ≤ 0,1 |
-| Lighthouse Performance (mobile) | ≥ 85 |
+| Lighthouse Performance mobile | ≥ 85 |
 
-Kỹ thuật:
-- Tách code theo route; các tính năng nặng (bản đồ, trình soạn story, trình xem PDF) chỉ tải khi mở.
-- Ảnh: `srcset` nhiều kích thước (320/720/1080), WebP/AVIF, lazy-load, placeholder mờ (blurhash) để không giật bố cục.
-- **Nén ảnh trên máy người dùng trước khi upload** (giảm 70–90% dung lượng, tiết kiệm băng thông upload cho cả học sinh và hệ thống).
-- Ảo hoá danh sách dài (feed, chat).
-- Cache bằng service worker: vỏ app (app shell) tải tức thì khi mở lại.
+Kỹ thuật: tách code theo route, tải lười các phần nặng (bản đồ, trình soạn story), `srcset` + AVIF/WebP + blurhash, **nén ảnh trên máy người dùng trước khi upload**, ảo hoá danh sách, cache app shell bằng service worker.
 
-## 7. Realtime phía client
+## 10. Realtime phía client
+- Một kết nối WebSocket cho cả app, mở sau khi đăng nhập.
+- Nhận: tin nhắn, đang gõ, đã xem, thông báo, online của **những người đang hiển thị trên màn hình** (đăng ký/huỷ theo màn hình — Plan 4 §7), "có bài mới".
+- Mất kết nối → kết nối lại với backoff có ngẫu nhiên (tránh hàng trăm client kết nối lại cùng lúc) → gọi API đồng bộ phần lỡ theo số thứ tự sự kiện cuối cùng đã nhận.
+- Tin gửi đi hiện ngay (lạc quan) với `client_message_id` để không trùng khi thử lại.
+- Tab ẩn → huỷ đăng ký online/đang gõ, chỉ giữ tin nhắn và thông báo.
 
-- Một kết nối SignalR duy nhất cho toàn app, mở sau khi đăng nhập.
-- Sự kiện nhận: tin nhắn mới, đang gõ, đã xem, thông báo mới, bài mới trong feed (chỉ hiện nút "Có bài mới", không tự chèn để tránh nhảy nội dung), trạng thái ghép đôi, vị trí bạn bè.
-- Tự kết nối lại với backoff; khi kết nối lại thì **đồng bộ phần bị lỡ** bằng API (dựa trên con trỏ tin nhắn cuối), không tin rằng realtime không bao giờ mất tin.
-- Tin nhắn gửi đi hiện ngay (optimistic) với trạng thái đang gửi → đã gửi → lỗi (nút thử lại). Mỗi tin có `client_message_id` để không bị gửi trùng.
-- Tab trình duyệt ẩn → giảm tần suất sự kiện không quan trọng (đang gõ, vị trí).
+## 11. Bảo mật phía client
+Access token chỉ trong bộ nhớ; refresh token trong cookie `HttpOnly; Secure; SameSite`; CSP chặt; không render HTML từ người dùng; ảnh xem một lần không đi vào cache của service worker.
 
-## 8. PWA và thông báo đẩy
-
-- Manifest, icon, splash; hướng dẫn "Thêm vào màn hình chính" riêng cho iOS (bắt buộc để nhận push trên iOS).
-- Web Push: tin nhắn, có người trả lời, confession được duyệt, tin trường quan trọng. Người dùng chọn loại thông báo muốn nhận.
-- Offline: xem lại feed/chat đã cache, bản nháp bài viết lưu cục bộ, hàng đợi gửi khi có mạng lại.
-
-## 9. Bảo mật phía client
-
-- Token truy cập chỉ giữ trong bộ nhớ; refresh token trong cookie `HttpOnly; Secure; SameSite=Strict`.
-- Content Security Policy chặt, không có script bên thứ ba ngoài những thứ cần thiết.
-- Không render HTML từ người dùng; nội dung bài viết là văn bản thuần + định dạng an toàn (link, mention, hashtag) được phân tích phía client.
-- Ảnh xem một lần: không đưa URL vào cache của service worker, tắt menu chuột phải/kéo thả, URL hết hạn sau vài giây (giới hạn: không chống được chụp màn hình).
-
-## 10. Đường lên app native (sau P6)
-
-- `packages/api-client`, `packages/design-tokens`, `packages/validation` (schema Zod) được viết để dùng chung giữa web và React Native ngay từ đầu.
-- Logic nghiệp vụ phía client (định dạng thời gian, tính streak hiển thị, phân tích mention) đặt trong package thuần TypeScript, không phụ thuộc DOM.
-- App native mang lại: vị trí chạy nền thật sự, push ổn định, phát hiện chụp màn hình cho ảnh xem một lần, camera tốt hơn cho story.
-
-## 11. Cấu trúc thư mục web
+## 12. Cấu trúc thư mục
 
 ```
 apps/web/
-  src/
-    app/            # khởi tạo, router, providers
-    routes/         # mỗi route một thư mục (màn hình)
-    features/       # theo tính năng: feed, confession, chat, stories, campus, places, location, moderation
-      <feature>/
-        components/ hooks/ api/ model/ __tests__/
-    shared/         # ui (design system), lib, hooks dùng chung
+  app/
+    (public)/        # trang có SEO: giới thiệu, tin trường, quán ăn
+    (app)/           # phần đăng nhập: feed, nhóm, chat, hồ sơ, cài đặt
+    (mod)/           # công cụ kiểm duyệt
+  features/          # feed, post, confession, group, chat, story, campus, places, moderation...
+    <feature>/ components/ hooks/ api/ model/ __tests__/
+  shared/            # ui (design system), lib, hooks dùng chung
 packages/
-  api-client/       # sinh từ OpenAPI — không sửa tay
-  design-tokens/
-  validation/
+  contracts/         # schema Zod + kiểu dùng chung với backend
+  api-client/        # sinh tự động — không sửa tay
+  design-tokens/     # nguồn token, sinh CSS variables (web) và theme (React Native)
+  realtime-client/   # client WebSocket thuần TypeScript, dùng lại cho app native
 ```
+Quy tắc: `features/A` không import nội bộ `features/B` (ESLint boundaries kiểm tra).
 
-Quy tắc: `features/A` không import trực tiếp nội bộ `features/B` (kiểm tra bằng ESLint boundaries).
-
-## 12. Câu hỏi mở cho UI/UX
-- ❓ Màu thương hiệu, logo, tên hiển thị chính thức của app?
-- ❓ Có cần giao diện riêng cho giáo viên/phụ huynh không, hay chỉ học sinh + mod?
+## 13. Câu hỏi mở
+- ❓ Màu thương hiệu, tên app, logo: chưa cần chốt; sẽ đưa 2–3 phương án trong vòng duyệt thiết kế.

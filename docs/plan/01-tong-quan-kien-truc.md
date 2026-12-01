@@ -1,202 +1,221 @@
 # Plan 1 — Tổng quan và kiến trúc hệ thống
 
-> Trạng thái: BẢN NHÁP v0.1 · Ngày: 2026-12-01
+> Trạng thái: BẢN NHÁP **v0.2** · Ngày: 2026-12-01
+> Thay đổi so với v0.1: chuyển sang **microservices + Node.js**, frontend **Next.js**, bỏ phần pháp lý, kiểm duyệt theo hướng **xử lý khi có báo cáo**, thêm nguyên tắc mở rộng tính năng.
 
 ## 1. Mục tiêu
 
-Xây dựng một mạng xã hội riêng cho học sinh THPT, lấy "confession" làm hạt nhân, kết hợp các tiện ích học đường (thời khoá biểu, đánh giá giáo viên, quán ăn gần trường, tin trường). Hệ thống phải:
+Mạng xã hội riêng cho học sinh THPT, lấy confession làm hạt nhân, kèm tiện ích học đường. Hệ thống phải:
 
-- **An toàn cho người dùng chưa thành niên**: kiểm duyệt, chống quấy rối, bảo vệ dữ liệu vị trí, tuân thủ pháp luật Việt Nam về dữ liệu cá nhân.
-- **Chạy ổn định trên một VPS Windows cấu hình nhỏ** với chi phí gần như bằng 0 ngoài tiền VPS.
-- **Mở rộng được** từ 1 trường lên nhiều trường mà không phải viết lại.
-- **Dễ giao việc cho AI agent**: ranh giới module rõ, quy ước chặt, test tự động bắt lỗi trước khi người duyệt.
+- **Lõi thật vững**: tài khoản, nhóm/phân quyền, bài viết, feed, nhắn tin, realtime phải đúng và nhanh ngay từ đầu, vì mọi tính năng sau xây trên đó.
+- **Tối ưu đến mức "cực đoan"** để chạy tốt trên VPS Windows 4 vCPU / 6 GB, không giải quyết vấn đề bằng cách nâng phần cứng.
+- **Mở rộng tính năng không chồng chéo**: thêm tính năng mới là thêm module/service theo khuôn có sẵn, không sửa lung tung phần lõi.
+- **Chuẩn production**: kiến trúc microservices, quan sát được (log/metrics/trace), deploy không downtime, sao lưu và khôi phục đã diễn tập.
+- **Dễ giao việc cho AI agent** (Claude, Codex): ranh giới service rõ, hợp đồng (contract) có kiểu, quy ước chặt, CI bắt lỗi trước khi người duyệt.
 
-### Không phải mục tiêu (ít nhất ở giai đoạn đầu)
-- Không kiếm tiền, không quảng cáo, không thu thập dữ liệu để bán.
-- Không làm livestream, gọi video/voice (rất tốn băng thông và CPU).
-- Không đạt "chống chụp màn hình tuyệt đối" trên web (về kỹ thuật là không thể, xem mục 6).
+### Không phải mục tiêu giai đoạn đầu
+- Gọi thoại/video, livestream.
+- Thuật toán gợi ý phức tạp.
+- Chống chụp màn hình tuyệt đối trên web (không thể về mặt kỹ thuật).
 
-## 2. Giả định
+## 2. Giả định đã chốt
 
-| Hạng mục | Giả định | Nguồn |
-|---|---|---|
-| Người dùng | 1 trường, ~1.500 học sinh; ra mắt với 5–10 người quen | Chủ dự án |
-| Tải mục tiêu thiết kế | 1.500 user đăng ký, ~900 hoạt động/ngày, đỉnh ~300–500 online cùng lúc (giờ ra chơi, tối) | Ước tính của Claude |
-| Đa trường | Sau này nhiều trường trên 1 hệ thống, mỗi trường có không gian riêng + không gian chung | Chủ dự án |
-| Server | 1 VPS Windows Server thuê ở datacenter, 4 vCPU / 6 GB RAM (❓ Q2), chưa rõ chạy được Docker/WSL2 | Chủ dự án |
-| Ngân sách | Càng rẻ càng tốt, tự chi trả | Chủ dự án |
-| Đội ngũ | Chủ dự án (senior, có kinh nghiệm production Windows) + AI agent viết code | Chủ dự án |
-| Nền tảng | Web app (PWA) trước, app native iOS/Android sau | Chủ dự án |
-
-### Ước tính tải (để chọn kiến trúc, không phải để mua phần cứng)
-
-- Đỉnh ~500 người online, mỗi người ~1 request/5 giây khi lướt feed → **~100 request/giây** đỉnh. ASP.NET Core trên 4 vCPU xử lý hàng nghìn request/giây với truy vấn có index; tức là dư 10–20 lần.
-- 500 kết nối realtime (WebSocket) → vài chục MB RAM.
-- Media: 900 người × 2 ảnh/ngày × ~250 KB (sau nén WebP) ≈ **450 MB/ngày**. Story tự xoá sau 24h, nên dung lượng lưu lâu dài chỉ khoảng **8–12 GB/tháng**.
-- Băng thông: phần nặng nhất là ảnh. Nếu ảnh đi qua CDN (Cloudflare) thì VPS gần như không tốn băng thông cho ảnh.
-
-**Kết luận**: điểm nghẽn thật sự không phải CPU mà là **RAM (6 GB chia cho Windows + DB + app)** và **băng thông ảnh/video**. Kiến trúc phải tối ưu hai thứ này.
-
-## 3. Phân tích kiến trúc
-
-### 3.1. Các lựa chọn
-
-| Tiêu chí | A. Microservices | B. Monolith "một cục" | C. **Monolith module hoá (Modular Monolith)** |
-|---|---|---|---|
-| RAM trên VPS 6 GB | Tệ: mỗi service một runtime (~150–300 MB), cộng service mesh/broker | Tốt nhất | Tốt (1–3 process) |
-| Vận hành trên Windows không Docker | Rất khó (10+ Windows Service, phiên bản lệch nhau) | Dễ | Dễ |
-| Độ phức tạp phân tán (mạng, retry, nhất quán dữ liệu) | Cao | Không có | Không có (giao tiếp trong process) |
-| Ranh giới code rõ cho AI agent | Rõ | **Kém** — dễ thành "spaghetti" | **Rõ** — mỗi module là một thư mục/project có hợp đồng riêng, được kiểm tra bằng test kiến trúc |
-| Scale khi đông | Scale từng service | Scale cả khối | Scale cả khối; khi cần thì **tách module nóng** (ví dụ chat) thành service riêng |
-| Phù hợp đội 1 người + AI | Không | Tạm | **Có** |
-
-### 3.2. Đề xuất: Monolith module hoá, chạy thành 3 process
-
-Một codebase, một solution, nhưng **3 điểm khởi chạy (entrypoint)** để cô lập lỗi và tài nguyên:
-
-```
-                    Internet
-                       │
-              ┌────────▼────────┐
-              │  Cloudflare     │  DNS, TLS, chống DDoS, cache ảnh & file tĩnh (gói Free)
-              └───┬─────────┬───┘
-     ảnh/video    │         │  API + WebSocket
-   ┌──────────────▼─┐   ┌───▼──────────────────────────── VPS Windows Server ─────┐
-   │ Cloudflare R2  │   │  IIS (reverse proxy, file tĩnh của web app)              │
-   │ (lưu media)    │   │     │                       │                           │
-   └────────────────┘   │  ┌──▼──────────┐   ┌────────▼────────┐  ┌────────────┐  │
-           ▲            │  │ Api         │   │ Realtime        │  │ Worker     │  │
-           │ upload     │  │ (REST)      │   │ (SignalR hub)   │  │ (job nền)  │  │
-           │ trực tiếp  │  └──┬──────────┘   └────────┬────────┘  └─────┬──────┘  │
-           │ bằng URL   │     │   cùng codebase, cùng các module        │         │
-           │ đã ký      │  ┌──▼─────────────────────────────────────────▼──────┐  │
-           │            │  │ PostgreSQL (dữ liệu chính, hàng đợi job, outbox)  │  │
-                        │  │ Garnet (cache, presence, rate limit, pub/sub)      │  │
-                        │  └────────────────────────────────────────────────────┘  │
-                        └──────────────────────────────────────────────────────────┘
-```
-
-- **Api**: REST API cho web/app. Không giữ trạng thái, có thể chạy nhiều bản.
-- **Realtime**: giữ kết nối WebSocket (chat, thông báo, đang gõ, online). Tách riêng để deploy API không làm rớt kết nối chat, và để tiến trình giữ hàng trăm kết nối không ảnh hưởng API.
-- **Worker**: việc nền — xử lý ảnh, xoá bài hết hạn, crawl tin trường, gửi thông báo đẩy, quét nội dung vi phạm, tính streak.
-
-Ba process **dùng chung các module nghiệp vụ**, chỉ khác phần "host". Khi một module cần scale riêng (thường là chat), ta tách nó ra thành service mà không phải viết lại logic.
-
-### 3.3. Các module nghiệp vụ (bounded context)
-
-| Module | Trách nhiệm |
+| Hạng mục | Giá trị |
 |---|---|
-| `Identity` | Đăng ký, đăng nhập, phiên, xác minh (email/số điện thoại/học sinh) |
-| `Tenancy` | Trường, không gian riêng/chung, cấu hình theo trường |
-| `Accounts` | Hồ sơ, loại tài khoản (cá nhân, CLB, lớp, khối, trường), quản trị viên của tài khoản tổ chức |
-| `Access` | Vai trò, quyền, phạm vi (nền tảng/trường/nhóm) |
-| `Social` | Theo dõi, bạn bè, chặn |
-| `Content` | Bài viết, bình luận, reaction, bài tự xoá, confession |
-| `Stories` | Story 24h, lượt xem |
-| `Messaging` | Chat 1-1, nhóm, ảnh xem một lần, streak |
-| `AnonMatch` | Ghép đôi ẩn danh, đồng ý hiện danh tính |
-| `Moderation` | Báo cáo, hàng đợi duyệt, lọc tự động, xử phạt, nhật ký |
-| `Campus` | Thời khoá biểu, đánh giá giáo viên, tin trường (gồm crawler) |
-| `Places` | Quán ăn, đánh giá, bản đồ |
-| `Location` | Chia sẻ vị trí bạn bè |
-| `Notifications` | Thông báo trong app, Web Push, email |
-| `Media` | Upload, xử lý, phân phối, xoá ảnh/video |
-| `Search` | Tìm kiếm tiếng Việt (có dấu/không dấu) |
+| Người dùng | 1 trường (~1.500 học sinh), ra mắt 5–10 người quen; sau này nhiều trường trên 1 hệ thống |
+| Tải để thiết kế | ~900 hoạt động/ngày, đỉnh 300–500 online, ~100 request/giây, 500 kết nối WebSocket |
+| Server | 1 VPS Windows Server, **4 vCPU / 6 GB RAM**, thuê ở datacenter, coi như **không có Docker** |
+| Ngân sách | Gần 0đ ngoài tiền VPS; đã có Cloudflare R2 (gói free 10 GB) |
+| Đội ngũ | Chủ dự án (senior, quen production Windows) + AI agent (Claude, Codex) |
+| Nền tảng | Web (Next.js, có SEO cơ bản) trước; app native iOS/Android (React Native) sau |
+| Pháp lý | Tạm thời không làm phần tuân thủ pháp lý; vẫn giữ các nguyên tắc riêng tư và an toàn cơ bản (§6) |
 
-Quy tắc giữa các module (bắt buộc, được kiểm tra tự động — xem Plan 6):
-1. Module chỉ gọi module khác qua **interface công khai** (`Contracts`) hoặc **sự kiện (domain event)**; không truy cập bảng của module khác.
-2. Mỗi module sở hữu một **schema PostgreSQL riêng**.
-3. Hiệu ứng phụ chéo module (ví dụ: bài bị xoá → xoá media → xoá thông báo) đi qua **outbox + sự kiện**, không gọi trực tiếp đồng bộ.
+## 3. Kiến trúc: microservices
+
+### 3.1. Nhận định thẳng thắn (ghi một lần)
+
+Microservices là lựa chọn của anh và là chuẩn của các hệ thống lớn, nên plan đi theo hướng này. Em ghi lại ba cái giá phải trả để thiết kế bù cho chúng:
+
+1. **RAM**: mỗi service là một process Node (~70–120 MB). → Bù bằng cách chia service **thô (coarse-grained)**, khoảng 10 service theo miền nghiệp vụ, không chia vụn thành vài chục service.
+2. **Độ phức tạp phân tán**: gọi qua mạng, dữ liệu nhất quán dần (eventual consistency), lỗi từng phần. → Bù bằng **outbox + message broker có đảm bảo giao nhận**, hợp đồng có kiểu, idempotency bắt buộc, trace xuyên service.
+3. **Vận hành nhiều process trên Windows không Docker**. → Bù bằng mỗi service một **Windows Service** cấu hình bằng file trong repo, script deploy chung, health check chuẩn hoá.
+
+Dù vậy, microservices mang lại đúng thứ anh muốn: **mỗi service độc lập, deploy riêng, scale riêng, tách sang máy khác khi đông**, và ranh giới cứng giúp AI agent không làm rối code của nhau.
+
+### 3.2. Sơ đồ tổng thể
+
+```
+                          Người dùng (web / app native sau này)
+                                        │
+                              ┌─────────▼─────────┐
+                              │    Cloudflare     │ DNS, TLS, chống DDoS, cache, Tunnel (gói Free)
+                              └──┬─────────────┬──┘
+                ảnh/video (CDN)  │             │  HTML + API + WebSocket
+           ┌─────────────────────▼──┐   ┌──────▼──────────────────── VPS Windows Server ─────────────────┐
+           │ Cloudflare R2          │   │  Caddy (reverse proxy, định tuyến, health check upstream)      │
+           │ (media, lifecycle xoá) │   │    │               │                    │                      │
+           └────────────────────────┘   │ ┌──▼─────┐   ┌─────▼──────┐   ┌─────────▼─────────┐            │
+                    ▲ upload trực tiếp  │ │  web   │   │  gateway   │   │     realtime      │            │
+                    │ bằng URL đã ký    │ │Next.js │──►│ (API edge) │   │ (WebSocket, uWS)  │            │
+                                        │ └────────┘   └─────┬──────┘   └─────────▲─────────┘            │
+                                        │          HTTP nội bộ│ (keep-alive)       │ sự kiện              │
+                                        │   ┌───────────┬─────┴─────┬───────────┬─┴─────────┬─────────┐  │
+                                        │   ▼           ▼           ▼           ▼           ▼         ▼  │
+                                        │ identity  community   content    messaging    media   notification│
+                                        │   │       moderation  campus        │           │         │   │
+                                        │   └───────────┴───────────┴────┬────┴───────────┴─────────┘   │
+                                        │                                │                              │
+                                        │  ┌─────────────────────┐  ┌────▼──────────────┐ ┌───────────┐ │
+                                        │  │ PostgreSQL 18       │  │ NATS JetStream    │ │ Garnet    │ │
+                                        │  │ (mỗi service 1 DB)  │  │ (sự kiện, hàng đợi)│ │ (cache,   │ │
+                                        │  └─────────────────────┘  └───────────────────┘ │ presence) │ │
+                                        │                                                  └───────────┘ │
+                                        └────────────────────────────────────────────────────────────────┘
+```
+
+### 3.3. Danh sách service
+
+| Service | Trách nhiệm | Giai đoạn |
+|---|---|---|
+| `web` | Next.js: trang công khai có SEO (giới thiệu, tin trường, quán ăn) + giao diện app | P1 |
+| `gateway` | Điểm vào duy nhất của API: xác thực token, rate limit, định tuyến, gộp dữ liệu (BFF) cho client | P1 |
+| `identity` | Đăng ký, đăng nhập, Google, OTP email, refresh token, phiên, thiết bị | P1 |
+| `community` | Hồ sơ, loại tài khoản, **nhóm** (trường/khối/lớp/CLB), thành viên, **role, tag, huy hiệu xác minh, quyền**, theo dõi/bạn bè/chặn | P1 |
+| `content` | Bài viết, bình luận, reaction, confession, feed, story, bài tự xoá | P1 (story: P3) |
+| `media` | Phiếu upload, xử lý ảnh/video, phân phối, xoá, nhiều kho lưu trữ | P1 |
+| `notification` | Thông báo trong app, Web Push, email (SMTP) | P1 |
+| `moderation` | Báo cáo, hàng đợi xử lý, xử phạt, bộ lọc, nhật ký kiểm toán | P1 |
+| `messaging` | Hội thoại 1-1/nhóm, tin nhắn, trạng thái đã xem, ảnh xem một lần, streak | P2 |
+| `realtime` | Giữ kết nối WebSocket, online/presence, đang gõ, đẩy sự kiện tới client | P2 |
+| `campus` | Tin trường (gồm crawler), thời khoá biểu, đánh giá giáo viên, quán ăn/bản đồ | P4 |
+| `match` | Ghép đôi ẩn danh, đồng ý hiện danh tính | Sau P4 |
+| `location` | Vị trí bạn bè | Sau P4 |
+
+Quy tắc chia service: **một service sở hữu một nhóm dữ liệu và các quy tắc nghiệp vụ trên dữ liệu đó**. Service khác muốn dữ liệu thì gọi API hoặc giữ bản sao chỉ-đọc cập nhật qua sự kiện, **không bao giờ đọc thẳng DB của service khác**.
+
+### 3.4. Giao tiếp giữa các service
+
+| Kiểu | Dùng khi | Công nghệ |
+|---|---|---|
+| **Đồng bộ (request/response)** | Cần câu trả lời ngay: gateway gọi service, kiểm tra quyền | HTTP nội bộ qua `undici` (keep-alive, pool), client có kiểu sinh từ `packages/contracts` |
+| **Bất đồng bộ (sự kiện)** | Hiệu ứng phụ: bài bị xoá → xoá media, gửi thông báo, cập nhật feed | **NATS JetStream** (lưu bền, phát lại, consumer group), qua **transactional outbox** |
+| **Đẩy tới client** | Tin nhắn mới, thông báo, online | Service phát sự kiện → `realtime` nhận → đẩy qua WebSocket |
+
+Vì sao **NATS JetStream** mà không phải Kafka hay RabbitMQ:
+- Một file thực thi, **có hướng dẫn chạy như Windows Service chính thức**, RAM vài chục MB.
+- Có cả pub/sub nhanh (cho realtime) lẫn stream lưu bền (cho sự kiện nghiệp vụ, hàng đợi job), request/reply.
+- Kafka cần JVM, tối thiểu 1–2 GB RAM, vận hành nặng — quá mức cho hệ thống này. Nếu sau này cần phân tích luồng sự kiện cực lớn mới cân nhắc.
+
+### 3.5. Dữ liệu
+- Một cụm PostgreSQL, **mỗi service một database riêng** (đúng nguyên tắc microservices, không thể join chéo service). Khi cần tách service sang máy khác, chỉ cần chuyển database của nó.
+- Garnet (tương thích Redis, chạy native Windows) cho cache, presence, rate limit, hàng chờ ghép đôi.
+- Chi tiết ở Plan 4.
 
 ## 4. Chọn công nghệ
 
-### 4.1. Backend — ❓ Q1
+### 4.1. Backend: Node.js — và câu hỏi "có cái nào mạnh hơn không?"
 
-| Tiêu chí | **.NET 10 (ASP.NET Core)** | Node.js 24 (NestJS) | Go |
-|---|---|---|---|
-| Chạy native trên Windows Server | Tốt nhất (chạy như Windows Service, tích hợp IIS, Event Log) | Được, nhưng hệ sinh thái thiên về Linux | Tốt |
-| RAM / hiệu năng | Rất tốt | Trung bình | Rất tốt |
-| Realtime | **SignalR** có sẵn: tự fallback, nhóm, backplane | Socket.IO | Tự xây |
-| Thư viện xử lý ảnh, job, ORM | ImageSharp/NetVips, EF Core, Npgsql | Sharp, Prisma/Drizzle | Ít hơn |
-| AI agent viết code chất lượng | Tốt (kiểu tĩnh, compiler bắt lỗi sớm) | Tốt | Tốt |
-| Dùng chung code với frontend | Không (dùng OpenAPI để sinh client TypeScript) | Có (cùng TypeScript) | Không |
-| Hỗ trợ dài hạn | .NET 10 là LTS (hỗ trợ đến 11/2028) | Node 24 LTS | — |
+Các hệ thống lớn thực tế **dùng nhiều ngôn ngữ**, mỗi phần chọn công cụ hợp nhất:
 
-**Đề xuất .NET 10**: phù hợp nhất với ràng buộc "Windows Server, không Docker, RAM ít, chủ dự án quen Windows production". Nhược điểm duy nhất (không chia sẻ code TypeScript với frontend) được giải quyết bằng **sinh client TypeScript tự động từ OpenAPI**, giúp frontend và app native sau này luôn khớp kiểu với backend.
+| Công ty | Công nghệ chính ở phần realtime/backend | Ghi chú |
+|---|---|---|
+| WhatsApp | Erlang/BEAM | Hàng triệu kết nối mỗi máy nhờ tối ưu cực đoan |
+| Discord | Elixir (gateway), Rust (phần nóng), Python (API) | Chuyển sang Rust ở những chỗ cần hiệu năng cao |
+| Uber, Twitch | Go | Service mạng hiệu năng cao |
+| Netflix, PayPal, LinkedIn (một phần) | Node.js | Tầng API/BFF, nặng I/O |
+| Telegram | C++ | Server tự viết |
 
-### 4.2. Các thành phần còn lại
+So sánh cho dự án này:
 
-| Thành phần | Chọn | Lý do | Phương án thay thế |
-|---|---|---|---|
-| Frontend web | React 19 + Vite + TypeScript, PWA | Không cần SEO (mạng xã hội đóng) → SPA tĩnh, không tốn RAM server cho SSR. Phần lớn kiến thức dùng lại được cho React Native | Next.js (tốn thêm Node process) |
-| App native (sau) | React Native + Expo | Dùng chung client API, design token, logic | Flutter |
-| CSDL | PostgreSQL 18 + PostGIS | Có bản Windows chính thức; JSONB, full-text, truy vấn địa lý, `SKIP LOCKED` làm hàng đợi | — |
-| Cache / presence / pub-sub | **Garnet** (Microsoft, tương thích giao thức Redis, chạy native Windows) | Redis không có bản Windows chính thức; Garnet nhẹ, nhanh, miễn phí | Memurai (bản free giới hạn), Valkey qua WSL2 |
-| Hàng đợi / message broker | **PostgreSQL** (bảng outbox + job queue) | 1.500 user không cần Kafka. Kafka cần JVM, ≥ 2 GB RAM, vận hành phức tạp | Khi đa trường lớn: NATS JetStream (một file .exe, chạy được trên Windows) |
-| Lưu media | **Cloudflare R2** | 10 GB miễn phí, **không tính phí băng thông tải xuống**, có CDN | Ổ đĩa VPS (qua cùng interface) |
-| Reverse proxy | IIS + URL Rewrite + ARR | Có sẵn trên Windows Server, chủ dự án quen | Caddy, YARP |
-| Bản đồ | MapLibre GL + bản đồ vector PMTiles (Protomaps) đặt trên R2 | Không trả phí theo lượt xem như Google Maps | Leaflet + tile miễn phí có giới hạn |
-| Email | Dịch vụ có gói miễn phí (Resend/Brevo…) | Gửi xác minh, đặt lại mật khẩu | SMTP tự dựng (dễ vào spam) |
-| Push | Web Push (VAPID) — miễn phí | iOS hỗ trợ từ 16.4 nếu đã "Thêm vào màn hình chính" | FCM/APNs khi có app native |
-| Giám sát | Serilog + Seq (bản miễn phí 1 người dùng) + OpenTelemetry; UptimeRobot/Better Stack gói free | Chạy native Windows, nhẹ | Grafana stack |
+| Tiêu chí | **Node.js (TypeScript)** | Go | Rust | Bun |
+|---|---|---|---|---|
+| Hiệu năng I/O (API, WebSocket) | Tốt; rất tốt khi dùng uWebSockets.js cho realtime | Rất tốt | Xuất sắc | Tốt |
+| RAM mỗi process | ~70–120 MB | ~15–40 MB | ~5–20 MB | ~50–90 MB |
+| Tốc độ phát triển, thư viện, tài liệu | **Nhiều nhất** | Tốt | Chậm hơn | Đang lớn |
+| AI agent viết đúng | **Rất tốt** | Tốt | Trung bình | Tốt (nhưng ít dữ liệu hơn) |
+| Chạy production trên Windows | Ổn định | Ổn định | Ổn định | Còn mới, ít người chạy production trên Windows |
+| Dùng chung code với Next.js / React Native | **Có** (một ngôn ngữ cho toàn bộ) | Không | Không | Có |
 
-### 4.3. Docker: không dùng trên production (giai đoạn đầu)
+**Đề xuất**: **Node.js + TypeScript cho toàn bộ hệ thống**, vì đúng như anh nói: hệ sinh thái lớn nhất, AI agent viết tốt nhất, một ngôn ngữ cho backend + web + app. Chỗ duy nhất cần hiệu năng mạng cao là `realtime`, dùng **uWebSockets.js** (lõi C++, nhanh và ít RAM hơn nhiều so với Socket.IO/ws). Nếu đo thực tế thấy một service nóng nào đó vượt khả năng Node, kiến trúc microservices cho phép **viết lại riêng service đó bằng Go** mà không ảnh hưởng phần còn lại.
 
-- VPS chưa chắc hỗ trợ ảo hoá lồng (nested virtualization) để chạy WSL2/Docker.
-- Docker trên Windows Server tốn thêm RAM đáng kể — thứ ta đang thiếu nhất.
-- Mọi thành phần đã chọn đều **chạy native trên Windows**, nên không cần Docker.
-- Docker vẫn được dùng **trên CI (Linux) và máy dev** để chạy test tích hợp với PostgreSQL thật.
-- Nếu sau này chuyển sang VPS Linux, các thành phần trên đều chạy được trên Linux (thiết kế không khoá vào Windows).
+### 4.2. Frontend: Next.js — và câu hỏi "Vite + TypeScript có lỗi thời không?"
 
-## 5. Đa trường (multi-tenant) ngay từ đầu
+- **TypeScript không lỗi thời**: nó là tiêu chuẩn hiện nay, Next.js cũng dùng TypeScript.
+- **Vite cũng không lỗi thời** (vẫn là công cụ build phổ biến nhất cho SPA). Lý do v0.1 chọn Vite là để không tốn RAM server cho SSR.
+- Vì anh cần **SEO cơ bản** và giao diện hiện đại, **Next.js (App Router, React Server Components)** là lựa chọn đúng: trang công khai được render sẵn cho Google, phần app vẫn mượt như SPA. Chi phí: thêm một process Node ~200–300 MB RAM, chấp nhận được.
+- Nguyên tắc quan trọng: **mọi logic nghiệp vụ nằm ở backend API**; Next.js chỉ là tầng hiển thị. Như vậy app React Native sau này dùng lại 100% API.
 
-- Mọi dữ liệu thuộc về một trường đều có cột `school_id`. Cơ chế lọc theo trường đặt ở tầng truy cập dữ liệu (global query filter) **và** được kiểm tra bằng test, không dựa vào việc từng dev nhớ thêm điều kiện.
-- Có **không gian chung** (`school_id = NULL` hoặc một "trường ảo" liên trường) cho bài đăng/nhóm liên trường.
-- Người dùng có **trường chính** (đã xác minh hoặc tự khai) và có thể xem không gian chung.
-- Một database duy nhất cho mọi trường (tách DB theo trường chỉ cần khi có yêu cầu pháp lý hay quy mô rất lớn).
+### 4.3. Bảng công nghệ
 
-Chi tiết trong Plan 4.
+| Thành phần | Chọn | Ghi chú |
+|---|---|---|
+| Runtime | **Node.js 26 LTS** | Ghim phiên bản; nâng theo lịch LTS |
+| Framework service | **NestJS 12** (adapter Fastify) | Cấu trúc OOP rõ ràng (module, provider, DI) — đúng yêu cầu dễ bảo trì, dễ thêm tính năng; AI agent quen thuộc |
+| Realtime | **uWebSockets.js** | Kết nối nhẹ, nhanh; giao thức tự định nghĩa có phiên bản |
+| Ngôn ngữ | TypeScript `strict` | Không `any` |
+| Validate & hợp đồng | **Zod** (Standard Schema) trong `packages/contracts` | Một schema dùng cho validate, sinh OpenAPI, sinh client, kiểm tra sự kiện |
+| Truy cập DB | **Drizzle ORM** + SQL thuần ở chỗ nóng | Kiểm soát SQL tốt, migration bằng drizzle-kit |
+| CSDL | PostgreSQL 18 (+ PostGIS cho bản đồ) | Có `uuidv7()` sẵn |
+| Broker | NATS JetStream | §3.4 |
+| Cache | Garnet | Redis không có bản Windows chính thức |
+| Web | **Next.js 16** (App Router) + React 19 | Bản stable mới nhất khi bắt đầu P0, ghim phiên bản |
+| App native (sau) | React Native + Expo | Dùng chung `contracts`, `api-client`, design token |
+| Reverse proxy | **Caddy** | Một file chạy, cấu hình bằng `Caddyfile` trong repo, health check upstream, hỗ trợ WebSocket tốt; IIS là phương án thay thế |
+| Chạy như Windows Service | **WinSW** | Mỗi service một file XML trong repo |
+| Monorepo | pnpm workspaces + Turborepo | Build/test có cache, chỉ chạy phần bị ảnh hưởng |
+| Media | Cloudflare R2 (+ kho phụ khi cần, Plan 4) | Upload trực tiếp, CDN miễn phí băng thông |
+| Quan sát | Pino (log) + OpenTelemetry + Seq/Grafana | Plan 3 §10 |
 
-## 6. An toàn, quyền riêng tư và pháp lý
+## 5. Nguyên tắc để thêm tính năng không chồng chéo
 
-> ⚠️ Phần này không phải tư vấn pháp lý. Chủ dự án nên kiểm tra lại các văn bản hiện hành trước khi mở rộng ra toàn trường.
+Đây là phần trả lời yêu cầu "hệ thống đủ ổn, OOP, sau này thêm tính năng mới không bị rối hay xung đột".
 
-### 6.1. Khung pháp lý cần lưu ý
-- **Luật Bảo vệ dữ liệu cá nhân (Luật số 91/2025/QH15, hiệu lực 01/01/2026)** và **Nghị định 13/2023/NĐ-CP** cùng văn bản hướng dẫn: dữ liệu **vị trí** và dữ liệu **trẻ em** là dữ liệu nhạy cảm; xử lý dữ liệu của trẻ từ đủ 7 tuổi cần sự đồng ý của trẻ **và** cha mẹ/người giám hộ. Học sinh THPT phần lớn 15–17 tuổi.
-- **Nghị định 147/2024/NĐ-CP** về quản lý dịch vụ Internet: quy định về xác thực tài khoản mạng xã hội (số điện thoại), tài khoản người dưới 16 tuổi, và điều kiện thiết lập mạng xã hội. ❓ Q3: cần xác định nghĩa vụ áp dụng khi mở rộng ra toàn trường.
-- Bộ luật Dân sự về danh dự, nhân phẩm (liên quan confession và đánh giá giáo viên).
+1. **Một tính năng có một chủ sở hữu**: hoặc là module mới trong service hiện có (cùng miền dữ liệu), hoặc là service mới (miền dữ liệu mới). Bảng quyết định nằm trong Plan 7 (bộ rule cho agent).
+2. **Điểm mở rộng (extension point) được thiết kế sẵn ở lõi**, tính năng mới cắm vào thay vì sửa lõi:
+   - **Loại bài viết / đính kèm** (`PostKind`, `AttachmentKind`): bình chọn, check-in quán ăn, chia sẻ đánh giá giáo viên… mỗi loại là một class đăng ký vào registry, có schema Zod riêng. Bảng `posts` không đổi khi thêm loại mới.
+   - **Loại thông báo** (`NotificationType`): đăng ký template + kênh, không sửa service notification.
+   - **Cờ quyền** (permission flags): danh sách bit chỉ được **thêm**, không đổi nghĩa bit cũ.
+   - **Sự kiện**: tính năng mới chỉ cần **đăng ký nghe** sự kiện có sẵn (ví dụ streak nghe `message.sent`), không sửa service phát.
+   - **Loại tài khoản** (`AccountType`): mỗi loại là một class khai báo năng lực (capabilities), không rải `if (type === ...)` khắp code.
+3. **Feature flag theo trường/người dùng**: tính năng mới bật dần (thử nghiệm kín → một nhóm → toàn trường).
+4. **Hợp đồng có phiên bản**: sự kiện `content.post.created.v1`; thay đổi phá vỡ = phiên bản mới, giữ song song bản cũ đến khi mọi consumer chuyển xong.
+5. **Không chia sẻ code nghiệp vụ giữa các service** qua thư viện chung; chỉ chia sẻ hạ tầng (logging, auth guard, outbox, client DB) và hợp đồng.
 
-### 6.2. Nguyên tắc sản phẩm bắt buộc
-1. **Ẩn danh với người dùng, không ẩn danh với hệ thống.** Confession và đánh giá ẩn danh vẫn lưu người đăng, được mã hoá và tách bảng. Chỉ người kiểm duyệt cấp cao mới mở xem được, phải nhập lý do, và hành động này được ghi nhật ký.
-2. **Confession qua kiểm duyệt trước khi hiện** (lọc tự động + người duyệt). Chế độ "đăng ngay" chỉ bật cho tài khoản uy tín.
-3. **Chat ẩn danh ghép đôi chỉ dành cho học sinh đã xác minh thuộc trường** (❓ Q4). Vì ai cũng đăng ký được, nếu không giới hạn thì người lạ (kể cả người lớn) có thể tiếp cận học sinh.
-4. **Vị trí bạn bè**: mặc định tắt, bật phải đồng ý rõ ràng, chỉ chia sẻ với người được chọn, có "chế độ ẩn", có làm mờ độ chính xác, **không lưu lịch sử vị trí** (chỉ giữ vị trí gần nhất trong bộ nhớ, tự hết hạn).
-5. **Ảnh xem một lần và bài tự xoá**: nói rõ với người dùng rằng người khác vẫn có thể chụp màn hình; dữ liệu bị xoá thật khỏi DB và kho media khi hết hạn; nêu rõ thời gian giữ bản sao lưu.
-6. **Chặn, báo cáo, tắt tiếng** có mặt ở mọi nơi có tương tác giữa người với người.
-7. **Nội dung khoả thân/tình dục tuyệt đối cấm** (người dùng là trẻ vị thành niên): quét ảnh tự động trước khi hiển thị.
-8. **Từ khoá nguy cơ tự hại** → hiện thông tin hỗ trợ (Tổng đài quốc gia bảo vệ trẻ em 111) và báo cho kiểm duyệt.
-9. **Tối thiểu hoá dữ liệu**: không thu những gì không cần; người dùng xuất được và xoá được dữ liệu của mình.
+## 6. An toàn và riêng tư (bản gọn)
+
+Phần pháp lý đã gỡ theo yêu cầu. Giữ lại những nguyên tắc kỹ thuật rẻ nhưng tránh được sự cố lớn:
+
+1. **Ẩn danh với người dùng, truy vết được với hệ thống**: confession/đánh giá ẩn danh lưu người đăng ở bảng tách riêng; chỉ mod được cấp quyền đặc biệt mới xem, có ghi nhật ký.
+2. **Kiểm duyệt theo báo cáo** (report-driven): nội dung đăng ngay, mod chỉ xử lý khi có báo cáo hoặc vấn đề lớn. Confession mặc định **đăng ngay**; có công tắc chuyển sang "duyệt trước" theo trường nếu cần.
+3. **Một quy tắc tự động duy nhất bật mặc định**: ảnh khoả thân/tình dục bị **làm mờ và ẩn chờ mod xem** (quét tự động khi upload). Lý do: người dùng là học sinh, đây là loại nội dung mà một sự cố duy nhất cũng đủ gây hậu quả nghiêm trọng cho dự án. Có thể tắt theo cấu hình nếu anh muốn.
+4. **Chặn, báo cáo, tắt tiếng** có mặt ở mọi chỗ có tương tác giữa người với người.
+5. **Vị trí bạn bè**: mặc định tắt, chỉ chia sẻ với người được chọn, có chế độ ẩn, không lưu lịch sử.
+6. **Ảnh xem một lần, bài tự xoá**: xoá thật khỏi DB và kho media khi hết hạn; thông báo rõ là người khác vẫn có thể chụp màn hình.
+7. **Không thu thập dữ liệu không cần**: không có dữ liệu phụ huynh; SĐT là thông tin tuỳ chọn, không xác thực.
+8. **Rate limit và chống spam** ở gateway.
 
 ## 7. Rủi ro chính
 
 | Rủi ro | Mức | Giảm thiểu |
 |---|---|---|
-| Confession bị dùng để bắt nạt, bôi nhọ | Cao | Duyệt trước, lọc tên riêng/số điện thoại, xử phạt theo bậc, nhật ký |
-| Người lạ tiếp cận học sinh qua chat ẩn danh/vị trí | Cao | Chỉ học sinh đã xác minh, giới hạn trong trường, giới hạn độ tuổi, nút báo cáo khẩn |
-| Hết RAM trên VPS | Trung bình | Ngân sách RAM cho từng thành phần (Plan 3), giám sát, cảnh báo |
-| Mất dữ liệu | Trung bình | Backup hằng đêm + WAL ra ngoài VPS, diễn tập khôi phục hằng tháng |
+| 10+ process trên 6 GB RAM | Trung bình | Ngân sách RAM từng service (Plan 3 §7.2), giới hạn heap, đo liên tục, có phương án gộp service ít tải vào chung process khi cần |
+| Lỗi nhất quán dữ liệu giữa service | Trung bình | Outbox, idempotency, test hợp đồng, công cụ phát lại sự kiện |
+| Realtime/presence làm chậm toàn hệ thống | Trung bình | Thiết kế theo cách Slack/Discord (Plan 4 §7): chỉ đẩy online cho người đang hiển thị trên màn hình, gộp và giảm tần suất |
+| Mất dữ liệu | Trung bình | Backup + WAL ra nhà cung cấp khác, diễn tập khôi phục |
+| AI agent làm lệch kiến trúc/không nhất quán | Trung bình | Bộ rule/skill (Plan 7), generator tạo khung code, test kiến trúc, review chéo Claude ↔ Codex |
 | Tính năng vị trí không chạy nền trên web | Chắc chắn | Ghi rõ giới hạn; bản đầy đủ chờ app native |
-| AI agent viết code lệch kiến trúc | Trung bình | Test kiến trúc, CI chặn, task có phạm vi hẹp, review theo checklist (Plan 6) |
-| Rủi ro pháp lý khi mở rộng | Trung bình | Mục 6, làm việc với nhà trường, chính sách quyền riêng tư rõ ràng |
 
 ## 8. Bản ghi quyết định kiến trúc (ADR)
 
-Mỗi quyết định lớn được ghi thành một ADR trong `docs/adr/NNNN-ten.md` (bối cảnh, lựa chọn, quyết định, hệ quả). ADR đầu tiên sau khi duyệt plan:
+Ghi vào `docs/adr/` sau khi plan được duyệt:
 
-- ADR-0001: Monolith module hoá, 3 process
-- ADR-0002: Stack backend (.NET 10 hoặc theo Q1)
-- ADR-0003: Không dùng Docker trên production
-- ADR-0004: PostgreSQL làm hàng đợi thay cho Kafka
-- ADR-0005: Garnet thay cho Redis trên Windows
-- ADR-0006: Media trên Cloudflare R2
-- ADR-0007: Ẩn danh với người dùng, truy vết được với hệ thống
+- ADR-0001: Microservices thô, ~10 service theo miền
+- ADR-0002: Node.js 26 LTS + TypeScript + NestJS 12; realtime bằng uWebSockets.js
+- ADR-0003: Next.js cho web; mọi logic nghiệp vụ ở backend
+- ADR-0004: NATS JetStream + transactional outbox thay cho Kafka
+- ADR-0005: Mỗi service một database PostgreSQL
+- ADR-0006: Garnet thay cho Redis trên Windows
+- ADR-0007: Không dùng Docker trên production; WinSW + Caddy
+- ADR-0008: Media trên Cloudflare R2, upload trực tiếp, kho lưu trữ có thể mở rộng nhiều nhà cung cấp
+- ADR-0009: Mô hình phân quyền kiểu Discord (role, tag, huy hiệu, ghi đè theo không gian)
+- ADR-0010: Đồng bộ kiểu Telegram (số thứ tự sự kiện theo người dùng + lấy phần chênh lệch)

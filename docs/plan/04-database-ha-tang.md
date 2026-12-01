@@ -1,258 +1,276 @@
-# Plan 4 — Database, hệ thống tài khoản và hạ tầng
+# Plan 4 — Database, tài khoản, phân quyền và hạ tầng
 
-> Trạng thái: BẢN NHÁP v0.1 · Phụ thuộc: Plan 1 (module), Plan 3 (vận hành)
+> Trạng thái: BẢN NHÁP **v0.2** · Phụ thuộc: Plan 1, Plan 3
+> Thay đổi so với v0.1: phân quyền viết lại theo **mô hình Discord** (role, tag, huy hiệu, ghi đè theo không gian) + **nhóm kiểu VNOJ** (vào lớp/CLB để xem feed riêng); mỗi loại tài khoản có năng lực riêng; mỗi service một database; NATS JetStream; nghiên cứu **online/presence và đồng bộ** theo Slack, Discord, WhatsApp, Telegram; media nhiều kho miễn phí; bỏ mã hoá ổ đĩa, bỏ dữ liệu phụ huynh, bỏ xác minh ảnh thẻ (để sau).
 
-## 1. Tổng quan các kho dữ liệu
+## 1. Các kho dữ liệu
 
-| Kho | Vai trò | Dữ liệu |
+| Kho | Vai trò | Ghi chú |
 |---|---|---|
-| **PostgreSQL 18 + PostGIS** | Nguồn sự thật duy nhất | Mọi dữ liệu nghiệp vụ, outbox, hàng đợi job, nhật ký kiểm toán |
-| **Garnet** (tương thích Redis) | Dữ liệu tạm, có thể mất mà không hỏng hệ thống | Cache, phiên ghép đôi, presence (online), đang gõ, vị trí mới nhất, rate limit, pub/sub giữa các process, backplane SignalR |
-| **Cloudflare R2** | File | Ảnh, video, file TKB gốc, bản sao lưu (bucket riêng) |
-| **Seq** | Quan sát | Log, trace |
+| **PostgreSQL 18** | Nguồn sự thật | Một cụm, **mỗi service một database** |
+| **NATS JetStream** | Sự kiện giữa service, hàng đợi job, pub/sub cho realtime | Lưu bền trên đĩa |
+| **Garnet** | Dữ liệu tạm: cache, presence, đang gõ, rate limit, hàng chờ ghép đôi, vị trí | **Mất sạch vẫn không sai dữ liệu**, chỉ chậm hơn |
+| **Cloudflare R2** (+ kho phụ) | File media | §9 |
 
-Nguyên tắc: **Garnet mất sạch thì hệ thống vẫn đúng**, chỉ chậm hơn và mọi người phải ghép đôi/hiện vị trí lại. Không có dữ liệu nào chỉ tồn tại trong Garnet mà cần giữ lâu dài.
+## 2. Database theo service
 
-## 2. Vì sao không dùng Kafka (và khi nào dùng)
+| Database | Bảng chính |
+|---|---|
+| `identity` | users, credentials, oauth_identities, sessions (refresh token băm), email_otps, auth_settings |
+| `community` | accounts, account_managers, groups, spaces, memberships, join_requests, invites, roles, member_roles, space_overwrites, tags, member_tags, badges, account_badges, follows, friendships, blocks, mutes |
+| `content` | posts, post_versions, post_attachments, comments, reactions, confession_counters, anonymous_authorship, stories, story_views, feature_projections (bản sao chặn/nhóm) |
+| `media` | media_objects, media_variants, storage_pools, upload_tickets |
+| `messaging` | conversations, conversation_members, messages (phân vùng theo tháng), user_events (pts), view_once, read_states |
+| `notification` | notifications, push_subscriptions, notification_preferences, email_log |
+| `moderation` | reports, cases, actions, sanctions, keyword_rules, audit_log (chỉ thêm) |
+| `campus` | news_sources, news_items, teachers, teacher_reviews, timetables, timetable_slots, places, place_reviews |
 
-| | Kafka | RabbitMQ | NATS JetStream | **PostgreSQL (outbox + job queue)** |
-|---|---|---|---|---|
-| RAM tối thiểu | ~1–2 GB (JVM) | ~200 MB (Erlang) | ~30 MB | 0 (đã có sẵn) |
-| Chạy native Windows | Không khuyến nghị | Có | Có (1 file .exe) | Có |
-| Vận hành thêm | Nhiều | Vừa | Ít | Không |
-| Nhất quán với dữ liệu nghiệp vụ | Cần outbox | Cần outbox | Cần outbox | **Cùng giao dịch** |
-| Thông lượng | Hàng triệu/s | Hàng chục nghìn/s | Hàng trăm nghìn/s | Hàng nghìn/s — **dư cho 1.500–50.000 user** |
+Mỗi database đều có `outbox` (sự kiện chờ phát) và `inbox` (sự kiện đã xử lý, để chống xử lý trùng).
 
-**Quyết định**: PostgreSQL làm outbox + hàng đợi job (`SELECT … FOR UPDATE SKIP LOCKED`), pub/sub thời gian thực qua Garnet. Toàn bộ nằm sau interface `IEventBus` / `IJobQueue`, nên khi đa trường lớn có thể thay bằng **NATS JetStream** (ưu tiên vì nhẹ) mà không sửa nghiệp vụ. Kafka chỉ cân nhắc nếu cần phân tích luồng sự kiện quy mô rất lớn.
+**Dữ liệu cần từ service khác** được lấy theo 2 cách:
+- Gọi API theo lô có cache (ví dụ gateway lấy thẻ tác giả từ `community`).
+- Giữ **bản sao chỉ-đọc** cập nhật qua sự kiện khi cần lọc trong truy vấn (ví dụ `content` giữ danh sách chặn và tập khoá người xem để lọc feed ngay trong SQL).
 
-### Outbox
-1. Use case ghi dữ liệu + ghi sự kiện vào bảng `outbox` **trong cùng một giao dịch**.
-2. Worker đọc outbox, phát cho các handler (trong process) và pub/sub (Garnet), đánh dấu đã xử lý.
-3. Handler phải **idempotent** (xử lý lại không gây hại) vì có thể chạy lại khi lỗi.
-
-## 3. Đa trường (multi-tenant)
+## 3. Đa trường
 
 ```
 platform
- └── schools (trường)                       ← tenant
-      ├── grades (khối 10/11/12)
-      │    └── classes (lớp 10A1…)          ← theo năm học
-      ├── organizations (CLB, đoàn trường…)
-      └── spaces: không gian riêng của trường
- └── shared space: không gian chung liên trường
+ └── group: school (trường)                ← tenant
+      ├── group: grade (khối 10/11/12)
+      │     └── group: class (lớp 10A1…, theo năm học)
+      ├── group: club (CLB)
+      └── group: custom (nhóm tự lập, nếu trường cho phép)
+ └── shared: không gian chung liên trường
 ```
 
-- Bảng thuộc trường có `school_id NOT NULL`; bảng có thể ở không gian chung dùng `space_id` trỏ tới không gian riêng của trường hoặc không gian chung.
-- EF Core **global query filter** tự thêm điều kiện theo trường của người dùng hiện tại; truy vấn liên trường phải gọi rõ ràng (`IgnoreTenantFilter` có kiểm tra quyền).
-- Cân nhắc thêm **Row-Level Security** của PostgreSQL làm lớp bảo vệ thứ hai cho các bảng nhạy cảm (tin nhắn, báo cáo) khi đa trường.
-- Năm học: lớp và thành viên lớp gắn với `school_year` để lên lớp mỗi năm không mất lịch sử.
+- Trường cũng là một **group** (loại `school`) → cùng một cơ chế thành viên/role/quyền cho mọi cấp, không viết hai hệ thống.
+- Mọi dữ liệu thuộc trường có `school_id`; lọc theo trường đặt ở tầng truy cập dữ liệu và được test.
+- Thêm trường mới = tạo group `school` + cấu hình (crawler, mẫu TKB), không sửa code.
 
-## 4. Người dùng, loại tài khoản và phân quyền
+## 4. Tài khoản, nhóm và phân quyền (mô hình Discord + VNOJ)
 
-### 4.1. Người dùng và tài khoản
+### 4.1. Bốn khái niệm tách bạch
 
-- **User** = một con người đăng nhập (email/SĐT, mật khẩu, ngày sinh, trạng thái xác minh).
-- **Account (hồ sơ hiển thị)** gồm hai loại:
-  - `personal`: mỗi user có đúng một tài khoản cá nhân.
-  - Tài khoản **tổ chức**: `club` (CLB), `class` (lớp), `grade` (khối), `school_official` (trường), `confession_page` (trang confession của trường), `moderation` (tài khoản mod đăng thông báo).
-- Tài khoản tổ chức **không có mật khẩu riêng**; được quản lý bởi nhiều user với vai trò `owner / admin / editor` → không chia sẻ mật khẩu, biết ai đăng gì, rút quyền dễ dàng.
-- Người dùng chuyển "đăng với tư cách" giữa tài khoản cá nhân và các tài khoản tổ chức mình quản lý.
-- Huy hiệu xác minh: `✓ Trường` (chính thức), `✓ CLB`, `✓ Lớp` do mod cấp.
+| Khái niệm | Là gì | Mang quyền? | Ví dụ |
+|---|---|---|---|
+| **Role** | Tập quyền trong một nhóm, có thứ tự (cao/thấp), màu, icon | **Có** | "Ban cán sự 12A1", "Chủ nhiệm CLB", "Mod trường" |
+| **Tag** | Nhãn danh tính hiển thị trên hồ sơ, dùng để lọc/mention | **Không** | "12A1", "Đội tuyển Toán", "Cựu học sinh", "Khối 11" |
+| **Huy hiệu xác minh** | Dấu xác nhận do nền tảng/trường cấp | **Không** | ✓ Tài khoản chính thức của trường, ✓ CLB chính thức |
+| **Loại tài khoản** | Bản chất tài khoản, quyết định năng lực cơ bản | Năng lực cố định | Cá nhân, Trang trường, Trang CLB, Trang lớp, Trang confession |
 
-### 4.2. Trạng thái xác minh của user
+Tách như vậy để không bao giờ xảy ra chuyện "gắn tag cho vui mà lại mở quyền xoá bài".
 
-| Mức | Ý nghĩa | Mở khoá |
-|---|---|---|
-| `registered` | Đã đăng ký, xác nhận email | Xem, đăng bài, bình luận (có giới hạn) |
-| `phone_verified` | Đã xác thực SĐT (khi bật Q3) | Theo yêu cầu pháp lý |
-| `student_verified` | Mod/lớp xác nhận là học sinh trường X | Ghép đôi ẩn danh, vị trí bạn bè, đánh giá giáo viên, nhóm lớp |
-| `guardian_consented` | Có đồng ý của phụ huynh (nếu cần) | Các tính năng nhạy cảm cho người dưới tuổi quy định |
+### 4.2. Loại tài khoản và năng lực
 
-### 4.3. Phân quyền: RBAC có phạm vi
+Mỗi loại là một class đăng ký vào `AccountTypeRegistry`, khai báo năng lực; code nghiệp vụ hỏi năng lực, không hỏi loại.
+
+| Năng lực | Cá nhân | Trang trường | Trang CLB/lớp/khối | Trang confession |
+|---|---|---|---|---|
+| Đăng nhập trực tiếp | ✓ | — (do người quản lý điều khiển) | — | — |
+| Tham gia nhóm | ✓ | — | — | — |
+| Nhận tin nhắn | ✓ | ✓ (hộp thư chung cho người quản lý) | ✓ | — |
+| Đăng tin chính thức của trường | — | ✓ | — | — |
+| Đăng bài ẩn danh thay người gửi | — | — | — | ✓ |
+| Có người theo dõi | ✓ | ✓ | ✓ | ✓ |
+| Xuất hiện trong tìm kiếm | Tuỳ cài đặt | ✓ | ✓ | ✓ |
+
+Trang tổ chức **không có mật khẩu riêng**; được quản lý bởi nhiều người dùng (owner/admin/editor) → không chia sẻ mật khẩu, biết ai đăng gì, rút quyền dễ.
+
+### 4.3. Nhóm, không gian và tham gia (kiểu VNOJ)
+
+- Mỗi nhóm có các **không gian (space)** mặc định:
+  - `public`: ai được xem theo cài đặt nhóm (cả nền tảng / trong trường).
+  - `members`: **chỉ thành viên**.
+  - `announcements`: chỉ role có quyền mới đăng.
+  - Chat nhóm (P2).
+- Chính sách tham gia: `open` (bấm là vào), `request` (cần duyệt), `invite` (mã/link mời), `school_only` (chỉ thành viên trường), kết hợp được.
+- Ví dụ: Lan bấm vào lớp 12A1 → thấy tab Công khai; tab Thành viên bị khoá → bấm "Tham gia" → lớp trưởng duyệt → Lan thấy feed riêng của lớp.
+
+### 4.4. Cờ quyền (bitfield, giống Discord)
+
+Quyền lưu dạng số nguyên 64 bit (`bigint` trong PostgreSQL, chuỗi trong JSON). Danh sách bit **chỉ được thêm, không đổi nghĩa** (registry trong `packages/contracts`).
+
+| Nhóm | Quyền |
+|---|---|
+| Xem & tương tác | `VIEW_SPACE`, `POST`, `COMMENT`, `REACT`, `ATTACH_MEDIA`, `POST_ANONYMOUS`, `MENTION_EVERYONE`, `CREATE_POLL` |
+| Quản lý nội dung | `PIN_POSTS`, `MANAGE_POSTS` (ẩn/xoá bài người khác), `MANAGE_COMMENTS` |
+| Quản lý thành viên | `INVITE_MEMBERS`, `APPROVE_JOIN_REQUESTS`, `KICK_MEMBERS`, `BAN_MEMBERS`, `TIMEOUT_MEMBERS` |
+| Quản lý nhóm | `MANAGE_ROLES`, `MANAGE_TAGS`, `MANAGE_SPACES`, `MANAGE_GROUP`, `VIEW_AUDIT_LOG` |
+| Cấp trường (chỉ có nghĩa ở nhóm `school`) | `MODERATE_REPORTS`, `SANCTION_USERS`, `VIEW_ANONYMOUS_AUTHOR`, `GRANT_BADGES`, `POST_OFFICIAL_NEWS`, `MANAGE_CAMPUS_DATA`, `MANAGE_CHILD_GROUPS` |
+| Đặc biệt | `ADMINISTRATOR` (có mọi quyền trong nhóm) |
+
+Nền tảng có thêm cờ `platform_admin` ở bảng user (rất ít người).
+
+### 4.5. Cách tính quyền (theo đúng thuật toán của Discord)
 
 ```
-permissions        (khoá cố định trong code, ví dụ: content.post.delete_any)
-roles              (tập quyền: platform_admin, school_admin, moderator, campus_editor,
-                    club_admin, class_monitor, member…)
-role_assignments   (user_id, role_id, scope_type, scope_id)
-                    scope_type ∈ {platform, school, organization, class, account}
+quyền_cơ_bản = quyền(@everyone) OR quyền(mọi role của thành viên)
+nếu là chủ nhóm hoặc có ADMINISTRATOR → toàn quyền
+với một không gian cụ thể:
+  áp ghi đè của @everyone:      bỏ deny, thêm allow
+  áp ghi đè của các role:       bỏ (OR các deny), thêm (OR các allow)
+  áp ghi đè riêng thành viên:   bỏ deny, thêm allow
 ```
 
-- Ví dụ: Lan là `moderator` ở phạm vi `school = LTT`; Minh là `club_admin` ở phạm vi `organization = CLB Âm nhạc`.
-- Kiểm tra: "user có quyền P trên tài nguyên R?" = có role chứa P với phạm vi bao trùm R (platform ⊃ school ⊃ organization/class).
-- Cache quyền của user trong Garnet 5 phút, xoá cache khi thay đổi vai trò.
-- Vai trò mặc định chuẩn bị sẵn:
+Bổ sung cho mô hình trường học:
+- **Kế thừa quyền quản lý xuống nhóm con**: mod có `MANAGE_POSTS` ở nhóm `school` cũng có quyền đó ở mọi lớp/CLB của trường (chỉ các quyền quản lý, không phải quyền xem nội dung riêng, trừ khi xử lý báo cáo).
+- **Thứ bậc role**: chỉ quản lý được role thấp hơn role cao nhất của mình (như Discord), không tự nâng quyền được.
+- **Timeout/ban** ghi đè mọi quyền tương tác.
 
-| Vai trò | Phạm vi | Quyền chính |
-|---|---|---|
-| `platform_admin` | platform | Mọi thứ, quản lý trường |
-| `school_admin` | school | Quản lý mod, tài khoản tổ chức, cấu hình trường |
-| `moderator` | school | Duyệt confession, xử lý báo cáo, xử phạt, duyệt đóng góp |
-| `senior_moderator` | school | Như trên + mở xem danh tính người đăng ẩn danh (ghi nhật ký, cần lý do) |
-| `campus_editor` | school | Quản lý TKB, danh sách giáo viên, tin trường, quán ăn |
-| `org_owner/admin/editor` | account | Quản lý/đăng bài cho tài khoản tổ chức |
-| `class_monitor` | class | Xác minh học sinh trong lớp, đóng góp TKB lớp |
-| `member` | school | Quyền người dùng thường |
+### 4.6. Hiệu năng của phân quyền
+- `community` tính sẵn **quyền hiệu lực** cho (user, nhóm, không gian) khi có thay đổi, lưu vào Garnet; phát sự kiện `community.permissions.changed.v1`.
+- Gateway và các service đọc từ cache trong process (vài giây) → Garnet → nếu thiếu thì hỏi `community`.
+- **Tập khoá người xem** (`audience keys`) của mỗi user (Plan 3 §5.1) được tính cùng lúc, dùng để lọc feed bằng một điều kiện SQL duy nhất.
+
+### 4.7. Role mặc định khi tạo nhóm
+
+| Loại nhóm | Role mặc định |
+|---|---|
+| Trường | `@everyone` (thành viên trường), Mod, Mod cao cấp, Biên tập tiện ích, Quản trị trường |
+| Lớp | `@everyone`, Ban cán sự (đăng thông báo, duyệt thành viên), Lớp trưởng |
+| CLB | `@everyone`, Ban chủ nhiệm, Chủ nhiệm |
+| Khối | `@everyone`, Ban điều hành khối |
+
+Quản trị có thể tạo thêm role/tag tuỳ ý.
 
 ## 5. Mô hình dữ liệu chính (rút gọn)
 
-Mỗi module một schema. Cột chung: `id uuid (v7)`, `created_at`, `updated_at`, `school_id` (nếu thuộc trường), `deleted_at` (xoá mềm ở nơi cần khôi phục, ví dụ báo cáo); **nội dung tự xoá thì xoá cứng**.
+Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thuộc trường. Nội dung tự xoá thì **xoá cứng**; những gì cần khôi phục/điều tra (báo cáo, xử phạt) thì xoá mềm.
 
-### identity
-- `users` (email, phone, password_hash, birth_date, status, verification_level, primary_school_id)
-- `user_sessions` (refresh_token_hash, device, ip_hash, expires_at, revoked_at)
-- `verifications` (loại, mã/bằng chứng, trạng thái, người duyệt)
-- `guardian_consents`
+**identity**: `users(email, email_verified_at, phone_optional, password_hash, birth_date, status, platform_admin)`, `oauth_identities(provider, subject)`, `sessions(user_id, refresh_hash, family_id, device, expires_at, revoked_at)`, `email_otps(user_id, code_hash, purpose, expires_at, attempts)`.
 
-### tenancy
-- `schools`, `school_years`, `grades`, `classes`, `class_memberships`, `spaces`
+**community**: `accounts(type, handle, display_name, avatar, bio, privacy, school_id)`, `account_managers(account_id, user_id, role)`, `groups(type, parent_id, school_id, name, join_policy, visibility)`, `spaces(group_id, kind, name)`, `memberships(group_id, user_id, status, joined_at, timeout_until)`, `roles(group_id, name, color, position, permissions bigint)`, `member_roles`, `space_overwrites(space_id, target_type, target_id, allow bigint, deny bigint)`, `tags(group_id, name, self_assignable)`, `member_tags`, `badges(kind, issuer)`, `account_badges`, `follows`, `friendships`, `blocks`, `mutes`.
 
-### accounts / access / social
-- `accounts` (type, handle, display_name, avatar, bio, is_private, verified_badge)
-- `account_managers` (account_id, user_id, role)
-- `roles`, `role_permissions`, `role_assignments`
-- `follows`, `friendships` (yêu cầu/đã chấp nhận), `blocks`, `mutes`, `close_friends`
+**content**: `posts(author_account_id, posted_as, space_id, audience_key, kind, body, attachments jsonb, expires_at, edited_at, counters)`, `comments(post_id, parent_id, depth ≤ 2)`, `reactions(target_type, target_id, account_id, kind)` (khoá duy nhất), `anonymous_authorship(content_type, content_id, user_id)` (chỉ truy cập qua use case có quyền + nhật ký), `confession_counters(school_id, last_number)`, `stories(account_id, media_id, audience, expires_at)`, `story_views`.
 
-### content
-- `posts` (author_account_id, space_id, kind: normal|confession|news, body, visibility, expires_at, reply_policy, counters)
-- `post_media`, `comments` (post_id, parent_id, depth ≤ 2), `reactions` (target_type, target_id, account_id, kind — khoá duy nhất)
-- `confession_submissions` (body, status, risk_score, reviewed_by, published_post_id, cfs_number)
-- `anonymous_authorship` (content_type, content_id, **encrypted_user_id**) — bảng tách riêng, chỉ `senior_moderator` truy cập qua use case có ghi nhật ký
+**messaging**: `conversations(type: direct|group|anonymous|broadcast, last_seq)`, `conversation_members(conversation_id, user_id, last_read_seq, last_delivered_seq, muted_until, role)`, `messages(conversation_id, seq, sender_id, kind, body, client_message_id, revoked_at)` (phân vùng theo tháng), `user_events(user_id, pts, type, payload, created_at)` (giữ 14 ngày), `view_once(message_id, media_id, viewed_at)`.
 
-### stories
-- `stories` (account_id, media_id, audience, expires_at), `story_views`
+**moderation**: `reports`, `cases`, `actions`, `sanctions`, `keyword_rules`, `audit_log` (user DB chỉ có quyền INSERT).
 
-### messaging
-- `conversations` (type: direct|group|anonymous, …), `conversation_members` (last_read_seq, muted, role)
-- `messages` (conversation_id, seq, sender_id, kind: text|image|view_once|system, body, client_message_id, deleted_at) — **phân vùng theo tháng** (partition) khi lớn
-- `view_once_media` (message_id, media_id, viewed_at)
-- `streaks` (user_a, user_b, current_days, last_day_a, last_day_b, best_days)
-- Mã hoá đầu-cuối: **không** ở giai đoạn đầu (cần cho kiểm duyệt khi có báo cáo và vì người dùng là trẻ vị thành niên); mã hoá khi lưu trữ (at-rest) bằng mã hoá ổ đĩa của VPS (BitLocker nếu có thể) + bản sao lưu mã hoá.
+**campus**: `teachers`, `teacher_reviews(is_anonymous, scores jsonb, body)`, `timetables(class_group_id, effective_from, source_media_id, status)`, `timetable_slots`, `news_items(source, url, hash)`, `places(location geography(Point))` (PostGIS), `place_reviews`.
 
-### anonmatch
-- `match_sessions` (user_a, user_b, alias_a, alias_b, conversation_id, status, ended_reason)
-- `reveal_consents` (session_id, user_id, consented_at, withdrawn_at)
-- `match_bans`, `match_feedback`
+## 6. Sự kiện và NATS JetStream
 
-### moderation
-- `reports` (reporter, target_type, target_id, reason, status, priority)
-- `moderation_actions` (moderator, action, target, reason, expires_at)
-- `sanctions` (user, kind, until)
-- `keyword_rules` (pattern, severity, school_id)
-- `audit_log` (actor, action, target, metadata, ip_hash) — **chỉ thêm, không sửa/xoá** (quyền DB chỉ INSERT)
+- Stream `EVENTS` (subject `evt.<service>.<entity>.<action>.v<n>`), lưu file, giữ 7 ngày.
+- Stream `JOBS` (work-queue) cho việc nền: xử lý ảnh, dọn nội dung hết hạn, gửi email/push, crawl.
+- Subject realtime không lưu bền (`rt.>`, `presence.>`): pub/sub thuần, nhanh.
+- **Transactional outbox**: use case ghi dữ liệu + ghi sự kiện vào `outbox` trong **cùng giao dịch** → relay đọc outbox, phát lên JetStream với `Nats-Msg-Id = event_id` (JetStream tự loại trùng trong cửa sổ thời gian).
+- **Consumer idempotent**: ghi `event_id` vào `inbox` trong cùng giao dịch với hiệu ứng → nhận lại cũng không xử lý hai lần.
+- Lỗi lặp lại → chuyển sang subject "thư chết" (dead letter) + cảnh báo; có công cụ phát lại.
+- Mọi sự kiện có schema Zod trong `contracts`; CI kiểm tra tương thích ngược.
 
-### campus
-- `teachers` (school_id, name, subjects), `teacher_reviews` (teacher_id, account_id, is_anonymous, scores jsonb, body, status)
-- `timetables` (class_id, effective_from, source_file_id, status), `timetable_slots` (day, period, subject, teacher_id, room)
-- `news_items` (source: official_account|crawler, url, title, summary, published_at, hash)
+## 7. Online/presence, đang gõ, đã xem, đồng bộ — làm sao không kéo sập hiệu năng
 
-### places
-- `places` (school_id, name, category, price_range, `location geography(Point)`, hours, status)
-- `place_reviews`, `place_photos`
-- Truy vấn "gần trường": `ST_DWithin` với index GiST.
+### 7.1. Các ông lớn đã gặp vấn đề gì
+- **Slack (2017)**: phát mọi thay đổi online cho mọi client khiến lưu lượng bùng nổ ở workspace lớn. Họ chuyển sang **đăng ký presence**: client chỉ đăng ký nhận online của những người **đang hiển thị trên màn hình**, sự kiện được **gộp theo lô**, và từ cuối 2017 presence chỉ gửi khi đã đăng ký.
+- **Discord**: với server lớn, không gửi online của mọi thành viên; danh sách thành viên được tải lười, chỉ gửi trạng thái cho phần danh sách đang nhìn thấy.
+- **WhatsApp**: "online/lần cuối truy cập" chỉ lấy khi mở cuộc trò chuyện; có cài đặt ẩn (ẩn của mình thì cũng không thấy của người khác).
+- **Telegram**: đồng bộ bằng số thứ tự cập nhật theo người dùng (`pts`) + `getDifference` khi hụt.
 
-### location
-- `location_shares` (owner_user_id, viewer_user_id, precision, until) — trong PostgreSQL
-- Vị trí mới nhất: **chỉ trong Garnet** (`loc:{user_id}`, TTL 15 phút)
+### 7.2. Thiết kế presence
+- Kết nối WebSocket gửi heartbeat mỗi 25 s; `presence:{user}` trong Garnet có TTL 60 s.
+- **Không phát cho tất cả bạn bè.** Client gửi `presence.sub([userIds])` cho những người đang hiển thị (danh sách chat đang thấy, đầu hộp thoại, danh sách thành viên đang cuộn tới), tối đa 200 người/kết nối; rời màn hình thì huỷ.
+- `realtime` chỉ đăng ký subject `presence.{id}` trên NATS khi có ít nhất một client cần.
+- **Chống nhấp nháy**: offline chỉ phát sau 30 s không có kết nối nào (đổi wifi sang 4G không làm nhảy trạng thái).
+- Thay đổi được **gộp mỗi 1 s** thành một gói.
+- "Lần cuối truy cập" làm tròn (vừa xong / x phút / x giờ / hôm qua).
+- Cài đặt "Ẩn trạng thái online" (có đi có lại như WhatsApp).
 
-### notifications / media
-- `notifications` (user_id, kind, payload, read_at) — dọn sau 90 ngày
-- `push_subscriptions` (Web Push endpoint, keys)
-- `media` (owner, bucket, key, kind, sizes, blurhash, status, scan_result, expires_at)
+### 7.3. Đang gõ
+- Client gửi tối đa 1 lần/3 s khi đang gõ; server chỉ chuyển tiếp tới thành viên đang mở hội thoại đó; không lưu; client tự ẩn sau 6 s.
 
-### hạ tầng chung
-- `outbox`, `jobs` (queue, payload, run_at, attempts, locked_until), `idempotency_keys`
+### 7.4. Đã nhận, đã xem
+- Client gửi "đã xem tới `seq` X"; server chỉ giữ số lớn nhất, **ghi xuống DB theo lô mỗi 1–2 s**, phát cho các thành viên đang mở hội thoại.
+- Nhóm lớn: không hiện danh sách từng người đã xem theo thời gian thực; chỉ tải khi bấm vào.
 
-## 6. Bảo vệ dữ liệu nhạy cảm
+### 7.5. Đồng bộ đa thiết bị và khi mất kết nối
+- Như Plan 3 §5.5: `seq` theo hội thoại + `pts` theo người dùng (`user_events`, giữ 14 ngày).
+- Client lưu `pts` cuối cùng; kết nối lại → `GET /sync?since=pts` → nhận sự kiện bị lỡ (tối đa N, phân trang) → quá cũ thì tải lại danh sách hội thoại.
+- Hội thoại > 200 thành viên và kênh thông báo dùng `seq` của kênh, không ghi `user_events` cho từng người.
 
-| Dữ liệu | Biện pháp |
-|---|---|
-| Mật khẩu | Argon2id |
-| Liên kết người đăng ẩn danh | Mã hoá ở tầng ứng dụng (AES-GCM, khoá riêng không nằm trong DB), bảng tách riêng, truy cập có ghi nhật ký |
-| SĐT, email phụ huynh | Mã hoá ở tầng ứng dụng + cột băm để tra cứu |
-| Ngày sinh | Chỉ dùng để tính tuổi/giới hạn tính năng, không hiển thị công khai |
-| Vị trí | Không lưu lịch sử; chỉ trong bộ nhớ có TTL |
-| Ảnh thẻ học sinh (xác minh) | Bucket riêng, xoá ngay sau khi duyệt |
-| IP | Lưu dạng băm có salt, giữ 30 ngày cho chống lạm dụng |
-
-Quyền người dùng: xem/xuất dữ liệu (file JSON + media), sửa, xoá tài khoản (xoá cứng sau 30 ngày chờ, trừ dữ liệu bắt buộc giữ vì lý do pháp lý/kiểm duyệt có thời hạn), rút lại đồng ý (vị trí, thông báo).
-
-## 7. Index và hiệu năng truy vấn
-
-- Feed: `posts (space_id, created_at DESC) WHERE expires_at IS NULL OR …`, `posts (author_account_id, created_at DESC)`.
-- Chat: `messages (conversation_id, seq DESC)`; danh sách chat: `conversation_members (user_id, last_message_at DESC)`.
-- Tìm kiếm tiếng Việt: extension `unaccent` + `pg_trgm`; cột `search_vector` dùng cấu hình `simple` trên văn bản đã bỏ dấu; index GIN.
-- Đếm (like, bình luận): cột đếm phi chuẩn hoá cập nhật trong cùng giao dịch hoặc gộp định kỳ qua Garnet để tránh tranh chấp khóa khi bài "hot".
-- `pg_stat_statements` bật sẵn; CI chạy kiểm tra truy vấn chậm trên dữ liệu mẫu (Plan 6).
-
-## 8. Migration
-
-- EF Core migrations, mỗi module một lịch sử migration riêng.
-- Quy tắc **mở rộng → di chuyển → thu hẹp** (expand/contract): không đổi tên/xoá cột trong cùng lần deploy với code dùng cột mới.
-- Migration chạy trong CI trên DB trống **và** trên bản sao dữ liệu mẫu; migration nguy hiểm (khóa bảng lớn) phải có ghi chú review.
-- Dữ liệu mẫu (seed) cho dev: 1 trường, 3 khối, 30 lớp, 300 học sinh giả, bài viết, tin nhắn (không dùng dữ liệu thật).
-
-## 9. Cấu hình PostgreSQL ban đầu (6 GB RAM, chia sẻ với app)
-
-```
-shared_buffers = 512MB
-effective_cache_size = 2GB
-work_mem = 8MB
-maintenance_work_mem = 128MB
-max_connections = 60
-wal_level = replica
-archive_mode = on
-archive_command = '<script đẩy WAL lên R2>'
-max_wal_size = 2GB
-random_page_cost = 1.1        # SSD
-shared_preload_libraries = 'pg_stat_statements'
-```
-Các giá trị sẽ được hiệu chỉnh sau kiểm thử tải.
-
-## 10. Garnet — quy ước khoá
+## 8. Garnet — quy ước khoá
 
 | Khoá | Kiểu | TTL | Dùng cho |
 |---|---|---|---|
-| `cache:feed:{school}:{cursor}` | string | 60 s | Cache feed |
-| `perm:{user}` | hash | 5 phút | Cache quyền |
-| `presence:{user}` | string | 90 s (gia hạn bởi heartbeat) | Online |
-| `typing:{conv}:{user}` | string | 5 s | Đang gõ |
-| `rl:{action}:{user}` | counter | theo cửa sổ | Rate limit |
-| `match:queue:{school}` | sorted set | — | Hàng chờ ghép đôi |
+| `perm:{user}:{group}` | hash | 10 phút (xoá khi đổi quyền) | Quyền hiệu lực theo không gian |
+| `aud:{user}` | set | 10 phút | Tập khoá người xem cho feed |
+| `card:{account}` | hash | 10 phút | Thẻ hiển thị tác giả |
+| `feed:{user}:first` | string | 60 s | Trang đầu feed |
+| `cnt:{type}:{id}` | hash | — (gộp ghi DB) | Số đếm cảm xúc/bình luận |
+| `presence:{user}` | hash (thiết bị → thời điểm) | 60 s | Online |
+| `story_seen:{user}` | set | 24 giờ | Story đã xem |
+| `rl:{action}:{key}` | counter | theo cửa sổ | Rate limit |
+| `revoked:{session}` | string | đến khi token hết hạn | Thu hồi phiên ngay |
+| `match:q:{school}` | sorted set | — | Hàng chờ ghép đôi |
 | `loc:{user}` | hash | 15 phút | Vị trí mới nhất |
-| kênh `evt:*` | pub/sub | — | Phát sự kiện giữa Api/Worker → Realtime |
 
-Giới hạn bộ nhớ cứng, chính sách đuổi khoá LRU cho `cache:*`. Garnet hỗ trợ tập lệnh Redis phổ biến; mọi lệnh dùng được liệt kê và test tích hợp, để đổi sang Redis/Valkey (nếu chuyển Linux) không bất ngờ.
+Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị đuổi (LRU). Danh sách lệnh Redis dùng đến được test tích hợp với Garnet (để chuyển sang Redis/Valkey trên Linux sau này không bất ngờ).
 
-## 11. Lưu media
+## 9. Lưu trữ media: R2 + kho phụ miễn phí
 
-- Bucket `media-public` (ảnh bài viết, avatar, story — qua tên miền `media.<domain>` có Cloudflare cache; tên file là UUID ngẫu nhiên không đoán được).
-- Bucket `media-private` (ảnh xem một lần, file TKB chờ duyệt, ảnh xác minh) — chỉ truy cập bằng URL đã ký ngắn hạn.
-- Bucket `backups` — khoá truy cập riêng, chỉ ghi từ VPS.
-- Lớp `IMediaStorage` có 2 bản cài đặt: R2 (S3 API) và ổ đĩa cục bộ (cho dev và phương án dự phòng).
-- Chi phí ước tính năm đầu: ≤ 10 GB miễn phí, sau đó ~0,015 USD/GB/tháng, băng thông tải xuống miễn phí → **dưới 50.000đ/tháng** ở quy mô 1 trường.
+### 9.1. Về việc gom nhiều tài khoản Cloudflare
+**Không nên.** Điều khoản của Cloudflare cấm lách giới hạn sử dụng (circumventing usage limits). Nếu bị phát hiện, các tài khoản có thể bị khoá cùng lúc → **mất dữ liệu media**. Rủi ro này lớn hơn nhiều so với vài chục nghìn đồng tiết kiệm được.
 
-## 12. Realtime
+### 9.2. Cách hợp lệ để dùng lâu dài gần như miễn phí
+1. **Giảm dung lượng trước tiên** (hiệu quả nhất):
+   - Không giữ ảnh gốc; cạnh dài tối đa 1600 px, WebP/AVIF → ảnh trung bình ~150–250 KB.
+   - Story, bài tự xoá, ảnh xem một lần **tự xoá** (vòng đời R2 làm lưới an toàn).
+   - Khử trùng lặp theo hash.
+   - Video giới hạn 15 s, 720p.
+   - Ước tính ở quy mô 1 trường sau khi áp dụng: **~3–5 GB dữ liệu lâu dài mỗi tháng** → 10 GB miễn phí đủ cho vài tháng đầu (và rất lâu khi mới có 5–10 người dùng).
+2. **Nhiều kho thuộc các nhà cung cấp khác nhau** (hợp lệ): lớp `StoragePool` cho phép mỗi file ghi nhớ nó nằm ở kho nào; khi R2 gần đầy, file mới được ghi sang kho tiếp theo:
+   - **Cloudflare R2**: 10 GB miễn phí, không tính phí tải xuống.
+   - **Backblaze B2**: 10 GB miễn phí; tải xuống qua Cloudflare không mất phí băng thông. (Đề xuất dùng B2 cho **backup** trước, để backup nằm ở nhà cung cấp khác với media.)
+   - **Oracle Cloud Always Free** có object storage miễn phí (cần kiểm tra hạn mức hiện tại trước khi dùng).
+   - Ổ đĩa VPS làm kho cuối (không có CDN, chỉ dùng cho file ít truy cập).
+3. **Khi vượt mức miễn phí**: R2 tính khoảng 0,015 USD/GB/tháng, tải xuống miễn phí → 50 GB ≈ 0,75 USD/tháng (~20.000đ). Ở thời điểm đó, trả tiền R2 thường **rẻ hơn công sức vận hành nhiều kho**.
 
-- SignalR hub duy nhất `/hubs/app`, xác thực bằng access token.
-- Nhóm (group): `user:{id}`, `conv:{id}`, `school:{id}` (tin trường khẩn), `loc-viewers:{id}`.
-- Backplane: Garnet pub/sub (bật khi chạy > 1 bản Realtime).
-- Không có dữ liệu nào chỉ đi qua realtime: client luôn có thể lấy lại qua REST.
+### 9.3. Bucket
+- `media-public`: ảnh bài viết, avatar, story — qua tên miền media có Cloudflare cache; tên file là UUID không đoán được.
+- `media-private`: ảnh xem một lần, file TKB chờ duyệt — chỉ truy cập bằng URL ký ngắn hạn.
+- Backup ở nhà cung cấp khác (B2).
 
-## 13. Danh sách dịch vụ đi kèm (tổng hợp chi phí)
+## 10. Index và truy vấn nóng
+- Feed: `posts (audience_key, id DESC)` (id là UUIDv7 nên sắp theo thời gian), lọc `expires_at`.
+- Hồ sơ: `posts (author_account_id, id DESC)`.
+- Chat: `messages (conversation_id, seq DESC)`; danh sách chat: `conversation_members (user_id, last_message_at DESC)`.
+- Đồng bộ: `user_events (user_id, pts)`.
+- Tìm kiếm tiếng Việt: `unaccent` + `pg_trgm`, index GIN trên văn bản đã bỏ dấu.
+- Gần trường: `places` index GiST trên `location`, truy vấn `ST_DWithin`.
+- `pg_stat_statements` bật sẵn; CI chạy kiểm tra kế hoạch truy vấn (EXPLAIN) cho các truy vấn nóng trên dữ liệu mẫu.
 
-| Dịch vụ | Mục đích | Chi phí dự kiến |
-|---|---|---|
-| VPS Windows (đã có) | Toàn bộ backend | Chi phí hiện tại của anh |
-| Tên miền | | ~300.000đ/năm (.com) hoặc theo giá .vn |
-| Cloudflare Free | DNS, proxy, Tunnel, WAF cơ bản, cache | 0đ |
-| Cloudflare R2 | Media, backup, bản đồ | 0đ → vài chục nghìn đồng/tháng |
-| Email giao dịch (gói free) | Xác minh, đặt lại mật khẩu | 0đ (giới hạn ~100–300 email/ngày) |
-| SMS OTP (nếu bật Q3) | Xác thực SĐT | ~300–800đ/tin — cân nhắc kỹ |
-| UptimeRobot/Better Stack free | Giám sát từ ngoài | 0đ |
-| GitHub (repo private + Actions) | Code, CI | 0đ trong hạn mức miễn phí |
-| Tailscale free | Truy cập quản trị an toàn | 0đ |
+## 11. Migration
+- Drizzle-kit, mỗi service một lịch sử migration.
+- Quy tắc **mở rộng → di chuyển → thu hẹp**: không đổi tên/xoá cột cùng lần deploy với code mới.
+- CI chạy migration trên DB trống và DB có dữ liệu mẫu.
+- Seed cho dev: 1 trường, 3 khối, 30 lớp, 10 CLB, 300 học sinh giả, bài viết, tin nhắn.
 
-## 14. Câu hỏi mở
-- ❓ Q5: chấp nhận R2 cho media không (cần thẻ thanh toán quốc tế để kích hoạt, kể cả khi dùng trong hạn mức miễn phí)?
-- ❓ VPS có hỗ trợ BitLocker/mã hoá ổ đĩa không?
+## 12. Cấu hình PostgreSQL khởi đầu (6 GB dùng chung)
+
+```
+shared_buffers = 384MB
+effective_cache_size = 1536MB
+work_mem = 6MB
+maintenance_work_mem = 128MB
+max_connections = 100          # 10 service × pool 5–10
+wal_level = replica
+archive_mode = on
+max_wal_size = 2GB
+random_page_cost = 1.1
+shared_preload_libraries = 'pg_stat_statements'
+```
+Sẽ hiệu chỉnh sau kiểm thử tải.
+
+## 13. Dịch vụ đi kèm và chi phí
+
+| Dịch vụ | Chi phí |
+|---|---|
+| VPS Windows | Chi phí hiện tại |
+| Tên miền | ~300.000đ/năm |
+| Cloudflare Free (DNS, Tunnel, cache, WAF cơ bản) | 0đ |
+| Cloudflare R2 | 0đ trong 10 GB |
+| Backblaze B2 (backup) | 0đ trong 10 GB |
+| Email (SMTP tên miền hoặc SES/Brevo/Resend) | 0đ – vài nghìn đồng/tháng |
+| Giám sát ngoài (UptimeRobot/Better Stack free) | 0đ |
+| GitHub (repo private + Actions) | 0đ trong hạn mức |
+| Tailscale | 0đ |

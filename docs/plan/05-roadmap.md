@@ -1,161 +1,155 @@
-# Plan 5 — Roadmap
+# Plan 5 — Roadmap và điều phối AI agent
 
-> Trạng thái: BẢN NHÁP v0.1 · Phụ thuộc: Plan 1–4, áp dụng Plan 6 cho mọi task
+> Trạng thái: BẢN NHÁP **v0.2** · Phụ thuộc: Plan 1–4, Plan 6, Plan 7
+> Thay đổi so với v0.1: dồn sức cho **lõi** (core) trước, tính năng nâng cao phát hành dần theo phiên bản; thêm phần **điều phối AI agent** (Claude, Codex) chi tiết; bỏ cổng pháp lý; xác minh ảnh thẻ để sau.
 
 ## 1. Nguyên tắc
 
-1. **Không bắt đầu giai đoạn sau khi giai đoạn trước chưa đạt tiêu chí hoàn thành.** Không có ngày cố định; tiến độ đo bằng tiêu chí, không bằng lịch.
-2. **Nền móng trước, tính năng sau**: kiểm duyệt, phân quyền, nhật ký, sao lưu, giám sát phải có **trước** khi người dùng thật vào.
-3. **Tính năng rủi ro cao làm sau cùng** (ghép đôi ẩn danh, vị trí bạn bè), khi công cụ kiểm duyệt và xác minh học sinh đã chạy ổn.
-4. **Mỗi giai đoạn kết thúc bằng một bản chạy thật** cho nhóm thử nghiệm (5–10 người, rồi mở rộng dần).
-5. **Task nhỏ, rõ, kiểm chứng được** — viết để AI agent làm một mình và người duyệt kiểm tra nhanh (mục 4).
+1. **Gốc vững trước**: P0–P2 là lõi (hạ tầng, tài khoản, nhóm/phân quyền, nội dung, feed, media, nhắn tin, realtime). Không làm tính năng nâng cao khi lõi chưa đạt tiêu chí.
+2. **Tiến độ đo bằng tiêu chí, không bằng ngày.**
+3. **Mỗi giai đoạn kết thúc bằng bản chạy thật** cho nhóm thử nghiệm.
+4. **Tính năng nâng cao là "gói tính năng"** cắm vào điểm mở rộng của lõi (Plan 1 §5), phát hành sau feature flag, từng phiên bản một.
+5. **Thiết kế giao diện được duyệt trước khi làm màn hình** (Plan 2 §4).
 
 ## 2. Các giai đoạn
 
-### P0 — Nền móng (không có tính năng cho người dùng cuối)
-**Mục tiêu**: một bộ khung chạy được end-to-end trên VPS, có CI/CD, giám sát, sao lưu.
+### P0 — Nền móng
+**Kết quả**: khung chạy end-to-end trên VPS, CI/CD, giám sát, sao lưu, bộ kit cho agent.
 
-- Monorepo: `backend/`, `apps/web/`, `packages/`, `docs/`, `ops/`; quy ước code, `AGENTS.md`/`CLAUDE.md` cho agent (Plan 6 §2).
-- Solution .NET với 3 host, BuildingBlocks, một module mẫu đầy đủ các tầng; test kiến trúc.
-- Web app khung: router, design token, vài component nền, Storybook, client API sinh từ OpenAPI.
-- CI đầy đủ các cổng chất lượng (Plan 6 §5).
-- Chuẩn bị VPS: cài PostgreSQL, Garnet, IIS, cloudflared, Seq, self-hosted runner; script cài đặt có trong `ops/`.
-- Deploy tự động bản "Hello" lên staging (cùng VPS, DB riêng, tên miền phụ) và production.
-- Sao lưu + **một lần diễn tập khôi phục thành công**.
-- Giám sát, cảnh báo về Telegram/email.
-- Module `Tenancy` (1 trường), `Identity` (đăng ký email, đăng nhập, refresh token, phiên), `Access` (RBAC có phạm vi), `audit_log`.
-- Tài liệu: ADR-0001…0007, runbook cơ bản.
+| Hạng mục | Nội dung |
+|---|---|
+| Agent kit | Đóng gói rule/skill/docs theo Plan 7 (bước đầu tiên, trước khi viết code nghiệp vụ) |
+| Monorepo | pnpm + Turborepo, `packages/contracts`, `service-kit`, `db-kit`, `testing`, generators |
+| Service mẫu | Một service "mẫu vàng" (golden template) đầy đủ: phân lớp, outbox, consumer, health, trace, test; generator sinh service mới từ mẫu này |
+| Hạ tầng VPS | PostgreSQL, NATS, Garnet, Caddy, cloudflared, Seq, runner; script cài đặt trong `ops/` |
+| CI/CD | Toàn bộ cổng chất lượng ở Plan 6; deploy staging + production, deploy lần lượt không downtime |
+| Quan sát | Log, trace xuyên service, cảnh báo về Telegram/email |
+| Sao lưu | Backup + WAL lên B2, **một lần diễn tập khôi phục thành công** |
+| Thiết kế | Bảng tham chiếu, token, 2 phương án font, Storybook với component nền |
 
-**Tiêu chí hoàn thành**: đăng ký/đăng nhập chạy trên production qua Cloudflare; CI xanh; deploy blue-green không downtime đã thử; khôi phục từ backup đã thử; cảnh báo đã nhận được khi tắt thử một service.
+**Tiêu chí hoàn thành**: một request đi qua Cloudflare → Caddy → gateway → service mẫu → NATS → service khác, thấy trọn trace trong Seq; CI xanh; đã thử deploy không downtime và khôi phục từ backup; cảnh báo nhận được khi tắt thử một service; agent làm thử 3 task mẫu với kit và đạt yêu cầu review.
 
-### P1 — MVP: bài viết + confession + kiểm duyệt + tin trường
-- `Accounts`: hồ sơ cá nhân, tài khoản tổ chức (trường, trang confession), quản trị viên tài khoản tổ chức.
-- `Content`: bài viết (văn bản + ảnh), bình luận 2 cấp, reaction, feed (Trường mình / Đang theo dõi), ẩn/xoá bài.
-- `Media`: upload trực tiếp lên R2, xử lý ảnh, xoá EXIF, quét NSFW.
-- `Content.Confession`: gửi, lọc tự động, hàng đợi duyệt, đánh số `#CFS`, ẩn danh tách bảng mã hoá.
-- `Moderation`: báo cáo, hàng đợi, xử phạt theo bậc, bộ lọc từ khoá, giao diện mod.
-- `Social`: theo dõi, chặn, tắt tiếng.
-- `Notifications`: trong app + Web Push.
-- `Campus.News`: tài khoản trường đăng tin; crawler website trường.
-- Trang pháp lý: Điều khoản, Chính sách quyền riêng tư, Quy tắc cộng đồng (tiếng Việt, dễ hiểu).
-- Xuất/xoá dữ liệu cá nhân.
+### P1 — Lõi xã hội
+| Service | Nội dung |
+|---|---|
+| `identity` | Email + mật khẩu, Google, OTP email (bật/tắt), refresh token xoay vòng, phiên/thiết bị |
+| `community` | Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, chính sách tham gia, **role/tag/huy hiệu/ghi đè quyền**, theo dõi/bạn bè/chặn |
+| `content` | Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính), feed (fan-out khi đọc + audience keys), số đếm gộp ghi |
+| `media` | Upload trực tiếp R2, xử lý ảnh, xoá EXIF, quét ảnh nhạy cảm, StoragePool |
+| `notification` | Trong app, Web Push, email |
+| `moderation` | Báo cáo, hàng đợi, xử lý theo bậc, nhật ký kiểm toán |
+| `gateway` | Định tuyến, gộp dữ liệu, rate limit, kiểm tra quyền từ cache |
+| `web` | Design system v1 đã duyệt; màn hình tài khoản, feed, bài viết, confession, nhóm, hồ sơ, thông báo, mod |
 
-**Tiêu chí hoàn thành**: 5–10 người dùng thử dùng 2 tuần không có lỗi nghiêm trọng; mọi confession đi qua duyệt; mod xử lý được báo cáo; kiểm thử tải đạt mức 500 người online; kiểm tra bảo mật cơ bản (Plan 6 §7) đạt.
+**Tiêu chí**: 5–10 người dùng thử 2 tuần không lỗi nghiêm trọng; bộ test phân quyền (ma trận role × quyền × không gian) đạt 100%; k6 đạt ngân sách với 500 người dùng ảo; RAM toàn hệ thống < 85%.
 
-### P2 — Nhắn tin
-- Chat 1-1, nhóm; đang gõ, đã xem, react, trả lời, thu hồi; gửi ảnh.
-- Yêu cầu tin nhắn từ người lạ; cài đặt ai được nhắn.
-- Đồng bộ khi mất kết nối; push khi có tin mới.
-- **Streak** (theo quy tắc anh chốt).
+### P2 — Nhắn tin và realtime
+`messaging` (1-1, nhóm, seq, đã nhận/đã xem gộp ghi, thu hồi, ảnh), `realtime` (uWebSockets.js, đăng ký presence theo màn hình, đang gõ, đồng bộ `pts`), push khi offline, yêu cầu tin nhắn từ người lạ.
 
-**Tiêu chí**: độ trễ tin nhắn p95 ≤ 500 ms với 500 kết nối; không mất/trùng tin trong test mất mạng; báo cáo tin nhắn hoạt động.
+**Tiêu chí**: tin nhắn p95 ≤ 300 ms với 500 kết nối; test mất mạng/đổi mạng không mất, không trùng tin; RAM `realtime` ≤ 10 KB/kết nối; presence không tạo bão sự kiện (đo số gói/giây khi 500 người online).
 
 ### P3 — Story và nội dung tạm thời
-- Story ảnh/video ngắn 24h, người xem, trả lời story qua tin nhắn, bạn thân.
-- Bài viết tự xoá (hẹn giờ).
-- Ảnh xem một lần trong chat.
+Story 24 giờ (ảnh/video ngắn, người xem, bạn thân), bài tự xoá, ảnh xem một lần.
 
-**Tiêu chí**: nội dung hết hạn không còn truy cập được qua API (test tự động); file trên R2 bị xoá trong ≤ 10 phút sau hết hạn; worker xử lý video không làm p95 API vượt ngưỡng.
+**Tiêu chí**: nội dung hết hạn không lấy được qua bất kỳ API/URL nào (test tự động); file bị xoá ≤ 10 phút sau hạn; xử lý video không đẩy p95 API vượt ngân sách.
 
 ### P4 — Tiện ích học đường
-- Thời khoá biểu: nhập Excel theo mẫu, file gốc + trình xem, nhập lưới tay, đóng góp + duyệt, "tiết tiếp theo".
-- Giáo viên và đánh giá (ẩn danh/công khai, điểm theo tiêu chí, báo cáo).
-- Quán ăn: bản đồ (MapLibre + PMTiles), đề xuất quán + duyệt, đánh giá, ảnh, lọc theo khoảng cách.
-- **Xác minh học sinh** (mã mời lớp, lớp trưởng xác nhận, hoặc mod duyệt ảnh thẻ) — điều kiện tiên quyết cho P5, P6.
-- Tài khoản lớp, khối, CLB đầy đủ.
+`campus`: tin trường (tài khoản trường + crawler), thời khoá biểu (Excel theo mẫu, file gốc, nhập lưới, đóng góp + duyệt), đánh giá giáo viên (ẩn danh/công khai), quán ăn + bản đồ.
 
-**Tiêu chí**: ít nhất 1 khối có TKB đầy đủ; bản đồ tải ≤ 3 s trên 4G; quy trình xác minh học sinh có mod vận hành thử.
+**Tiêu chí**: crawler chạy ổn 2 tuần; ít nhất một khối có TKB đầy đủ; bản đồ tải ≤ 3 s trên 4G.
 
-### Cổng an toàn trước P5/P6 (bắt buộc)
-- Đã mở cho phần lớn học sinh trường và vận hành kiểm duyệt ổn định ≥ 4 tuần.
-- Có ≥ 2 mod hoạt động, thời gian xử lý báo cáo trung bình ≤ 2 giờ trong giờ hoạt động.
-- Đã rà soát pháp lý về dữ liệu vị trí và dữ liệu trẻ em (Plan 1 §6), có cơ chế đồng ý của phụ huynh nếu cần.
-
-### P5 — Ghép đôi ẩn danh
-- Hàng chờ, điều kiện ghép, chat ẩn danh, đồng ý hiện danh tính hai phía, kết thúc, phản hồi, cấm ghép.
-- Chỉ cho `student_verified`, cùng trường, giới hạn chênh lệch tuổi, giới hạn số phiên/ngày.
-
-**Tiêu chí**: test tự động chứng minh không có đường API nào lộ danh tính trước khi cả hai đồng ý; mod xem được hội thoại bị báo cáo; thử nghiệm kín với nhóm nhỏ trước khi mở rộng.
-
-### P6 — Vị trí bạn bè (bản web)
-- Đồng ý rõ ràng, chọn người xem, độ chính xác, chế độ ẩn, tự tắt; bản đồ bạn bè; chỉ cập nhật khi mở app.
-
-**Tiêu chí**: không có bản ghi vị trí nào trong PostgreSQL hoặc log (test + rà soát); tắt chia sẻ có hiệu lực ngay lập tức.
-
-### P7 — Mở rộng
-- **Đa trường**: tạo trường mới qua giao diện admin, không gian chung, crawler theo trường, phân quyền liên trường, RLS.
-- **App native** (React Native + Expo): đăng nhập, feed, chat, push gốc, vị trí chạy nền, phát hiện chụp màn hình.
-- Theo số liệu đo được: nâng RAM, tách DB, nhiều bản Realtime, NATS (Plan 3 §8).
+### P5+ — Gói tính năng nâng cao (phát hành dần)
+Mỗi gói đi qua quy trình **Feature RFC** (§4.2) và feature flag:
+- Streak tin nhắn (nghe sự kiện `messaging.message.sent.v1`)
+- Ghép đôi ẩn danh + hiện danh tính khi cả hai đồng ý (`match`)
+- Vị trí bạn bè bản web (`location`)
+- Xác minh học sinh (ảnh thẻ/mã mời lớp)
+- Bình chọn, sự kiện CLB, …
+- Đa trường đầy đủ, app native React Native, các bước scale ở Plan 3 §8 khi số đo yêu cầu
 
 ## 3. Sơ đồ phụ thuộc
 
 ```
 P0 ─► P1 ─► P2 ─► P3
-        │      └────────┐
-        └─► P4 ─► [Cổng an toàn] ─► P5
-                                └─► P6
-P1..P6 ─► P7
-```
-P2 và P4 có thể làm song song sau P1 nếu có nhiều agent, vì ít chung module.
-
-## 4. Cách chia task cho AI agent
-
-### 4.1. Kích thước task
-- Một task = **một use case / một màn hình / một thay đổi hạ tầng**, thường ≤ 400 dòng thay đổi (không tính file sinh tự động).
-- Một task chỉ chạm **một module** (trừ task tích hợp có ghi rõ).
-- Không gộp "refactor + tính năng" trong một task.
-
-### 4.2. Mẫu task (lưu trong GitHub Issues, dùng template)
-
-```markdown
-## Bối cảnh
-Vì sao cần, liên kết tới plan/ADR liên quan.
-
-## Phạm vi
-- Làm: …
-- Không làm: …
-- Module/thư mục được phép sửa: …
-
-## Yêu cầu
-- Hành vi mong đợi (kịch bản Given/When/Then)
-- Quyền: ai được làm, ai không
-- Trường hợp biên & lỗi: …
-- An toàn/quyền riêng tư: dữ liệu nhạy cảm nào liên quan
-
-## Tiêu chí nghiệm thu
-- [ ] Test cụ thể phải có: …
-- [ ] Endpoint/Màn hình: …
-- [ ] Cập nhật OpenAPI / tài liệu: …
-
-## Gợi ý kỹ thuật (không bắt buộc)
+        └─► P4          (P4 có thể song song với P2/P3 vì khác service)
+P1..P4 ─► P5+ (từng gói độc lập)
 ```
 
-### 4.3. Thứ tự làm trong một tính năng
-1. Mô hình dữ liệu + migration → 2. Use case + unit test → 3. Endpoint + integration test → 4. Sinh lại client API → 5. Component (Storybook) → 6. Màn hình + test → 7. E2E cho luồng chính → 8. Tài liệu.
+## 4. Điều phối AI agent
 
-### 4.4. Ví dụ phân rã: "Confession" (P1)
-| # | Task | Module |
+### 4.1. Vai trò
+
+| Vai trò | Ai | Việc |
 |---|---|---|
-| 1 | Bảng `confession_submissions`, `anonymous_authorship` + mã hoá | Content |
-| 2 | Use case gửi confession + validate + rate limit | Content |
-| 3 | Bộ lọc tự động (từ khoá, SĐT, link) → risk score | Moderation |
-| 4 | Hàng đợi duyệt: liệt kê, duyệt, từ chối, cấp số `#CFS` | Moderation + Content (qua sự kiện) |
-| 5 | Thông báo kết quả cho người gửi | Notifications |
-| 6 | Use case mở danh tính (senior_moderator, lý do, nhật ký) | Content + Moderation |
-| 7 | Màn hình soạn confession | Web |
-| 8 | Thẻ confession trong feed | Web |
-| 9 | Màn hình hàng đợi mod | Web |
-| 10 | E2E: gửi → duyệt → hiện trong feed, không lộ danh tính | E2E |
+| **Chủ dự án** | Anh | Duyệt plan, RFC, thiết kế; review cuối và merge; quyết định khi agent dừng lại hỏi |
+| **Planner** | Claude | Biến plan/RFC thành issue theo mẫu, xác định phụ thuộc và thứ tự, gắn đúng tài liệu cần đọc |
+| **Implementer** | Claude Code hoặc Codex | Làm đúng một issue trên một nhánh riêng, tự kiểm tra theo Plan 6 §3 |
+| **Reviewer** | **Agent còn lại** (Claude viết thì Codex review và ngược lại) | Review theo checklist, chạy lại test, tìm lỗi mà người viết bỏ sót |
+| **QA** | Claude hoặc Codex | Viết/duy trì E2E, kiểm thử tải, kiểm tra hồi quy trước mỗi lần phát hành |
+
+Review chéo giữa hai model khác nhau giúp bắt được những lỗi mà một model hay lặp lại.
+
+### 4.2. Các loại tài liệu điều khiển công việc
+
+| Tài liệu | Khi nào | Ai duyệt |
+|---|---|---|
+| **Plan** (bộ này) | Định hướng tổng thể | Anh + Claude |
+| **ADR** | Mỗi quyết định kiến trúc | Anh |
+| **Feature RFC** | Mỗi tính năng/gói tính năng mới: vấn đề, phạm vi, service sở hữu, dữ liệu, sự kiện, quyền, UI, rủi ro hiệu năng, kế hoạch test | Anh |
+| **Issue (task)** | Một đơn vị việc cho agent | Planner tạo, anh có thể chỉnh |
+
+### 4.3. Kích thước và mẫu task
+- Một task = **một use case, một endpoint, một màn hình, hoặc một thay đổi hạ tầng**; thường ≤ 400 dòng thay đổi (không tính file sinh tự động).
+- Một task chỉ chạm **một service** (hoặc một package). Thay đổi chéo service tách thành nhiều task theo thứ tự §4.4.
+- Không gộp refactor với tính năng.
+
+Mẫu issue (`.github/ISSUE_TEMPLATE/task.yml`):
+```markdown
+## Bối cảnh            — vì sao, link plan/RFC/ADR
+## Phạm vi             — làm gì / KHÔNG làm gì / thư mục được phép sửa
+## Hợp đồng            — DTO, sự kiện, mã lỗi liên quan (đường dẫn trong packages/contracts)
+## Hành vi             — kịch bản Given/When/Then, kể cả lỗi và trường hợp biên
+## Quyền               — cờ quyền cần, ai được/không được
+## Hiệu năng           — ngân sách p95, truy vấn dự kiến, index cần
+## Tiêu chí nghiệm thu — danh sách test bắt buộc, ảnh chụp (nếu UI)
+## Tài liệu cần đọc    — đường dẫn cụ thể
+```
+
+### 4.4. Thứ tự cho thay đổi chéo service ("hợp đồng trước")
+1. PR hợp đồng: thêm DTO/sự kiện mới vào `packages/contracts` (chỉ thêm, tương thích ngược).
+2. PR phía cung cấp: service phát sự kiện/cung cấp API.
+3. PR phía sử dụng: service nghe sự kiện/gọi API.
+4. PR dọn dẹp: gỡ phần cũ (nếu có) khi mọi bên đã chuyển.
+
+### 4.5. Làm song song không xung đột
+- Mỗi agent làm trên **git worktree/nhánh riêng**: `feat/<service>/<số-issue>-<tên-ngắn>`.
+- Tại một thời điểm, **một service chỉ có một task đang sửa cùng một module**; issue được gán (assignee) đóng vai trò "khoá".
+- `packages/contracts` và `service-kit` là vùng chung: chỉ một PR mở cùng lúc, ưu tiên merge trước.
+- File sinh tự động (client API, OpenAPI) không sửa tay; xung đột thì sinh lại.
+
+### 4.6. Khi nào agent phải dừng lại và hỏi
+- Yêu cầu mơ hồ hoặc mâu thuẫn với plan/ADR.
+- Cần sửa ngoài thư mục được phép.
+- Muốn thêm thư viện mới, đổi hợp đồng theo kiểu phá vỡ, đổi schema bảng đang có dữ liệu.
+- Test chỉ có thể xanh bằng cách nới lỏng/xoá test.
+- Phát hiện lỗ hổng bảo mật hoặc rò rỉ dữ liệu ẩn danh.
+
+### 4.7. Vòng đời một task
+```
+Issue "Sẵn sàng" → agent nhận → nhánh/worktree → code + test → tự kiểm tra (Plan 6 §3)
+→ PR draft → CI xanh → Ready → review chéo (agent kia) → sửa → anh review → merge (squash)
+→ deploy staging tự động → kiểm tra → gom vào bản phát hành
+```
 
 ## 5. Quản lý tiến độ
-
-- GitHub Projects: cột `Backlog → Sẵn sàng (đã đủ mô tả) → Đang làm → Review → Xong`.
-- Task chỉ vào "Sẵn sàng" khi đủ mẫu §4.2.
-- Mỗi giai đoạn có một milestone; đóng milestone khi đạt tiêu chí hoàn thành và anh xác nhận.
-- Sau mỗi giai đoạn: buổi rà soát ngắn (cái gì tốt, cái gì cần sửa trong plan) → cập nhật plan, tăng phiên bản.
+- GitHub Projects: `Backlog → Sẵn sàng → Đang làm → Review → Xong`. Issue chỉ vào "Sẵn sàng" khi điền đủ mẫu.
+- Mỗi giai đoạn một milestone; đóng khi đạt tiêu chí và anh xác nhận.
+- Cuối mỗi giai đoạn: rà soát ngắn → cập nhật plan/kit (Plan 7 §6), tăng phiên bản.
+- Phiên bản phát hành theo SemVer, có changelog sinh từ Conventional Commits.
 
 ## 6. Việc ngay sau khi plan được duyệt
-1. Ghi ADR-0001…0007 theo quyết định đã chốt.
-2. Kiểm tra VPS: phiên bản Windows Server, RAM thật, ổ đĩa, có ảo hoá lồng không, có snapshot không.
-3. Đăng ký tên miền, Cloudflare, R2.
-4. Tạo bộ issue cho P0 theo mẫu §4.2.
+1. Ghi ADR-0001…0010.
+2. Đóng gói **agent kit** (Plan 7) và chạy thử với 3 task mẫu.
+3. Kiểm tra VPS: phiên bản Windows Server, ổ đĩa, snapshot.
+4. Đăng ký tên miền, cấu hình Cloudflare, tạo bucket R2 và B2.
+5. Planner tạo bộ issue cho P0.
