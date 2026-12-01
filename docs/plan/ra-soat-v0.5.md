@@ -143,13 +143,13 @@ Những phần dưới đây đã đọc lại theo từng luồng và không th
 | Điểm | Khi nào chốt | Ai chốt |
 |---|---|---|
 | Font cho từng vai trò font hiển thị | Câu T1 ở README, trước khi làm màn hình có font hiển thị | Anh |
-| Có nâng GitHub Pro không | Câu T2 ở README, lúc dựng repo ở P0 | Anh |
 | PostgreSQL 18 hay 19 | P0, trước khi có dữ liệu thật (Plan 1 §4.3) | Claude đề xuất theo tình trạng bản vá, PostGIS và pgBackRest lúc đó; anh duyệt |
 | Model và ngưỡng của bộ quét ảnh nhạy cảm | P1, đo trên một bộ ảnh thử (Plan 3 §5.16) | Claude đề xuất kèm số đo; anh duyệt |
 | Con số tải mục tiêu cho kiểm thử tải | Sau lần kiểm thử tải đầu tiên (Plan 3 §8, Plan 6 §7.2) | Claude |
 | Tên miền `lttcfs.xyz` | Nên mua sớm, ít nhất một tháng trước khi mở cho người dùng, để email không vào thư rác (Plan 3 §4.1) | Anh |
 | VPS production 6 GB hay 8 GB | Câu T4 ở README; chốt khi thuê máy ở P0, và xem lại bằng số đo ở P1 (Plan 1 §4.4) | Anh |
-| VPS Windows có ảo hoá lồng không | Việc đầu tiên ở P0; không có thì staging và dự phòng chuyển sang VPS Linux (Plan 3 §7.4) | Claude kiểm tra, báo anh |
+| Có giữ VPS Windows không | Không còn ảnh hưởng tới plan (§10). Nếu anh giữ, Claude kiểm tra ảo hoá lồng; không có thì nên huỷ (Plan 3 §7.4) | Anh |
+| Repo giữ public hay chuyển private | Plan viết cho repo public (miễn phí Actions, ruleset, CodeQL). Chuyển private vẫn an toàn nhờ tag có chữ ký, chỉ cần áp phần "nếu chuyển private" ở Plan 3 §9 và Plan 6 §6.4 | Anh |
 | Cách cấp tư cách thành viên trường ở P1 (link mời hoặc mod trường duyệt, K19) | Đề xuất của Claude ở bản này; anh có thể chọn cách khác, ví dụ tin trường tự khai trong giai đoạn thử nghiệm kín | Anh |
 | Giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được | Đây là đề xuất mới ở bản này (C12). Nếu anh muốn ảnh bị xoá ngay khi xem như v0.4 thì chỉ cần đặt config về 0, không phải sửa thiết kế. | Anh |
 
@@ -243,3 +243,29 @@ Nhìn chung các lượt rà trước soát tốt tính nhất quán giữa các
 | K40 | Thấp | Link chia sẻ bản xem nhanh có tham số mã hoá lỗi làm trang ngừng khởi tạo. | Đọc từng tham số trong `try`, chỉ nhận giá trị hợp lệ, áp cùng bước kiểm tra cho giá trị đã lưu. Đã thử với link hỏng: không lỗi. | Bản HTML |
 
 Ngoài 40 mục trên, trong lúc sửa Claude tìm thêm và sửa luôn ba chỗ liên quan: Plan 1 §7 còn ghi "dư ~2,6 GB" từ trước lượt §8 (thuộc K4); thiết lập chỉ đọc ở tầng database nằm trong cụm nên sẽ được khôi phục theo sang máy mới, phải gỡ ở đó (thuộc K12); file manifest phát hành do agent chép có thể bị thay digest, nên có job `release-manifest` đối chiếu (thuộc K1).
+
+## 10. Chuyển sang một VPS Linux (02/12/2026)
+
+Sau lượt §9, anh chốt: "chuyển sang dùng Linux là chính, Windows chỉ backup nếu cần". Claude đưa ba phương án (thêm một VPS Linux nhỏ cho staging và dự phòng; không có staging cố định; giữ staging trên Windows). Anh hỏi vì sao không đặt staging và runner thẳng trên máy Linux chính, rồi chọn phương án rẻ nhất với điều kiện CI chạy hoàn toàn trên GitHub mà không phải mua Pro. Repo đang public (kiểm tra qua API của GitHub), nên điều kiện đó thoả.
+
+| Chủ đề | Trước | Sau | Ở đâu |
+|---|---|---|---|
+| Máy | VPS Linux production + VPS Windows (staging, dự phòng nguội, runner `ci`) | **Một VPS Linux**; VPS thuê theo giờ cho diễn tập và khi máy hỏng; VPS Windows tuỳ chọn | Plan 1 §2, §3.2, §4.4; Plan 3 §7.1 |
+| Staging | Thường trực trên Windows, tự deploy theo `main` | Stack `ltt-staging` thu gọn (~1,5 GB) trên cùng máy, chỉ bật khi phát hành, hằng đêm hoặc anh bật tay; chỉ bật khi RAM trống ≥ 2 GB, ngoài giờ cao điểm; tự tắt sau 2 giờ hoặc khi RAM máy > 80%; mạng, volume, secret, tunnel riêng | Plan 1 §4.4; Plan 3 §7.4, §7.8 |
+| Phát hành | Staging theo `main`, production theo tag có chữ ký | Tag có chữ ký → **chạy bản đó trên staging trước** (migration, smoke) → tắt staging → production; `--skip-staging` chỉ cho sửa khẩn cấp, chạy tay | Plan 3 §9; Plan 6 §6.3 |
+| CI | Job nhẹ trên runner GitHub, job nặng trên runner tự host `ci`, ngân sách phút | Mọi job trên runner chuẩn của GitHub (repo public: miễn phí, 4 vCPU / 16 GB); bỏ runner tự host; thêm thiết lập cho repo public (duyệt workflow của người ngoài, token chỉ đọc, action ghim SHA, không `pull_request_target`); CodeQL và secret scanning | Plan 3 §9; Plan 6 §6.1, §6.4 |
+| Bảo vệ `main` | Cần GitHub Pro (câu T2), không thì `main-guard` | Ruleset miễn phí vì repo public; `main-guard` thành lớp thứ hai; T2 không cần nữa | Plan 3 §9; Plan 6 §6.2; README |
+| Khôi phục | Máy dự phòng nguội trên Windows với `failover.env`, RTO ≤ 1 giờ | Thuê VPS mới cùng gói, dựng sạch bằng script, khôi phục từ B2; RTO **≤ 4 giờ**, RPO vẫn 15 phút; bỏ `failover.env` | Plan 3 §1, §11 |
+| Diễn tập | Trên VPS Windows | Trên VPS thuê theo giờ, huỷ sau khi xong (dưới 1 USD mỗi tháng) | Plan 1 §4.4; Plan 3 §11; Plan 5 P0; Plan 6 §7.1 |
+| Chi phí | VPS Linux + VPS Windows + đề xuất GitHub Pro | VPS Linux (8 GB khuyến nghị) + vài giờ VPS thuê theo giờ mỗi tháng | Plan 4 §13 |
+
+Những gì đơn giản đi: không còn kiểm tra ảo hoá lồng, không còn tự lo cách ly runner tự host (daemon Docker mới mỗi job, Tailscale ACL, gỡ runner trước khi máy gánh production), không còn `failover.env` phải đo riêng trên máy yếu hơn, không còn đường `ci-release` khi hết phút.
+
+Đánh đổi đã chấp nhận, ghi lại để không bị quên:
+
+- **RTO dài hơn** (≤ 4 giờ thay vì ≤ 1 giờ), vì không có máy chạy sẵn. Dữ liệu không mất thêm.
+- **Staging chung máy với production**: không thử trước được bản nâng Docker hay Ubuntu trên staging (làm trên VPS thuê theo giờ); một lỗi của staging về lý thuyết ảnh hưởng được production, nên có trần RAM, CPU, số tiến trình, tự tắt và chỉ chạy ngoài giờ cao điểm.
+- **Máy 6 GB** không đủ chỗ cho staging bên cạnh production; khi đó staging của bản phát hành chạy trên VPS thuê theo giờ. Thêm lý do cho đề xuất 8 GB ở câu T4.
+- **Repo public**: mọi file trong repo ai cũng đọc được; plan vốn không đặt bí mật trong repo và an toàn production nằm ở tag có chữ ký, nên chấp nhận được. Nếu chuyển private thì áp phần "nếu chuyển private" ở Plan 3 §9, Plan 6 §6.4.
+
+Nguồn đã kiểm tra: tài liệu GitHub về tính phí Actions (repo public dùng runner chuẩn miễn phí; gói Free cho repo private có hạn mức tính bằng tiền) và thông báo về thay đổi giá Actions năm 2026 (khoản phí cho runner tự host đã hoãn; runner trên repo public vẫn miễn phí).

@@ -3,6 +3,7 @@
 > Trạng thái: BẢN NHÁP **v0.5** · Phụ thuộc: Plan 1, Plan 3
 > v0.5: database `settings` và bucket NATS KV cho cấu hình ba lớp (§2, §5, §6); cài đặt người dùng, cài đặt trường, chính sách tham gia nhóm chuyển sang `settings`; cờ quyền `MANAGE_SCHOOL_SETTINGS`; bảng cho quên mật khẩu, xác thực hai bước, kháng nghị, email bị trả lại, nhật ký xoá; phân bucket media theo phạm vi người xem và tiền tố có vòng đời khớp với hạn của nội dung tạm (§9.3); sửa cấu hình PostgreSQL: `archive_timeout`, ngân sách kết nối (§12); chi phí theo hạn mức đã kiểm tra (§13); trường hợp biên cho cấu hình (§14.9) và cho bằng chứng khi nội dung bị báo cáo (§14.3, §14.7); **bảng lưu giữ dữ liệu** (§15).
 > v0.5, bổ sung lần 2 (theo review của Codex CLI, `ra-soat-v0.5.md` §9): cơ sở cấp tư cách thành viên trường ở P1 (§3); quyền của người quản lý trang tổ chức (§4.2); làm mất hiệu lực cache quyền (§4.6); schema: `sessions` cho refresh nhiều tab, `public_id` cho nội dung ẩn danh, `post_attachments` là nguồn sự thật, `messages` chưa phân vùng, `scan_status` của media, bỏ khử trùng lặp object (§2, §5, §9); quy tắc tên sự kiện, giữ outbox 7 ngày, quyền NATS theo user (§6); hợp đồng migration (§11); cấu hình bộ nhớ PostgreSQL (§12); nhiều dòng mới trong §14, §15.
+> v0.5, bổ sung lần 3 (02/12/2026, chỉ một VPS Linux): chi phí bỏ VPS Windows, thêm VPS thuê theo giờ, GitHub không cần Pro vì repo public (§13); kết nối DB của staging thu gọn (§12); trường hợp biên của staging chung máy (§14).
 > v0.4: dữ liệu cho **nội dung nhạy cảm** (mức nhạy cảm của media, cài đặt người dùng, cài đặt trường, danh sách chặn theo hash); cấu hình PostgreSQL theo VPS Linux 6 GB; chi phí có thêm VPS Linux; trường hợp biên cho ảnh nhạy cảm và cho việc chạy trên hai máy (§14.6, §14.8).
 > v0.3: Garnet → **Valkey** (chạy trong Docker); thêm **§14 ma trận trường hợp biên** (tài khoản, nhóm/quyền, nội dung, confession, chặn, media, nhắn tin, đồng bộ, hệ thống); bổ sung xử lý xoá tài khoản xuyên service, lên lớp/ra trường, đếm tham chiếu media.
 > v0.2: phân quyền viết lại theo **mô hình Discord** (role, tag, huy hiệu, ghi đè theo không gian) + **nhóm kiểu VNOJ** (vào lớp/CLB để xem feed riêng); mỗi loại tài khoản có năng lực riêng; mỗi service một database; NATS JetStream; nghiên cứu **online/presence và đồng bộ** theo Slack, Discord, WhatsApp, Telegram; media nhiều kho miễn phí; bỏ mã hoá ổ đĩa, bỏ dữ liệu phụ huynh, bỏ xác minh ảnh thẻ (để sau).
@@ -323,14 +324,15 @@ log_min_duration_statement = 250ms
 | pgBackRest, exporter của Alloy, migration, quản trị | ~12 |
 | **Đỉnh dự kiến** | **~76 / 100** |
 
-`gateway`, `realtime`, `web` không kết nối DB. Tăng `replicas` của service nào thì giảm pool tương ứng; tổng vượt ~80 thì thêm **PgBouncer** (chế độ transaction) đứng trước PostgreSQL. Cảnh báo khi số kết nối vượt 80. Staging trên VPS Windows dùng giá trị thấp hơn (đặt trong `staging.env`). Sẽ hiệu chỉnh sau kiểm thử tải.
+`gateway`, `realtime`, `web` không kết nối DB. Tăng `replicas` của service nào thì giảm pool tương ứng; tổng vượt ~80 thì thêm **PgBouncer** (chế độ transaction) đứng trước PostgreSQL. Cảnh báo khi số kết nối vượt 80. Staging thu gọn chạy PostgreSQL riêng (`max_connections` 60, mỗi service pool 2–3, đặt trong `staging.env`), không dùng chung kết nối với production. Sẽ hiệu chỉnh sau kiểm thử tải.
 
 ## 13. Dịch vụ đi kèm và chi phí
 
 | Dịch vụ | Chi phí |
 |---|---|
-| VPS Linux (production, thuê mới: KVM, 4 vCPU / 6–8 GB, Ubuntu) | Theo báo giá nhà cung cấp; thường rẻ hơn VPS Windows cùng cấu hình |
-| VPS Windows (staging, dự phòng nguội) | Chi phí hiện tại |
+| VPS Linux (production + staging thu gọn: KVM, 4 vCPU / 8 GB khuyến nghị, Ubuntu) | Theo báo giá nhà cung cấp; thường rẻ hơn VPS Windows cùng cấu hình |
+| VPS thuê theo giờ (diễn tập khôi phục hằng tháng, diễn tập chuyển máy, kiểm thử tải sau ra mắt) | Dưới 0,1 USD mỗi giờ; vài giờ mỗi tháng, thường dưới 1 USD/tháng |
+| VPS Windows đang có | Không còn cần; huỷ được, trừ khi anh muốn giữ làm nơi diễn tập (Plan 3 §7.4) |
 | Tên miền (dự kiến `lttcfs.xyz`) | ~300.000–400.000đ/năm; năm đầu thường rẻ hơn, xem kỹ **giá gia hạn** trước khi mua |
 | Cloudflare Free (DNS, Tunnel, cache, WAF cơ bản) | 0đ |
 | Cloudflare Turnstile (chống bot ở form đăng ký, đăng nhập) | 0đ, tối đa 20 widget |
@@ -339,7 +341,7 @@ log_min_duration_statement = 250ms
 | Email (SMTP tên miền hoặc SES/Brevo/Resend) | 0đ – vài nghìn đồng/tháng |
 | Giám sát ngoài (UptimeRobot/Better Stack free) | 0đ |
 | Grafana Cloud gói miễn phí | 0đ: 10.000 chuỗi metrics, 50 GB log và 50 GB trace mỗi tháng, giữ 14 ngày, 3 người dùng (Plan 3 §10) |
-| GitHub (repo private) | Gói Free 0đ: 2.000 phút Actions/tháng, image trên GHCR hiện miễn phí. **Đề xuất GitHub Pro** (khoảng 4 USD/tháng) để có bảo vệ nhánh, CODEOWNERS, environment cho repo private (Plan 3 §9) |
+| GitHub (repo public) | 0đ: Actions trên runner chuẩn của GitHub miễn phí cho repo public, image trên GHCR hiện miễn phí, bảo vệ nhánh, CodeQL, secret scanning có sẵn. Không cần GitHub Pro. Nếu chuyển private: gói Free có hạn mức 12 USD/tháng (~2.000 phút), không có bảo vệ nhánh (Plan 3 §9) |
 | Tailscale | 0đ |
 
 ## 14. Ma trận trường hợp biên
@@ -468,13 +470,14 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Mất volume NATS khi còn sự kiện chưa xử lý | Dựng lại stream, phát lại outbox của 7 ngày, consumer bỏ trùng nhờ `inbox` (Plan 3 §11) |
 | Khôi phục PostgreSQL về một thời điểm trong khi NATS còn sự kiện mới hơn | Xoá sạch stream, phát lại từ outbox đã khôi phục, dựng lại projection, xoá cache Valkey trước khi mở traffic (Plan 3 §11) |
 | B2 gián đoạn lâu, WAL dồn trong `pg_wal` | Không bỏ WAL; cảnh báo theo độ trễ và dung lượng; vượt ngưỡng thì chuyển chỉ đọc; B2 trở lại thì sao lưu đầy đủ ngay (Plan 3 §11) |
-| Giờ máy lệch | `chrony` trên máy chủ (và trong máy ảo staging); mọi so sánh hết hạn dùng giờ của PostgreSQL |
+| Giờ máy lệch | `chrony` trên máy chủ; mọi so sánh hết hạn dùng giờ của PostgreSQL |
 | Cổng do Docker publish đi vòng qua tường lửa `ufw` | Stack không publish cổng nào ra Internet; CI chặn file stack có `ports:` mở ra ngoài; `verify.sh` quét cổng đang mở sau mỗi lần dựng máy |
 | Chuyển máy: hai connector Cloudflare Tunnel cùng chạy nhưng trỏ về hai database khác nhau | Runbook chặn ghi ở máy cũ cả bằng cấu hình lẫn ở tầng database, xác nhận WAL cuối đã lên B2, khôi phục đúng tới đó, **tắt connector máy cũ rồi mới bật connector máy mới**; máy cũ chết hẳn thì đổi token của tunnel trước để nó không nối lại được khi sống lại (Plan 3 §11) |
 | Staging dùng nhầm bí mật của production (gửi email thật, ghi vào bucket thật) | Bí mật tách riêng theo môi trường; staging dùng bucket và tunnel riêng; email ở staging chỉ gửi tới danh sách địa chỉ cho phép |
 | Script có ký tự xuống dòng kiểu Windows (CRLF) chạy lỗi trong container Linux | `.gitattributes` ép LF; CI kiểm tra không có file CRLF trong repo |
 | VPS Linux tự khởi động lại sau khi cài bản vá | Chỉ trong khung 3–5 giờ sáng Chủ nhật; Swarm tự chạy lại stack; cảnh báo nếu stack chưa khoẻ sau 5 phút |
-| Máy staging (WSL2) không tự chạy sau khi Windows khởi động lại | Chấp nhận với staging; khi máy này phải thay production thì bật Task Scheduler khởi động WSL và tắt `vmIdleTimeout` (Plan 3 §7.4) |
+| Staging quên tắt hoặc chiếm RAM của production | Timer tự tắt staging sau 2 giờ, khi RAM máy > 80% hoặc trước sao lưu đầy đủ; staging có trần RAM, CPU, số tiến trình; cảnh báo nếu staging chạy ngoài khung giờ mà không phải anh bật tay (Plan 3 §7.4) |
+| Service staging lỡ nối vào database hay secret của production (hai stack chung máy) | Mạng overlay và secret có tiền tố riêng; CI kiểm tra file stack: service staging chỉ dùng secret và mạng `staging_*`; user database của staging không tồn tại trong cụm production (Plan 3 §7.8) |
 
 ### 14.9. Cấu hình và tính năng
 | Tình huống | Xử lý |

@@ -3,6 +3,7 @@
 > Trạng thái: BẢN NHÁP **v0.5** · Phụ thuộc: Plan 1 (kiến trúc, §4.4 máy chủ), Plan 4 (dữ liệu, quyền, presence)
 > v0.5: **cấu hình ba lớp** (biến môi trường / config có trang quản trị / tính năng bật tắt ở bốn cấp) và service `settings` (§13); ẩn ảnh khoả thân thành tính năng bật tắt (§5.16). Rà soát toàn bộ, bổ sung: kiểm duyệt và kháng nghị (§5.17), tải dữ liệu và xoá tài khoản (§5.18), quên mật khẩu, Turnstile, xác thực hai bước bắt buộc cho admin và mod, xoay khoá JWT, chống CSRF (§4), phiên bản API (§3), xác thực WebSocket không đặt token trên URL (§5.6), phân phối media theo phạm vi và xoá cache CDN (§5.11), hạn của nội dung tạm khớp với vòng đời kho và giữ bằng chứng khi nội dung bị báo cáo (§5.4, §5.17), đọc file Office an toàn (§5.10), email dội (§5.12), CI/CD khớp giới hạn GitHub cho repo private (§9), hạn mức Grafana Cloud và số liệu sản phẩm (§10), `archive_timeout` cho RPO và diễn tập khôi phục cách ly (§11), lịch bảo trì (§12).
 > v0.5, bổ sung lần 2 (theo review của Codex CLI, chi tiết ở `ra-soat-v0.5.md` §9): phát hành bằng **manifest có chữ ký ghim digest image** và tách runner chạy PR khỏi nơi build image (§9); deploy agent cập nhật tuần tự có kiểm tra trước mỗi bước và quay lui cả bản phát hành (§9); hợp đồng migration nhiều database (§9); khởi tạo production từ máy trắng (§7.10); khôi phục: không bỏ WAL khi hàng đợi đầy, phát lại outbox khi mất NATS, nhật ký xoá nằm ngoài bản sao lưu, định nghĩa RTO, runbook chuyển máy có chặn ghi ở tầng database và cô lập máy cũ (§11); vòng đời phiên WebSocket (§5.6); thu hồi phiên không dựa vào cache (§4.2); refresh token nhiều tab (§4.2); giữ bằng chứng đồng bộ, không dựa vào khoảng chờ (§5.17); bỏ khử trùng lặp object, giới hạn giải mã media, trạng thái quét lỗi, hạn URL ký (§5.4, §5.11, §5.16); ID công khai không lộ thời điểm cho confession (§3, §5.3); cấu hình an toàn khi giá trị cũ (§13.5).
+> v0.5, bổ sung lần 3 (02/12/2026, anh chốt Linux làm chính): chỉ **một VPS Linux**, staging là stack thu gọn trên cùng máy, chỉ bật khi cần, và mỗi bản phát hành chạy qua staging trước production (§7.1, §7.4, §9); mọi job CI chạy trên runner của GitHub vì repo public, bỏ runner tự host, thêm các thiết lập an toàn cho repo public (§9); không còn máy dự phòng nguội: runbook máy hỏng là thuê VPS mới và khôi phục, RTO ≤ 4 giờ (§1, §11); VPS Windows chỉ còn là tuỳ chọn (§7.4).
 > v0.4: production chạy **thẳng trên VPS Linux** (§7 viết lại: yêu cầu máy, các bước dựng máy, tường lửa với Docker), VPS Windows làm staging và dự phòng nguội; runbook chuyển máy (§11); thiết kế **nội dung nhạy cảm** có cảnh báo kiểu Facebook và các công tắc (§5.16); lưu ý email cho tên miền mới (§4.1). File đổi tên từ `03-backend-windows-server.md`.
 > v0.3: viết lại phần hạ tầng cho **Docker Swarm trong máy ảo Ubuntu trên Hyper-V** (§7); Garnet → **Valkey**; thêm thiết kế thông báo, rate limit, tìm kiếm, tắt êm (graceful shutdown); thêm bước scale bằng Rust; sao lưu bằng pgBackRest; quan sát qua Grafana Cloud.
 > v0.2: viết lại cho **Node.js + NestJS + microservices**; auth theo góp ý (Google, OTP email bật/tắt, SĐT chỉ là thông tin); phần tính năng lõi được nghiên cứu sâu theo cách các nền tảng lớn làm; thêm phần **kỹ thuật hiệu năng**; mở rộng phần scale.
@@ -16,7 +17,7 @@
 | Tin nhắn đầu-cuối p95 | ≤ 300 ms |
 | RAM toàn hệ thống lúc đỉnh | ≤ 85% RAM của máy (tổng RSS của container và hệ điều hành, không tính bộ đệm đĩa); đo khi tải đồng thời với xử lý media, sao lưu và deploy (Plan 1 §4.4) |
 | RAM mỗi kết nối WebSocket | ≤ 10 KB **chi phí biên**: (RSS của `realtime` ở 1.000 kết nối − RSS ở 0 kết nối) / 1.000 |
-| RPO / RTO | ≤ 15 phút cho dữ liệu PostgreSQL / ≤ 1 giờ, định nghĩa điểm bắt đầu và kết thúc ở §11 |
+| RPO / RTO | ≤ 15 phút cho dữ liệu PostgreSQL / ≤ 4 giờ khi VPS hỏng hẳn (không có máy chạy sẵn, phải thuê máy mới); định nghĩa điểm bắt đầu và kết thúc ở §11 |
 | Deploy | Không downtime cho API; client realtime tự kết nối lại trong vài giây |
 
 ## 2. Cấu trúc monorepo
@@ -46,10 +47,9 @@ ops/
   caddy/  cloudflared/  postgres/  nats/  valkey/  alloy/
   r2/                          # bucket, CORS, quy tắc vòng đời (lifecycle.json), áp bằng script
   hosts/
-    linux/                     # bootstrap.sh dựng VPS Linux production (chạy lại được) + script kiểm tra
-    windows/                   # dựng staging trên VPS Windows: máy ảo Ubuntu (Hyper-V) hoặc WSL2
+    linux/                     # bootstrap.sh dựng VPS Linux (máy chính hoặc máy thay thế, chạy lại được) + script kiểm tra
   env/                         # production.env, staging.env: biến môi trường không bí mật (§13.2)
-  deploy/                      # deploy agent, deploy.sh (§9); khoá tin cậy KHÔNG nằm ở đây mà ở /etc/ltt/ trên máy
+  deploy/                      # deploy agent, deploy.sh, staging.sh (§7.4, §9); khoá tin cậy KHÔNG nằm ở đây mà ở /etc/ltt/ trên máy
   releases/                    # vX.Y.Z.json: manifest phát hành ghim digest image (§9)
   scripts/  runbooks/
 docs/
@@ -344,16 +344,18 @@ WhatsApp nổi tiếng vì phục vụ hàng trăm triệu người với vài c
 | RAM | `--max-old-space-size` riêng cho từng service; không giữ dữ liệu lớn trong bộ nhớ process |
 | Việc nặng | Đẩy vào hàng đợi (JetStream) cho worker xử lý, giới hạn số job đồng thời |
 
-## 7. Hạ tầng chạy: VPS Linux (production) và VPS Windows (staging)
+## 7. Hạ tầng chạy: một VPS Linux
 
-### 7.1. Hai máy, một stack
+### 7.1. Một máy, hai stack
 
-| Máy | Vai trò | Lớp chạy | Ghi chú |
-|---|---|---|---|
-| **VPS Linux** (thuê mới) | **Production** | Ubuntu Server LTS → Docker Engine (Swarm 1 node) → stack | Không có lớp máy ảo |
-| **VPS Windows** (đang có) | **Staging** + **dự phòng nguội** | Windows Server → máy ảo Ubuntu trên Hyper-V (hoặc WSL2) → Docker Engine → stack | Tắt được khi không dùng |
+VPS Linux chạy Ubuntu Server LTS → Docker Engine (Swarm 1 node), không có lớp máy ảo. Trên đó có hai stack:
 
-Hai máy chạy **cùng image, cùng `ops/stack/docker-stack.yml`**; khác biệt duy nhất nằm trong `ops/env/production.env`, `ops/env/staging.env` (tên miền, giới hạn RAM, số bản) và các secret. Quy tắc để chuyển qua lại giữa hai hệ điều hành: Plan 1 §4.4.
+| Stack | Vai trò | Chạy khi nào |
+|---|---|---|
+| `ltt` | **Production** | Luôn luôn |
+| `ltt-staging` | **Staging thu gọn**, trần ~1,5 GB | Chỉ khi bật: mỗi bản phát hành, hằng đêm, hoặc anh bật tay; tự tắt sau tối đa 2 giờ (§7.4) |
+
+Hai stack dùng **cùng image, cùng `ops/stack/docker-stack.yml`**; khác biệt nằm trong `ops/env/production.env`, `ops/env/staging.env` (tên miền, giới hạn RAM và CPU, số bản, tên mạng và volume) và các secret. Máy thay thế (khi VPS hỏng, khi diễn tập) là một VPS thuê theo giờ dựng bằng cùng script; quy tắc chuyển máy ở Plan 1 §4.4.
 
 ### 7.2. Yêu cầu VPS Linux
 
@@ -378,15 +380,25 @@ nproc && free -h && df -h /
 10. **Ổ dữ liệu**: nếu nhà cung cấp bán thêm ổ (block storage) thì gắn vào `/var/lib/docker` để tách dữ liệu khỏi ổ hệ điều hành; không thì dùng chung ổ.
 11. **Kiểm tra cuối** (`ops/hosts/linux/verify.sh`): Docker chạy, Swarm sẵn sàng, ufw đúng luật, không có cổng nào mở ra Internet ngoài cổng của Tailscale, giờ đồng bộ, swap bật. Khi có từ 3 máy trở lên, chuyển script sang Ansible với cùng các bước.
 
-### 7.4. Dựng staging trên VPS Windows (`ops/hosts/windows/`)
+### 7.4. Staging trên cùng máy (`ops/deploy/staging.sh`)
 
-- **Kiểm tra đầu tiên ở P0: VPS có cho ảo hoá lồng không.** Cả máy ảo Hyper-V lẫn WSL2 đều là máy ảo, nên đều cần nhà cung cấp VPS bật ảo hoá lồng (nested virtualization). Bản v0.5 đầu ghi "Hyper-V không được thì dùng WSL2": chỉ đúng khi Hyper-V hỏng vì lý do khác (ví dụ không cài được vai trò Hyper-V), không đúng khi thiếu ảo hoá lồng. Kết quả kiểm tra quyết định:
-  - Có ảo hoá lồng: dùng **máy ảo Ubuntu trên Hyper-V** với cấu hình của v0.3 (RAM cố định, ổ dữ liệu riêng, Automatic Start/Stop Action để tự chạy khi Windows khởi động mà không cần ai đăng nhập, internal switch + NAT, `chrony`). WSL2 chỉ là phương án phụ nếu không cài được Hyper-V; khi đó đặt giới hạn RAM rõ trong `.wslconfig` (mặc định WSL2 chỉ lấy 50% RAM của máy, tức ~3 GB trên máy 6 GB), đặt lịch khởi động bằng Task Scheduler khi chưa có ai đăng nhập và tắt `vmIdleTimeout`.
-  - Không có ảo hoá lồng: VPS Windows **không chạy được container Linux**, nên không làm được staging hay dự phòng nguội. Phương án thay: staging chạy trên một VPS Linux nhỏ (2 vCPU / 4 GB), dự phòng nguội là **thuê theo giờ một VPS Linux mới** và dựng bằng `bootstrap.sh` (thêm khoảng 15–20 phút vào thời gian chuyển máy). Báo anh kết quả trước khi đi tiếp.
-- Thử khởi động lại Windows khi không có ai đăng nhập: stack staging phải tự chạy lại và khoẻ trong 10 phút.
-- Bên trong máy ảo/WSL chạy cùng `bootstrap.sh` như máy Linux (bỏ qua các bước không áp dụng), nên môi trường Docker giống hệt production.
+- **Bật** (`staging.sh up <manifest>`, do deploy agent gọi hoặc anh chạy qua Tailscale): kiểm tra điều kiện trước (RAM trống của máy ≥ 2 GB; trong khung giờ cho phép, mặc định 0–6 giờ sáng, trừ khi anh bật tay; không có sao lưu đầy đủ hay deploy production đang chạy) → `docker stack deploy` stack `ltt-staging` với `staging.env` → chạy migration theo manifest trên database staging (cùng hợp đồng migration ở §9) → nạp dữ liệu giả nếu database staging còn trống → smoke test.
+- **Tắt** (`staging.sh down`): `docker stack rm ltt-staging`. Volume database staging được giữ để lần sau bật nhanh; xoá được bất cứ lúc nào (lệnh `staging.sh reset` dựng lại từ dữ liệu giả).
+- **Tự tắt**: một systemd timer chạy mỗi phút, tắt staging khi đã chạy quá 2 giờ, khi RAM máy vượt 80%, hoặc khi một lần sao lưu đầy đủ sắp bắt đầu. Lần tắt nào cũng ghi log và báo anh nếu không phải tắt theo lịch.
+- **Thu gọn**: mỗi service một bản, giới hạn RAM theo `staging.env` (service nghiệp vụ 128 MB, `web` 256 MB, `media-worker` 384 MB); một PostgreSQL riêng chứa mọi database staging với `shared_buffers` 128 MB, `max_connections` 60; Valkey 64 MB; NATS giới hạn bộ nhớ stream thấp; Alloy chỉ gửi log từ mức `warn`. Mọi service staging có `limits.cpus` (tổng 1 vCPU) và giới hạn số tiến trình (`--limit-pids`).
+- **Cách ly với production**: mạng overlay riêng (service staging không nối vào `edge`, `app`, `data` của production), volume và Docker secret riêng (tên có tiền tố `staging_`), tunnel Cloudflare riêng (`staging.lttcfs.xyz`, đặt sau Cloudflare Access để chỉ anh và tài khoản test vào được), bucket R2 riêng, không có khoá B2.
+- **Không thử trước được trên staging**: bản nâng Docker Engine, nâng Ubuntu, đổi cấu hình máy (vì staging chung nhân và chung Docker với production). Những việc đó làm trên VPS thuê theo giờ trước (§12).
+
+#### VPS Windows (tuỳ chọn)
+
+Plan không phụ thuộc vào VPS Windows. Nếu anh vẫn giữ máy đó thì nó chỉ dùng được làm nơi diễn tập khôi phục thay cho VPS thuê theo giờ, và chỉ khi qua được kiểm tra dưới đây. Không đặt runner CI, registry hay staging lên máy này.
+
+- **Kiểm tra trước: VPS có cho ảo hoá lồng không.** Cả máy ảo Hyper-V lẫn WSL2 đều là máy ảo, nên đều cần nhà cung cấp VPS bật ảo hoá lồng (nested virtualization). Bản v0.5 đầu ghi "Hyper-V không được thì dùng WSL2": chỉ đúng khi Hyper-V hỏng vì lý do khác (ví dụ không cài được vai trò Hyper-V), không đúng khi thiếu ảo hoá lồng. Kết quả kiểm tra quyết định:
+  - Có ảo hoá lồng: dùng **máy ảo Ubuntu trên Hyper-V** (thêm thư mục `ops/hosts/windows/` khi đó) với cấu hình của v0.3 (RAM cố định, ổ dữ liệu riêng, Automatic Start/Stop Action để tự chạy khi Windows khởi động mà không cần ai đăng nhập, internal switch + NAT, `chrony`). WSL2 chỉ là phương án phụ nếu không cài được Hyper-V; khi đó đặt giới hạn RAM rõ trong `.wslconfig` (mặc định WSL2 chỉ lấy 50% RAM của máy, tức ~3 GB trên máy 6 GB), đặt lịch khởi động bằng Task Scheduler khi chưa có ai đăng nhập và tắt `vmIdleTimeout`.
+  - Không có ảo hoá lồng: VPS Windows **không chạy được container Linux**, nên không có việc gì cho nó trong plan; nên huỷ để đỡ tiền.
+- Bên trong máy ảo chạy cùng `bootstrap.sh` như máy Linux (bỏ qua các bước không áp dụng), nên môi trường Docker giống hệt production. Máy ảo cố định ~4 GB (phần còn lại của 6 GB dành cho Windows và Hyper-V), nên chỉ đủ cho diễn tập khôi phục, không đủ để gánh production.
 - Bỏ phương án "chạy native Windows" của v0.2/v0.3, vì không dùng chung được image và file stack với production.
-- Windows host: tài khoản admin riêng, RDP chỉ qua Tailscale, Windows Update trong khung bảo trì.
+- Windows host: tài khoản admin riêng, RDP chỉ qua Tailscale, Windows Update trong khung bảo trì, không giữ secret của production ngoài lúc diễn tập.
 
 ### 7.5. Docker Swarm stack
 - Một file `ops/stack/docker-stack.yml` khai báo toàn bộ hệ thống; `compose.dev.yml` cho máy dev dùng cùng image.
@@ -405,7 +417,7 @@ nproc && free -h && df -h /
 - **Multi-stage build**: stage build dùng `pnpm deploy --filter <service>` để chỉ lấy đúng phụ thuộc của service; stage chạy dùng `node:26-bookworm-slim` (có glibc cho `sharp`, uWebSockets.js, ONNX Runtime), chạy bằng user không phải root, `tini` làm init để chuyển tín hiệu đúng.
 - Mục tiêu: image service nghiệp vụ ≤ 200 MB; các service chia sẻ lớp nền nên tải về nhanh.
 - Mỗi image gắn nhãn phiên bản git; quét lỗ hổng bằng Trivy và lint Dockerfile bằng hadolint trong CI.
-- Registry: **GitHub Container Registry (GHCR)**. Theo tài liệu GitHub (kiểm tra 12/2026), dung lượng và băng thông image trên GHCR **hiện miễn phí**, kể cả image private, và GitHub cam kết báo trước ít nhất một tháng nếu đổi; hạn mức 500 MB của GitHub Packages áp dụng cho các loại gói khác. Giữ 10 bản gần nhất mỗi image, job dọn hằng tuần. Dự phòng nếu GHCR bắt đầu tính phí: registry riêng (`registry:2`) trên VPS Windows, chỉ truy cập qua Tailscale; **không bao giờ build image trên máy production** (build Next.js và cả monorepo chiếm hết CPU và RAM của máy đang phục vụ người dùng); image luôn build trên runner `ci`.
+- Registry: **GitHub Container Registry (GHCR)**. Theo tài liệu GitHub (kiểm tra 12/2026), dung lượng và băng thông image trên GHCR **hiện miễn phí**, kể cả image private, và GitHub cam kết báo trước ít nhất một tháng nếu đổi; hạn mức 500 MB của GitHub Packages áp dụng cho các loại gói khác. Giữ 10 bản gần nhất mỗi image, job dọn hằng tuần. Dự phòng nếu GHCR bắt đầu tính phí: image của repo public vẫn có thể để public (code vốn đã công khai, image không chứa bí mật), hoặc chuyển sang registry miễn phí khác; **không bao giờ build image trên máy production** (build Next.js và cả monorepo chiếm hết CPU và RAM của máy đang phục vụ người dùng); image luôn build trên runner của GitHub.
 
 ### 7.7. Cấu hình các thành phần hạ tầng
 
@@ -415,15 +427,15 @@ nproc && free -h && df -h /
 | NATS 2.x | `nats` chính thức | JetStream bật, lưu file trên volume, giới hạn bộ nhớ/đĩa cho stream; một account `APP`, mỗi service một user NATS (credential riêng, Docker secret) với quyền publish/subscribe theo subject; ma trận quyền nằm trong `ops/nats/` và được test. KV (§13.5): `cfg`, `feat`, `uprefs` chỉ `settings` ghi; `svcstat` mỗi service chỉ ghi khoá của chính nó (`svcstat.<service>.<bản>`) |
 | Valkey 9 | `valkey/valkey` | `maxmemory 256mb`, `allkeys-lru`; **tắt lưu đĩa**. Chỉ chứa dữ liệu mất hay bị đuổi khỏi bộ nhớ vẫn đúng (cache, presence, đếm tạm, giới hạn tần suất); **không** chứa dữ liệu bảo mật như danh sách phiên bị thu hồi (§4.2). Mật khẩu + ACL theo service |
 | Caddy 2 | `caddy` | `/` → web, `/api/*` → gateway, `/ws` → realtime; nén; giới hạn kích thước body |
-| cloudflared | `cloudflare/cloudflared` | Tunnel tới Caddy; 2 bản để dự phòng; token tunnel là Docker secret. Production và staging dùng **hai tunnel khác nhau** (`lttcfs.xyz` và `staging.lttcfs.xyz`) |
+| cloudflared | `cloudflare/cloudflared` | Tunnel tới Caddy; 2 bản để dự phòng; token tunnel là Docker secret. Production và staging dùng **hai tunnel khác nhau** (`lttcfs.xyz` và `staging.lttcfs.xyz`, staging đặt sau Cloudflare Access) |
 | Grafana Alloy | `grafana/alloy` | Thu log container + metrics + trace (OTLP), lọc bớt rồi gửi lên Grafana Cloud (§10) |
 | pgBackRest | Cài trong image PostgreSQL ở trên | `archive_command` đẩy WAL lên B2 liên tục; sao lưu full/chênh lệch theo lịch bằng container chạy-một-lần cùng image (§11); khoá mã hoá là Docker secret |
 
 ### 7.8. Bảo mật máy chủ
-- **Không mở cổng vào nào** ra Internet ở cả hai máy: web đi qua Cloudflare Tunnel; quản trị (SSH máy Linux, RDP máy Windows) chỉ qua **Tailscale**.
-- Máy Linux: các bước 1, 3, 4, 5 ở §7.3. Máy Windows: §7.4.
+- **Không mở cổng vào nào** ra Internet: web đi qua Cloudflare Tunnel; quản trị (SSH) chỉ qua **Tailscale**.
+- Các bước 1, 3, 4, 5 ở §7.3; máy thay thế thuê theo giờ dựng bằng cùng script nên cũng vậy.
 - Container: user không phải root, file hệ thống chỉ đọc khi được, không mount Docker socket vào service ứng dụng.
-- Bí mật production và staging tách riêng; staging không bao giờ dùng khoá R2/B2 hay khoá JWT của production.
+- Bí mật production và staging tách riêng; staging không bao giờ dùng khoá R2/B2 hay khoá JWT của production. Hai stack chung một máy nên service staging không được gắn secret của production (CI kiểm tra file stack: service có tiền tố `staging_` chỉ dùng secret có tiền tố đó) và không nối vào mạng overlay của production.
 - **Tài khoản dịch vụ là chìa khoá của toàn hệ thống**: bật xác thực hai bước (ưu tiên passkey hoặc khoá bảo mật) cho GitHub, Cloudflare, nhà cung cấp VPS, Backblaze, Grafana, nhà cung cấp email và nơi mua tên miền; mã khôi phục cất trong trình quản lý mật khẩu của anh.
 
 ### 7.9. Băng thông
@@ -472,39 +484,46 @@ Kiểm thử tải k6 trước mỗi lần mở rộng người dùng, kịch b�
 
 ## 9. Triển khai (CI/CD)
 
-**Giới hạn của GitHub với repo private** (đã kiểm tra tài liệu GitHub 12/2026). Bản v0.4 dựa vào "GitHub Environment protection" và bảo vệ nhánh, nhưng repo private ở gói Free không có các tính năng này:
+**Repo `LTT-CFS` đang để public** (kiểm tra 12/2026). Theo tài liệu GitHub, với repo public thì Actions trên runner chuẩn của GitHub miễn phí, và bảo vệ nhánh, ruleset, environment có người duyệt bắt buộc, CodeQL, secret scanning cũng có ở gói Free. Vì vậy **không cần GitHub Pro**. Bảng dưới để biết điều gì thay đổi nếu sau này chuyển repo sang private:
 
-| Tính năng | GitHub Free | GitHub Pro (khoảng 4 USD/tháng, xem giá hiện tại khi mua) |
-|---|---|---|
-| Phút GitHub Actions trên runner của GitHub | 2.000/tháng | 3.000/tháng |
-| Bảo vệ nhánh, ruleset (kể cả chỉ cho một số người tạo tag `v*`), CODEOWNERS | Không | Có |
-| Environment, secret riêng theo environment, giới hạn nhánh/tag được deploy | Không | Có |
-| Người duyệt bắt buộc trước khi deploy (required reviewers) | Không | Không (chỉ gói Enterprise hoặc repo public) |
-| CodeQL, secret scanning | Không | Không (cần gói Team kèm GitHub Code Security / Secret Protection) |
-| Runner tự host | Miễn phí | Miễn phí |
+| Tính năng | Repo public (mọi gói) | Private, gói Free | Private, gói Pro |
+|---|---|---|---|
+| Actions trên runner chuẩn của GitHub | Miễn phí | Hạn mức tính bằng tiền, 12 USD/tháng (~2.000 phút runner Linux) | 18 USD/tháng (~3.000 phút) |
+| Bảo vệ nhánh, ruleset (kể cả cho tag `v*`), CODEOWNERS | Có | Không | Có |
+| Environment, secret riêng theo environment | Có | Không | Có |
+| Người duyệt bắt buộc trước khi deploy | Có | Không | Không (chỉ Enterprise) |
+| CodeQL, secret scanning, push protection | Có | Không | Không (cần gói Team kèm Code Security / Secret Protection) |
 
-Vì vậy thiết kế **không dựa vào tính năng trả phí để giữ an toàn production**:
+Dù vậy thiết kế **không dựa vào tính năng nào của GitHub để giữ an toàn production** (chữ ký trên tag ở bước 3): chuyển private chỉ mất tiện, không mất an toàn.
 
-1. **CI trên mỗi PR**:
-   - Job nhẹ (lint, typecheck, unit, kiến trúc, hợp đồng, test-integrity, portability, quét bảo mật miễn phí) chạy trên **runner của GitHub** (sạch, cách ly); cache Turborepo; commit mới thì huỷ lần chạy cũ (`concurrency`); PR nháp chỉ chạy job nhẹ.
-   - Job nặng chạy code của PR (integration với Testcontainers, e2e) chạy trên **runner tự host `ci`** đặt trên VPS Windows: user riêng, Docker rootless (tách khỏi Docker đang chạy staging), chế độ ephemeral (mỗi job một runner sạch), Tailscale ACL không cho máy này kết nối tới production, mỗi lần một job để không tranh RAM với staging. Runner ephemeral chưa đủ để cách ly, vì daemon Docker và cache image tồn tại qua các job: mỗi job khởi động **một daemon Docker rootless mới với thư mục dữ liệu tạm**, xoá khi job xong, nên job sau không dùng lại được image hay cache do code PR trước để lại. Runner này **không có quyền ghi registry** và không giữ bí mật nào.
-   - Theo dõi số phút đã dùng mỗi tuần; vượt 70% thì chuyển thêm job kiểm tra (không phải job build phát hành) sang runner tự host bằng một biến của repo.
-2. **Build image phát hành** khi merge vào `main`: chạy trên **runner của GitHub** (máy ảo mới cho mỗi job, không chung trạng thái với job của PR; cache của nhánh PR không đọc được từ `main`), chỉ build service bị ảnh hưởng, quét Trivy, đẩy lên GHCR với tag = commit SHA bằng `GITHUB_TOKEN` quyền `packages: write` chỉ cấp cho workflow này. Workflow ghi **manifest phát hành** `release-manifest.json`: commit nguồn và **digest** (`sha256:…`) của từng image do chính lần build đó đẩy lên (không tra lại theo tag, vì tag trên GHCR có thể bị đẩy đè), đính kèm làm artifact của lần chạy. Ước tính thêm ~3–6 phút mỗi lần merge vào ngân sách phút (Plan 6 §6.4); hết phút thì build phát hành tạm chạy trên một user riêng `ci-release` của máy Windows, daemon Docker riêng chỉ nhận workflow build của `main`.
+0. **Thiết lập cho repo public** (làm ở P0, ghi trong `ops/runbooks/github-settings.md`, kiểm tra lại mỗi quý):
+   - Actions → workflow từ PR của fork: chọn **"Require approval for all external contributors"** (mọi người ngoài đều phải được anh duyệt từng lần chạy).
+   - Quyền mặc định của `GITHUB_TOKEN` là chỉ đọc; workflow nào cần ghi thì khai báo `permissions` riêng. Không dùng `pull_request_target` hay `workflow_run` để chạy code của PR; job chạy code PR không nhận secret nào.
+   - Action bên thứ ba ghim theo commit SHA (Renovate cập nhật); chỉ cho phép action của GitHub và danh sách action đã duyệt.
+   - Bật secret scanning kèm push protection, Dependabot alerts, CodeQL (cấu hình mặc định cho JavaScript/TypeScript).
+   - Repo không bao giờ chứa bí mật (đã là quy tắc, §13.2); vì repo public nên mọi file trong `ops/` coi như ai cũng đọc được, an toàn không dựa vào việc giấu cấu hình.
+
+1. **CI trên mỗi PR**, mọi job chạy trên **runner chuẩn của GitHub** (`ubuntu-latest`; với repo public là máy 4 vCPU / 16 GB, có sẵn Docker), mỗi job một máy ảo mới nên không job nào thấy trạng thái do job trước để lại:
+   - Job nhẹ (lint, typecheck, unit, kiến trúc, hợp đồng, test-integrity, portability, quét bảo mật) chạy trước; cache Turborepo; commit mới thì huỷ lần chạy cũ (`concurrency`); PR nháp chỉ chạy job nhẹ.
+   - Job cần Docker (integration với Testcontainers, `migrations`, e2e, build thử image) cũng chạy trên runner của GitHub, **không có quyền ghi registry** và không nhận secret.
+   - **Không có runner tự host**: trên repo public, runner tự host là chỗ người lạ chạy được code trên máy của mình (GitHub khuyến cáo không dùng), và máy production không bao giờ chạy job CI.
+   - Nếu repo chuyển private: đo hạn mức hằng tuần, cảnh báo ở 70%; e2e và `web-quality` chuyển sang chạy hằng đêm trên `main` thay vì mỗi PR (Plan 6 §6.4).
+2. **Build image phát hành** khi merge vào `main`: chạy trên **runner của GitHub** (máy ảo mới cho mỗi job, không chung trạng thái với job của PR; cache của nhánh PR không đọc được từ `main`), chỉ build service bị ảnh hưởng, quét Trivy, đẩy lên GHCR với tag = commit SHA bằng `GITHUB_TOKEN` quyền `packages: write` chỉ cấp cho workflow này. Workflow ghi **manifest phát hành** `release-manifest.json`: commit nguồn và **digest** (`sha256:…`) của từng image do chính lần build đó đẩy lên (không tra lại theo tag, vì tag trên GHCR có thể bị đẩy đè), đính kèm làm artifact của lần chạy. Repo public nên không tốn hạn mức; nếu chuyển private, mỗi lần merge thêm ~3–6 phút (Plan 6 §6.4).
 3. **Phát hành = ký manifest**:
    - Agent mở PR phát hành thêm file `ops/releases/vX.Y.Z.json` (chép từ manifest của commit cần phát hành, kèm danh sách database có migration). Anh merge PR đó, rồi tạo **tag có chữ ký** `vX.Y.Z` trên commit vừa merge (`git tag -s` bằng khoá SSH của anh, có passphrase, tốt nhất nằm trên khoá bảo mật phần cứng). Chữ ký của tag phủ toàn bộ nội dung commit, nên phủ luôn danh sách digest. Để file đó không bị chép sai hay bị thay digest khác, job `release-manifest` của CI so từng digest với manifest do workflow build của `main` sinh ra cho đúng commit nguồn (lấy qua API của GitHub), và kiểm tra commit nguồn nằm trên lịch sử của `main`; job đỏ thì không merge. Deploy agent kiểm tra lại commit nguồn là tổ tiên của commit được ký.
    - Deploy agent chỉ chạy **đúng các digest** trong file đó (`ghcr.io/…@sha256:…`), không bao giờ chạy theo tag image. Image bị đẩy đè lên cùng tag trên GHCR không ảnh hưởng gì. Quay lui và khôi phục cũng dùng file manifest của bản trước, nên luôn biết chính xác đang chạy gì.
    - **Khoá tin cậy nằm trên máy chủ, ngoài repo**: `/etc/ltt/allowed_signers`, nạp lúc khởi tạo máy (§7.10), chỉ root sửa được. Không đọc khoá tin cậy từ chính repo đang cần kiểm tra (người sửa được repo sẽ sửa được luôn danh sách khoá). Đổi khoá ký là thao tác bằng tay trên máy qua Tailscale, có trong runbook.
-4. **Deploy kiểu kéo (pull), GitHub không giữ khoá nào vào máy chủ**: mỗi máy có một **deploy agent** nhỏ (systemd timer chạy script đã cài trên máy bằng user `deploy`), mỗi phút kiểm tra:
-   - Staging: commit mới nhất của `main` có manifest → deploy staging theo manifest đó.
-   - Production: có tag `vX.Y.Z` mới → kiểm tra chữ ký với `/etc/ltt/allowed_signers` **trước khi đọc hay chạy bất kỳ file nào của tag đó** → đọc `ops/releases/vX.Y.Z.json` → deploy. Tag không ký hoặc ký bằng khoá lạ bị bỏ qua và báo cho anh. Agent tạo được tag nhưng không giả được chữ ký, nên **ký tag chính là bấm duyệt deploy**.
+4. **Deploy kiểu kéo (pull), GitHub không giữ khoá nào vào máy chủ**: máy có một **deploy agent** nhỏ (systemd timer chạy script đã cài trên máy bằng user `deploy`), mỗi phút kiểm tra:
+   - Staging hằng đêm: tới giờ (config, mặc định 2 giờ sáng) thì lấy manifest mới nhất của `main`, bật staging, chạy smoke test và k6 ngắn, tắt staging, ghi kết quả (§7.4).
+   - Production: có tag `vX.Y.Z` mới → kiểm tra chữ ký với `/etc/ltt/allowed_signers` **trước khi đọc hay chạy bất kỳ file nào của tag đó** → đọc `ops/releases/vX.Y.Z.json` → **bật staging với đúng manifest đó, chạy migration trên database staging và smoke test, tắt staging** → deploy production. Staging lỗi thì dừng, không đụng production, báo anh. Ngoài khung giờ cho staging thì agent chờ tới khung giờ, trừ khi anh chạy `deploy.sh --now` qua Tailscale (vẫn qua staging, vẫn cần đủ RAM trống). Bản sửa khẩn cấp dùng được `--skip-staging`, chỉ chạy tay trên máy. Tag không ký hoặc ký bằng khoá lạ bị bỏ qua và báo cho anh. Agent tạo được tag nhưng không giả được chữ ký, nên **ký tag chính là bấm duyệt deploy**.
    - Máy chủ chỉ cần quyền đọc repo (deploy key chỉ đọc) và quyền kéo image (token chỉ đọc của GHCR), lưu ngay trên máy đó. Một workflow bị sửa bậy trên GitHub cũng không chạm được production.
 5. **Trình tự deploy** (`deploy.sh <manifest>`, chạy lại được, **một lần deploy tại một thời điểm** nhờ khoá file trên máy):
    - **Migration** (hợp đồng chung cho mọi service, Plan 4 §11): image của mỗi service chứa migration của nó. `deploy.sh` đi theo danh sách database có migration trong manifest, mỗi database chạy container một-lần `<service> migrate` bằng **user migration của riêng database đó** (chủ schema, không phải superuser), giữ khoá tư vấn (`pg_advisory_lock`) của database đó trong lúc chạy để hai lần chạy không chồng nhau, ghi kết quả từng database vào file trạng thái của lần deploy. Chỉ migration **mở rộng** (thêm cột, bảng, index đồng thời), nên bản ứng dụng cũ vẫn chạy đúng trên schema mới: database thứ ba lỗi thì hai database đầu đã mở rộng cũng không sao. Lỗi thì dừng, **không cập nhật service nào**, báo anh; sửa xong chạy lại, database đã xong được bỏ qua. Bước "thu hẹp" (xoá cột cũ) luôn ở một bản phát hành sau, khi không còn image nào đọc cột đó.
    - **Cập nhật lần lượt từng service** bằng `docker service update --image <digest> --detach=false`, service này hội tụ và qua kiểm tra sẵn sàng rồi mới tới service kia. Trước mỗi service, agent kiểm tra **RAM trống của máy** đủ cho một bản nữa của service đó (theo giới hạn RAM của nó) và **số kết nối DB** còn đủ cho thêm một pool; không đủ thì cập nhật service đó kiểu `stop-first` (gián đoạn vài giây cho riêng nó) thay vì chờ hay làm tràn RAM. Không dùng một lệnh `docker stack deploy` khi chỉ đổi image, vì lệnh đó cập nhật mọi service cùng lúc và cộng dồn RAM và kết nối DB của bản cũ và bản mới; `docker stack deploy` chỉ dùng khi file stack đổi, cũng trong khung bảo trì.
    - **Smoke test** sau khi cập nhật xong (health, đăng nhập tài khoản test, đọc feed, gửi một tin). Lỗi → **quay lui cả bản phát hành**: cập nhật lần lượt các service đã đổi về đúng digest trong manifest của bản trước (migration mở rộng không cần quay lui). Báo kết quả qua Telegram/email.
-6. **Bảo vệ nhánh `main`**: có GitHub Pro thì bật ruleset (bắt buộc PR, CI xanh, cấm force-push và xoá nhánh, không ai được vượt luật). Agent mở PR bằng tài khoản GitHub của anh, mà GitHub không cho người mở PR tự duyệt, nên **không dùng luật "bắt buộc có người duyệt"**: lần merge của anh là lần duyệt. Cũng vì dùng chung tài khoản, luật "chỉ anh được tạo tag" không ngăn được agent; thứ ngăn được là chữ ký ở bước 3. Nếu giữ gói Free: workflow `main-guard` kiểm tra mọi commit vào `main` phải đến từ PR đã merge và có dấu review chéo (định nghĩa ở Plan 6 §6.2), sai thì báo ngay cho anh; production vẫn an toàn nhờ bước 3. Chi tiết ở Plan 6 §6.2; câu hỏi chọn gói nằm ở README.
-7. **Ranh giới tin cậy**, tóm tắt: ai đẩy được nhánh (anh và các agent, cùng một tài khoản GitHub) thì làm hỏng được staging, nhưng không chạm được production. Production chỉ chạy digest nằm trong commit mang chữ ký của anh, image được build trên máy sạch từ code đã merge, khoá tin cậy nằm trên máy chủ. Runner chạy code PR không có quyền ghi registry và không có đường mạng tới production.
-8. **Staging** chạy trên VPS Windows (§7.4) với database riêng, tên miền phụ `staging.lttcfs.xyz`, **chỉ dữ liệu giả**; `APP_ENV=staging` ép tắt push và chỉ cho gửi email tới danh sách địa chỉ cho phép (§13.4). Diễn tập khôi phục bằng dữ liệu thật chạy riêng, cách ly (§11); trong lúc diễn tập thì tạm dừng tự deploy staging.
+6. **Bảo vệ nhánh `main`**: repo public nên bật ruleset miễn phí (bắt buộc PR, CI xanh, cấm force-push và xoá nhánh, không ai được vượt luật). Agent mở PR bằng tài khoản GitHub của anh, mà GitHub không cho người mở PR tự duyệt, nên **không dùng luật "bắt buộc có người duyệt"**: lần merge của anh là lần duyệt. Cũng vì dùng chung tài khoản, luật "chỉ anh được tạo tag" không ngăn được agent; thứ ngăn được là chữ ký ở bước 3. Workflow `main-guard` vẫn giữ làm lớp thứ hai: kiểm tra mọi commit vào `main` phải đến từ PR đã merge và có dấu review chéo (định nghĩa ở Plan 6 §6.2), sai thì báo ngay cho anh; nếu repo chuyển private ở gói Free thì đây là lớp chính, production vẫn an toàn nhờ bước 3. Chi tiết ở Plan 6 §6.2.
+7. **Ranh giới tin cậy**, tóm tắt: ai đẩy được nhánh (anh và các agent, cùng một tài khoản GitHub) thì làm hỏng được staging, nhưng không chạm được production. Production chỉ chạy digest nằm trong commit mang chữ ký của anh, image được build trên máy sạch từ code đã merge, khoá tin cậy nằm trên máy chủ. Job chạy code PR chạy trên máy ảo của GitHub, chỉ có quyền đọc, không có secret và không có đường vào production (máy chủ không mở cổng vào, deploy là máy chủ tự kéo).
+8. **Staging** là stack thu gọn trên cùng máy, chỉ bật khi cần (§7.4), database riêng, tên miền phụ `staging.lttcfs.xyz` sau Cloudflare Access, **chỉ dữ liệu giả**; `APP_ENV=staging` ép tắt push và chỉ cho gửi email tới danh sách địa chỉ cho phép (§13.4). Diễn tập khôi phục bằng dữ liệu thật chạy riêng trên VPS thuê theo giờ, cách ly (§11), không bao giờ trên máy production.
 
 ## 10. Giám sát
 - Log có cấu trúc **Pino** (JSON) → Grafana Alloy → **Grafana Cloud** (gói miễn phí). Không log nội dung tin nhắn, mật khẩu, token, vị trí, định danh người đăng ẩn danh.
@@ -519,17 +538,17 @@ Vì vậy thiết kế **không dựa vào tính năng trả phí để giữ an
 
 ## 11. Sao lưu và khôi phục
 - **pgBackRest** (container): sao lưu đầy đủ hằng tuần, sao lưu chênh lệch hằng ngày, **lưu trữ WAL liên tục** → khôi phục về bất kỳ thời điểm nào (PITR). Kho lưu: **Backblaze B2** (khác nhà cung cấp với media), mã hoá phía client.
-- Giữ 7 ngày / 4 tuần / 3 tháng. **RPO 15 phút cần `archive_timeout = 300`** (Plan 4 §12): lúc ít ghi, một file WAL 16 MB có thể nhiều giờ mới đầy nên chưa được đẩy đi; đặt 5 phút thì WAL được đẩy ít nhất 5 phút một lần. pgBackRest đẩy WAL bất đồng bộ nhưng **không đặt `archive-push-queue-max`**: khi hàng đợi vượt trần, tuỳ chọn đó bỏ WAL và vẫn báo thành công cho PostgreSQL, làm đứt chuỗi WAL và mất khả năng khôi phục về thời điểm bất kỳ mà không ai biết. B2 chậm hay gián đoạn thì WAL nằm lại trong `pg_wal`; cảnh báo khi WAL chưa lên B2 quá 10 phút và khi `pg_wal` vượt 4 GB (§10). Runbook "B2 gián đoạn": `pg_wal` dưới 8 GB thì chờ; vượt 8 GB, hoặc ổ dữ liệu vượt 85%, thì bật chế độ chỉ đọc (§13.4, chặn ghi ở tầng database như runbook chuyển máy) để không đầy ổ; nếu phải chọn giữa đầy ổ và mất PITR thì anh quyết, và ngay khi B2 trở lại thì làm một bản sao lưu đầy đủ mới để có điểm khôi phục liền mạch. Diễn tập kịch bản này một lần ở P0 (chặn mạng tới B2 trên staging).
+- Giữ 7 ngày / 4 tuần / 3 tháng. **RPO 15 phút cần `archive_timeout = 300`** (Plan 4 §12): lúc ít ghi, một file WAL 16 MB có thể nhiều giờ mới đầy nên chưa được đẩy đi; đặt 5 phút thì WAL được đẩy ít nhất 5 phút một lần. pgBackRest đẩy WAL bất đồng bộ nhưng **không đặt `archive-push-queue-max`**: khi hàng đợi vượt trần, tuỳ chọn đó bỏ WAL và vẫn báo thành công cho PostgreSQL, làm đứt chuỗi WAL và mất khả năng khôi phục về thời điểm bất kỳ mà không ai biết. B2 chậm hay gián đoạn thì WAL nằm lại trong `pg_wal`; cảnh báo khi WAL chưa lên B2 quá 10 phút và khi `pg_wal` vượt 4 GB (§10). Runbook "B2 gián đoạn": `pg_wal` dưới 8 GB thì chờ; vượt 8 GB, hoặc ổ dữ liệu vượt 85%, thì bật chế độ chỉ đọc (§13.4, chặn ghi ở tầng database như runbook chuyển máy) để không đầy ổ; nếu phải chọn giữa đầy ổ và mất PITR thì anh quyết, và ngay khi B2 trở lại thì làm một bản sao lưu đầy đủ mới để có điểm khôi phục liền mạch. Diễn tập kịch bản này một lần ở P0 (chặn mạng tới B2 trên máy diễn tập thuê theo giờ, có PostgreSQL và pgBackRest như production).
 - **NATS không sao lưu, nhưng khôi phục được**: cấu hình stream và KV nằm trong repo (`ops/nats/`); KV cấu hình được `settings` dựng lại từ DB (§13.5). Riêng sự kiện: một sự kiện đã được NATS xác nhận và đánh dấu "đã gửi" trong outbox nhưng consumer chưa xử lý sẽ mất nếu mất volume NATS. Vì vậy dòng outbox **được giữ 7 ngày sau khi gửi** (bằng thời gian giữ của stream `EVENTS`), và `inbox` của consumer giữ ít nhất 8 ngày. Runbook "mất volume NATS": dựng lại stream từ `ops/nats/` → mỗi service phát lại các dòng outbox của 7 ngày gần nhất (lệnh `outbox replay --since`) → consumer bỏ qua sự kiện đã xử lý nhờ `inbox` → job đối soát đưa lại các job bị kẹt trong `JOBS` (ảnh chưa xử lý xong, thông báo chưa gửi, bản chép bằng chứng). Mỗi bản sao dữ liệu dựng từ sự kiện (projection) có lệnh dựng lại toàn bộ từ service nguồn: tập khoá người xem và danh sách chặn trong `content`, cache quyền (Plan 4 §2, §4.6). Test: mất volume khi còn sự kiện tồn.
 - **Sau khi khôi phục PostgreSQL về một thời điểm** (PITR): mọi database nằm cùng một cụm nên cùng về một thời điểm, nhất quán với nhau; nhưng NATS có thể còn sự kiện mới hơn thời điểm đó (nói tới dữ liệu không còn tồn tại). Runbook: **xoá sạch stream `EVENTS` và `JOBS`** trước khi chạy service, dựng lại từ outbox như trên, dựng lại projection, xoá cache Valkey, đối soát nhật ký xoá (§5.18), rồi mới mở traffic.
-- Diễn tập khôi phục hằng tháng bằng script: dựng PostgreSQL tạm, khôi phục, chạy kiểm tra số liệu, ghi kết quả.
+- Diễn tập khôi phục hằng tháng bằng script (`ops/scripts/restore-drill`): thuê theo giờ một VPS Linux (hoặc dùng VPS Windows nếu anh giữ, §7.4), dựng bằng `bootstrap.sh`, khôi phục, chạy kiểm tra số liệu, ghi kết quả, huỷ máy; mỗi lần vài giờ, dưới 0,5 USD. Không khôi phục dữ liệu thật lên máy production bên cạnh bản đang chạy (tốn RAM, và dễ nhầm database).
 - **Khoá mã hoá bản sao lưu** (`repo-cipher-pass` của pgBackRest) có bản sao ngoại tuyến trong trình quản lý mật khẩu của anh và một bản in cất riêng: mất khoá là mất toàn bộ bản sao lưu. Diễn tập hằng tháng cũng là cách chứng minh khoá vẫn đúng.
 - **Cách ly khi diễn tập** (bản khôi phục chứa dữ liệu thật của học sinh): chạy với `APP_ENV=drill` → push và email ra ngoài bị ép tắt (§13.4), không bật cloudflared (chỉ vào qua Tailscale), không chạy crawler hay job gửi thông báo; khoá giải mã bản sao lưu chỉ được đưa vào trong lúc diễn tập; xong thì xoá volume và secret, ghi biên bản. Dữ liệu này không bao giờ dùng để dev hay test (Plan 6 §7.3).
-- **Định nghĩa RTO** (để diễn tập đo cùng một thứ): đồng hồ chạy từ lúc anh **quyết định chuyển máy** (thời gian phát hiện sự cố đo riêng, mục tiêu cảnh báo trong 5 phút), dừng khi **smoke test qua tên miền thật đạt và người dùng đăng bài, nhắn tin được**. Mục tiêu ≤ 1 giờ cho kịch bản "VPS Linux chết hẳn" chuyển sang VPS Windows; nếu VPS Windows không có ảo hoá lồng (§7.4) thì kịch bản là thuê VPS Linux mới, mục tiêu ≤ 1,5 giờ. RPO 15 phút áp dụng cho PostgreSQL; media nằm ở R2 nên không mất; sự kiện và job dựng lại theo runbook NATS ở trên.
-- **Chức năng khi chạy trên máy dự phòng** (`ops/env/failover.env`, dùng đúng file này khi diễn tập): giữ đăng nhập, feed, đăng bài và ảnh, bình luận, chat, thông báo trong app; **tạm dừng** upload video, crawl tin trường, tải dữ liệu của tôi, ghép đôi; Alloy chỉ gửi log từ mức `warn`. Tài nguyên: VPS Windows 6 GB còn khoảng 4 GB cho máy ảo sau phần của Windows và Hyper-V; máy ảo cố định 4 GB; PostgreSQL `shared_buffers` 384 MB, mỗi service một bản với giới hạn RAM thấp hơn, `media-worker` trần 512 MB. **Con số này phải đo thật** trên đúng máy Windows ở lần diễn tập đầu (P0): khôi phục, rồi chạy k6 ngắn với runner `ci` và staging đã tắt; không đạt thì bớt thêm chức năng hoặc chuyển sang phương án thuê VPS Linux theo giờ.
-- Runbook **"VPS Linux chết hẳn"** (dự phòng nguội): (1) **cô lập máy cũ trước**: trong Cloudflare, xoá connector của máy cũ và **đổi token của tunnel** (máy cũ sống lại cũng không nối lại được), thu hồi khoá Tailscale của máy cũ; (2) trên VPS Windows: dừng staging, **dừng và gỡ đăng ký runner `ci`**, xoá dữ liệu Docker của user CI, rồi mới nạp secret production; (3) pgBackRest khôi phục bản production mới nhất từ B2; (4) làm các bước "sau khi khôi phục" ở trên (NATS, projection, nhật ký xoá); (5) deploy theo manifest của bản đang chạy với `production.env` **cộng `failover.env`**; (6) smoke test qua Tailscale; (7) bật cloudflared bằng token mới; smoke test qua tên miền thật. Máy cũ nếu sống lại phải bị xoá trắng trước khi dùng lại. Song song dựng VPS Linux mới bằng `bootstrap.sh` rồi chuyển về theo runbook dưới.
-- Runbook **"chuyển máy có kế hoạch"** (Linux ↔ Windows, hoặc sang VPS mới):
-  1. Báo trước cho người dùng (banner bảo trì). Ở máy mới đã dựng sẵn stack hạ tầng, chưa bật cloudflared.
+- **Định nghĩa RTO** (để diễn tập đo cùng một thứ): đồng hồ chạy từ lúc anh **quyết định chuyển máy** (thời gian phát hiện sự cố đo riêng, mục tiêu cảnh báo trong 5 phút), dừng khi **smoke test qua tên miền thật đạt và người dùng đăng bài, nhắn tin được**. Mục tiêu **≤ 4 giờ** cho kịch bản "VPS Linux chết hẳn": thuê máy mới (thường 5–30 phút tuỳ nhà cung cấp), dựng bằng `bootstrap.sh` (~20 phút), khôi phục (năm đầu dữ liệu nhỏ, ước tính dưới 30 phút), các bước sau khôi phục và smoke test; phần còn lại là dự phòng cho chờ nhà cung cấp và xử lý lỗi. Diễn tập đo con số thật; nếu ổn định dưới 2 giờ thì hạ mục tiêu. Muốn dưới 1 giờ thì cần máy dự phòng chạy sẵn: đã cân nhắc, anh chọn không thuê (02/12/2026). RPO 15 phút áp dụng cho PostgreSQL; media nằm ở R2 nên không mất; sự kiện và job dựng lại theo runbook NATS ở trên.
+- **Máy thay thế thuê cùng gói** với máy chính, nên chạy đủ chức năng với đúng `production.env`, không cần file cấu hình riêng cho dự phòng. Nhà cung cấp hết gói đó thì thuê gói lớn hơn, không thuê gói nhỏ hơn.
+- Runbook **"VPS Linux chết hẳn"**: (1) **cô lập máy cũ trước**: trong Cloudflare, xoá connector của máy cũ và **đổi token của tunnel** (máy cũ sống lại cũng không nối lại được), thu hồi khoá Tailscale của máy cũ; (2) thuê VPS Linux mới cùng gói (ưu tiên cùng nhà cung cấp nếu sự cố không phải do nhà cung cấp), **dựng sạch** bằng §7.10 bước 1–3 với token tunnel mới, không dùng snapshot của máy cũ (chứa secret cũ và trạng thái không rõ); (3) pgBackRest khôi phục bản production mới nhất từ B2; (4) làm các bước "sau khi khôi phục" ở trên (NATS, projection, nhật ký xoá); (5) deploy theo manifest của bản đang chạy với `production.env`; (6) smoke test qua Tailscale; (7) bật cloudflared; smoke test qua tên miền thật. Máy cũ nếu sống lại thì huỷ hoặc xoá trắng, không bao giờ bật lại stack trên đó.
+- Runbook **"chuyển máy có kế hoạch"** (sang VPS mới: nâng gói, đổi nhà cung cấp):
+  1. Báo trước cho người dùng (banner bảo trì). Máy mới đã dựng bằng `bootstrap.sh` và có sẵn stack hạ tầng, chưa bật cloudflared. Staging trên máy cũ đã tắt.
   2. Ở máy cũ: bật `ops.readOnly` (gateway từ chối mọi thao tác ghi), dừng consumer, worker, job theo lịch và crawler (`docker service scale … =0`), chờ relay outbox phát hết. Rồi **chặn ghi ở tầng database**, độc lập với cấu hình: `ALTER ROLE <user của từng service> SET default_transaction_read_only = on` và ngắt các phiên đang mở. Kiểm tra: không còn giao dịch ghi nào (`pg_stat_activity`), LSN hiện tại không tăng nữa.
   3. `SELECT pg_switch_wal()` rồi xác nhận segment chứa LSN cuối đã có trên B2 (`pgbackrest check`). Dừng PostgreSQL ở máy cũ.
   4. Ở máy mới: khôi phục **tới đúng LSN đó**, gỡ chế độ chỉ đọc của các user (`ALTER ROLE … RESET default_transaction_read_only`, vì thiết lập ở bước 2 nằm trong cụm database nên được khôi phục theo), làm các bước "sau khi khôi phục" ở trên, deploy theo manifest, smoke test qua Tailscale.
@@ -537,20 +556,20 @@ Vì vậy thiết kế **không dựa vào tính năng trả phí để giữ an
   6. Máy cũ giữ nguyên, không bật lại cloudflared, trong 7 ngày để phòng cần quay về, rồi xoá trắng.
 
   Cloudflare Tunnel dùng chung một tunnel cho cả hai máy nên **không phải đổi DNS**.
-- Diễn tập chuyển máy cuối mỗi giai đoạn roadmap, ghi thời gian thực tế của từng bước vào runbook.
+- Diễn tập chuyển máy cuối mỗi giai đoạn roadmap theo runbook "VPS Linux chết hẳn" trên VPS thuê theo giờ (khôi phục, smoke test qua Tailscale, không bật cloudflared), ghi thời gian thực tế của từng bước vào runbook rồi huỷ máy.
 
 ## 12. Bảo trì
 | Nhịp | Việc |
 |---|---|
 | Tự động hằng ngày | Vá bảo mật Ubuntu (`unattended-upgrades`); sao lưu chênh lệch; dọn file mồ côi và nội dung hết hạn; đối soát số đếm |
 | Hằng tuần | Renovate tạo PR cập nhật phụ thuộc và image nền (CI kiểm tra); sao lưu full; dọn image cũ trên GHCR và trên máy (`docker system prune` có loại trừ); xem bảng điều khiển: RAM, ổ đĩa, truy vấn chậm, hạn mức Grafana, GitHub, R2, email |
-| Hằng tháng | Diễn tập khôi phục (§11); khởi động lại máy trong khung 3–5 giờ sáng Chủ nhật nếu có bản vá nhân; Windows Update cho máy staging |
+| Hằng tháng | Diễn tập khôi phục trên VPS thuê theo giờ (§11); khởi động lại máy trong khung 3–5 giờ sáng Chủ nhật nếu có bản vá nhân (staging tắt sẵn); xem kết quả staging hằng đêm |
 | Hằng quý | Xoay khoá ký JWT (§4.2); rà quyền: ai là admin hệ thống, admin trường, mod, gỡ người không còn làm; dọn khoá `release.*` đã phát hành xong (§13.4); thử chuyển máy nếu giai đoạn roadmap chưa làm |
-| Hằng năm | Gia hạn tên miền (bật tự gia hạn, nhắc trước 30 ngày); xem lại chi phí, nhà cung cấp VPS; nâng PostgreSQL bản lớn (khi bản mới đã có bản vá .2) và Node LTS, diễn tập trên staging trước |
+| Hằng năm | Gia hạn tên miền (bật tự gia hạn, nhắc trước 30 ngày); xem lại chi phí, nhà cung cấp VPS; nâng PostgreSQL bản lớn (khi bản mới đã có bản vá .2) và Node LTS, diễn tập trên staging trước; nâng Docker Engine bản lớn hoặc Ubuntu LTS mới: dựng thử trên VPS thuê theo giờ, khôi phục và chạy smoke test, rồi mới làm trên máy chính (hoặc chuyển hẳn sang máy mới theo runbook chuyển máy) |
 | Cuối năm học | Lên lớp, ra trường (Plan 4 §14.2): chạy script chuyển năm học, thử trên staging trước |
 
 - Autovacuum và theo dõi bảng phình; `REINDEX CONCURRENTLY` khi cần.
-- Runbook trong `ops/runbooks/`: hết RAM, đầy ổ, DB chậm, NATS tồn, mất kết nối realtime hàng loạt, bị spam (tắt `auth.registration`, siết `ratelimit.*`), chuyển máy, khôi phục, xoay khoá, máy staging không tự chạy lại sau khi Windows khởi động lại.
+- Runbook trong `ops/runbooks/`: hết RAM, đầy ổ, DB chậm, NATS tồn, mất kết nối realtime hàng loạt, bị spam (tắt `auth.registration`, siết `ratelimit.*`), chuyển máy, khôi phục, xoay khoá, staging không tự tắt hoặc chiếm RAM của production.
 
 ## 13. Cấu hình ba lớp: biến môi trường, config, tính năng
 
