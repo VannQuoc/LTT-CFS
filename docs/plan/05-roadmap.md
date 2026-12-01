@@ -1,6 +1,7 @@
 # Plan 5 — Roadmap và điều phối AI agent
 
-> Trạng thái: BẢN NHÁP **v0.4** · Phụ thuộc: Plan 1–4, Plan 6, Plan 7
+> Trạng thái: BẢN NHÁP **v0.5** · Phụ thuộc: Plan 1–4, Plan 6, Plan 7
+> v0.5: P0 thêm **khung cấu hình ba lớp** (biến môi trường, registry, service `settings`, NATS KV) và CI/CD theo giới hạn GitHub cho repo private (runner tự host, deploy kiểu kéo, production chỉ nhận tag có chữ ký của anh); chốt bản PostgreSQL trước khi có dữ liệu thật; P1 thêm quên mật khẩu, Turnstile, kháng nghị, email dội, trang quản trị hệ thống; quy định ai được đổi config và tính năng trên production (§4.2, §4.5); sửa tham chiếu Feature RFC thành §4.4.
 > v0.4: P0 bắt đầu bằng **thuê và dựng VPS Linux production** (không còn phụ thuộc kiểm tra ảo hoá lồng); VPS Windows dựng làm staging; thêm tiêu chí diễn tập chuyển máy; thương hiệu đã chốt nên P0 làm token thật thay vì so phương án font.
 > v0.3: P0 bắt đầu bằng kiểm tra ảo hoá lồng + dựng VM/Docker; **§4 điều phối viết lại chi tiết**: kênh giao tiếp, nhịp làm việc với người, hàng đợi quyết định, giới hạn việc chờ duyệt, bàn giao giữa agent, xử lý bất đồng, đo chất lượng từng agent.
 > v0.2: dồn sức cho **lõi** (core) trước, tính năng nâng cao phát hành dần theo phiên bản; thêm phần **điều phối AI agent** (Claude, Codex) chi tiết; bỏ cổng pháp lý; xác minh ảnh thẻ để sau.
@@ -10,7 +11,7 @@
 1. **Gốc vững trước**: P0–P2 là lõi (hạ tầng, tài khoản, nhóm/phân quyền, nội dung, feed, media, nhắn tin, realtime). Không làm tính năng nâng cao khi lõi chưa đạt tiêu chí.
 2. **Tiến độ đo bằng tiêu chí, không bằng ngày.**
 3. **Mỗi giai đoạn kết thúc bằng bản chạy thật** cho nhóm thử nghiệm.
-4. **Tính năng nâng cao là "gói tính năng"** cắm vào điểm mở rộng của lõi (Plan 1 §5), phát hành sau feature flag, từng phiên bản một.
+4. **Tính năng nâng cao là "gói tính năng"** cắm vào điểm mở rộng của lõi (Plan 1 §5), phát hành sau công tắc `release.<tên>` của lớp tính năng (Plan 3 §13.4), từng phiên bản một.
 5. **Thiết kế giao diện được duyệt trước khi làm màn hình** (Plan 2 §15).
 
 ## 2. Các giai đoạn
@@ -21,29 +22,31 @@
 | Hạng mục | Nội dung |
 |---|---|
 | Agent kit | Đóng gói rule/skill/docs theo Plan 7 (bước đầu tiên, trước khi viết code nghiệp vụ) |
-| Monorepo | pnpm + Turborepo, `packages/contracts`, `service-kit`, `db-kit`, `testing`, generators |
+| Monorepo | pnpm + Turborepo, `packages/contracts`, `service-kit` (gồm `defineEnv`, `SettingsClient`), `db-kit`, `testing`, generators |
 | Service mẫu | Một service "mẫu vàng" (golden template) đầy đủ: phân lớp, outbox, consumer, health, trace, test; generator sinh service mới từ mẫu này |
-| Hạ tầng | **Bước 0: thuê VPS Linux** theo yêu cầu ở Plan 1 §4.4, kiểm tra `systemd-detect-virt` → dựng bằng `ops/hosts/linux/bootstrap.sh` + `verify.sh` (Plan 3 §7.3) → stack production (PostgreSQL, NATS, Valkey, Caddy, cloudflared, Alloy, runner). **Staging trên VPS Windows**: thử máy ảo Hyper-V, không được thì WSL2 (`ops/hosts/windows/`, Plan 3 §7.4) |
-| CI/CD | Toàn bộ cổng chất lượng ở Plan 6; deploy staging + production, deploy lần lượt không downtime |
-| Quan sát | Log, trace xuyên service, cảnh báo về Telegram/email |
+| Hạ tầng | **Bước 0: thuê VPS Linux** theo yêu cầu ở Plan 1 §4.4, kiểm tra `systemd-detect-virt` → dựng bằng `ops/hosts/linux/bootstrap.sh` + `verify.sh` (Plan 3 §7.3) → stack production (PostgreSQL, NATS, Valkey, Caddy, cloudflared, Alloy) + deploy agent. Chốt **PostgreSQL 18 hay 19** trước khi có dữ liệu thật (Plan 1 §4.3). **Staging trên VPS Windows**: thử máy ảo Hyper-V, không được thì WSL2 (`ops/hosts/windows/`, Plan 3 §7.4); cùng máy có runner CI tự host `ci` (Docker rootless, tách khỏi staging, Plan 3 §9) |
+| Cấu hình ba lớp | Schema env cho mọi service (`defineEnv`; sinh `.env.example` và `env-catalog.md`); registry config và tính năng trong `contracts` với các mục ban đầu; service `settings` (API ghi, kiểm tra, lịch sử, outbox, ghi NATS KV); `SettingsClient` (tải lúc khởi động, theo dõi thay đổi, giá trị an toàn khi lỗi). Ở P0 chỉnh qua API có test; giao diện ở P1 (Plan 3 §13) |
+| CI/CD | Toàn bộ cổng chất lượng ở Plan 6; job nhẹ trên runner của GitHub, job nặng trên runner tự host; image lên GHCR; deploy agent trên từng máy tự kéo bản mới: staging theo `main`, production chỉ khi có tag mang chữ ký của anh; deploy lần lượt không downtime (Plan 3 §9). Bật bảo vệ nhánh nếu chọn GitHub Pro, không thì dùng `main-guard` |
+| Quan sát | Log, trace xuyên service, cảnh báo về Telegram/email; theo dõi hạn mức Grafana Cloud, GitHub Actions, R2, cảnh báo ở 70% |
 | Sao lưu | Backup + WAL lên B2, **một lần diễn tập khôi phục thành công** |
-| Thiết kế | Token theo thương hiệu đã chốt (Xanh đồng phục, Lexend + font hệ thống), bảng tham chiếu, Storybook với component nền |
+| Thiết kế | Token theo thương hiệu đã chốt (Xanh đồng phục, Lexend + font hệ thống, màu trạng thái, font hiển thị theo vai trò ở Plan 2 §3.2), bảng tham chiếu, Storybook với component nền |
 
-**Tiêu chí hoàn thành**: VPS Linux khởi động lại thì stack tự chạy lại và khoẻ trong 5 phút; `verify.sh` xác nhận không có cổng nào mở ra Internet ngoài Tailscale; **diễn tập chuyển máy** thành công một lần (khôi phục production lên staging Windows, smoke test đạt, ghi thời gian); một request đi qua Cloudflare → Caddy → gateway → service mẫu → NATS → service khác, thấy trọn trace trên Grafana Cloud; CI xanh; đã thử deploy không downtime và khôi phục từ backup; cảnh báo nhận được khi tắt thử một service; agent làm thử 3 task mẫu với kit và đạt yêu cầu review.
+**Tiêu chí hoàn thành**: VPS Linux khởi động lại thì stack tự chạy lại và khoẻ trong 5 phút; `verify.sh` xác nhận không có cổng nào mở ra Internet ngoài Tailscale; **diễn tập chuyển máy** thành công một lần (khôi phục production lên staging Windows, smoke test đạt, ghi thời gian); một request đi qua Cloudflare → Caddy → gateway → service mẫu → NATS → service khác, thấy trọn trace trên Grafana Cloud; CI xanh; đã thử deploy không downtime và khôi phục từ backup; cảnh báo nhận được khi tắt thử một service; đổi một khoá config qua API thì mọi service áp dụng trong ≤ 2 s, có lịch sử và quay lại được; thiếu một biến môi trường bắt buộc thì service không khởi động và in đúng tên biến, không in giá trị; tag không có chữ ký hợp lệ bị deploy agent từ chối (thử thật một lần); agent làm thử 3 task mẫu với kit và đạt yêu cầu review.
 
 ### P1 — Lõi xã hội
 | Service | Nội dung |
 |---|---|
-| `identity` | Email + mật khẩu, Google, OTP email (bật/tắt), refresh token xoay vòng, phiên/thiết bị |
-| `community` | Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, chính sách tham gia, **role/tag/huy hiệu/ghi đè quyền**, theo dõi/bạn bè/chặn |
+| `identity` | Email + mật khẩu, Google, OTP email (bật/tắt), quên mật khẩu, Turnstile, xác thực hai bước bắt buộc cho admin và mod, refresh token xoay vòng, xoay khoá ký JWT, phiên/thiết bị, tải dữ liệu của tôi, xoá tài khoản + nhật ký xoá |
+| `community` | Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, **role/tag/huy hiệu/ghi đè quyền** (gồm `MANAGE_SCHOOL_SETTINGS`), theo dõi/bạn bè/chặn |
 | `content` | Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính), feed (fan-out khi đọc + audience keys), số đếm gộp ghi |
-| `media` | Upload trực tiếp R2, xử lý ảnh, xoá EXIF, quét ảnh nhạy cảm, StoragePool |
-| `notification` | Trong app, Web Push, email |
-| `moderation` | Báo cáo, hàng đợi, xử lý theo bậc, nhật ký kiểm toán |
+| `media` | Upload trực tiếp R2, hai bucket công khai/riêng tư, xử lý ảnh, xoá EXIF, quét ảnh nhạy cảm, xoá cache CDN khi xoá ảnh, StoragePool |
+| `notification` | Trong app, Web Push, email; cài đặt theo loại; xử lý email dội và huỷ đăng ký (List-Unsubscribe) |
+| `moderation` | Báo cáo gộp thành hồ sơ, **giữ bằng chứng** (nội dung bị báo cáo không mất khi tác giả xoá), hàng đợi, xử lý theo bậc, **kháng nghị**, hàng đợi ảnh nhạy cảm, nhật ký kiểm toán |
+| `settings` | Trang quản trị Config, tính năng ở bốn cấp, tình trạng hệ thống, lịch sử, xuất/nhập YAML (Plan 2 §8.11) |
 | `gateway` | Định tuyến, gộp dữ liệu, rate limit, kiểm tra quyền từ cache |
-| `web` | Design system v1 đã duyệt; màn hình tài khoản, feed, bài viết, confession, nhóm, hồ sơ, thông báo, mod |
+| `web` | Design system v1 đã duyệt; màn hình tài khoản, feed, bài viết, confession, nhóm, hồ sơ, thông báo, mod, cài đặt (dựng từ registry), quản trị hệ thống |
 
-**Tiêu chí**: 5–10 người dùng thử 2 tuần không lỗi nghiêm trọng; bộ test phân quyền (ma trận role × quyền × không gian) đạt 100%; k6 đạt ngân sách với 500 người dùng ảo; RAM toàn hệ thống < 85%.
+**Tiêu chí**: 5–10 người dùng thử 2 tuần không lỗi nghiêm trọng; bộ test phân quyền (ma trận role × quyền × không gian) đạt 100%; bộ test tính giá trị tính năng (khoá, kế thừa, giá trị an toàn khi lỗi) đạt 100%; sau một lần khôi phục bản sao lưu, không tài khoản đã xoá nào "sống lại"; k6 đạt ngân sách với 500 người dùng ảo; RAM toàn hệ thống < 85%.
 
 ### P2 — Nhắn tin và realtime
 `messaging` (1-1, nhóm, seq, đã nhận/đã xem gộp ghi, thu hồi, ảnh), `realtime` (uWebSockets.js, đăng ký presence theo màn hình, đang gõ, đồng bộ `pts`), push khi offline, yêu cầu tin nhắn từ người lạ.
@@ -51,7 +54,7 @@
 **Tiêu chí**: tin nhắn p95 ≤ 300 ms với 500 kết nối; test mất mạng/đổi mạng không mất, không trùng tin; RAM `realtime` ≤ 10 KB/kết nối; presence không tạo bão sự kiện (đo số gói/giây khi 500 người online).
 
 ### P3 — Story và nội dung tạm thời
-Story 24 giờ (ảnh/video ngắn, người xem, bạn thân), bài tự xoá, ảnh xem một lần.
+Story 24 giờ (ảnh/video ngắn, người xem, bạn thân, 4 kiểu chữ ở Plan 2 §8.6), bài tự xoá, ảnh xem một lần.
 
 **Tiêu chí**: nội dung hết hạn không lấy được qua bất kỳ API/URL nào (test tự động); file bị xoá ≤ 10 phút sau hạn; xử lý video không đẩy p95 API vượt ngân sách.
 
@@ -61,7 +64,7 @@ Story 24 giờ (ảnh/video ngắn, người xem, bạn thân), bài tự xoá, 
 **Tiêu chí**: crawler chạy ổn 2 tuần; ít nhất một khối có TKB đầy đủ; bản đồ tải ≤ 3 s trên 4G.
 
 ### P5+ — Gói tính năng nâng cao (phát hành dần)
-Mỗi gói đi qua quy trình **Feature RFC** (§4.2) và feature flag:
+Mỗi gói đi qua quy trình **Feature RFC** (§4.4) và công tắc phát hành `release.<tên>` (Plan 3 §13.4):
 - Streak tin nhắn (nghe sự kiện `messaging.message.sent.v1`)
 - Ghép đôi ẩn danh + hiện danh tính khi cả hai đồng ý (`match`)
 - Vị trí bạn bè bản web (`location`)
@@ -83,7 +86,7 @@ P1..P4 ─► P5+ (từng gói độc lập)
 
 | Vai trò | Ai | Việc | Không được |
 |---|---|---|---|
-| **Chủ dự án** | Anh | Duyệt plan, RFC, thiết kế, ADR; trả lời hàng đợi quyết định; review cuối và merge; bấm duyệt deploy production | — |
+| **Chủ dự án** | Anh | Duyệt plan, RFC, thiết kế, ADR; trả lời hàng đợi quyết định; review cuối và merge; **ký tag phát hành** để duyệt deploy production; đổi config và tính năng trên production | — |
 | **Điều phối (orchestrator)** | Claude (trong project này) | Biến plan/RFC thành issue, lập đồ thị phụ thuộc, giao việc, theo dõi bảng, gom câu hỏi cho anh, viết bản tóm tắt định kỳ, cập nhật kit | Tự merge; tự quyết thay anh ở các cổng (§4.5) |
 | **Implementer** | Claude Code hoặc Codex | Làm đúng một issue trên một nhánh/worktree riêng, tự kiểm tra (Plan 6 §3), mở PR có bằng chứng | Sửa ngoài phạm vi issue; nới lỏng test; đổi hợp đồng kiểu phá vỡ |
 | **Reviewer** | **Agent khác model** với implementer | Review theo checklist, chạy lại test, phân loại nhận xét | Viết lại PR theo ý mình; duyệt thay anh |
@@ -101,6 +104,7 @@ Phân công mặc định ban đầu (điều chỉnh theo số đo ở §4.9): 
 | Quyết định kiến trúc | **ADR** trong `docs/adr/` | Agent không làm trái ADR; muốn đổi phải đề xuất ADR mới |
 | Kiến thức lâu dài (quy ước, bài học) | **Agent kit** (`AGENTS.md`, `docs/`) | Cập nhật qua PR |
 | Bàn giao giữa các phiên/agent | **Ghi chú bàn giao** trong issue (§4.6) | Không dựa vào "trí nhớ" của agent |
+| Giá trị config, tính năng đang chạy | **Trang quản trị** (lịch sử lưu trong `settings`, Plan 3 §13) | Agent muốn đổi giá trị trên production thì đưa vào hàng đợi quyết định; đổi giá trị mặc định thì mở PR |
 
 ### 4.3. Nhịp làm việc với người (anh là điểm nghẽn có chủ đích, nên phải tiết kiệm sự chú ý của anh)
 
@@ -126,13 +130,16 @@ Phân công mặc định ban đầu (điều chỉnh theo số đo ở §4.9): 
 |---|---|---|
 | Code trong phạm vi issue, test, tài liệu | ✓ | |
 | Merge vào `main` | | ✓ |
-| Deploy production | | ✓ |
+| Deploy production | | ✓ (anh ký tag `vX.Y.Z`; agent chỉ chuẩn bị changelog và ghi chú phát hành) |
 | Thêm thư viện mới | | ✓ (một dòng lý do) |
 | Đổi hợp đồng kiểu phá vỡ, migration xoá/đổi cột có dữ liệu | | ✓ |
 | Chạm vùng nhạy cảm (Plan 6 §4.4) | Làm được | ✓ review kỹ |
 | Đổi ADR, đổi quy tắc trong kit | Đề xuất | ✓ |
 | Nới lỏng/xoá test, hạ ngân sách hiệu năng | | ✓ |
 | Thao tác trên dữ liệu production | | ✓ (và chỉ qua script đã review) |
+| Thêm khoá config, tính năng, biến môi trường vào registry; đổi giá trị mặc định | ✓ (qua PR như code) | |
+| Đổi config, tính năng trên staging | ✓ (ghi lý do, có lịch sử) | |
+| Đổi config, tính năng trên production | | ✓ (agent không có tài khoản admin production) |
 
 ### 4.6. Bàn giao giữa agent và giữa các phiên
 Agent không nhớ gì giữa các phiên, nên mọi bối cảnh phải nằm trong repo/issue:
@@ -171,7 +178,7 @@ Số đo được đưa vào rà soát hằng tuần để điều chỉnh phân
 Issue "Sẵn sàng" → điều phối giao → agent đọc kit + issue → worktree → code + test
 → tự kiểm tra (Plan 6 §3) → PR draft → CI xanh → Ready → review chéo (≤ 2 vòng)
 → anh review (tối đa 3 PR chờ cùng lúc) → merge squash → staging tự động
-→ QA kiểm tra → gom vào bản phát hành → anh duyệt deploy production
+→ QA kiểm tra → gom vào bản phát hành → anh ký tag → máy chủ production tự kéo và deploy
 ```
 
 ## 5. Quản lý tiến độ
@@ -182,7 +189,8 @@ Issue "Sẵn sàng" → điều phối giao → agent đọc kit + issue → wor
 
 ## 6. Việc ngay sau khi plan được duyệt
 1. **Thuê VPS Linux** theo bảng yêu cầu ở Plan 1 §4.4 (KVM, Ubuntu Server LTS, 4 vCPU / 6–8 GB).
-2. Ghi ADR-0001…0012.
+2. Ghi ADR-0001…0014.
 3. Đóng gói **agent kit** (Plan 7) và chạy thử với 3 task mẫu.
-4. Mua tên miền sớm (dự kiến `lttcfs.xyz`, để tên miền có thời gian "già" trước khi gửi email OTP), cấu hình Cloudflare, tạo bucket R2 và B2, tài khoản Grafana Cloud.
-5. Điều phối tạo bộ issue cho P0.
+4. Mua tên miền sớm (dự kiến `lttcfs.xyz`, để tên miền có thời gian "già" trước khi gửi email OTP), cấu hình Cloudflare (Tunnel, Turnstile), tạo **hai bucket R2** (công khai, riêng tư) và bucket B2, tài khoản Grafana Cloud.
+5. Chọn gói GitHub (câu hỏi T2 ở README) và bật bảo vệ nhánh nếu dùng Pro; đổi nhánh mặc định của repo sang `main`; tạo khoá SSH ký tag của anh và đưa khoá công khai vào `ops/deploy/allowed_signers`.
+6. Điều phối tạo bộ issue cho P0.

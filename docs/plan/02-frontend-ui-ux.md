@@ -1,11 +1,12 @@
 # Plan 2 — Frontend UI/UX
 
-> Trạng thái: BẢN NHÁP **v0.4** · Phụ thuộc: Plan 1 (stack), Plan 4 (nhóm, quyền)
+> Trạng thái: BẢN NHÁP **v0.5** · Phụ thuộc: Plan 1 (stack), Plan 3 §13 (cấu hình ba lớp), Plan 4 (nhóm, quyền)
 > v0.2: chuyển sang Next.js; design system chi tiết; quy tắc chống "AI slop"; màn hình nhóm/role; quy trình duyệt thiết kế.
 > v0.3: **khôi phục các phần mạnh của v0.1** đã bị rút gọn (nguyên tắc nền, chi tiết từng màn hình, PWA/push/offline, realtime phía client, bảo mật client, đường lên app native); thêm **§4 tách bạch bài viết thường và confession**; tên app chốt là **LTT Confession**; có **bản HTML xem nhanh** màu và font.
 > v0.4: **chốt thương hiệu**: màu Xanh đồng phục, **Lexend cho tiêu đề + font hệ thống (San Francisco trên máy Apple) cho thân bài**, đủ sáng và tối, thẻ confession nhiều màu (§3.1, §3.2); thêm **màn cảnh báo ảnh nhạy cảm** kiểu Facebook (§3.10).
+> v0.5: thêm **font hiển thị đặc biệt** theo ba vai trò (Tròn, Viết tay, Nổi bật) cho chữ trên story, sticker, tiêu đề đặc biệt và banner (§3.2); chốt giá trị **màu trạng thái** (§3.1); màn hình **quản trị hệ thống** (§8.11) và trang tính năng ở các cấp trường, nhóm, người dùng dựng tự động từ registry (§8.3, §8.4, §8.10); server chỉ render khung app, dữ liệu cá nhân lấy phía client (§5); quên mật khẩu và Turnstile (§8.1); hàng đợi kháng nghị (§8.4); làm mới token giữa nhiều tab và CSP cụ thể (§12).
 
-**Bản xem nhanh màu và font**: [`docs/design/explorations/brand-explorer.html`](../design/explorations/brand-explorer.html). Trang mở sẵn lựa chọn đã chốt (Xanh đồng phục, Lexend + font hệ thống, thẻ nhiều màu); các phương án khác vẫn còn để so sánh. Có thêm mẫu ảnh nhạy cảm trong Trang chủ.
+**Bản xem nhanh màu và font**: [`docs/design/explorations/brand-explorer.html`](../design/explorations/brand-explorer.html). Trang mở sẵn lựa chọn đã chốt (Xanh đồng phục, Lexend + font hệ thống, thẻ nhiều màu); các phương án khác vẫn còn để so sánh. Có thêm mẫu ảnh nhạy cảm trong Trang chủ. Vòng 5 thêm mục **Font hiển thị đặc biệt**: chọn font cho từng vai trò và xem ngay trên khung story, thẻ lời nhắn và banner "Confession của tuần".
 
 ## 1. Nguyên tắc nền
 
@@ -35,7 +36,7 @@ Không được:
 1. Dùng **gradient** cho nền, nút, chữ, viền (ngoại lệ duy nhất: skeleton khi tải).
 2. Bo góc lớn đồng loạt. Chỉ dùng thang bo góc ở §3.4.
 3. Đổ bóng cho thẻ nằm trên mặt phẳng. Phân tách bằng **đường kẻ mảnh** hoặc khoảng trắng; bóng chỉ cho lớp nổi (menu, sheet, toast, dialog).
-4. Dùng font ngoài **hai font đã chốt** (Lexend cho tiêu đề, font hệ thống cho thân bài), dùng Lexend cho đoạn văn dài, hoặc trọng lượng ngoài 400/500/600/700.
+4. Dùng font ngoài **bộ font đã chốt** ở §3.2 (Lexend cho tiêu đề, font hệ thống cho thân bài, font hiển thị đặc biệt chỉ ở đúng những chỗ được liệt kê); dùng Lexend hay font hiển thị cho đoạn văn dài; dùng font hiển thị quá 2 chỗ trên một màn hình; hoặc trọng lượng ngoài 400/500/600/700 (font hiển thị dùng đúng trọng lượng ghi trong bảng §3.2).
 5. Trộn bộ icon, trộn icon viền/đặc tuỳ tiện, icon lệch kích thước.
 6. Kính mờ tràn lan, nền chấm bi, khối màu trang trí, hình minh hoạ 3D chung chung.
 7. Chữ thừa: tiêu đề phụ giải thích điều hiển nhiên, khẩu hiệu sáo rỗng, emoji trong nhãn nút/tiêu đề, nhãn VIẾT HOA TOÀN BỘ.
@@ -66,17 +67,22 @@ Phải:
 | `accent` | #2350D8 | #7EA2FF | Nền nút chính, vòng story chưa xem, chấm thông báo, bong bóng tin gửi đi |
 | `accent-ink` | #1F47C2 | #9BB7FF | Chữ và icon màu nhấn trên nền thường (link, nút phụ, streak, huy hiệu xác minh) |
 | `on-accent` | #FFFFFF | #061336 | Chữ trên nền `accent` |
-| `like`, `danger`, `success`, `warning` | | | Trạng thái |
+| `like` | #C8235E | #FF6B9E | Tim đã thả, số cảm xúc khi chính mình đã thả |
+| `danger` | #C42B2B | #FF7B72 | Hành động phá huỷ (xoá, khoá tài khoản), lỗi ô nhập, công tắc khẩn cấp |
+| `on-danger` | #FFFFFF | #1A0505 | Chữ trên nền `danger` |
+| `success` | #18794A | #46C97F | Chấm online, "Đã lưu", "Đã áp dụng" |
+| `warning` | #8F5A00 | #F0B341 | Cảnh báo không chặn: "Chờ áp dụng", giá trị khác mặc định, sắp hết hạn |
 | `cfs-1` … `cfs-6` (+ màu chữ đi kèm) | Nền đặc cho thẻ confession, mỗi màu đã kiểm tra tương phản | Phiên bản tối riêng | §4 |
 
 **Màu thương hiệu đã chốt: Xanh đồng phục** (xanh dương của áo đồng phục; tin cậy, quen thuộc). Quy tắc đi kèm:
 - Màu nhấn chiếm không quá ~10% diện tích màn hình (§2): chỉ cho hành động chính, trạng thái đang chọn, thông báo chưa đọc. Khung giao diện vẫn gần như đơn sắc; màu đến từ nội dung và thẻ confession.
 - **Huy hiệu xác minh dùng luôn `accent-ink`**, không thêm một màu xanh thứ hai gần giống (hai sắc xanh lệch nhau là lỗi nhất quán dễ thấy).
-- Cặp màu đã kiểm tra tương phản: chữ trắng trên #2350D8 và chữ #061336 trên #7EA2FF đều đạt AA cho chữ thường; `accent-ink` trên `bg` đạt AA ở cả sáng và tối. Kiểm tra lại bằng công cụ trong CI khi đóng băng token.
+- Cặp màu đã kiểm tra tương phản: chữ trắng trên #2350D8 và chữ #061336 trên #7EA2FF đều đạt AA cho chữ thường; `accent-ink` trên `bg` đạt AA ở cả sáng và tối. Bốn màu trạng thái đạt ít nhất 4,9:1 trên `bg`, `bg-subtle` và `bg-elevated` ở cả hai chế độ; `on-danger` trên `danger` đạt 5,6:1 (sáng) và 7,8:1 (tối). Kiểm tra lại bằng công cụ trong CI khi đóng băng token.
+- **Màu trạng thái không bao giờ là tín hiệu duy nhất**: luôn đi kèm icon hoặc chữ, để người khó phân biệt đỏ và xanh lá vẫn hiểu đúng.
 - Sáu hướng màu còn lại (Mực tím, Hoa phượng, Bảng xanh, Nắng sân trường, Hồng thư tay, Than chì) vẫn nằm trong bản HTML để tham khảo, không dùng trong sản phẩm.
 
 ### 3.2. Chữ
-- **Hai font, mỗi font một việc** (đã chốt):
+- **Hai font chính, mỗi font một việc** (đã chốt):
 
 | Font | Dùng cho | Không dùng cho |
 |---|---|---|
@@ -89,6 +95,26 @@ Phải:
 - Thang cỡ chữ: 12 · 13 · 15 · 17 · 20 · 24 · 28. **Thân bài 15 px** (như Threads).
 - Chiều cao dòng ≥ 1,45 cho thân bài vì dấu chồng tiếng Việt (Ở, Ỗ, ặ) dễ bị cắt hoặc chạm dòng trên.
 - Số đếm dùng `tabular-nums` để không nhảy khi thay đổi.
+
+#### Font hiển thị đặc biệt (vòng 5)
+
+Anh muốn thêm vài font cho tiêu đề và những chỗ cần nổi bật, kiểu chữ chú thích trên ảnh của Locket (dáng tròn, đậm, giống SF Pro Rounded của Apple). Thiết kế theo **vai trò**, mỗi vai trò một token, nên đổi font chỉ là đổi một dòng:
+
+| Vai trò (token) | Đề xuất | Phương án khác trong bản HTML | Dùng ở | Không dùng ở |
+|---|---|---|---|---|
+| **Tròn** (`font-rounded`) | `ui-rounded` (hiện **SF Pro Rounded** trên iPhone, iPad, Mac) → máy khác dùng **Nunito** 800 tự host | M PLUS Rounded 1c, Baloo 2, Quicksand | Chữ trên ảnh story (kiểu chú thích viên thuốc như Locket), sticker | Thẻ confession, nút, ô nhập, số đếm trong giao diện (vẫn là Lexend) |
+| **Viết tay** (`font-hand`) | **Patrick Hand** 400 | Itim, Mali, Sriracha, Dancing Script | Kiểu chữ "Viết tay" trong story, lời nhắn trên thiệp sự kiện (20/11, Tết), lưu bút cuối năm nếu sau này làm | Mọi chữ dài hơn 2 dòng |
+| **Nổi bật** (`font-feature`) | **Fraunces** 600–700 | Playfair Display, Bricolage Grotesque, Paytone One | Tiêu đề đặc biệt do hệ thống hoặc mod đặt: "Confession của tuần", banner sự kiện, trang giới thiệu, màn hình tổng kết năm học | Tiêu đề màn hình thường (vẫn là Lexend) |
+
+Quy tắc:
+- **Tối đa 2 chỗ dùng font hiển thị trên một màn hình**; không bao giờ cho thân bài, bình luận, tin nhắn, nút, ô nhập, thanh điều hướng.
+- **Người đăng confession không được chọn font**: một kiểu chữ dùng lặp lại là dấu vết giúp đoán ra tác giả ẩn danh. Thẻ confession luôn dùng font hệ thống; chỉ banner "Confession của tuần" (do mod chọn) dùng font Nổi bật cho dòng tiêu đề, không cho nội dung.
+- Cỡ tối thiểu: Tròn và Nổi bật từ 17 px, Viết tay từ 20 px (chữ viết tay có thân chữ thấp); chiều cao dòng ≥ 1,3. Font hiển thị được dùng thêm cỡ lớn ngoài thang: 32 · 40 · 48 (story, banner). Thử dấu chồng (Ở, Ỗ, ặ) ở đúng cỡ dùng trước khi chốt.
+- **Tải**: tự host, chỉ bộ ký tự Latin + tiếng Việt, một trọng lượng mỗi font (~25–40 KB mỗi file woff2). Trình duyệt chỉ tải file font khi có chữ dùng tới nó, nên màn hình không có story hay banner không tốn byte nào; chỉ `preload` ở trang có font hiển thị ngay đầu trang (trang giới thiệu). `font-display: swap` kèm font dự phòng đã chỉnh `size-adjust`. Trình duyệt bật tiết kiệm dữ liệu (`Save-Data`) thì không tải font hiển thị.
+- **Người dùng tắt được**: Cài đặt > Giao diện > "Dùng font trang trí" (tính năng `display.decorativeFonts`, mặc định bật, Plan 3 §13.4). Tắt thì Nổi bật về Lexend, Tròn và Viết tay về font hệ thống; hữu ích cho người đọc khó với chữ viết tay.
+- `ui-rounded` chỉ có trên trình duyệt của Apple (mọi trình duyệt trên iOS đều dùng nhân WebKit nên đều có); máy khác tự rơi xuống Nunito. Giống SF ở trên: không nhúng SF Pro Rounded làm web font vì giấy phép của Apple không cho.
+- Tất cả font đề xuất dùng giấy phép SIL Open Font License, tự host miễn phí, đều có dấu tiếng Việt (đã loại Fredoka vì không có tiếng Việt).
+- Chốt font cho từng vai trò bằng bản HTML (câu hỏi T1 ở README); trước khi chốt, mọi chỗ dùng font hiển thị đều qua review ảnh chụp như các thay đổi UI khác.
 
 ### 3.3. Icon
 - **Một bộ duy nhất: Phosphor Icons**, cặp Regular/Fill đồng bộ (viền khi thường, đặc khi đang chọn). Không trộn Lucide/Heroicons.
@@ -131,7 +157,9 @@ Phải:
 ### 3.9. Bộ component
 Xây trong **Storybook** trước khi ghép màn hình; đủ trạng thái, sáng/tối, test a11y tự động. Nền: **Radix UI primitives** tự style bằng token (không dùng nguyên giao diện mặc định của shadcn/ui).
 
-Danh sách: Button, IconButton, Input, Textarea tự giãn, Avatar (ẩn danh, online), RoleBadge, Tag, VerifiedBadge, Sheet, Popover, Dialog, Toast, Tabs, SegmentedControl, Skeleton, EmptyState, ErrorState, MediaGrid, ImageViewer, **SensitiveMediaCover**, ReactionPicker, **PostCard**, **ConfessionCard**, CommentThread, **AnonymousCommentThread**, Composer (2 chế độ), ChatBubble, MessageInput, StoryRing, StoryViewer, GroupHeader, MemberRow, RoleEditor, PermissionToggleList, MapPin, RatingStars, TimetableGrid.
+Danh sách: Button, IconButton, Input, Textarea tự giãn, Avatar (ẩn danh, online), RoleBadge, Tag, VerifiedBadge, Sheet, Popover, Dialog, Toast, Tabs, SegmentedControl, Skeleton, EmptyState, ErrorState, MediaGrid, ImageViewer, **SensitiveMediaCover**, ReactionPicker, **PostCard**, **ConfessionCard**, CommentThread, **AnonymousCommentThread**, Composer (2 chế độ), ChatBubble, MessageInput, StoryRing, StoryViewer, GroupHeader, MemberRow, RoleEditor, PermissionToggleList, MapPin, RatingStars, TimetableGrid, **StoryTextStyle** (4 kiểu chữ, 3 kiểu nền, §8.6).
+
+**Bộ cho cài đặt và quản trị** (dựng tự động từ registry, Plan 3 §13): SettingSection, **SettingRow** (nhãn, mô tả, điều khiển theo kiểu dữ liệu, đơn vị, khoảng hợp lệ), ScopeBadge ("Theo cài đặt của trường: Bật"), LockBadge ("Trường đã khoá cài đặt này"), DependencyHint (điều kiện còn thiếu), RestartBadge ("Cần khởi động lại" / "Chờ áp dụng"), **DiffDialog** (bảng khác biệt trước khi lưu, ô lý do cho khoá rủi ro cao), HistoryList (lịch sử, nút quay lại), ConfigSearch.
 
 ### 3.10. Ảnh nhạy cảm (màn cảnh báo kiểu Facebook)
 Thiết kế dữ liệu và các công tắc ở Plan 3 §5.16. Phía giao diện:
@@ -139,7 +167,8 @@ Thiết kế dữ liệu và các công tắc ở Plan 3 §5.16. Phía giao di�
 - **Mức `restricted`**: người khác không thấy ảnh, chỉ thấy dòng "Ảnh đang chờ kiểm duyệt" ở vị trí ảnh. Người đăng thấy ảnh kèm nhãn "Chỉ bạn và người kiểm duyệt thấy ảnh này" và nút "Yêu cầu xem xét lại".
 - **Story, ảnh xem một lần, video**: màn cảnh báo toàn khung trước khi phát, cùng câu chữ.
 - **Soạn bài**: trong menu của từng ảnh có công tắc "Đánh dấu nội dung nhạy cảm"; nếu bộ quét đánh dấu sau khi đăng, người đăng nhận thông báo kèm lý do và cách yêu cầu xem xét lại.
-- **Cài đặt > Nội dung**: công tắc "Cảnh báo trước nội dung nhạy cảm" (bật sẵn), mô tả rõ: tắt thì ảnh nhạy cảm hiện ngay, ảnh đang chờ kiểm duyệt vẫn bị ẩn.
+- **Cài đặt > Nội dung**: công tắc "Cảnh báo trước nội dung nhạy cảm" (bật sẵn), mô tả rõ: tắt thì ảnh nhạy cảm hiện ngay, ảnh đang chờ kiểm duyệt vẫn bị ẩn. Trường đã khoá cài đặt này thì công tắc hiện mờ kèm dòng "Trường đã khoá cài đặt này".
+- **Khi trường tắt "Ẩn ảnh khoả thân chờ kiểm duyệt"** (Plan 3 §5.16): ảnh mức `restricted` dùng màn che như `sensitive` nhưng dòng đậm đổi thành **"Ảnh có thể chứa nội dung khoả thân"**; màn che luôn hiện, kể cả với người đã tắt cảnh báo; không bao giờ có ảnh xem trước ở thông báo, link chia sẻ hay trang công khai.
 - Thẻ confession dùng cùng màn che; màu chữ của màn che không đổi theo màu thẻ để luôn đọc được.
 - Không bao giờ hiện ảnh nhạy cảm trong ảnh xem trước của thông báo, ảnh chia sẻ link, avatar.
 
@@ -180,7 +209,7 @@ Mục tiêu: người dùng **nhìn một giây là biết** đâu là confessio
 | Hạng mục | Chọn |
 |---|---|
 | Framework | **Next.js 16 (App Router)** + React 19 + TypeScript strict |
-| Render | Trang công khai: server render + cache (ISR). Phần app: Server Component cho khung + dữ liệu đầu, Client Component cho tương tác |
+| Render | Trang công khai: server render + cache (ISR). Phần app: server chỉ render **khung app không chứa dữ liệu cá nhân** (cache được, kèm skeleton); dữ liệu của người dùng lấy phía client qua `gateway` bằng access token trong bộ nhớ |
 | Dữ liệu | Client API sinh từ `packages/contracts`; TanStack Query (feed vô hạn, cập nhật lạc quan) |
 | Trạng thái client | Zustand (ít dùng: phiên, chủ đề, chế độ soạn) |
 | Style | Tailwind CSS v4 với token CSS variables |
@@ -190,6 +219,8 @@ Mục tiêu: người dùng **nhìn một giây là biết** đâu là confessio
 | Bản đồ | MapLibre GL + PMTiles trên R2 |
 | PWA | Manifest, service worker (Serwist/Workbox), Web Push |
 | Test | Vitest + Testing Library, Storybook, Playwright |
+
+Vì sao phần app không render dữ liệu cá nhân trên server: refresh token là cookie chỉ gửi tới `/api/v1/auth` (Plan 3 §4.2), nên server Next.js không có phiên của người dùng. Giữ như vậy thì Next.js không bao giờ cầm token, không cần đường xác thực thứ hai, khung app cache được ở Cloudflare và service worker, còn app native dùng đúng luồng dữ liệu như web. Để bớt một lượt gọi khi mở app, lần làm mới token đầu tiên trả kèm dữ liệu khởi động (thông tin tài khoản, cài đặt cá nhân, số chưa đọc). Riêng thẻ Open Graph (ảnh và mô tả khi chia sẻ link) của bài công khai được server lấy qua API công khai, không cần phiên; bài không công khai và confession chỉ có thẻ chung của LTT Confession.
 
 Nguyên tắc: **không dùng Server Actions cho nghiệp vụ**; mọi thao tác qua API của `gateway` để app native dùng lại được. **Không dùng tối ưu ảnh của Next.js trên server** (tốn CPU); `media` đã tạo sẵn các kích thước.
 
@@ -227,11 +258,13 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Màn hình | Nội dung |
 |---|---|
 | Chào mừng | Giới thiệu ngắn, "Tiếp tục với Google", "Đăng ký bằng email" |
-| Đăng ký | Email, mật khẩu, tên hiển thị, ngày sinh, trường; SĐT tuỳ chọn |
-| Xác minh email bằng OTP | Chỉ khi bật cấu hình; mã 6 số, gửi lại sau 60 s |
+| Đăng ký | Email, mật khẩu, tên hiển thị, ngày sinh, trường; SĐT tuỳ chọn; Turnstile chạy ngầm, chỉ hiện ô kiểm tra khi Cloudflare nghi ngờ. Tạm đóng khi admin tắt `auth.registration` (hiện lý do, không hiện form) |
+| Xác minh email bằng OTP | Chỉ khi bật tính năng `auth.emailOtp`; mã 6 số, nút gửi lại mở sau thời gian chờ trong config (mặc định 60 s) |
 | Onboarding | Avatar, handle, chọn lớp/CLB để tham gia, gợi ý theo dõi (lớp, CLB, tài khoản trường, trang confession) |
-| Đăng nhập / Quên mật khẩu | Giới hạn số lần thử, thông báo chung để chống dò tài khoản |
+| Đăng nhập | Giới hạn số lần thử; sau vài lần sai thì thêm Turnstile; thông báo chung "Email hoặc mật khẩu không đúng" để chống dò tài khoản. Nút Google ẩn khi trường tắt `auth.google` |
+| Quên mật khẩu | Nhập email → luôn hiện "Nếu email này có tài khoản, bạn sẽ nhận được link đặt lại mật khẩu" → mở link (dùng một lần, hết hạn sau 30 phút) → đặt mật khẩu mới → mọi thiết bị khác bị đăng xuất, có email báo vừa đổi mật khẩu (Plan 3 §4.1) |
 | Thiết bị đang đăng nhập | Danh sách phiên, đăng xuất từ xa |
+| Bảo mật tài khoản | Bật passkey hoặc ứng dụng xác thực, xem và tải mã khôi phục; bắt buộc với admin và mod, người chưa bật thấy thanh nhắc và chưa vào được trang quản trị, kiểm duyệt (Plan 3 §4.1) |
 
 ### 8.2. Nội dung (P1)
 | Màn hình | Nội dung |
@@ -241,7 +274,7 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Thẻ confession | §4.1 |
 | Chi tiết bài | Bình luận luồng 2 cấp như Threads, trả lời, cảm xúc cho bình luận |
 | Chi tiết confession | Như trên, thêm công tắc "Bình luận ẩn danh", biệt danh cố định, nhãn "Tác giả" |
-| Soạn bài | Văn bản, tối đa 10 ảnh (mỗi ảnh có công tắc "Đánh dấu nội dung nhạy cảm"), gắn thẻ, chọn nơi đăng + phạm vi (Công khai / Trường / Nhóm công khai / Nhóm chỉ thành viên / Người theo dõi), hẹn giờ tự xoá (P3), xem trước |
+| Soạn bài | Văn bản, tối đa 10 ảnh (mỗi ảnh có công tắc "Đánh dấu nội dung nhạy cảm"), gắn thẻ, chọn nơi đăng + phạm vi (Công khai / Trường / Nhóm công khai / Nhóm chỉ thành viên / Người theo dõi), hẹn giờ tự xoá (P3: 1 giờ, 24 giờ, 3 ngày hoặc 7 ngày, chỉ đặt lúc đăng), xem trước |
 | Soạn confession | §4.3 |
 | Hồ sơ | Ảnh bìa, avatar, tiểu sử, huy hiệu, tag ("12A1", "Đội tuyển Toán"), tab Bài viết / Trả lời / Media |
 | Trang tổ chức | Hồ sơ trường/CLB/lớp/trang confession: bài chính thức, nhiều người quản lý, "đăng với tư cách" |
@@ -258,16 +291,17 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Tab "Thông báo" | Chỉ role có quyền mới đăng |
 | Thành viên | Nhóm theo role (như Discord), tìm thành viên |
 | Giới thiệu | Mô tả, quy định nhóm, quản trị viên |
-| Cài đặt nhóm | Thông tin, chính sách tham gia (mở / duyệt / mã mời / chỉ học sinh trường), duyệt yêu cầu |
+| Cài đặt nhóm | Thông tin nhóm; **tính năng của nhóm** dựng từ registry (Plan 3 §13.4): duyệt thành viên mới, link mời, chỉ học sinh trường, duyệt bài trước khi hiện, cho đăng ẩn danh; công tắc nào trường đã khoá thì hiện mờ kèm lý do; duyệt yêu cầu tham gia |
 | Quản lý role | Kéo thả thứ tự, màu, icon; bật/tắt quyền theo nhóm quyền; gán role |
 | Quản lý tag | Tạo tag, cho tự gắn hay chỉ quản trị gắn |
 | Quyền theo không gian | Ghi đè quyền cho từng tab |
 
 ### 8.4. Kiểm duyệt (P1, chỉ mod)
-- Hàng đợi báo cáo sắp theo mức độ, xem ngữ cảnh (bài gốc, bình luận xung quanh, lịch sử vi phạm).
+- Hàng đợi **hồ sơ** (nhiều báo cáo về cùng một nội dung gộp thành một hồ sơ) sắp theo mức ưu tiên rồi thời gian chờ; xem ngữ cảnh (bài gốc, bình luận xung quanh, lịch sử vi phạm); nội dung đã hết hạn, bị tác giả xoá hay thu hồi vẫn hiện bản giữ làm bằng chứng, có nhãn trạng thái hiện tại (Plan 3 §5.17); nhận hồ sơ thì hồ sơ được giữ cho mình 10 phút để hai mod không làm trùng. Báo cáo tự hại hoặc nguy hiểm tới tính mạng nằm đầu hàng đợi, kèm hướng dẫn xử lý (Plan 3 §5.17).
 - Xử lý theo bậc: ẩn, xoá, cảnh cáo, hạn chế tính năng, khoá tạm, khoá vĩnh viễn; mỗi hành động có lý do.
 - Hàng đợi đóng góp (TKB, quán ăn); hàng đợi confession (nếu trường bật duyệt trước); **hàng đợi ảnh nhạy cảm** (ảnh `restricted` do bộ quét chặn, yêu cầu xem xét lại của người đăng): xác nhận, hạ mức, hoặc xoá.
-- Cài đặt trường: bật/tắt bộ quét tự động, ngưỡng, có cho người dùng tắt cảnh báo hay không (Plan 3 §5.16).
+- **Hàng đợi kháng nghị**: yêu cầu xem xét lại của người bị xử lý; người đã quyết định lần đầu không thấy nút xử lý kháng nghị đó (người xem lại phải là người khác); kết quả: giữ nguyên, giảm mức, huỷ.
+- **Cài đặt trường** (admin trường, cờ `MANAGE_SCHOOL_SETTINGS`): trang tính năng và config cấp trường dựng từ registry, gồm duyệt confession trước, bộ quét ảnh và ngưỡng, ẩn ảnh khoả thân chờ kiểm duyệt, khoá cảnh báo nội dung nhạy cảm, đăng ký tài khoản mới, đăng nhập Google, OTP email, đăng ẩn danh trong nhóm. Mỗi công tắc hiện giá trị kế thừa từ hệ thống, khoá của hệ thống nếu có, và cho admin trường khoá lại với cấp nhóm, người dùng (Plan 3 §5.16, §13).
 - Quản lý người dùng, role toàn trường, tài khoản tổ chức.
 - Nhật ký hành động (chỉ đọc); xem danh tính ẩn danh (chỉ quyền đặc biệt, bắt nhập lý do).
 - Phím tắt bàn phím trên desktop.
@@ -277,7 +311,7 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 |---|---|
 | Danh sách chat | Ảnh, tin cuối, thời gian, chưa đọc, online, streak (khi bật) |
 | Hộp thoại | Bong bóng gom theo người gửi, đang gõ, đã gửi/đã nhận/đã xem, cảm xúc, vuốt để trả lời trích dẫn, thu hồi, gửi ảnh |
-| Ảnh xem một lần (P3) | Ô mờ "Nhấn để xem" → toàn màn hình, đếm ngược, không có nút tải → "Đã xem" |
+| Ảnh xem một lần (P3) | Ô mờ "Nhấn để xem" → toàn màn hình, đếm ngược, không có nút tải → "Đã xem"; vẫn báo cáo được trong 24 giờ sau khi xem |
 | Chat nhóm | Tên nhóm, thành viên, quản trị nhóm |
 | Yêu cầu tin nhắn | Tin từ người lạ vào hộp riêng: chấp nhận / từ chối / báo cáo |
 
@@ -286,7 +320,7 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 |---|---|
 | Dải story | Vòng tròn avatar, viền màu nhấn nếu chưa xem, xám nếu đã xem |
 | Trình xem story | Toàn màn hình, chạm trái/phải, giữ để dừng, vuốt xuống để đóng, trả lời bằng tin nhắn |
-| Tạo story | Chụp/chọn ảnh hoặc video ≤ 15 s, chữ, sticker, người xem (Mọi người / Bạn thân) |
+| Tạo story | Chụp/chọn ảnh hoặc video ≤ 15 s; chữ với **4 kiểu**: Thường (font hệ thống), Tròn, Viết tay, Nổi bật (§3.2) và 3 kiểu nền chữ: không nền, viên thuốc mờ (như chú thích của Locket), nền màu; sticker; người xem (Mọi người / Bạn thân). Người đã tắt font trang trí vẫn thấy story của người khác bằng font thay thế |
 | Ai đã xem | Chỉ chủ story thấy |
 
 ### 8.7. Tiện ích học đường (P4)
@@ -319,7 +353,29 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Giới hạn trên web | Thông báo rõ: chỉ cập nhật khi đang mở app |
 
 ### 8.10. Cài đặt và an toàn
-Quyền riêng tư (ai nhắn tin, ai xem bài, ẩn online, tắt confession ở luồng chung), **nội dung** (cảnh báo trước nội dung nhạy cảm, §3.10), danh sách chặn, từ khoá ẩn, thông báo theo loại, giao diện sáng/tối, tải dữ liệu của tôi, xoá tài khoản, trung tâm an toàn (quy tắc cộng đồng, cách báo cáo).
+Trang Cài đặt **dựng từ các khoá tính năng cấp người dùng** trong registry (Plan 3 §13.4), nên thêm một cài đặt mới chỉ là thêm một khoá. Các mục:
+- **Quyền riêng tư**: tài khoản riêng tư, ai nhắn tin cho tôi, hiện trạng thái online, tắt confession ở luồng chung.
+- **Nội dung**: cảnh báo trước nội dung nhạy cảm (§3.10), từ khoá ẩn.
+- **Thông báo**: push và email theo từng loại; email bảo mật (đổi mật khẩu, đăng nhập lạ) luôn gửi, không có công tắc.
+- **Giao diện**: sáng, tối, theo máy; **dùng font trang trí** (§3.2).
+- **Tài khoản**: thiết bị đang đăng nhập, đổi mật khẩu, tải dữ liệu của tôi (Plan 3 §5.18), xoá tài khoản.
+- Danh sách chặn; trung tâm an toàn (quy tắc cộng đồng, cách báo cáo, cách kháng nghị).
+
+Đổi là lưu ngay, có toast "Hoàn tác". Công tắc bị trường khoá hiện mờ kèm "Trường đã khoá cài đặt này"; công tắc thiếu điều kiện hiện lý do (ví dụ email chưa xác minh thì chưa bật được email thông báo).
+
+### 8.11. Quản trị hệ thống (P1, chỉ admin hệ thống)
+Thiết kế dữ liệu và luồng ghi ở Plan 3 §13. Ưu tiên desktop 1280 px nhưng vẫn dùng được ở 390 px. Quyền kiểm tra ở `gateway`; giao diện chỉ ẩn menu, không phải lớp bảo vệ.
+
+| Màn hình | Nội dung |
+|---|---|
+| Config | Cột trái là các mục (Tài khoản, Bài viết, Bảng tin, Media, Kiểm duyệt, Thông báo, Email, Tin nhắn, Realtime, Giới hạn tần suất, Lưu giữ dữ liệu, Vận hành, Tiện ích học đường). Mỗi khoá một `SettingRow`: nhãn, mô tả, giá trị, mặc định, đơn vị, khoảng hợp lệ, nhãn "Áp dụng ngay" hoặc "Cần khởi động lại". Tìm theo tên hoặc mô tả; lọc "Đã chỉnh khác mặc định". Sửa nhiều khoá rồi lưu một lần qua `DiffDialog` (bảng khác biệt, ô lý do) |
+| Tính năng hệ thống | Công tắc cấp hệ thống theo mục, nút khoá cho cấp dưới. **Công tắc khẩn cấp** (chế độ chỉ đọc, tạm dừng upload, tạm dừng đăng ký, tạm dừng email và push) nằm riêng ở đầu trang, dùng màu `danger` và luôn hỏi lại trước khi bật |
+| Tình trạng hệ thống | Phiên bản từng service, môi trường đang chạy, "Đã áp dụng cấu hình ở 9/9 service", nhà cung cấp nào đã cấu hình hay còn thiếu (email, Turnstile, R2, push). Không bao giờ hiện giá trị biến môi trường |
+| Lịch sử thay đổi | Ai, lúc nào, khoá nào, giá trị cũ và mới, lý do; lọc theo mục, người, thời gian; quay về giá trị cũ bằng một nút (cũng qua `DiffDialog`) |
+| Xuất/nhập | Tải file YAML cấu hình hiện tại; nhập file → bảng khác biệt → áp dụng tất cả hoặc không áp dụng gì |
+| Người quản trị | Danh sách admin hệ thống, admin trường, mod; thêm, gỡ (Plan 4 §4.4) |
+
+Câu chữ và trạng thái: `warning` cho "Chờ áp dụng" và giá trị khác mặc định; khoá rủi ro cao mở dialog bắt nhập lý do (§3.6) và bắt xác thực lại nếu lần cuối đã quá 15 phút; lưu xong hiện toast "Đã lưu. Áp dụng ở 9/9 service" khi mọi service đã nhận, hoặc "Đã lưu. Đang chờ 2 service" kèm tên service.
 
 ## 9. Realtime phía client
 - Một kết nối WebSocket cho cả app, mở sau khi đăng nhập.
@@ -330,7 +386,7 @@ Quyền riêng tư (ai nhắn tin, ai xem bài, ẩn online, tắt confession �
 
 ## 10. PWA, thông báo đẩy, offline
 - Manifest, icon, splash; hướng dẫn "Thêm vào màn hình chính" riêng cho iOS (bắt buộc để nhận push trên iOS 16.4+).
-- Web Push: tin nhắn, trả lời, confession được phản hồi, tin trường quan trọng; người dùng chọn loại muốn nhận. Push của confession không chứa định danh.
+- Web Push: tin nhắn, trả lời, confession được phản hồi, tin trường quan trọng; người dùng chọn loại muốn nhận (khoá `notification.push.<loại>`, §8.10). Push của confession không chứa định danh.
 - Offline: xem lại feed/chat đã cache, bản nháp lưu cục bộ (tách theo chế độ), hàng đợi gửi khi có mạng lại.
 - Service worker cache app shell để mở lại tức thì.
 
@@ -343,14 +399,17 @@ Quyền riêng tư (ai nhắn tin, ai xem bài, ẩn online, tắt confession �
 | INP | ≤ 200 ms |
 | CLS | ≤ 0,1 |
 | Lighthouse Performance mobile | ≥ 85 |
+| Font tải ban đầu trang app | ≤ 70 KB (Lexend 3 trọng lượng); font hiển thị chỉ tải ở màn hình dùng tới (§3.2) |
 
 Kỹ thuật: tách code theo route; tải lười phần nặng (bản đồ, trình soạn story, trình xem PDF); `srcset` 320/720/1080 + AVIF/WebP + blurhash; **nén ảnh trên máy người dùng trước khi upload** (giảm 70–90%); ảo hoá danh sách dài.
 
 ## 12. Bảo mật phía client
-- Access token chỉ trong bộ nhớ; refresh token trong cookie `HttpOnly; Secure; SameSite`.
-- CSP chặt, không script bên thứ ba ngoài thứ cần thiết.
+- Access token chỉ trong bộ nhớ (không `localStorage`); refresh token là cookie `__Secure-rt` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, Plan 3 §4.2).
+- **Nhiều tab**: refresh token xoay vòng mỗi lần dùng; dùng lại token cũ ngoài cửa sổ ân hạn vài giây (Plan 4 §14.1) bị coi là đánh cắp và thu hồi cả phiên. Để không phụ thuộc vào cửa sổ đó, chỉ một tab được làm mới tại một thời điểm (**Web Locks API**), token mới gửi sang các tab khác qua **BroadcastChannel**.
+- Token không bao giờ nằm trên URL, kể cả WebSocket (gửi trong khung đầu tiên sau khi kết nối, Plan 3 §5.6).
+- **CSP** chặt, script có nonce, không có script quảng cáo hay theo dõi. Chỉ mở cho: Turnstile (`script-src` và `frame-src` `challenges.cloudflare.com`); ảnh và video từ tên miền media công khai và tên miền URL ký của bucket riêng tư, `blob:` cho ảnh xem trước khi upload, `data:` cho ảnh mờ dựng từ blurhash; `connect-src` tới gateway, WebSocket, URL upload của R2 và điểm nhận lỗi của Grafana Faro.
 - Không render HTML từ người dùng; nội dung là văn bản thuần + định dạng an toàn (link, mention, hashtag) phân tích phía client.
-- Ảnh xem một lần: không vào cache của service worker, tắt menu chuột phải/kéo thả, URL hết hạn sau vài giây (không chống được chụp màn hình — nói rõ với người dùng).
+- Ảnh xem một lần: không vào cache của service worker, tắt menu chuột phải/kéo thả, URL ký sống 30 giây (không chống được chụp màn hình — nói rõ với người dùng).
 
 ## 13. Đường lên app native
 - `packages/contracts`, `api-client`, `design-tokens`, `realtime-client`, `validation` viết để dùng chung web và React Native ngay từ đầu.
@@ -364,8 +423,9 @@ apps/web/
   app/
     (public)/        # trang có SEO
     (app)/           # feed, nhóm, chat, hồ sơ, cài đặt
-    (mod)/           # công cụ kiểm duyệt
-  features/          # feed, post, confession, group, chat, story, campus, places, moderation...
+    (mod)/           # công cụ kiểm duyệt, cài đặt trường
+    (admin)/         # quản trị hệ thống: config, tính năng, tình trạng, lịch sử (§8.11)
+  features/          # feed, post, confession, group, chat, story, campus, places, moderation, settings...
     <feature>/ components/ hooks/ api/ model/ __tests__/
   shared/            # ui (design system), lib, hooks
 packages/
@@ -374,7 +434,7 @@ packages/
 Quy tắc: `features/A` không import nội bộ `features/B` (ESLint boundaries); `features/post` và `features/confession` tách riêng (§4.4).
 
 ## 15. Quy trình duyệt thiết kế (cổng trước khi làm màn hình)
-1. **Bản HTML xem nhanh** màu/font → **đã chốt ngày 02/12/2026**: Xanh đồng phục, Lexend + font hệ thống, sáng và tối, thẻ confession nhiều màu.
+1. **Bản HTML xem nhanh** màu/font → **đã chốt ngày 02/12/2026**: Xanh đồng phục, Lexend + font hệ thống, sáng và tối, thẻ confession nhiều màu. Font hiển thị đặc biệt (vòng 5): chọn trong cùng bản HTML (câu hỏi T1 ở README).
 2. Bảng tham chiếu có chú thích từ Threads, Instagram, Messenger, Discord, Telegram.
 3. **6 màn hình chính dựng bằng code thật** ở 390 px và 1280 px, sáng và tối: Feed, Chi tiết confession, Soạn bài (2 chế độ), Chat, Trang nhóm lớp, Hồ sơ.
 4. Duyệt nhiều vòng, góp ý trực tiếp trên bản dựng.

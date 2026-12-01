@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=M+PLUS+Rounded+1c:wght@700;800&family=Baloo+2:wght@600;700;800&family=Quicksand:wght@600;700&family=Patrick+Hand&family=Itim&family=Mali:wght@500;600&family=Sriracha&family=Dancing+Script:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Playfair+Display:wght@600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Paytone+One&display=swap" rel="stylesheet">
 <style>
 /* ---------- Icon (Phosphor, nhúng sẵn dạng SVG) ---------- */
 .i{width:1em;height:1em;fill:currentColor;display:inline-block;vertical-align:-0.14em;flex:none}
@@ -46,14 +47,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stage{
   --font:"Be Vietnam Pro"; --font-head:"Be Vietnam Pro";
   --bg:#FFFFFF; --bg-subtle:#F4F4F6; --bg-elev:#FFFFFF; --fg:#121214; --fg-muted:#686873; --border:#E4E4E8;
-  --like:#E5484D; --verified:#2F7CF6;
+  --like:#C8235E; --success:#18794A;
   --c1:#FFE3D3; --c1t:#4A1D0A; --c2:#E1ECFF; --c2t:#0F2550; --c3:#E2F4E6; --c3t:#0E3B1E;
   --c4:#EEE4FF; --c4t:#2E1460; --c5:#FFF0C2; --c5t:#4A3500; --c6:#FFE0EA; --c6t:#5A0F2A;
   margin-top:22px;
 }
 .stage[data-theme="dark"]{
   --bg:#101012; --bg-subtle:#1A1A1D; --bg-elev:#1F1F23; --fg:#F1F1F3; --fg-muted:#9B9BA5; --border:#2B2B30;
-  --like:#FF6369; --verified:#5B9BFF;
+  --like:#FF6B9E; --success:#46C97F;
   --c1:#3A2117; --c1t:#FFD9C7; --c2:#17253F; --c2t:#D6E4FF; --c3:#15301F; --c3t:#CFEFD8;
   --c4:#2A1D42; --c4t:#E7DAFF; --c5:#3A3014; --c5t:#FFEDB3; --c6:#3D1A28; --c6t:#FFD3E1;
 }
@@ -128,7 +129,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .meta b{font-weight:600}
 .meta .time{color:var(--fg-muted);font-weight:400}
 .tag{font-size:11.5px;font-weight:500;padding:1px 7px;border-radius:999px;background:var(--bg-subtle);color:var(--fg-muted)}
-.verified{color:var(--verified);font-size:15px}
+.verified{color:var(--accent-ink);font-size:15px}
 .where{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--fg-muted);margin-top:2px}
 .body{margin-top:4px}
 .photo{margin-top:10px;border-radius:10px;height:150px;background:#C9B8A3;position:relative;overflow:hidden}
@@ -212,7 +213,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Chat */
 .chat-top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)}
 .chat-top .av{width:36px;height:36px;position:relative}
-.online{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#2DB55D;box-shadow:0 0 0 2px var(--bg)}
+.online{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--success);box-shadow:0 0 0 2px var(--bg)}
 .chat-top .who{flex:1;line-height:1.25}
 .chat-top .who b{font-weight:600;font-size:15px}
 .chat-top .who small{display:block;color:var(--fg-muted);font-size:12px}
@@ -235,6 +236,69 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chat-input .field{flex:1;background:var(--bg-subtle);border-radius:999px;padding:9px 14px;font-size:14.5px}
 .chat-input .send{color:var(--accent-ink)}
 
+/* ---------- Font hiển thị đặc biệt (vòng 5) ---------- */
+.stage{--font-rounded:ui-rounded,"Nunito",var(--sys);--w-rounded:800;--font-hand:"Patrick Hand",var(--sys);--w-hand:400;--font-feature:"Fraunces",Georgia,serif;--w-feature:700}
+.fr{font-family:var(--font-rounded);font-weight:var(--w-rounded)}
+.fh{font-family:var(--font-hand);font-weight:var(--w-hand)}
+.fe{font-family:var(--font-feature);font-weight:var(--w-feature)}
+.dsp{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);font-family:var(--sys);color:var(--ink)}
+.dsp > h2{font-size:17px;margin:0 0 4px;font-weight:650}
+.dsp > p{margin:0;color:var(--ink-2);max-width:80ch}
+.dsp-ctl{display:grid;gap:12px;margin-top:16px}
+.dsp-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 14px;align-items:start}
+.dsp-row > span{font-size:12px;font-weight:600;color:var(--ink-2);padding-top:7px}
+.dsp-row > small{grid-column:2;color:var(--ink-2);font-size:12.5px;max-width:80ch}
+.dsp-now{margin:12px 0 0;font-size:13px;color:var(--ink-2)}
+.dsp-now strong{color:var(--ink);font-weight:600}
+.dsp-spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px 28px;margin-top:18px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
+.dsp-spec .role{font-size:12.5px;color:var(--fg-muted);font-family:var(--font),var(--sys)}
+.dsp-spec .fname{font-size:13px;font-family:var(--font),var(--sys);font-weight:600}
+.dsp-spec .big{font-size:32px;line-height:1.2;margin-top:6px}
+.dsp-spec .small{margin-top:6px;line-height:1.4}
+/* Story */
+.phone.st-phone{background:#121214;color:#fff;border-color:var(--line)}
+.st-scene{position:absolute;inset:0;background:#9FBCDD;overflow:hidden}
+.st-scene .bld{position:absolute;left:-6%;right:-6%;bottom:24%;height:30%;background:#EADFCB}
+.st-scene .roof{position:absolute;left:-6%;right:-6%;bottom:54%;height:3.5%;background:#B5533C}
+.st-scene .win{position:absolute;bottom:31%;width:9%;height:11%;background:#7E95B3;border-radius:2px}
+.st-scene .yard{position:absolute;left:0;right:0;bottom:0;height:25%;background:#C9B8A3}
+.st-scene .tree{position:absolute;left:-12%;bottom:18%;width:46%;aspect-ratio:1;border-radius:50%;background:#3E6B4E}
+.st-scene .tree2{position:absolute;right:-10%;bottom:20%;width:30%;aspect-ratio:1;border-radius:50%;background:#4B7A57}
+.st-top{position:absolute;left:0;right:0;top:0;padding:12px 12px 0;z-index:2}
+.st-bars{display:flex;gap:4px}
+.st-bars i{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.45)}
+.st-bars i.on{background:#fff}
+.st-who{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.st-who .av{width:30px;height:30px;font-size:12px}
+.st-who b{font-weight:600}
+.st-who small{opacity:.88;font-size:12.5px}
+.st-sticker{position:absolute;left:20px;top:132px;transform:rotate(-5deg);background:#fff;color:#16161A;border-radius:12px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px;font-size:17px;line-height:1.2;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.st-sticker .i{font-size:18px}
+.st-cap{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);width:max-content;max-width:300px;text-align:center;font-size:22px;line-height:1.25;padding:9px 18px;border-radius:999px;z-index:2}
+.st-cap[data-bg="pill"]{background:rgba(18,18,22,.58);color:#fff}
+.st-cap[data-bg="none"]{background:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.st-cap[data-bg="solid"]{background:var(--accent);color:var(--on-accent);border-radius:14px}
+.st-cap[data-style="plain"],.st-chip[data-st-style="plain"]{font-family:var(--sys);font-weight:600}
+.st-cap[data-style="rounded"],.st-chip[data-st-style="rounded"]{font-family:var(--font-rounded);font-weight:var(--w-rounded)}
+.st-cap[data-style="hand"],.st-chip[data-st-style="hand"]{font-family:var(--font-hand);font-weight:var(--w-hand)}
+.st-cap[data-style="hand"]{font-size:26px}
+.st-cap[data-style="feature"],.st-chip[data-st-style="feature"]{font-family:var(--font-feature);font-weight:var(--w-feature)}
+.st-tools{position:absolute;left:0;right:0;bottom:0;padding:12px 12px 16px;background:rgba(10,10,12,.78);z-index:3;display:grid;gap:8px}
+.st-tools > span{font-size:12px;opacity:.8}
+.st-chips{display:flex;gap:6px;flex-wrap:wrap}
+.st-chip{border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;border-radius:999px;padding:6px 12px;font-size:14.5px;line-height:1.2;white-space:nowrap}
+.st-chip[aria-pressed="true"]{background:#fff;color:#16161A;border-color:#fff}
+/* Confession của tuần */
+.cotw{border-bottom:1px solid var(--border);padding-bottom:2px}
+.cotw-head{padding:16px 16px 0}
+.cotw-title{font-family:var(--font-feature);font-weight:var(--w-feature);font-size:30px;line-height:1.15;margin:0;letter-spacing:-.01em}
+.cotw-sub{margin-top:4px;font-size:13px;color:var(--fg-muted)}
+/* Thiệp */
+.card-note{margin-top:10px;border-radius:10px;padding:16px 16px 12px;background:var(--bg-subtle);border:1px solid var(--border);color:var(--fg);font-family:var(--font-hand);font-weight:var(--w-hand);font-size:21px;line-height:1.35}
+.card-note p{margin:0 0 8px}
+.card-note .sign{text-align:right;margin-bottom:0}
+@media (max-width:640px){ .dsp-row{grid-template-columns:1fr} .dsp-row > small{grid-column:1} }
+
 /* Chú giải */
 .legend{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px 32px;max-width:1200px}
 .legend h2{grid-column:1/-1;font-size:17px;margin:0;font-weight:650}
@@ -252,7 +316,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="wrap">
   <header class="intro">
     <h1>LTT Confession: màu thương hiệu và font</h1>
-    <p>Đã chốt ngày 02/12/2026: <strong>Xanh đồng phục</strong>, <strong>Lexend</strong> cho tiêu đề và <strong>font hệ thống</strong> cho thân bài (San Francisco trên iPhone, iPad, Mac), đủ sáng và tối, thẻ confession nhiều màu. Trang mở sẵn lựa chọn này; các phương án khác vẫn bấm thử được để so sánh.</p>
+    <p>Đã chốt ngày 02/12/2026: <strong>Xanh đồng phục</strong>, <strong>Lexend</strong> cho tiêu đề và <strong>font hệ thống</strong> cho thân bài (San Francisco trên iPhone, iPad, Mac), đủ sáng và tối, thẻ confession nhiều màu. Trang mở sẵn lựa chọn này; các phương án khác vẫn bấm thử được để so sánh. Vòng 5 thêm mục <strong>Font hiển thị đặc biệt</strong> ở cuối trang: chọn font cho ba vai trò Tròn, Viết tay, Nổi bật và xem trên story, banner, thiệp.</p>
   </header>
 
   <section class="controls" aria-label="Tuỳ chọn">
@@ -466,6 +530,123 @@ button{font:inherit;color:inherit;cursor:pointer}
         </div>
       </figure>
     </div>
+
+    <section class="dsp" aria-labelledby="dsp-h">
+      <h2 id="dsp-h">Font hiển thị đặc biệt</h2>
+      <p>Ngoài Lexend và font hệ thống, ba vai trò font dành cho vài chỗ cần nổi bật, kiểu chữ chú thích trên ảnh của Locket. Mỗi vai trò là một token nên đổi font chỉ đổi một dòng. Mỗi màn hình dùng tối đa 2 chỗ; không bao giờ dùng cho thân bài, nút, ô nhập hay thẻ confession.</p>
+      <div class="dsp-ctl">
+        <div class="dsp-row"><span id="lbl-r">Tròn</span><div class="opts" role="group" aria-labelledby="lbl-r" id="opt-r"></div><small id="note-r"></small></div>
+        <div class="dsp-row"><span id="lbl-h">Viết tay</span><div class="opts" role="group" aria-labelledby="lbl-h" id="opt-h"></div><small id="note-h"></small></div>
+        <div class="dsp-row"><span id="lbl-e">Nổi bật</span><div class="opts" role="group" aria-labelledby="lbl-e" id="opt-e"></div><small id="note-e"></small></div>
+        <div class="dsp-row"><span id="lbl-d">Người xem dùng font trang trí</span><div class="opts" role="group" aria-labelledby="lbl-d" id="opt-d"></div><small>Mô phỏng Cài đặt &gt; Giao diện &gt; "Dùng font trang trí". Tắt thì Nổi bật về Lexend, Tròn và Viết tay về font hệ thống.</small></div>
+      </div>
+      <p class="dsp-now">Đang chọn: <strong id="dnow"></strong></p>
+
+      <div class="dsp-spec" aria-label="Bản mẫu font hiển thị">
+        <div><div class="role">Tròn, cỡ nhỏ nhất 17 px</div><div class="fname" id="fn-r"></div><div class="big fr">Mai thi rồi, cố lên!</div><div class="small fr" style="font-size:17px">Ở Ỗ ặ ẫ Ữ ỷ, trễ 2 phút vẫn kịp điểm danh</div></div>
+        <div><div class="role">Viết tay, cỡ nhỏ nhất 20 px</div><div class="fname" id="fn-h"></div><div class="big fh">Cảm ơn cô nhiều lắm</div><div class="small fh" style="font-size:20px">Ở Ỗ ặ ẫ Ữ ỷ, chúc cô luôn vui khoẻ</div></div>
+        <div><div class="role">Nổi bật, cỡ nhỏ nhất 17 px</div><div class="fname" id="fn-e"></div><div class="big fe">Confession của tuần</div><div class="small fe" style="font-size:17px">Ở Ỗ ặ ẫ Ữ ỷ, Hội trại 26/3</div></div>
+      </div>
+
+      <div class="frames">
+        <!-- 5. Story -->
+        <figure class="frame" style="margin:0">
+          <figcaption><strong>Story</strong>: chữ trên ảnh dùng font Tròn như chú thích của Locket; bấm để đổi kiểu chữ và nền</figcaption>
+          <div class="phone st-phone">
+            <div class="st-scene" role="img" aria-label="Ảnh minh hoạ sân trường"><div class="yard"></div><div class="bld"></div><div class="roof"></div><div class="win" style="left:12%"></div><div class="win" style="left:30%"></div><div class="win" style="left:48%"></div><div class="win" style="left:66%"></div><div class="win" style="left:84%"></div><div class="tree"></div><div class="tree2"></div></div>
+            <div class="st-top">
+              <div class="st-bars"><i class="on"></i><i></i><i></i></div>
+              <div class="st-who"><div class="av a2">TV</div><b>Thảo Vy</b><small>12 phút</small></div>
+            </div>
+            <div class="st-sticker fr"><svg class="i" aria-hidden="true"><use href="#r-buildings"/></svg>THPT Lý Tự Trọng</div>
+            <div class="st-cap" id="st-cap" data-style="rounded" data-bg="pill">trễ 2 phút mà vẫn kịp điểm danh</div>
+            <div class="st-tools">
+              <span>Kiểu chữ</span>
+              <div class="st-chips" role="group" aria-label="Kiểu chữ">
+                <button class="st-chip" type="button" data-st-style="plain">Thường</button>
+                <button class="st-chip" type="button" data-st-style="rounded" aria-pressed="true">Tròn</button>
+                <button class="st-chip" type="button" data-st-style="hand">Viết tay</button>
+                <button class="st-chip" type="button" data-st-style="feature">Nổi bật</button>
+              </div>
+              <span>Nền chữ</span>
+              <div class="st-chips" role="group" aria-label="Nền chữ">
+                <button class="st-chip" type="button" data-st-bg="none">Không nền</button>
+                <button class="st-chip" type="button" data-st-bg="pill" aria-pressed="true">Viên mờ</button>
+                <button class="st-chip" type="button" data-st-bg="solid">Nền màu</button>
+              </div>
+            </div>
+          </div>
+        </figure>
+
+        <!-- 6. Confession của tuần -->
+        <figure class="frame" style="margin:0">
+          <figcaption><strong>Tiêu đề đặc biệt</strong>: dòng "Confession của tuần" dùng font Nổi bật; nội dung confession vẫn là font hệ thống</figcaption>
+          <div class="phone">
+            <div class="scroll">
+              <div class="topbar">
+                <div class="wordmark">LTT <span>Confession</span></div>
+                <div class="icons"><svg class="i" aria-hidden="true"><use href="#r-magnifying-glass"/></svg><svg class="i" aria-hidden="true"><use href="#r-bell"/></svg></div>
+              </div>
+              <div class="tabs"><span>Dành cho bạn</span><span>Đang theo dõi</span><span class="on">Confession</span><span>Trường</span></div>
+              <section class="cotw" aria-label="Confession của tuần">
+                <div class="cotw-head">
+                  <h3 class="cotw-title">Confession của tuần</h3>
+                  <div class="cotw-sub">Tuần 48, do ban kiểm duyệt chọn</div>
+                </div>
+                <article class="cfs k4">
+                  <div class="cfs-head"><div class="cfs-no"><svg class="i" aria-hidden="true"><use href="#f-mask-happy"/></svg>#CFS 1262</div><div class="cfs-src">5 ngày</div></div>
+                  <div class="body">Cảm ơn bác bảo vệ cổng sau, hôm mưa to bác cho cả nhóm mình đứng trú trong chòi rồi còn rót trà nóng. Tụi con nhớ bác lắm.</div>
+                  <div class="actions"><span class="liked"><svg class="i" aria-hidden="true"><use href="#f-heart"/></svg>1,8K</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>142</span></div>
+                </article>
+              </section>
+              <article class="cfs k2">
+                <div class="cfs-head"><div class="cfs-no"><svg class="i" aria-hidden="true"><use href="#f-mask-happy"/></svg>#CFS 1286</div><div class="cfs-src">8 phút</div></div>
+                <div class="body">Có ai thấy căn tin dạo này bán bánh mì ngon hơn hẳn không, hay do mình đói quá.</div>
+                <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>58</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>21</span></div>
+              </article>
+            </div>
+            <nav class="bottomnav" aria-label="Điều hướng"><svg class="i on" aria-hidden="true"><use href="#f-house"/></svg><svg class="i" aria-hidden="true"><use href="#r-compass"/></svg><span class="plus"><svg class="i" aria-hidden="true"><use href="#r-plus"/></svg></span><svg class="i" aria-hidden="true"><use href="#r-chat-teardrop"/></svg><svg class="i" aria-hidden="true"><use href="#r-user-circle"/></svg></nav>
+          </div>
+        </figure>
+
+        <!-- 7. Thiệp -->
+        <figure class="frame" style="margin:0">
+          <figcaption><strong>Thiệp sự kiện</strong>: lời nhắn dùng font Viết tay, phần còn lại của bài vẫn như bài thường</figcaption>
+          <div class="phone">
+            <div class="scroll">
+              <div class="topbar">
+                <div class="wordmark">LTT <span>Confession</span></div>
+                <div class="icons"><svg class="i" aria-hidden="true"><use href="#r-magnifying-glass"/></svg><svg class="i" aria-hidden="true"><use href="#r-bell"/></svg></div>
+              </div>
+              <div class="tabs"><span>Dành cho bạn</span><span class="on">Đang theo dõi</span><span>Confession</span><span>Trường</span></div>
+              <article class="post">
+                <div class="av a5">12</div>
+                <div>
+                  <div class="meta"><b>12A1</b><span class="tag">Lớp</span><span class="time">20/11</span></div>
+                  <div class="where"><svg class="i" aria-hidden="true"><use href="#r-lock-simple"/></svg>Đăng trong 12A1, chỉ thành viên</div>
+                  <div class="body">Thiệp cả lớp gửi cô chủ nhiệm nhân ngày Nhà giáo Việt Nam.</div>
+                  <div class="card-note">
+                    <p>Cô Hạnh ơi,</p>
+                    <p>Cảm ơn cô vì ba năm kiên nhẫn với tụi em, kể cả những hôm cả lớp quên bài tập. Chúc cô 20/11 thật vui, mãi trẻ và bớt mệt nha cô!</p>
+                    <p class="sign">12A1 thương cô</p>
+                  </div>
+                  <div class="actions"><span class="liked"><svg class="i" aria-hidden="true"><use href="#f-heart"/></svg>87</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>23</span></div>
+                </div>
+              </article>
+              <article class="post">
+                <div class="av a4">MK</div>
+                <div>
+                  <div class="meta"><b>Minh Khang</b><span class="tag">12A1</span><span class="time">20/11</span></div>
+                  <div class="body">Cô đọc thiệp xong cười suốt tiết luôn mọi người ơi.</div>
+                  <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>31</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>6</span></div>
+                </div>
+              </article>
+            </div>
+            <nav class="bottomnav" aria-label="Điều hướng"><svg class="i on" aria-hidden="true"><use href="#f-house"/></svg><svg class="i" aria-hidden="true"><use href="#r-compass"/></svg><span class="plus"><svg class="i" aria-hidden="true"><use href="#r-plus"/></svg></span><svg class="i" aria-hidden="true"><use href="#r-chat-teardrop"/></svg><svg class="i" aria-hidden="true"><use href="#r-user-circle"/></svg></nav>
+          </div>
+        </figure>
+      </div>
+    </section>
   </div>
 
   <section class="legend" aria-label="Cách phân biệt">
@@ -482,7 +663,15 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div><b>Cảnh báo trước, xem khi muốn</b><p>Ảnh bị đánh dấu nhạy cảm hiện mờ, kèm cảnh báo và nút "Xem ảnh". App chưa tải ảnh thật cho tới khi người xem bấm. Bấm thử ở bài của Gia Huy.</p></div>
     <div><b>Ai đánh dấu</b><p>Người đăng tự đánh dấu, bộ quét tự động, nhiều người báo cáo, hoặc người kiểm duyệt. Người đăng không tự gỡ được dấu do bộ quét hay kiểm duyệt đặt.</p></div>
     <div><b>Bật tắt được</b><p>Mỗi người tắt được cảnh báo trong Cài đặt. Mỗi trường bật tắt được bộ quét tự động và quyết định có cho người dùng tắt cảnh báo hay không.</p></div>
-    <div><b>Ảnh khoả thân, tình dục</b><p>Không có nút xem: ảnh bị ẩn hẳn, chỉ người đăng và người kiểm duyệt thấy, cho tới khi được xem xét.</p></div>
+    <div><b>Ảnh khoả thân, tình dục</b><p>Mặc định không có nút xem: ảnh bị ẩn hẳn, chỉ người đăng và người kiểm duyệt thấy, cho tới khi được xem xét. Việc ẩn này là tính năng bật tắt được; trường nào tắt thì ảnh vẫn bị che với cảnh báo rõ hơn và không bao giờ tự hiện.</p></div>
+  </section>
+
+  <section class="legend" aria-label="Font hiển thị đặc biệt">
+    <h2>Font hiển thị đặc biệt</h2>
+    <div><b>Ba vai trò, mỗi vai trò một token</b><p>Tròn cho chữ trên ảnh và sticker, Viết tay cho thiệp và lời nhắn, Nổi bật cho tiêu đề đặc biệt như "Confession của tuần" hay banner sự kiện.</p></div>
+    <div><b>Ít và đúng chỗ</b><p>Tối đa 2 chỗ trên một màn hình. Không dùng cho thân bài, bình luận, tin nhắn, nút, ô nhập, thanh điều hướng.</p></div>
+    <div><b>Không cho chọn ở confession</b><p>Một kiểu chữ dùng lặp lại có thể giúp đoán ra tác giả ẩn danh, nên thẻ confession luôn dùng font hệ thống.</p></div>
+    <div><b>Nhẹ và tắt được</b><p>Chỉ tải khi màn hình có dùng, mỗi font một trọng lượng. Người dùng tắt được trong Cài đặt; máy bật tiết kiệm dữ liệu thì không tải.</p></div>
   </section>
 </div>
 
@@ -509,10 +698,32 @@ button{font:inherit;color:inherit;cursor:pointer}
   ];
   var T = [{k:"light",n:"Sáng"},{k:"dark",n:"Tối"}];
   var K = [{k:"multi",n:"Nhiều màu"},{k:"brand",n:"Một màu theo thương hiệu"}];
+  var R = [
+    {k:"sysround", n:"SF Pro Rounded + Nunito", v:'ui-rounded, "Nunito", '+SYS, w:800, d:"Đề xuất. Trên iPhone, iPad, Mac hiện SF Pro Rounded, gần nhất với chữ chú thích của Locket; máy khác hiện Nunito. Không nhúng được SF Pro Rounded làm web font vì giấy phép của Apple."},
+    {k:"nunito",   n:"Nunito",            v:'"Nunito", '+SYS, w:800, d:"Tròn, đậm, dễ đọc ở cỡ nhỏ; xem đúng bản sẽ hiện trên Android và Windows."},
+    {k:"mplus",    n:"M PLUS Rounded 1c", v:'"M PLUS Rounded 1c", '+SYS, w:800, d:"Tròn, gọn và nét đều hơn Nunito."},
+    {k:"baloo",    n:"Baloo 2",           v:'"Baloo 2", '+SYS, w:700, d:"Tròn, mập, vui; hợp sticker hơn câu dài."},
+    {k:"quicksand",n:"Quicksand",         v:'"Quicksand", '+SYS, w:700, d:"Tròn và mảnh hơn, nhẹ nhàng; trên ảnh cần cỡ lớn mới rõ."}
+  ];
+  var H = [
+    {k:"patrick", n:"Patrick Hand",   v:'"Patrick Hand", '+SYS, w:400, d:"Đề xuất. Chữ in viết tay, dễ đọc nhất trong nhóm, dấu tiếng Việt rõ."},
+    {k:"itim",    n:"Itim",           v:'"Itim", '+SYS, w:400, d:"Viết tay mềm, nét tròn."},
+    {k:"mali",    n:"Mali",           v:'"Mali", '+SYS, w:600, d:"Viết tay kiểu học trò, hơi nghiêng."},
+    {k:"sriracha",n:"Sriracha",       v:'"Sriracha", '+SYS, w:400, d:"Như viết bằng bút dạ, cá tính hơn."},
+    {k:"dancing", n:"Dancing Script", v:'"Dancing Script", '+SYS, w:700, d:"Chữ viết liền kiểu thiệp; chỉ hợp câu ngắn, khó đọc ở cỡ nhỏ."}
+  ];
+  var E = [
+    {k:"fraunces", n:"Fraunces",            v:'"Fraunces", Georgia, serif', w:700, d:"Đề xuất. Chữ có chân, mềm và có cá tính; tách hẳn khỏi Lexend nên tiêu đề đặc biệt nhìn là biết."},
+    {k:"playfair", n:"Playfair Display",    v:'"Playfair Display", Georgia, serif', w:700, d:"Chữ có chân cổ điển, nét thanh đậm rõ; trang trọng."},
+    {k:"bricolage",n:"Bricolage Grotesque", v:'"Bricolage Grotesque", '+SYS, w:800, d:"Không chân, đậm, hơi cá tính; khá gần Lexend nên ít tách biệt."},
+    {k:"paytone",  n:"Paytone One",         v:'"Paytone One", '+SYS, w:400, d:"Không chân, rất đậm và tròn; vui, nổi."}
+  ];
+  var D = [{k:"on",n:"Bật"},{k:"off",n:"Tắt"}];
 
   var stage = document.getElementById("stage");
-  var CHOSEN = {c:"dongphuc", f:"lexsys", t:"light", k:"multi"};
-  var state = {c:CHOSEN.c, f:CHOSEN.f, t:CHOSEN.t, k:CHOSEN.k};
+  var CHOSEN = {c:"dongphuc", f:"lexsys", t:"light", k:"multi", r:"sysround", h:"patrick", e:"fraunces", d:"on"};
+  var state = {};
+  Object.keys(CHOSEN).forEach(function(k){ state[k] = CHOSEN[k]; });
 
   function readHash(){
     var h = location.hash.replace(/^#/, "");
@@ -521,7 +732,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       if (kv.length === 2 && state.hasOwnProperty(kv[0])) state[kv[0]] = decodeURIComponent(kv[1]);
     });
   }
-  try { var saved = JSON.parse(localStorage.getItem("ltt-brand-v2") || "null"); if (saved) Object.assign(state, saved); } catch(e) {}
+  try { var saved = JSON.parse(localStorage.getItem("ltt-brand-v3") || localStorage.getItem("ltt-brand-v2") || "null"); if (saved) Object.keys(saved).forEach(function(k){ if (state.hasOwnProperty(k)) state[k] = saved[k]; }); } catch(e) {}
   readHash();
 
   function find(list, k){ for (var i=0;i<list.length;i++) if (list[i].k===k) return list[i]; return list[0]; }
@@ -544,6 +755,20 @@ button{font:inherit;color:inherit;cursor:pointer}
   });
   build("opt-t", T, "t", function(b,it){ b.classList.add("plain"); b.textContent = it.n; });
   build("opt-k", K, "k", function(b,it){ b.classList.add("plain"); b.textContent = it.n; });
+  function fontBtn(b,it){
+    b.classList.add("fontopt");
+    var aa = document.createElement("b"); aa.textContent = "Aa"; aa.style.fontFamily = it.v; aa.style.fontWeight = String(it.w);
+    b.appendChild(aa); b.appendChild(document.createTextNode(it.n));
+  }
+  build("opt-r", R, "r", fontBtn);
+  build("opt-h", H, "h", fontBtn);
+  build("opt-e", E, "e", fontBtn);
+  build("opt-d", D, "d", function(b,it){ b.classList.add("plain"); b.textContent = it.n; });
+
+  function dlabel(){
+    var s = "Tròn: " + find(R,state.r).n + "; Viết tay: " + find(H,state.h).n + "; Nổi bật: " + find(E,state.e).n;
+    return state.d === "off" ? s + " (người xem đã tắt font trang trí)" : s;
+  }
 
   function mark(id, val){
     document.querySelectorAll("#"+id+" .opt").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.k===val)); });
@@ -571,15 +796,30 @@ button{font:inherit;color:inherit;cursor:pointer}
       : "";
     document.documentElement.dataset.page = state.t;
     mark("opt-c", state.c); mark("opt-f", state.f); mark("opt-t", state.t); mark("opt-k", state.k);
+    var r = find(R,state.r), h = find(H,state.h), e = find(E,state.e), deco = state.d !== "off";
+    stage.style.setProperty("--font-rounded", deco ? r.v : SYS);
+    stage.style.setProperty("--w-rounded", String(deco ? r.w : 700));
+    stage.style.setProperty("--font-hand", deco ? h.v : SYS);
+    stage.style.setProperty("--w-hand", String(deco ? h.w : 500));
+    stage.style.setProperty("--font-feature", deco ? e.v : (fo.h || fo.v));
+    stage.style.setProperty("--w-feature", String(deco ? e.w : 700));
+    document.getElementById("note-r").textContent = r.d;
+    document.getElementById("note-h").textContent = h.d;
+    document.getElementById("note-e").textContent = e.d;
+    document.getElementById("fn-r").textContent = deco ? r.n : "Font hệ thống (đã tắt font trang trí)";
+    document.getElementById("fn-h").textContent = deco ? h.n : "Font hệ thống (đã tắt font trang trí)";
+    document.getElementById("fn-e").textContent = deco ? e.n : "Lexend (đã tắt font trang trí)";
+    document.getElementById("dnow").textContent = dlabel();
+    mark("opt-r", state.r); mark("opt-h", state.h); mark("opt-e", state.e); mark("opt-d", state.d);
     document.getElementById("now").textContent = label();
     document.getElementById("pnote").textContent = find(C,state.c).n + ": " + find(C,state.c).d;
-    var hash = "c="+state.c+"&f="+state.f+"&t="+state.t+"&k="+state.k;
+    var hash = Object.keys(CHOSEN).map(function(k){ return k + "=" + encodeURIComponent(state[k]); }).join("&");
     try { history.replaceState(null, "", "#"+hash); } catch(e) {}
-    try { localStorage.setItem("ltt-brand-v2", JSON.stringify(state)); } catch(e) {}
+    try { localStorage.setItem("ltt-brand-v3", JSON.stringify(state)); } catch(e) {}
   }
 
   document.getElementById("reset").addEventListener("click", function(){
-    state.c = CHOSEN.c; state.f = CHOSEN.f; state.t = CHOSEN.t; state.k = CHOSEN.k; apply();
+    Object.keys(CHOSEN).forEach(function(k){ state[k] = CHOSEN[k]; }); apply();
   });
   document.querySelectorAll(".sens").forEach(function(box){
     box.querySelector(".sens-btn").addEventListener("click", function(){ box.classList.add("shown"); });
@@ -587,13 +827,27 @@ button{font:inherit;color:inherit;cursor:pointer}
   });
 
   document.getElementById("copy").addEventListener("click", function(){
-    var txt = "LTT Confession chọn: " + label();
+    var txt = "LTT Confession chọn: " + label() + ". Font hiển thị: " + dlabel();
     var btn = this;
     function done(){ btn.textContent = "Đã sao chép"; setTimeout(function(){ btn.textContent = "Sao chép lựa chọn"; }, 1600); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(done, function(){ prompt("Sao chép dòng này:", txt); });
     } else { prompt("Sao chép dòng này:", txt); }
   });
+
+  var cap = document.getElementById("st-cap");
+  function chipGroup(attr, prop){
+    var chips = document.querySelectorAll("[" + attr + "]");
+    chips.forEach(function(b){
+      b.setAttribute("aria-pressed", String(b.getAttribute(attr) === cap.dataset[prop]));
+      b.addEventListener("click", function(){
+        cap.dataset[prop] = b.getAttribute(attr);
+        chips.forEach(function(x){ x.setAttribute("aria-pressed", String(x === b)); });
+      });
+    });
+  }
+  chipGroup("data-st-style", "style");
+  chipGroup("data-st-bg", "bg");
 
   window.addEventListener("hashchange", function(){ readHash(); apply(); });
   apply();

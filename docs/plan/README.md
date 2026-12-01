@@ -1,22 +1,59 @@
 # Bộ kế hoạch LTT-CFS
 
-> Trạng thái: **BẢN NHÁP v0.4, chờ duyệt vòng 4**. Plan chỉ được chốt khi cả chủ dự án và Claude cùng duyệt.
+> Trạng thái: **BẢN NHÁP v0.5, chờ duyệt vòng 5**. Plan chỉ được chốt khi cả chủ dự án và Claude cùng duyệt.
 
 **LTT Confession** (repo LTT-CFS) là mạng xã hội kiểu confession dành cho học sinh THPT (bắt đầu với THPT Lý Tự Trọng, ~1.500 học sinh), sau này mở rộng thành nhiều trường trên cùng một hệ thống.
 
 | # | File | Nội dung |
 |---|------|----------|
-| 1 | [01-tong-quan-kien-truc.md](01-tong-quan-kien-truc.md) | Mục tiêu, kiến trúc microservices, danh sách service, giao tiếp, chọn công nghệ, nguyên tắc mở rộng tính năng, an toàn |
-| 2 | [02-frontend-ui-ux.md](02-frontend-ui-ux.md) | Định hướng thẩm mỹ, quy tắc chống "AI slop", design system, quy trình duyệt thiết kế, Next.js, SEO, màn hình |
-| 3 | [03-backend-va-trien-khai.md](03-backend-va-trien-khai.md) | Cấu trúc service, API, auth, thiết kế tính năng lõi (kể cả nội dung nhạy cảm), kỹ thuật hiệu năng, hạ tầng VPS Linux + staging Windows, scale, deploy, chuyển máy |
-| 4 | [04-database-ha-tang.md](04-database-ha-tang.md) | Database theo service, phân quyền kiểu Discord, nhóm kiểu VNOJ, sự kiện, presence/đồng bộ, Valkey, media, ma trận trường hợp biên |
-| 5 | [05-roadmap.md](05-roadmap.md) | Giai đoạn và tiêu chí, điều phối AI agent |
-| 6 | [06-qa-test-review-ci.md](06-qa-test-review-ci.md) | Tự kiểm tra, review chéo Claude ↔ Codex, chống lách test, CI/CD, chiến lược test |
+| 1 | [01-tong-quan-kien-truc.md](01-tong-quan-kien-truc.md) | Mục tiêu, kiến trúc microservices, danh sách service, giao tiếp, cấu hình ba lớp (tóm tắt), chọn công nghệ, máy chủ, nguyên tắc mở rộng tính năng, an toàn, rủi ro, ADR |
+| 2 | [02-frontend-ui-ux.md](02-frontend-ui-ux.md) | Định hướng thẩm mỹ, quy tắc chống "AI slop", design system (màu, font, font hiển thị đặc biệt), ảnh nhạy cảm, Next.js, SEO, danh sách màn hình kể cả quản trị, bảo mật phía client, quy trình duyệt thiết kế |
+| 3 | [03-backend-va-trien-khai.md](03-backend-va-trien-khai.md) | Cấu trúc service, API, đăng nhập và xác thực hai bước, thiết kế tính năng lõi (nội dung tạm, nội dung nhạy cảm, kiểm duyệt, dữ liệu cá nhân), hiệu năng, hạ tầng VPS Linux + staging Windows, CI/CD, giám sát, sao lưu, bảo trì, **cấu hình ba lớp** (§13) |
+| 4 | [04-database-ha-tang.md](04-database-ha-tang.md) | Database theo service, phân quyền kiểu Discord, nhóm kiểu VNOJ, sự kiện, presence/đồng bộ, Valkey, media và vòng đời file, cấu hình PostgreSQL, chi phí, ma trận trường hợp biên, lưu giữ và xoá dữ liệu |
+| 5 | [05-roadmap.md](05-roadmap.md) | Giai đoạn và tiêu chí, điều phối AI agent, việc ngay sau khi duyệt |
+| 6 | [06-qa-test-review-ci.md](06-qa-test-review-ci.md) | Tự kiểm tra, review chéo Claude ↔ Codex, chống lách test, CI/CD trong giới hạn GitHub, chiến lược test |
 | 7 | [07-agent-kit.md](07-agent-kit.md) | Bộ rule/skill/docs cho AI agent, đóng gói sau khi plan được duyệt |
+| — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 53 vấn đề tìm thấy và đã sửa, những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ |
 
-Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html)
+Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html). Vòng 5 thêm mục **Font hiển thị đặc biệt**: ba vai trò, mỗi vai trò vài phương án để so sánh, có mẫu story với chú thích kiểu viên thuốc như Locket, xem được ở cả sáng và tối.
 
-## Quyết định vòng 4 (trả lời R1–R7, ngày 02/12/2026)
+## Cần chủ dự án chốt ở vòng 5
+
+| Mã | Câu hỏi | Đề xuất |
+|---|---|---|
+| T1 | Chọn font cho từng vai trò font hiển thị (mục "Font hiển thị đặc biệt" trong bản xem nhanh). Vai trò nào thấy không cần thì bỏ. | **Tròn**: `ui-rounded` (hiện SF Pro Rounded trên máy Apple), máy khác dùng Nunito. **Viết tay**: Patrick Hand. **Nổi bật**: Fraunces. |
+| T2 | Có nâng repo lên GitHub Pro (khoảng 4 USD/tháng, xem giá lúc mua) không? | **Nên nâng nếu chi phí ổn**: ruleset chặn force-push và chặn merge khi CI đỏ, áp dụng cả với tài khoản của anh mà agent đang dùng; thêm 1.000 phút Actions mỗi tháng. **Không bắt buộc**: production vẫn chỉ nhận tag có chữ ký của anh; ở gói Free thì job `main-guard` báo ngay khi có commit vào `main` không qua PR (Plan 6 §6.2). |
+| T3 | Duyệt v0.5 để chuyển sang ghi ADR và đóng gói agent kit (Plan 7)? Còn chỗ nào muốn đổi không, kể cả các điểm Claude tự quyết trong [ra-soat-v0.5.md](ra-soat-v0.5.md) §7 (ví dụ giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được)? | Duyệt được ngay; T1 và T2 trả lời cùng lúc hoặc trước khi bắt đầu P0 đều được. |
+
+## Quyết định vòng 5 (trả lời S1–S5, ngày 02/12/2026)
+
+| Mã | Câu trả lời | Đưa vào plan |
+|---|---|---|
+| S1 | Giữ VPS Windows | Staging, máy dự phòng nguội và runner CI tự host `ci` (Plan 1 §4.4, Plan 3 §7.4, §9, §11) |
+| S2 | Thân bài dùng font hệ thống, chỗ khác dùng Lexend; thêm vài font cho tiêu đề và hiển thị đặc biệt, ví dụ font của Locket | Giữ Lexend + font hệ thống; thêm ba vai trò **font hiển thị** (Tròn, Viết tay, Nổi bật) với quy tắc dùng chặt (tối đa 2 chỗ mỗi màn hình, không dùng cho chữ dài, người dùng tắt được); story có 4 kiểu chữ và kiểu chú thích viên thuốc như Locket (Plan 2 §3.2, §8.6) |
+| S3 | Ẩn ảnh khoả thân là tính năng bật tắt được | `safety.restricted.hideUntilReviewed`, mặc định bật, khuyến nghị khoá ở cấp hệ thống; trường nào tắt thì ảnh vẫn bị che với cảnh báo rõ hơn, không bao giờ tự hiện (Plan 1 §6, Plan 3 §5.16) |
+| S4 | Được tạo `main` | Đã tạo `main` (một commit README); bộ plan mở PR vào `main` |
+| S5 | Cấu hình chia ba phần: biến môi trường; config cho mọi tham số vận hành, chia mục, có giao diện cho admin; tính năng có giao diện cho mod và cài đặt của người dùng | **Cấu hình ba lớp**: env (chỉ bí mật và thứ cần trước khi service chạy) / config 13 mục có trang quản trị, lịch sử, quay lại / tính năng ở bốn cấp hệ thống → trường → nhóm → người dùng, cấp trên khoá được cấp dưới; service `settings` (Plan 3 §13, Plan 1 §3.6, Plan 2 §8.3, §8.4, §8.10, §8.11, Plan 4 §2, §5, §14.9) |
+| Rà soát | Soát kỹ Plan 1–7 lần cuối trước khi duyệt | 53 vấn đề (12 cao, 23 trung bình, 18 thấp), đã sửa hết: [ra-soat-v0.5.md](ra-soat-v0.5.md) |
+
+## Thay đổi v0.4 → v0.5
+
+| Chủ đề | v0.4 | v0.5 |
+|---|---|---|
+| Cấu hình | Biến môi trường, công tắc nằm rải rác ở từng service | **Ba lớp** (env / config / tính năng bốn cấp), registry trong `contracts`, service `settings` + NATS KV, trang quản trị, `client-config` cho web (Plan 3 §13) |
+| Font | Lexend + font hệ thống | Thêm **font hiển thị đặc biệt** ba vai trò, tải khi cần, người dùng tắt được (Plan 2 §3.2) |
+| Ảnh khoả thân | Luôn ẩn chờ mod | Tính năng bật tắt, mặc định bật (Plan 3 §5.16) |
+| CI/CD | Runner trên máy production, duyệt bằng GitHub Environment, CodeQL | Deploy kiểu kéo, **production chỉ nhận tag có chữ ký của anh**; runner `ci` trên VPS Windows; công cụ quét miễn phí; ngân sách phút Actions (Plan 3 §9, Plan 6 §6) |
+| Tài khoản | Mật khẩu, OTP email | Quên mật khẩu, Turnstile, **xác thực hai bước cho admin và mod**, xoay khoá JWT, cookie và CSRF cụ thể, WebSocket không đặt token trên URL (Plan 3 §4, §5.6) |
+| Media | Story ở bucket công khai, vòng đời 2 ngày cho mọi file tạm | Bucket theo phạm vi người xem; tiền tố có vòng đời khớp với hạn của từng loại nội dung tạm; xoá cache khi gỡ ảnh công khai (Plan 4 §9.3, Plan 3 §5.4, §5.11) |
+| Kiểm duyệt | Xử lý khi có báo cáo | Hồ sơ, hàng đợi, xử phạt theo bậc, **kháng nghị**, **giữ bằng chứng** khi nội dung bị báo cáo (Plan 3 §5.17) |
+| Dữ liệu cá nhân | — | Tải dữ liệu của tôi, xoá tài khoản xuyên service, nhật ký xoá để khôi phục không làm "sống lại" tài khoản, bảng lưu giữ dữ liệu (Plan 3 §5.18, Plan 4 §15) |
+| Vận hành | — | `archive_timeout`, ngân sách kết nối PostgreSQL, diễn tập khôi phục cách ly, hạn mức Grafana Cloud, lịch bảo trì (Plan 3 §10–12, Plan 4 §12) |
+| Giao diện | — | Chốt màu trạng thái, màn hình quản trị hệ thống, trang tính năng dựng từ registry, server chỉ render khung app, CSP cụ thể (Plan 2) |
+
+## Lịch sử
+
+### Quyết định vòng 4 (trả lời R1–R7, ngày 02/12/2026)
 
 | Mã | Câu trả lời | Đưa vào plan |
 |---|---|---|
@@ -27,7 +64,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | R5 | Đồng ý B2 + Grafana Cloud | Giữ |
 | R6 | Dự kiến `lttcfs.xyz` | Ghi vào plan; lưu ý email cho tên miền mới (Plan 3 §4.1) |
 
-## Thay đổi v0.3 → v0.4
+### Thay đổi v0.3 → v0.4
 
 | Chủ đề | v0.3 | v0.4 |
 |---|---|---|
@@ -38,7 +75,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | Ảnh nhạy cảm | Tự làm mờ và ẩn chờ mod | Cảnh báo kiểu Facebook, ba mức, các công tắc, không tải ảnh thật trước khi bấm, danh sách chặn theo hash |
 | File | `03-backend-windows-server.md` | Đổi tên thành `03-backend-va-trien-khai.md` |
 
-## Thay đổi v0.2 → v0.3 (theo góp ý vòng 2)
+### Thay đổi v0.2 → v0.3 (theo góp ý vòng 2)
 
 | Chủ đề | v0.2 | v0.3 |
 |---|---|---|
@@ -52,7 +89,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | Database plan | — | **Ma trận trường hợp biên** (~70 tình huống) ở Plan 4 §14 |
 | Điều phối | Vai trò + mẫu task | Kênh giao tiếp, nhịp với người (tóm tắt hằng ngày, gom câu hỏi), giới hạn 3 PR chờ duyệt, cổng duyệt, bàn giao, xử lý bất đồng, đo chất lượng từng agent |
 
-## Thay đổi v0.1 → v0.2 (theo góp ý vòng 1)
+### Thay đổi v0.1 → v0.2 (theo góp ý vòng 1)
 
 | Chủ đề | v0.1 | v0.2 |
 |---|---|---|
@@ -68,14 +105,3 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | Media | R2 | R2 + kho phụ hợp lệ (B2…), **không gom nhiều tài khoản Cloudflare** (vi phạm điều khoản) |
 | Mã hoá, phụ huynh, ảnh thẻ | Có | **Bỏ** / để sau |
 | AI agent | Mẫu task | Vai trò, review chéo Claude ↔ Codex, chống lách test, **Plan 7 agent kit** |
-
-## Các điểm cần chủ dự án chốt ở vòng 4
-
-| Mã | Câu hỏi | Đề xuất |
-|---|---|---|
-| S1 | VPS Windows giữ làm staging + máy dự phòng, hay ngừng thuê khi đã có VPS Linux? | **Giữ** nếu chi phí chấp nhận được: có chỗ thử trước khi lên production và có máy thay thế khi VPS Linux hỏng |
-| S2 | Thân bài dùng font hệ thống (SF trên máy Apple, Roboto/Segoe UI trên máy khác) hay Inter để mọi máy giống nhau? | **Font hệ thống**: không tốn byte tải, cảm giác như app gốc trên từng máy |
-| S3 | Ảnh khoả thân/tình dục rõ ràng bị ẩn chờ mod (không chỉ cảnh báo), đồng ý không? | **Đồng ý**: phần lớn người dùng dưới 18 tuổi, Facebook cũng gỡ loại ảnh này |
-| S4 | Cho phép tạo nhánh `main` (một commit README) để mở PR cho bộ plan? | Có |
-| S5 | Còn góp ý nào khác không, hay duyệt v0.4 để chuyển sang ghi ADR và đóng gói agent kit (Plan 7)? | Duyệt khi S1–S3 đã rõ |
-

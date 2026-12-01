@@ -1,6 +1,7 @@
 # Plan 7 — Bộ kit cho AI agent (rule, skill, docs)
 
-> Trạng thái: BẢN NHÁP **v0.4** · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
+> Trạng thái: BẢN NHÁP **v0.5** · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
+> v0.5: thêm tài liệu và skill cho **cấu hình ba lớp** (`settings.md`; catalog config, tính năng, env sinh tự động; skill `env-var`, `config-key`, `feature-toggle`); quy tắc bất biến mới (không hardcode tham số vận hành, không dùng `process.env` ngoài `env.ts`, font theo Plan 2 §3.2); `release-deploy` theo tag có chữ ký; sửa tham chiếu "khi nào phải hỏi" thành Plan 5 §4.10.
 > v0.4: `infrastructure.md` theo mô hình VPS Linux (production) + VPS Windows (staging); thêm skill `host-bootstrap`; `new-service` bỏ phần WinSW.
 > v0.3: thêm skill cho Docker/stack và ghi chú bàn giao; thêm `docs/architecture/edge-cases.md` (ma trận trường hợp biên) và quy trình điều phối.
 > Mục tiêu: khi Claude hoặc Codex mở repo, chúng có **đủ ngữ cảnh để làm đúng ngay lần đầu và nhất quán với nhau**. Thiếu ngữ cảnh là nguyên nhân số một khiến agent tạo ra code lệch kiến trúc, lệch phong cách, hoặc "chế" lại thứ đã có.
@@ -35,6 +36,10 @@ docs/
     glossary.md                   # thuật ngữ Việt ↔ tên trong code (nhóm=group, không gian=space, cảm xúc=reaction…)
     edge-cases.md                 # ma trận trường hợp biên (từ Plan 4 §14), mỗi dòng trỏ tới test
     infrastructure.md             # VPS Linux (production) và VPS Windows (staging), sơ đồ mạng, ngân sách RAM, quy tắc chạy được trên cả hai
+    settings.md                   # cấu hình ba lớp: chọn lớp nào, registry, cách tính giá trị, ai chỉnh được gì (Plan 3 §13)
+    config-catalog.md             # mọi khoá config: mục, mặc định, khoảng hợp lệ, service đọc (sinh tự động từ registry)
+    feature-catalog.md            # mọi khoá tính năng: cấp, mặc định, khoá được không, giá trị an toàn (sinh tự động)
+    env-catalog.md                # mọi biến môi trường theo service (sinh tự động từ env.ts)
   process/
     orchestration.md              # vai trò, kênh giao tiếp, cổng duyệt, WIP, bàn giao (Plan 5 §4)
     handoff-template.md           # mẫu ghi chú bàn giao
@@ -71,10 +76,12 @@ tools/generators/                 # sinh khung code
    - Phân lớp domain/application/infrastructure/http.
    - Tính năng mới dùng điểm mở rộng (registry), không thêm `if` theo loại vào lõi.
    - Mọi endpoint khai báo cờ quyền.
+   - Không hardcode tham số vận hành: con số, ngưỡng, thời hạn là khoá config; công tắc hành vi là khoá tính năng; bí mật là biến môi trường (Plan 3 §13.1).
+   - Chỉ đọc biến môi trường qua `env.ts` của service; không dùng `process.env` ở chỗ khác.
    - Không lộ danh tính ẩn danh, không log dữ liệu nhạy cảm.
-   - UI dùng token, một font, một bộ icon, theo checklist chống "AI slop".
-5. **Không được làm**: sửa file sinh tự động; tắt/xoá test để CI xanh; thêm thư viện ngoài danh sách được phép mà không hỏi; commit bí mật; chạy migration phá vỡ.
-6. **Khi nào phải dừng lại và hỏi** (Plan 5 §4.6).
+   - UI dùng token, đúng bộ font ở Plan 2 §3.2 (font hiển thị chỉ ở chỗ được phép), một bộ icon, theo checklist chống "AI slop".
+5. **Không được làm**: sửa file sinh tự động; tắt/xoá test để CI xanh; thêm thư viện ngoài danh sách được phép mà không hỏi; commit bí mật hoặc đặt bí mật vào registry; chạy migration phá vỡ; đổi config, tính năng trên production; tự merge vào `main`.
+6. **Khi nào phải dừng lại và hỏi** (Plan 5 §4.10).
 7. **Quy trình tự kiểm tra và Definition of Done** (trỏ tới Plan 6).
 
 ## 4. Danh sách skill
@@ -83,13 +90,16 @@ tools/generators/                 # sinh khung code
 |---|---|---|
 | `write-task-spec` | Planner tạo issue | Mẫu issue, cách chia task, xác định phụ thuộc |
 | `write-feature-rfc` | Đề xuất tính năng mới | Mẫu RFC, bảng quyết định "module mới hay service mới" |
-| `new-service` | Tạo service | Chạy generator, đăng ký vào Caddy, file stack, CI; AGENTS.md của service |
+| `new-service` | Tạo service | Chạy generator, đăng ký vào Caddy, file stack, CI; `env.ts`; pool DB trong ngân sách kết nối (Plan 4 §12); AGENTS.md của service |
 | `new-endpoint` | Thêm API | Contract → use case → controller → quyền → test → sinh client |
 | `new-event` | Thêm sự kiện | Schema, outbox, consumer, inbox, cập nhật event catalog |
 | `db-migration` | Đổi schema | Mở rộng → di chuyển → thu hẹp, index, EXPLAIN, seed |
 | `permission-flag` | Thêm cờ quyền | Cấp bit mới, cập nhật role mặc định, ma trận test |
 | `extension-point` | Thêm loại bài/đính kèm/thông báo/loại tài khoản | Cách đăng ký vào registry thay vì sửa lõi |
-| `ui-component` | Thêm component | Token, Radix, Storybook đủ trạng thái, a11y, chống "AI slop" |
+| `env-var` | Thêm biến môi trường | Kiểm tra có thật thuộc lớp env không (quy tắc chọn lớp); khai báo trong `env.ts`; bí mật dùng `*_FILE` + Docker secret; cập nhật `ops/env/*.env`; sinh lại catalog |
+| `config-key` | Thêm tham số vận hành | Chọn mục, đặt tên, schema và khoảng hợp lệ, mặc định, cấp được đặt, áp dụng ngay hay cần khởi động lại, mức rủi ro, service đọc, ràng buộc chéo; đọc qua `SettingsClient`; test |
+| `feature-toggle` | Thêm công tắc tính năng | Chọn cấp, mặc định, có cho khoá không, giá trị an toàn khi lỗi, phụ thuộc, cảnh báo khi tắt; xử lý khi giá trị đổi (`settings.changed.v1`); khoá `release.*` có người phụ trách và hạn gỡ |
+| `ui-component` | Thêm component | Token, font đúng vai trò, Radix, Storybook đủ trạng thái, a11y, chống "AI slop" |
 | `ui-screen` | Thêm màn hình | Route, dữ liệu, 4 trạng thái, ảnh chụp 390/1280 sáng/tối, câu chữ |
 | `realtime-feature` | Đụng tới WebSocket | Giao thức, đăng ký theo nhu cầu, gộp lô, đồng bộ `pts` |
 | `write-tests` | Viết test | Tầng nào cho việc gì, factory dữ liệu, bộ test bất biến |
@@ -100,14 +110,14 @@ tools/generators/                 # sinh khung code
 | `docker-service` | Thêm/sửa service trong stack | Dockerfile mẫu, giới hạn RAM, healthcheck, update_config, secret, mạng overlay |
 | `handoff` | Dừng giữa chừng hoặc kết thúc phiên | Viết ghi chú bàn giao theo mẫu; đọc ghi chú khi nhận việc |
 | `owner-question` | Cần anh quyết định | Mẫu câu hỏi gom: bối cảnh, phương án, đề xuất, hệ quả; chuyển sang việc khác trong lúc chờ |
-| `release-deploy` | Phát hành | Tag, changelog, `docker stack deploy`, theo dõi cập nhật lần lượt, rollback |
+| `release-deploy` | Phát hành | Changelog, ghi chú phát hành, nhờ anh ký tag `vX.Y.Z` (agent không ký được), theo dõi deploy agent cập nhật lần lượt, rollback (Plan 3 §9) |
 | `incident` | Sự cố production | Runbook, thu thập log/trace, postmortem |
 
 Mỗi skill gồm: khi nào dùng, các bước, ví dụ trỏ tới service mẫu vàng, lỗi hay gặp, checklist hoàn thành.
 
 ## 5. Kiểm thử kit trước khi dùng thật
 
-1. Chọn 3 task mẫu đại diện: một endpoint có phân quyền, một sự kiện chéo service, một màn hình UI.
+1. Chọn 3 task mẫu đại diện: một endpoint có phân quyền kèm một tham số config mới (để xem agent có hardcode không), một sự kiện chéo service, một màn hình UI.
 2. Giao cho cả Claude và Codex làm độc lập chỉ với kit (không giải thích thêm).
 3. So sánh với tiêu chí: đúng kiến trúc, đúng quy ước, đủ test, UI theo design system, PR có bằng chứng.
 4. Chỗ nào agent làm sai hoặc hỏi lại → bổ sung kit → chạy lại đến khi cả hai đạt.
@@ -116,4 +126,4 @@ Mỗi skill gồm: khi nào dùng, các bước, ví dụ trỏ tới service m�
 - Kit có phiên bản (ghi trong `AGENTS.md`), đổi qua PR như code, anh duyệt.
 - Mỗi ADR mới, mỗi postmortem, mỗi lỗi review lặp lại từ 2 lần trở lên → cập nhật kit.
 - Cuối mỗi giai đoạn roadmap: rà soát kit (Plan 5 §5).
-- `event-catalog.md`, `permissions.md` sinh tự động từ `contracts` trong CI để không bao giờ lệch code.
+- `event-catalog.md`, `permissions.md`, `config-catalog.md`, `feature-catalog.md`, `env-catalog.md` sinh tự động trong CI để không bao giờ lệch code.
