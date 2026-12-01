@@ -1,6 +1,6 @@
 # Rà soát Plan 1–7 trước khi duyệt (v0.5)
 
-> Ngày: 02/12/2026 · Phạm vi: Plan 1–7, README, bản xem nhanh màu và font · Kết quả: **67 vấn đề, đã sửa hết** (53 ở lượt rà soát đầu, 14 ở lượt bổ sung sau góp ý thêm của anh và review của Codex, §8); còn 7 điểm để ngỏ có chủ đích (§7).
+> Ngày: 02/12/2026 · Phạm vi: Plan 1–7, README, bản xem nhanh màu và font · Kết quả: **107 vấn đề, đã sửa hết** (53 ở lượt rà soát đầu; 14 ở lượt bổ sung sau góp ý thêm của anh và review của Codex trên PR, §8; 40 ở lượt review toàn bộ bằng Codex CLI, §9); còn 10 điểm để ngỏ có chủ đích (§7).
 
 Vòng 5 anh yêu cầu soi kỹ từng mục trước khi duyệt: còn thiếu gì, chỗ nào chưa ổn, làm cho đúng và đủ. File này ghi lại cách rà soát, từng vấn đề đã tìm thấy và đã sửa ở đâu, những gì đã kiểm tra nhưng giữ nguyên, và những gì còn để ngỏ. Anh có thể duyệt dựa trên file này mà không cần đọc lại cả bảy plan.
 
@@ -22,12 +22,12 @@ Mức độ:
 
 | Mức | Số vấn đề | Đã sửa |
 |---|---|---|
-| Cao | 12 + 1 | 13 |
-| Trung bình | 23 + 11 | 34 |
-| Thấp | 18 + 2 | 20 |
-| **Cộng** | **67** | **67** |
+| Cao | 12 + 1 + 26 | 39 |
+| Trung bình | 23 + 11 + 12 | 46 |
+| Thấp | 18 + 2 + 2 | 22 |
+| **Cộng** | **107** | **107** |
 
-(Số sau dấu cộng là lượt bổ sung ở §8.)
+(Số thứ hai là lượt bổ sung ở §8, số thứ ba là lượt review bằng Codex CLI ở §9.)
 
 Ba nhóm đáng chú ý nhất:
 - **CI/CD viết theo tính năng GitHub mà repo private không có** (bảo vệ nhánh, environment, CodeQL), cộng với việc agent dùng chung tài khoản GitHub của anh. Đã viết lại để production chỉ nhận tag có chữ ký của anh, không phụ thuộc vào gói GitHub.
@@ -148,6 +148,9 @@ Những phần dưới đây đã đọc lại theo từng luồng và không th
 | Model và ngưỡng của bộ quét ảnh nhạy cảm | P1, đo trên một bộ ảnh thử (Plan 3 §5.16) | Claude đề xuất kèm số đo; anh duyệt |
 | Con số tải mục tiêu cho kiểm thử tải | Sau lần kiểm thử tải đầu tiên (Plan 3 §8, Plan 6 §7.2) | Claude |
 | Tên miền `lttcfs.xyz` | Nên mua sớm, ít nhất một tháng trước khi mở cho người dùng, để email không vào thư rác (Plan 3 §4.1) | Anh |
+| VPS production 6 GB hay 8 GB | Câu T4 ở README; chốt khi thuê máy ở P0, và xem lại bằng số đo ở P1 (Plan 1 §4.4) | Anh |
+| VPS Windows có ảo hoá lồng không | Việc đầu tiên ở P0; không có thì staging và dự phòng chuyển sang VPS Linux (Plan 3 §7.4) | Claude kiểm tra, báo anh |
+| Cách cấp tư cách thành viên trường ở P1 (link mời hoặc mod trường duyệt, K19) | Đề xuất của Claude ở bản này; anh có thể chọn cách khác, ví dụ tin trường tự khai trong giai đoạn thử nghiệm kín | Anh |
 | Giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được | Đây là đề xuất mới ở bản này (C12). Nếu anh muốn ảnh bị xoá ngay khi xem như v0.4 thì chỉ cần đặt config về 0, không phải sửa thiết kế. | Anh |
 
 ## 8. Lượt bổ sung (02/12/2026, sau góp ý thêm của anh và review của Codex trên PR #1)
@@ -172,3 +175,71 @@ Anh gửi thêm một bản review chi tiết, và Codex tự review PR #1. Ph�
 | N14 | Thấp | Codex: tiêu chí P3 "file bị xoá ≤ 10 phút sau hạn" mâu thuẫn với việc chờ 1 giờ cho báo cáo gửi sát giờ (lỗi do chính lượt sửa C12 tạo ra). | Tiêu chí mới: không lấy được ngay khi hết hạn; xoá thật trong vòng 2 giờ, trừ bản giữ làm bằng chứng. | Plan 5 P3 |
 
 Một điểm trong bản review được cân nhắc nhưng giữ nguyên: đề xuất gộp cấu hình vào `community` thay vì service `settings` riêng để tiết kiệm RAM. Giữ service riêng vì cấu hình thuộc mọi service chứ không riêng `community`, chỉ `settings` được ghi vào NATS KV, và các service đọc từ KV nên `settings` dừng cũng không ảnh hưởng (ADR-0013). Cái giá là ~130 MB RAM, đã tính trong ngân sách ở N4. Nếu số đo ở P1 cho thấy thiếu RAM, có thể chạy `settings` chung tiến trình với `community` mà không đổi hợp đồng.
+
+## 9. Lượt bổ sung lần 2 (02/12/2026, review toàn bộ bằng Codex CLI)
+
+Theo yêu cầu của anh, Codex CLI được chạy trực tiếp trên máy anh (chế độ chỉ đọc, `codex exec --sandbox read-only`) để review độc lập toàn bộ bản v0.5 gốc (commit `ee6b526`). Codex trả về **40 mục** (26 cao, 12 trung bình, 2 thấp) và kết luận "chưa nên duyệt làm đặc tả cho agent". Claude đã đối chiếu từng mục với bản hiện tại: **cả 40 mục đều đúng**, không mục nào sai. 11 mục đã được sửa một phần ở lượt §8 (commit `98560bf`), nhưng vẫn còn thiếu đúng chỗ Codex chỉ ra, nên cũng được sửa tiếp. Bản gốc của review nằm ở [reviews/codex-cli-v0.5.md](reviews/codex-cli-v0.5.md).
+
+Nhìn chung các lượt rà trước soát tốt tính nhất quán giữa các plan, còn Codex soi sâu hơn vào **những gì xảy ra khi có sự cố hay có người cố tình làm sai**: image bị đẩy đè, runner bị code PR làm bẩn, sao lưu bị tua ngược, NATS mất dữ liệu, cache bị đuổi, hai connector cùng chạy, worker giải mã một ảnh "bom".
+
+### 9.1. Hạ tầng, triển khai, khôi phục
+
+| # | Mức | Vấn đề | Đã sửa thế nào | Ở đâu |
+|---|---|---|---|---|
+| K1 | Cao | Chữ ký tag chỉ xác thực commit, không ràng buộc image: tag image trên GHCR có thể bị đẩy đè; khoá tin cậy lại đọc từ chính repo cần kiểm tra. | Manifest phát hành ghim **digest** từng image, nằm trong commit được ký; CI so digest với lần build của `main`; deploy agent chỉ chạy `image@sha256:…`; quay lui dùng manifest cũ; khoá tin cậy ở `/etc/ltt/` trên máy, ngoài repo. | Plan 3 §9, §7.10; Plan 6 §6.1, §6.3; Plan 7 §4 |
+| K2 | Cao | Runner chạy code PR cũng build và đẩy image phát hành; daemon Docker và cache tồn tại qua các job; máy dự phòng dùng chung với runner. | Image phát hành build trên runner của GitHub (máy sạch); runner `ci` mỗi job một daemon Docker mới, không có quyền ghi registry; khi Windows nhận production thì dừng, gỡ runner, xoá dữ liệu CI trước khi nạp secret. | Plan 3 §9, §11; Plan 6 §6.4 |
+| K3 | Cao | Cập nhật start-first chưa bảo đảm RAM, pool DB và quay lui toàn bộ (98560bf đã chuyển sang cập nhật lần lượt). | Deploy agent chờ từng service hội tụ, kiểm tra RAM trống và kết nối DB trước mỗi service (không đủ thì `stop-first`), smoke lỗi thì quay lui cả bản phát hành theo manifest; PostgreSQL, NATS, Valkey luôn `stop-first` theo runbook. | Plan 3 §7.5, §9; Plan 4 §12 |
+| K4 | Cao | Bảng RAM chưa chứng minh "6 GB là đủ": tới ngưỡng 85% chỉ còn rất ít (98560bf đã tính lại ~130 MB/service nhưng vẫn ghi "dư ~1,6 GB"). | Bảng có tổng (~4,5 GB) và ngưỡng 85%: máy 6 GB chỉ còn ~0,6 GB, máy 8 GB còn ~2,3 GB. **Khuyến nghị 8 GB**; 6 GB chỉ giữ khi kiểm thử tải ở P1 (cùng lúc với media, sao lưu, deploy) đạt; đo bảng RAM theo từng container. Câu hỏi T4. | Plan 1 §4.4, §7; Plan 3 §1; Plan 5 P1 |
+| K5 | Cao | Cấu hình PostgreSQL vượt ngân sách 1,2 GB (`work_mem` nhân số phiên, autovacuum mặc định dùng `maintenance_work_mem` cho mỗi worker). | `shared_buffers` 640 MB, `work_mem` 4 MB, `maintenance_work_mem` 128 MB, `autovacuum_work_mem` 64 MB × 2 worker, tắt truy vấn song song; ngân sách ~1,3 GB có phép tính; đo ở P1 khi chạy cùng sao lưu, migration, deploy. | Plan 4 §12; Plan 1 §4.4 |
+| K6 | Cao | Media worker thiếu giới hạn theo dữ liệu đã giải mã (pixel, khung hình, thời lượng), chưa gắn job với đúng object đã nhận. | Giới hạn 40 megapixel, chỉ khung đầu ảnh động, `ffprobe` trước khi chuyển mã, giới hạn luồng, thời hạn mỗi job, một job nặng mỗi lúc; chữ ký upload gồm dung lượng; worker kiểm tra ETag và dung lượng thật. | Plan 3 §5.11, §13.3; Plan 4 §14.6 |
+| K7 | Cao | Máy Windows 6 GB chưa đủ căn cứ để nhận production; WSL2 cũng cần ảo hoá lồng nên không phải phương án thay khi thiếu ảo hoá lồng; WSL2 mặc định chỉ lấy 50% RAM. | Kiểm tra ảo hoá lồng đầu P0; không có thì staging và dự phòng chuyển sang VPS Linux (thuê theo giờ khi cần); `.wslconfig` đặt RAM rõ; danh sách chức năng giữ và tạm dừng khi chạy dự phòng; đo thật trên máy Windows ở lần diễn tập đầu. | Plan 3 §7.4, §11; Plan 1 §7; Plan 5 P0 |
+| K8 | Trung bình | RTO chưa có định nghĩa chung (98560bf đã thống nhất 1 giờ). | Đồng hồ chạy từ lúc quyết định chuyển máy tới khi smoke qua tên miền thật đạt và người dùng ghi được; RPO 15 phút cho PostgreSQL; media và sự kiện có cách phục hồi riêng. | Plan 3 §1, §11; Plan 5 P0 |
+| K9 | Cao | Giới hạn hàng đợi WAL của pgBackRest bỏ WAL khi đầy mà vẫn báo thành công, làm đứt PITR. | Không đặt `archive-push-queue-max`; cảnh báo theo `pg_stat_archiver` và dung lượng `pg_wal`; runbook "B2 gián đoạn" (chờ, chỉ đọc, sao lưu đầy đủ ngay khi B2 trở lại); diễn tập ở P0. | Plan 3 §10, §11; Plan 4 §14.8; Plan 5 P0 |
+| K10 | Cao | Nhật ký xoá nằm trong DB nên bị tua ngược cùng bản sao lưu; khôi phục bản cũ hơn lần xoá thì làm sống lại tài khoản đã xoá. | Mỗi dòng nhật ký chép thêm sang bucket `ops-erasure` trên B2 có khoá chống xoá, ngoài PITR; đối soát từ đó trước khi mở traffic; test bằng bản sao lưu cũ hơn lần xoá. | Plan 3 §5.18, §11; Plan 4 §5, §14.1, §15; Plan 6 §7.1; Plan 5 P1 |
+| K11 | Cao | Mất volume NATS làm mất sự kiện đã phát nhưng chưa được xử lý. | Giữ dòng outbox 7 ngày, `inbox` 8 ngày; runbook phát lại outbox; mỗi projection có lệnh dựng lại; sau PITR xoá sạch stream rồi phát lại. | Plan 3 §11; Plan 4 §6, §14.8, §15 |
+| K12 | Cao | Runbook chuyển máy thiếu bước xác nhận đã dừng ghi tại một mốc WAL, thiếu cô lập máy cũ; hai connector cùng chạy thì traffic chia về cả máy cũ. | Chặn ghi cả bằng `ops.readOnly` lẫn ở tầng database, dừng worker và lịch, xác nhận LSN cuối đã lên B2, khôi phục đúng tới đó, gỡ chế độ chỉ đọc đã được khôi phục theo; tắt connector cũ rồi mới bật connector mới; máy cũ chết hẳn thì đổi token tunnel trước. | Plan 3 §11, §13.4; Plan 4 §14.8 |
+| K13 | Cao | Thiếu trình tự khởi tạo từ máy trắng (secret, NATS, khoá ký, sao lưu đầu tiên, admin bật hai bước); P0 cần sửa config qua API khi chưa có `identity`, `gateway` (98560bf mới có script khởi tạo DB). | §7.10: 14 bước có thứ tự, kiểm tra từng bước, chạy lại từ bước lỗi, cloudflared bật cuối cùng; ở P0 dùng `settings-cli` với token vận hành tạm, xoá khi xong P0. | Plan 3 §7.10; Plan 4 §4.4; Plan 5 P0 |
+| K14 | Cao | Migration nhiều DB chưa có hợp đồng: chạy những DB nào, khoá chống chạy chồng, lỗi giữa chừng (98560bf đã chạy theo từng service bằng user riêng). | Manifest ghi DB có migration; khoá tư vấn mỗi DB, khoá file mỗi lần deploy; chỉ migration mở rộng nên lỗi ở DB thứ ba không làm hỏng bản đang chạy; chạy lại bỏ qua DB đã xong; CI nâng từ schema của production và chạy image cũ trên schema mới. | Plan 3 §9; Plan 4 §11, §14.8; Plan 6 §6.1; Plan 7 §4 |
+
+### 9.2. Xác thực, phân quyền, nhất quán dữ liệu
+
+| # | Mức | Vấn đề | Đã sửa thế nào | Ở đâu |
+|---|---|---|---|---|
+| K15 | Cao | Service nội bộ chỉ xác minh người dùng, chưa xác minh service gọi; quyền chỉ kiểm tra ở gateway (98560bf đã thêm token dịch vụ). | Quyền chính thức kiểm tra tại service sở hữu dữ liệu, gateway chỉ kiểm tra sớm; ma trận lời gọi nội bộ sinh từ `contracts`. | Plan 3 §4.2, §13.5; Plan 1 §3.4; Plan 2 §8.11 |
+| K16 | Cao | WebSocket chưa có vòng đời phiên: lúc token hết hạn, token của người khác, quyền theo từng đăng ký nhận, sự kiện thu hồi. | Bảng trạng thái `unauthenticated` / `authenticated` / `reauth-required` với hạn và mã đóng; không gửi nhận dữ liệu khi thiếu hiệu lực; kiểm tra quyền khi đăng ký và huỷ khi quyền đổi; giới hạn gói và hàng đợi gửi. | Plan 3 §5.6, §13.3; Plan 6 §7.1; Plan 5 P2 |
+| K17 | Cao | Danh sách phiên bị thu hồi nằm trong Valkey có chính sách đuổi khoá và tắt lưu đĩa; cache quyền có thể cũ. | Nguồn sự thật ở DB của `identity` + sự kiện; gateway và `realtime` giữ danh sách trong RAM, nạp lại khi khởi động; bỏ khoá `revoked:*` khỏi Valkey; cache quyền xoá theo sự kiện, đường nhạy cảm kiểm tra lại. | Plan 3 §4.2, §7.7; Plan 4 §4.6, §8, §14.1, §14.2; Plan 6 §7.1 |
+| K18 | Cao | "Đăng với tư cách" chưa có bảng quyền theo vai trò, chưa tách người thao tác khỏi tài khoản hiển thị (98560bf đã có header `X-Act-As`). | Bảng việc của owner, admin, editor; cột `actor_user_id`; kiểm tra tại thời điểm ghi; trang confession không đi qua cơ chế này. | Plan 4 §4.2, §5, §14.3; Plan 3 §4.3 |
+| K19 | Cao | Chưa có căn cứ cấp tư cách thành viên trường ở P1: chọn trường lúc đăng ký có thể bị dùng làm quyền xem nội dung trong trường. | Trường tự khai chỉ để gợi ý; vào trường bằng link mời hoặc mod trường duyệt (`group.join.requireApproval` của nhóm `school`, mặc định bật). Đề xuất của Claude, anh có thể đổi. | Plan 4 §3; Plan 3 §13.4; Plan 2 §8.1 |
+| K20 | Cao | Outbox nhiều bản: thứ tự giữa hai bản relay, hiệu ứng ngoài DB (98560bf đã có `SKIP LOCKED`). | Đánh dấu sau khi NATS xác nhận; sự kiện mang `version`, consumer bỏ sự kiện cũ; hiệu ứng ngoài DB có trạng thái và khoá chống trùng; giữ outbox 7 ngày để phát lại. | Plan 4 §6; Plan 7 §4 |
+| K21 | Cao | Giữ bằng chứng dựa vào khoảng chờ 1 giờ như thể là bảo đảm; chưa ghim đúng phiên bản bị báo cáo. | Báo cáo chỉ được nhận sau khi service sở hữu nội dung gắn giữ (gọi đồng bộ) và ghim phiên bản; câu `DELETE` của job dọn loại bản đang giữ; theo dõi bản chép sang `evidence/`, cảnh báo khi kẹt. | Plan 3 §5.4, §5.17, §10; Plan 4 §5, §14.3 |
+| K22 | Trung bình | Làm mới token nhiều tab thiếu quy tắc phía server (mất response, tab giữ khoá bị đóng). | Bảng quy tắc xoay vòng: trong cửa sổ 30 s, token vừa bị thay trả lại đúng token hiện tại (lưu mã hoá tạm); quá cửa sổ thì thu hồi cả chuỗi; cột `current_hash`, `previous_hash`, `rotated_at`. | Plan 3 §4.2, §13.3; Plan 4 §5, §14.1; Plan 2 §12 |
+| K23 | Cao | Bật tài khoản riêng tư còn khoảng hở công khai (projection, cache feed, CDN). | Có hiệu lực ngay ở API bằng kiểm tra lúc đọc; sau đó đổi phạm vi bài, chuyển ảnh, xoá cache, hiện tiến độ; test người lạ ngay sau khi bật. | Plan 3 §13.4; Plan 4 §14.5, §14.9 |
+| K24 | Trung bình | CSP có nonce mâu thuẫn với khung app được cache; chưa có chính sách cache theo route; cache offline chưa tách theo tài khoản. | Bỏ nonce, dùng hash sinh lúc build; bảng cache theo loại đường dẫn; dữ liệu offline trong IndexedDB tách theo tài khoản, xoá khi đăng xuất. | Plan 2 §5, §10, §12 |
+| K25 | Trung bình | Tài khoản chỉ dùng Google: hai plan chỉ dẫn trái nhau; trang "Người quản trị" cho thêm admin hệ thống trái với "không có API cấp cờ này". | Email đặt lại mật khẩu cho phép đặt mật khẩu lần đầu; xử lý khi trường đã tắt Google; trang "Người quản trị" chỉ xem admin hệ thống. | Plan 3 §4.1; Plan 4 §4.4, §14.1; Plan 2 §8.11 |
+
+### 9.3. Media, ẩn danh, hợp đồng dữ liệu
+
+| # | Mức | Vấn đề | Đã sửa thế nào | Ở đâu |
+|---|---|---|---|---|
+| K26 | Cao | URL ký là quyền "ai cầm link cũng mở được": hạn 1 giờ có thể vượt hạn nội dung; "phải đăng nhập mới tải được" không đúng với URL ký; "xem một lần" mất lượt khi mất response. | Hạn URL không vượt hạn nội dung; gỡ hay xoá thì đổi khoá object để URL cũ chết ngay; tải dữ liệu đi qua endpoint kiểm tra phiên rồi chuyển hướng 60 s; "một lần" = một lần mở trên một thiết bị, xin lại được trong 60 s. | Plan 3 §5.4, §5.11, §5.18; Plan 4 §9.3, §14.6, §14.7 |
+| K27 | Trung bình | Hạn xoá vật lý tự mâu thuẫn giữa các plan (98560bf đã sửa P3). | Ba mốc: không xem được ngay khi hết hạn, đủ điều kiện xoá sau 1 giờ, xoá xong trong 2 giờ (có cảnh báo); đồng bộ ở Plan 1 §6, Plan 4 §15, Plan 6. | Plan 3 §5.4; Plan 1 §6; Plan 4 §15; Plan 6 §7.1 |
+| K28 | Cao | Khử trùng lặp object xung đột với đổi phạm vi và hạn riêng của từng bài. | Bỏ khử trùng lặp object; mỗi nội dung một object; hash chỉ còn dùng để chặn ảnh vi phạm. | Plan 3 §5.4, §5.11; Plan 4 §5, §9, §14.6 |
+| K29 | Cao | Bộ quét lỗi thì đặt `sensitive`, nhưng người đã tắt cảnh báo thấy ảnh `sensitive` hiện thẳng. | Trạng thái quét `scan_status` tách khỏi mức nhạy cảm; quét lỗi thì che với mọi người xem kể cả người đã tắt cảnh báo. | Plan 3 §5.16; Plan 4 §5, §14.6; Plan 6 §7.1 |
+| K30 | Cao | UUIDv7 của confession lộ thời điểm đăng chính xác, phá việc làm tròn giờ; ảnh dùng chung nối confession với bài thường. | `public_id` ngẫu nhiên cho nội dung ẩn danh, con trỏ mờ; không dùng chung object; nói rõ giới hạn của làm tròn khi đăng ngay; thêm tính năng tuỳ chọn đăng sau khoảng ngẫu nhiên (mặc định tắt). | Plan 3 §3, §5.3, §13.4; Plan 4 §5, §14.4; Plan 6 §7.1 |
+| K31 | Trung bình | Chưa có một tên chuẩn cho đính kèm: `post_attachments` và cột `attachments jsonb` cùng tồn tại (98560bf đã thống nhất bảng của `media`). | `post_attachments` là nguồn sự thật, bỏ cột `attachments` khỏi `posts`. | Plan 4 §2, §5 |
+| K32 | Trung bình | `messages` phân vùng theo tháng thì khoá duy nhất `client_message_id` chỉ còn duy nhất trong từng tháng. | Chưa phân vùng; khoá duy nhất `(sender_id, client_message_id)` và `(conversation_id, seq)`; khi cần phân vùng thì dùng bảng chống trùng riêng trước. | Plan 4 §2, §5, §14.7 |
+| K33 | Trung bình | "Mọi truy vấn lọc `expires_at > now()`" loại luôn bài thường có `expires_at` rỗng. | Điều kiện chung `expires_at IS NULL OR expires_at > now()` trong `db-kit`; index riêng cho job dọn. | Plan 3 §5.4; Plan 4 §5, §10 |
+
+### 9.4. Cấu hình, QA, bản xem nhanh
+
+| # | Mức | Vấn đề | Đã sửa thế nào | Ở đâu |
+|---|---|---|---|---|
+| K34 | Trung bình | Quyền ghi bucket `svcstat` tự mâu thuẫn; "tài khoản NATS" chưa rõ là account hay user. | Một account NATS, mỗi service một user; `svcstat` mỗi service chỉ ghi khoá của mình; ma trận quyền có test. | Plan 3 §4.2, §7.7, §13.5; Plan 4 §6 |
+| K35 | Cao | Cấu hình an toàn chưa có quy tắc khi giá trị cũ còn trong RAM, chưa chống lần đồng bộ cũ ghi đè lần mới. | `maxStaleSeconds` cho khoá an toàn và công tắc khẩn; ghi KV bằng so-và-đổi theo `version`; `svcstat` theo từng bản; `ops.readOnly` không bao giờ là lớp chặn ghi duy nhất. | Plan 3 §13.4, §13.5; Plan 4 §14.9; Plan 6 §7.4 |
+| K36 | Trung bình | Registry thiếu `group.join.inviteLinks`, `group.join.schoolOnly`; tham chiếu số báo cáo "nhạy cảm" trỏ sai mục; tên sự kiện không theo một quy tắc. | Thêm hai khoá; sửa tham chiếu sang §13.3; quy tắc tên logic `<service>.<thực thể>.<hành động>.v<n>` và subject `evt.` + tên, đổi tên các sự kiện lệch; CI kiểm tra tên sự kiện trong tài liệu. | Plan 3 §5.17, §13.4; Plan 4 §6 |
+| K37 | Trung bình | Kiểm thử tải P1 có 20% chat trong khi chat ở P2; "10 KB mỗi kết nối" không đo được kiểu chia tổng RSS. | Kịch bản theo giai đoạn (P1: 85% feed, 15% đăng); 10 KB là chi phí biên đo bằng chênh lệch RSS; báo cáo request mỗi giây, RSS tổng, hàng đợi, tốc độ kết nối lại. | Plan 3 §1, §8; Plan 5 P1, P2; Plan 6 §7.2 |
+| K38 | Trung bình | Bất biến "không token trên URL" mâu thuẫn với link đặt lại mật khẩu; "có review chéo" không kiểm tra được bằng máy. | Bất biến chỉ áp cho token phiên, link đặt lại được kiểm riêng; định nghĩa dấu review chéo kiểm tra được. | Plan 6 §6.1, §6.2, §7.1; Plan 3 §9 |
+| K39 | Thấp | Bản HTML gán màu thẻ confession không theo số #CFS (1286 và 1262 cách nhau 24 nhưng khác màu). | Một hàm `(số mod 6) + 1` gán màu lúc chạy, sửa luôn class tĩnh; Plan 2 ghi rõ quy tắc. Đã kiểm tra bằng trình duyệt. | Bản HTML; Plan 2 §4.1 |
+| K40 | Thấp | Link chia sẻ bản xem nhanh có tham số mã hoá lỗi làm trang ngừng khởi tạo. | Đọc từng tham số trong `try`, chỉ nhận giá trị hợp lệ, áp cùng bước kiểm tra cho giá trị đã lưu. Đã thử với link hỏng: không lỗi. | Bản HTML |
+
+Ngoài 40 mục trên, trong lúc sửa Claude tìm thêm và sửa luôn ba chỗ liên quan: Plan 1 §7 còn ghi "dư ~2,6 GB" từ trước lượt §8 (thuộc K4); thiết lập chỉ đọc ở tầng database nằm trong cụm nên sẽ được khôi phục theo sang máy mới, phải gỡ ở đó (thuộc K12); file manifest phát hành do agent chép có thể bị thay digest, nên có job `release-manifest` đối chiếu (thuộc K1).

@@ -5,13 +5,14 @@
 > v0.3: **chạy toàn bộ bằng Docker** trong một máy ảo Linux trên VPS Windows (§4.4); Garnet đổi thành **Valkey**; thêm **đường lên Rust** cho phần nóng (§4.1).
 > v0.4: **production chạy trên VPS Linux** (Docker chạy thẳng, không lớp máy ảo), VPS Windows làm staging và máy dự phòng; quy tắc để chuyển qua lại giữa hai hệ điều hành (§4.4); ảnh nhạy cảm hiện **cảnh báo kiểu Facebook**, bật tắt được (§6); tên miền dự kiến `lttcfs.xyz`.
 > v0.5: **cấu hình ba lớp** (biến môi trường / config có trang quản trị / tính năng bật tắt ở bốn cấp) và service `settings` (§3.3, §3.6); ẩn ảnh khoả thân thành tính năng bật tắt (§6); bổ sung Turnstile, xác thực hai bước cho admin và mod, kháng nghị, tải dữ liệu cá nhân, giữ bằng chứng khi nội dung tạm bị báo cáo (§6); rủi ro về hạn mức gói miễn phí, chỉnh cấu hình qua giao diện và runner CI tự host (§7); ADR-0013, ADR-0014 (§8); ngân sách RAM tính thêm `settings` (§4.4).
+> v0.5, bổ sung lần 2 (theo review của Codex CLI): bảng RAM có tổng và ngưỡng 85%, **khuyến nghị VPS 8 GB** (6 GB là mức tối thiểu, chỉ chốt sau số đo ở P1), PostgreSQL ~1,3 GB theo cấu hình mới (§4.4); mốc xoá nội dung tạm (§6); gọi nội bộ có token dịch vụ (§3.4).
 
 ## 1. Mục tiêu
 
 Mạng xã hội riêng cho học sinh THPT, lấy confession làm hạt nhân, kèm tiện ích học đường. Hệ thống phải:
 
 - **Lõi thật vững**: tài khoản, nhóm/phân quyền, bài viết, feed, nhắn tin, realtime phải đúng và nhanh ngay từ đầu, vì mọi tính năng sau xây trên đó.
-- **Tối ưu đến mức "cực đoan"** để chạy tốt trên một VPS 4 vCPU / 6 GB, không giải quyết vấn đề bằng cách nâng phần cứng.
+- **Tối ưu đến mức "cực đoan"** để chạy tốt trên một VPS 4 vCPU / 6 GB, không giải quyết vấn đề bằng cách nâng phần cứng. Riêng máy production vẫn khuyến nghị thuê 8 GB để có khoảng an toàn lúc deploy, sao lưu và xử lý media (§4.4); mục tiêu tối ưu vẫn là 6 GB.
 - **Mở rộng tính năng không chồng chéo**: thêm tính năng mới là thêm module/service theo khuôn có sẵn, không sửa lung tung phần lõi.
 - **Chuẩn production**: kiến trúc microservices, quan sát được (log/metrics/trace), deploy không downtime, sao lưu và khôi phục đã diễn tập.
 - **Dễ giao việc cho AI agent** (Claude, Codex): ranh giới service rõ, hợp đồng (contract) có kiểu, quy ước chặt, CI bắt lỗi trước khi người duyệt.
@@ -101,7 +102,7 @@ Quy tắc chia service: **một service sở hữu một nhóm dữ liệu và c
 
 | Kiểu | Dùng khi | Công nghệ |
 |---|---|---|
-| **Đồng bộ (request/response)** | Cần câu trả lời ngay: gateway gọi service, kiểm tra quyền | HTTP nội bộ qua `undici` (keep-alive, pool), client có kiểu sinh từ `packages/contracts` |
+| **Đồng bộ (request/response)** | Cần câu trả lời ngay: gateway gọi service, kiểm tra quyền | HTTP nội bộ qua `undici` (keep-alive, pool), client có kiểu sinh từ `packages/contracts`; mỗi lời gọi mang token dịch vụ, service đích tự kiểm tra quyền (Plan 3 §4.2) |
 | **Bất đồng bộ (sự kiện)** | Hiệu ứng phụ: bài bị xoá → xoá media, gửi thông báo, cập nhật feed | **NATS JetStream** (lưu bền, phát lại, consumer group), qua **transactional outbox** |
 | **Đẩy tới client** | Tin nhắn mới, thông báo, online | Service phát sự kiện → `realtime` nhận → đẩy qua WebSocket |
 | **Đọc cấu hình** | Service cần giá trị config, tính năng, cài đặt người dùng | **NATS KV**: tải lúc khởi động, theo dõi thay đổi, giữ sẵn trong RAM (§3.6) |
@@ -225,7 +226,7 @@ Vì sao production nên ở Linux:
 |---|---|
 | Loại ảo hoá của VPS | **KVM** (hoặc VMware, Xen, Hyper-V: loại ảo hoá đầy đủ). **Không thuê loại OpenVZ/LXC**: đó là VPS dạng container, dùng chung nhân với máy chủ của nhà cung cấp, Docker thường không chạy được hoặc thiếu tính năng. **Không cần bật ảo hoá lồng** như bên Windows. Kiểm tra khi nhận máy: lệnh `systemd-detect-virt` phải in ra `kvm` (hoặc `vmware`, `xen`, `microsoft`) |
 | Hệ điều hành | Ubuntu Server **26.04 LTS**, hoặc 24.04 LTS nếu nhà cung cấp chưa có. Cả hai nằm trong danh sách Docker hỗ trợ chính thức |
-| CPU / RAM | 4 vCPU / **6 GB là đủ** (bảng RAM bên dưới); 8 GB nếu chênh giá ít, để sau này thêm service hoặc chạy staging trên cùng máy |
+| CPU / RAM | 4 vCPU / **8 GB khuyến nghị**; 6 GB là mức tối thiểu, chỉ giữ nếu số đo ở P1 cho thấy đủ (bảng RAM bên dưới) |
 | Ổ đĩa | SSD hoặc NVMe, ≥ 80 GB |
 | Mạng | 1 IPv4; băng thông không giới hạn hoặc ≥ 2 TB/tháng; đặt ở Việt Nam (hoặc Singapore) cho độ trễ thấp |
 | Nên có | Snapshot do nhà cung cấp làm, console khẩn cấp (VNC) khi lỡ khoá SSH, tường lửa ở tầng nhà cung cấp |
@@ -246,20 +247,21 @@ Làm được, vì mọi thành phần của hệ thống đều chạy trong **
 
 Máy dev (của anh và agent): Windows 10/11 dùng Docker Desktop với WSL2 (Docker Desktop chỉ không hỗ trợ Windows Server, bản Windows thường thì được), để mã nguồn trong ổ của WSL cho nhanh; macOS dùng Docker Desktop hoặc OrbStack; Linux dùng Docker Engine.
 
-#### Ngân sách RAM trên VPS Linux 6 GB
+#### Ngân sách RAM trên VPS Linux
 
 | Thành phần | RAM |
 |---|---|
 | Ubuntu Server + Docker Engine | ~400 MB |
-| PostgreSQL | ~1,2 GB (rộng hơn mức 800 MB của v0.3) |
+| PostgreSQL (cấu hình ở Plan 4 §12) | ~1,3 GB |
 | Valkey 256 MB, NATS 64 MB, Caddy + cloudflared 80 MB | ~400 MB |
 | `web` 250 MB, `gateway` 130 MB, `realtime` 100 MB | ~480 MB |
 | 9 tiến trình Node nghiệp vụ × ~130 MB (8 service kể cả `settings`, cộng API của `media`) | ~1,17 GB |
 | `media-worker` (sharp, ffmpeg, ONNX Runtime và model quét ảnh; mỗi lần một job) | trần 768 MB |
 | Grafana Alloy (gửi log/metrics lên Grafana Cloud) | ~100 MB |
-| Dư cho đỉnh tải, lúc deploy và bộ đệm đĩa | **~1,6 GB** |
+| **Cộng** (tính `media-worker` ở mức trần) | **~4,5 GB** |
+| Ngưỡng 85% (Plan 3 §1): máy 6 GB → 5,1 GB, còn ~0,6 GB; máy 8 GB → 6,8 GB, còn ~2,3 GB | |
 
-Con số mỗi service lấy theo mức thường gặp khi chạy thật (NestJS + Fastify + Drizzle + OpenTelemetry + client Valkey và NATS: 110–140 MB RSS), không phải mức tối thiểu; `media-worker` tách riêng vì sharp, ffmpeg và ONNX Runtime dùng bộ nhớ ngoài heap của V8 (bản v0.5 đầu tính chung vào ~90 MB/service là sai). Lúc deploy, các service được cập nhật lần lượt nên chỉ cộng thêm tối đa một bản của một service (Plan 3 §9). Không có runner CI hay việc build image nào trên máy production. Phần dư ~1,6 GB vẫn đủ cho tải thiết kế; nếu giá chênh ít thì thuê **8 GB** để thoải mái hơn. Số đo thật ở P1 sẽ thay các ước tính này. Staging trên VPS Windows dùng cùng stack với giới hạn RAM thấp hơn; khi VPS Windows phải gánh production thì dùng thêm `failover.env` (Plan 3 §11).
+Con số mỗi service lấy theo mức thường gặp khi chạy thật (NestJS + Fastify + Drizzle + OpenTelemetry + client Valkey và NATS: 110–140 MB RSS), không phải mức tối thiểu; `media-worker` tách riêng vì sharp, ffmpeg và ONNX Runtime dùng bộ nhớ ngoài heap của V8. Phần còn lại tới ngưỡng 85% phải gánh: đỉnh tải của PostgreSQL, tiến trình sao lưu pgBackRest, migration và một bản chồng của một service lúc deploy (deploy agent cập nhật từng service một và kiểm tra RAM trống trước mỗi service, Plan 3 §9). Với máy 6 GB chỉ còn ~0,6 GB cho tất cả những thứ đó, quá sát; bản v0.5 đầu ghi "dư ~2,6 GB" vì tính ~90 MB mỗi service và chưa cộng `media-worker`. Vì vậy **khuyến nghị thuê 8 GB** (thường chỉ chênh ít tiền mỗi tháng). Chọn 6 GB thì chạy giới hạn RAM thấp hơn trong `production.env`, và chỉ chốt khi kiểm thử tải ở P1 (chạy cùng lúc với xử lý media, sao lưu và một lần deploy) giữ được p95 trong ngân sách và RAM dưới 85%. Kết quả đo ghi thành bảng theo từng container: số bản, RSS lúc rảnh và lúc đỉnh, giới hạn, bộ nhớ ngoài heap. Không có runner CI hay việc build image nào trên máy production. Staging trên VPS Windows dùng cùng stack với giới hạn RAM thấp hơn; khi VPS Windows phải gánh production thì dùng thêm `failover.env` và bớt chức năng (Plan 3 §11).
 
 ## 5. Nguyên tắc để thêm tính năng không chồng chéo
 
@@ -286,7 +288,7 @@ Phần pháp lý đã gỡ theo yêu cầu. Giữ lại những nguyên tắc k�
 3. **Ảnh nhạy cảm: cảnh báo kiểu Facebook, bật tắt được** (chi tiết Plan 3 §5.16). Ảnh bị đánh dấu nhạy cảm (người đăng tự đánh dấu, bộ quét tự động, báo cáo, hoặc mod) hiện mờ kèm dòng "Nội dung nhạy cảm" và nút "Xem ảnh". Người dùng tắt được cảnh báo cho riêng mình trong cài đặt; mỗi trường bật tắt được bộ quét tự động. Riêng ảnh bộ quét chấm là **khoả thân/tình dục rõ ràng** thì ẩn hẳn chờ mod xem, không có nút xem: phần lớn người dùng dưới 18 tuổi nên loại ảnh này có thể là nội dung phạm pháp, và Facebook cũng gỡ loại ảnh này chứ không chỉ cảnh báo. Vòng 5 chốt việc ẩn này là **tính năng bật tắt được** (`safety.restricted.hideUntilReviewed`): mặc định bật và khuyến nghị khoá ở cấp hệ thống; trường nào tắt thì ảnh đó vẫn bị che với cảnh báo rõ hơn, không bao giờ tự hiện, và vẫn vào hàng đợi mod.
 4. **Chặn, báo cáo, tắt tiếng** có mặt ở mọi chỗ có tương tác giữa người với người.
 5. **Vị trí bạn bè**: mặc định tắt, chỉ chia sẻ với người được chọn, có chế độ ẩn, không lưu lịch sử.
-6. **Story, ảnh xem một lần, bài tự xoá**: xoá thật khỏi DB và kho media trong vòng 1 giờ sau hạn (ảnh xem một lần: 24 giờ sau khi được xem, để người nhận kịp báo cáo); nội dung đang bị báo cáo được giữ làm bằng chứng tới khi hồ sơ đóng, chỉ mod xử lý hồ sơ xem được (Plan 3 §5.4, §5.17); thông báo rõ là người khác vẫn có thể chụp màn hình.
+6. **Story, ảnh xem một lần, bài tự xoá**: không ai xem được ngay khi hết hạn, xoá thật khỏi DB và kho media trong vòng 2 giờ sau hạn (ảnh xem một lần: 24 giờ sau khi được xem, để người nhận kịp báo cáo); nội dung đang bị báo cáo được giữ làm bằng chứng tới khi hồ sơ đóng, chỉ mod xử lý hồ sơ xem được (Plan 3 §5.4, §5.17); thông báo rõ là người khác vẫn có thể chụp màn hình.
 7. **Không thu thập dữ liệu không cần**: không có dữ liệu phụ huynh; SĐT là thông tin tuỳ chọn, không xác thực.
 8. **Rate limit và chống spam** ở gateway, giới hạn chỉnh được trong config `ratelimit.*`; **Cloudflare Turnstile** ở đăng ký, đăng nhập sai nhiều lần, quên mật khẩu.
 9. **Xử phạt có lý do và được kháng nghị**: người bị gỡ nội dung hay bị xử phạt biết vi phạm quy tắc nào và được yêu cầu xem xét lại; người xem lại khác người quyết định ban đầu (Plan 3 §5.17).
@@ -297,8 +299,8 @@ Phần pháp lý đã gỡ theo yêu cầu. Giữ lại những nguyên tắc k�
 
 | Rủi ro | Mức | Giảm thiểu |
 |---|---|---|
-| 10+ container trên 6 GB RAM | Thấp–trung bình | Không còn lớp VM nên dư ~2,6 GB; giới hạn RAM cứng cho từng container, giới hạn heap Node, đẩy quan sát lên Grafana Cloud, có phương án gộp service ít tải |
-| VPS Linux hỏng hẳn | Thấp | VPS Windows là máy dự phòng nguội: khôi phục từ B2 và chuyển connector Cloudflare Tunnel, mục tiêu ≤ 1 giờ, diễn tập mỗi giai đoạn (§4.4) |
+| 10+ container trên một VPS | Trung bình nếu 6 GB, thấp nếu 8 GB | Tổng ước tính ~4,5 GB (§4.4): thuê 8 GB; giới hạn RAM cứng cho từng container, giới hạn heap Node, đẩy quan sát lên Grafana Cloud, deploy từng service một có kiểm tra RAM, có phương án gộp service ít tải |
+| VPS Linux hỏng hẳn | Thấp | VPS Windows là máy dự phòng nguội nếu có ảo hoá lồng (không có thì thuê VPS Linux theo giờ): khôi phục từ B2, cô lập máy cũ, chuyển connector Cloudflare Tunnel, mục tiêu ≤ 1 giờ, diễn tập mỗi giai đoạn (Plan 3 §11) |
 | Lệch môi trường giữa hai máy | Thấp–trung bình | Cùng image, cùng file stack; phần riêng của máy chỉ ở `ops/hosts/`; smoke test sau mỗi lần deploy ở cả staging và production |
 | Cổng Docker publish đi vòng qua tường lửa `ufw` | Trung bình nếu không biết | Stack không publish cổng nào ra Internet (cloudflared kết nối ra ngoài); CI chặn file stack có `ports:` công khai (Plan 3 §7.3) |
 | Tên miền mới bị bộ lọc thư rác nghi ngờ (email OTP vào thư rác) | Trung bình | Mua tên miền sớm, cấu hình SPF/DKIM/DMARC, gửi qua dịch vụ email giao dịch có uy tín, thử với Gmail/Outlook trước khi ra mắt (Plan 3 §4.1) |

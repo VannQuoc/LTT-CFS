@@ -456,12 +456,12 @@ button{font:inherit;color:inherit;cursor:pointer}
               <div class="icons"><svg class="i" aria-hidden="true"><use href="#r-magnifying-glass"/></svg><svg class="i" aria-hidden="true"><use href="#r-bell"/></svg></div>
             </div>
             <div class="tabs"><span>Dành cho bạn</span><span>Đang theo dõi</span><span class="on">Confession</span><span>Trường</span></div>
-            <article class="cfs k2">
+            <article class="cfs k3">
               <div class="cfs-head"><div class="cfs-no"><svg class="i" aria-hidden="true"><use href="#f-mask-happy"/></svg>#CFS 1286</div><div class="cfs-src">8 phút</div></div>
               <div class="body">Có ai thấy căn tin dạo này bán bánh mì ngon hơn hẳn không, hay do mình đói quá.</div>
               <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>58</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>21</span></div>
             </article>
-            <article class="cfs k3">
+            <article class="cfs k2">
               <div class="cfs-head"><div class="cfs-no"><svg class="i" aria-hidden="true"><use href="#f-mask-happy"/></svg>#CFS 1285</div><div class="cfs-src">20 phút</div></div>
               <div class="body">Mong thầy dạy Lý đọc được: tụi em hiểu bài hơn hẳn từ khi thầy cho làm thí nghiệm trên lớp. Năm sau thầy dạy tiếp khối 12 nha thầy.</div>
               <div class="actions"><span class="liked"><svg class="i" aria-hidden="true"><use href="#f-heart"/></svg>204</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>33</span></div>
@@ -472,7 +472,7 @@ button{font:inherit;color:inherit;cursor:pointer}
               <div class="body">Bạn nào lỡ cầm nhầm áo khoác xanh ở phòng thể chất sáng nay thì để lại phòng giám thị giúp mình nhé, trong túi có thẻ xe.</div>
               <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>17</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>4</span></div>
             </article>
-            <article class="cfs k6">
+            <article class="cfs k4">
               <div class="cfs-head"><div class="cfs-no"><svg class="i" aria-hidden="true"><use href="#f-mask-happy"/></svg>#CFS 1281</div><div class="cfs-src">2 giờ</div></div>
               <div class="body">Còn 3 tháng nữa là thi rồi. Ai cũng đang cố gắng, nên nhớ ngủ đủ nha.</div>
               <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>96</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>9</span></div>
@@ -593,13 +593,13 @@ button{font:inherit;color:inherit;cursor:pointer}
                   <h3 class="cotw-title">Confession của tuần</h3>
                   <div class="cotw-sub">Tuần 48, do ban kiểm duyệt chọn</div>
                 </div>
-                <article class="cfs k4">
+                <article class="cfs k3">
                   <div class="cfs-head"><div class="cfs-no"><svg class="i" aria-hidden="true"><use href="#f-mask-happy"/></svg>#CFS 1262</div><div class="cfs-src">5 ngày</div></div>
                   <div class="body">Cảm ơn bác bảo vệ cổng sau, hôm mưa to bác cho cả nhóm mình đứng trú trong chòi rồi còn rót trà nóng. Tụi con nhớ bác lắm.</div>
                   <div class="actions"><span class="liked"><svg class="i" aria-hidden="true"><use href="#f-heart"/></svg>1,8K</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>142</span></div>
                 </article>
               </section>
-              <article class="cfs k2">
+              <article class="cfs k3">
                 <div class="cfs-head"><div class="cfs-no"><svg class="i" aria-hidden="true"><use href="#f-mask-happy"/></svg>#CFS 1286</div><div class="cfs-src">8 phút</div></div>
                 <div class="body">Có ai thấy căn tin dạo này bán bánh mì ngon hơn hẳn không, hay do mình đói quá.</div>
                 <div class="actions"><span><svg class="i" aria-hidden="true"><use href="#r-heart"/></svg>58</span><span><svg class="i" aria-hidden="true"><use href="#r-chat-circle"/></svg>21</span></div>
@@ -725,15 +725,31 @@ button{font:inherit;color:inherit;cursor:pointer}
   var state = {};
   Object.keys(CHOSEN).forEach(function(k){ state[k] = CHOSEN[k]; });
 
+  // Mỗi tham số đọc riêng: giá trị lỗi mã hoá hoặc không phải chuỗi ngắn thì bỏ qua, giữ mặc định.
+  // Giá trị lạ (không có trong danh sách lựa chọn) đã được find() đưa về lựa chọn đầu tiên.
+  function setIfValid(k, v){
+    if (state.hasOwnProperty(k) && typeof v === "string" && /^[a-z0-9-]{1,24}$/.test(v)) state[k] = v;
+  }
   function readHash(){
     var h = location.hash.replace(/^#/, "");
     h.split("&").forEach(function(p){
       var kv = p.split("=");
-      if (kv.length === 2 && state.hasOwnProperty(kv[0])) state[kv[0]] = decodeURIComponent(kv[1]);
+      if (kv.length !== 2) return;
+      try { setIfValid(kv[0], decodeURIComponent(kv[1])); } catch (e) { /* tham số hỏng: bỏ qua */ }
     });
   }
-  try { var saved = JSON.parse(localStorage.getItem("ltt-brand-v3") || localStorage.getItem("ltt-brand-v2") || "null"); if (saved) Object.keys(saved).forEach(function(k){ if (state.hasOwnProperty(k)) state[k] = saved[k]; }); } catch(e) {}
+  try { var saved = JSON.parse(localStorage.getItem("ltt-brand-v3") || localStorage.getItem("ltt-brand-v2") || "null"); if (saved) Object.keys(saved).forEach(function(k){ setIfValid(k, saved[k]); }); } catch(e) {}
   readHash();
+
+  // Màu thẻ confession = (số #CFS mod 6) + 1, cùng quy tắc với design-tokens (Plan 2 §4.1).
+  Array.prototype.forEach.call(document.querySelectorAll("article.cfs"), function(el){
+    var no = el.querySelector(".cfs-no");
+    var m = no && /#CFS\s+(\d+)/.exec(no.textContent || "");
+    if (!m) return;
+    for (var i = 2; i <= 6; i++) el.classList.remove("k" + i);
+    var k = (parseInt(m[1], 10) % 6) + 1;
+    if (k > 1) el.classList.add("k" + k);
+  });
 
   function find(list, k){ for (var i=0;i<list.length;i++) if (list[i].k===k) return list[i]; return list[0]; }
 

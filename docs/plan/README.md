@@ -13,7 +13,8 @@
 | 5 | [05-roadmap.md](05-roadmap.md) | Giai đoạn và tiêu chí, điều phối AI agent, việc ngay sau khi duyệt |
 | 6 | [06-qa-test-review-ci.md](06-qa-test-review-ci.md) | Tự kiểm tra, review chéo Claude ↔ Codex, chống lách test, CI/CD trong giới hạn GitHub, chiến lược test |
 | 7 | [07-agent-kit.md](07-agent-kit.md) | Bộ rule/skill/docs cho AI agent, đóng gói sau khi plan được duyệt |
-| — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 67 vấn đề tìm thấy và đã sửa (kể cả lượt bổ sung sau review của Codex), những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ |
+| — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 107 vấn đề tìm thấy và đã sửa (kể cả 40 mục từ lần review toàn bộ bằng Codex CLI, §9), những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ |
+| — | [reviews/codex-cli-v0.5.md](reviews/codex-cli-v0.5.md) | Nguyên văn review của Codex CLI cho bản v0.5 gốc |
 
 Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html). Vòng 5 thêm mục **Font hiển thị đặc biệt**: ba vai trò, mỗi vai trò vài phương án để so sánh, có mẫu story với chú thích kiểu viên thuốc như Locket, xem được ở cả sáng và tối.
 
@@ -23,7 +24,8 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 |---|---|---|
 | T1 | Chọn font cho từng vai trò font hiển thị (mục "Font hiển thị đặc biệt" trong bản xem nhanh). Vai trò nào thấy không cần thì bỏ. | **Tròn**: `ui-rounded` (hiện SF Pro Rounded trên máy Apple), máy khác dùng Nunito. **Viết tay**: Patrick Hand. **Nổi bật**: Fraunces. |
 | T2 | Có nâng repo lên GitHub Pro (khoảng 4 USD/tháng, xem giá lúc mua) không? | **Nên nâng nếu chi phí ổn**: ruleset chặn force-push và chặn merge khi CI đỏ, áp dụng cả với tài khoản của anh mà agent đang dùng; thêm 1.000 phút Actions mỗi tháng. **Không bắt buộc**: production vẫn chỉ nhận tag có chữ ký của anh; ở gói Free thì job `main-guard` báo ngay khi có commit vào `main` không qua PR (Plan 6 §6.2). |
-| T3 | Duyệt v0.5 để chuyển sang ghi ADR và đóng gói agent kit (Plan 7)? Còn chỗ nào muốn đổi không, kể cả các điểm Claude tự quyết trong [ra-soat-v0.5.md](ra-soat-v0.5.md) §7 (ví dụ giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được)? | Duyệt được ngay; T1 và T2 trả lời cùng lúc hoặc trước khi bắt đầu P0 đều được. |
+| T3 | Duyệt v0.5 để chuyển sang ghi ADR và đóng gói agent kit (Plan 7)? Còn chỗ nào muốn đổi không, kể cả các điểm Claude tự quyết trong [ra-soat-v0.5.md](ra-soat-v0.5.md) §7: giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được; **vào trường bằng link mời hoặc mod trường duyệt** (trường chọn lúc đăng ký chỉ để gợi ý, Plan 4 §3); tính năng tuỳ chọn đăng confession sau khoảng ngẫu nhiên, mặc định tắt (Plan 3 §5.3)? | Duyệt được sau khi anh xem bản đã sửa theo review của Codex CLI; T1, T2, T4 trả lời cùng lúc hoặc trước khi bắt đầu P0 đều được. |
+| T4 | VPS Linux production thuê **6 GB hay 8 GB**? Tính lại theo review của Codex CLI: tổng ước tính ~4,5 GB, máy 6 GB chỉ còn ~0,6 GB tới ngưỡng 85% cho đỉnh của PostgreSQL, sao lưu, migration và deploy (Plan 1 §4.4). | **8 GB**, thường chỉ chênh ít tiền mỗi tháng. Chọn 6 GB vẫn được, nhưng phải chạy giới hạn RAM thấp hơn và chỉ giữ nếu kiểm thử tải ở P1 đạt. |
 
 ## Quyết định vòng 5 (trả lời S1–S5, ngày 02/12/2026)
 
@@ -34,7 +36,8 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | S3 | Ẩn ảnh khoả thân là tính năng bật tắt được | `safety.restricted.hideUntilReviewed`, mặc định bật, khuyến nghị khoá ở cấp hệ thống; trường nào tắt thì ảnh vẫn bị che với cảnh báo rõ hơn, không bao giờ tự hiện (Plan 1 §6, Plan 3 §5.16) |
 | S4 | Được tạo `main` | Đã tạo `main` (một commit README); bộ plan mở PR vào `main` |
 | S5 | Cấu hình chia ba phần: biến môi trường; config cho mọi tham số vận hành, chia mục, có giao diện cho admin; tính năng có giao diện cho mod và cài đặt của người dùng | **Cấu hình ba lớp**: env (chỉ bí mật và thứ cần trước khi service chạy) / config 13 mục có trang quản trị, lịch sử, quay lại / tính năng ở bốn cấp hệ thống → trường → nhóm → người dùng, cấp trên khoá được cấp dưới; service `settings` (Plan 3 §13, Plan 1 §3.6, Plan 2 §8.3, §8.4, §8.10, §8.11, Plan 4 §2, §5, §14.9) |
-| Rà soát | Soát kỹ Plan 1–7 lần cuối trước khi duyệt | 67 vấn đề (13 cao, 34 trung bình, 20 thấp), đã sửa hết: [ra-soat-v0.5.md](ra-soat-v0.5.md) |
+| Rà soát | Soát kỹ Plan 1–7 lần cuối trước khi duyệt | 107 vấn đề (39 cao, 46 trung bình, 22 thấp), đã sửa hết: [ra-soat-v0.5.md](ra-soat-v0.5.md) |
+| Codex CLI | Gọi trực tiếp Codex CLI để review toàn bộ | Chạy trên máy anh, chế độ chỉ đọc: 40 mục, cả 40 đều đúng và đã sửa ([ra-soat-v0.5.md](ra-soat-v0.5.md) §9, [nguyên văn](reviews/codex-cli-v0.5.md)) |
 
 ## Thay đổi v0.4 → v0.5
 
@@ -50,6 +53,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | Dữ liệu cá nhân | — | Tải dữ liệu của tôi, xoá tài khoản xuyên service, nhật ký xoá để khôi phục không làm "sống lại" tài khoản, bảng lưu giữ dữ liệu (Plan 3 §5.18, Plan 4 §15) |
 | Vận hành | — | `archive_timeout`, ngân sách kết nối PostgreSQL, diễn tập khôi phục cách ly, hạn mức Grafana Cloud, lịch bảo trì (Plan 3 §10–12, Plan 4 §12) |
 | Giao diện | — | Chốt màu trạng thái, màn hình quản trị hệ thống, trang tính năng dựng từ registry, server chỉ render khung app, CSP cụ thể (Plan 2) |
+| Sau review của Codex CLI | — | Phát hành bằng manifest có chữ ký ghim digest image; image build trên máy sạch; deploy từng service có kiểm tra RAM, quay lui cả bản; hợp đồng migration; khởi tạo từ máy trắng; khôi phục không bỏ WAL, phát lại outbox khi mất NATS, nhật ký xoá ngoài bản sao lưu, runbook chuyển máy chặn ghi ở tầng database và cô lập máy cũ; vòng đời phiên WebSocket; thu hồi phiên không qua Valkey; giữ bằng chứng đồng bộ; bỏ khử trùng lặp object; ID công khai không lộ thời điểm cho confession; khuyến nghị VPS 8 GB (ra-soat §9) |
 
 ## Lịch sử
 

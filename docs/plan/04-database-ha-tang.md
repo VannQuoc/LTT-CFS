@@ -2,6 +2,7 @@
 
 > Trạng thái: BẢN NHÁP **v0.5** · Phụ thuộc: Plan 1, Plan 3
 > v0.5: database `settings` và bucket NATS KV cho cấu hình ba lớp (§2, §5, §6); cài đặt người dùng, cài đặt trường, chính sách tham gia nhóm chuyển sang `settings`; cờ quyền `MANAGE_SCHOOL_SETTINGS`; bảng cho quên mật khẩu, xác thực hai bước, kháng nghị, email bị trả lại, nhật ký xoá; phân bucket media theo phạm vi người xem và tiền tố có vòng đời khớp với hạn của nội dung tạm (§9.3); sửa cấu hình PostgreSQL: `archive_timeout`, ngân sách kết nối (§12); chi phí theo hạn mức đã kiểm tra (§13); trường hợp biên cho cấu hình (§14.9) và cho bằng chứng khi nội dung bị báo cáo (§14.3, §14.7); **bảng lưu giữ dữ liệu** (§15).
+> v0.5, bổ sung lần 2 (theo review của Codex CLI, `ra-soat-v0.5.md` §9): cơ sở cấp tư cách thành viên trường ở P1 (§3); quyền của người quản lý trang tổ chức (§4.2); làm mất hiệu lực cache quyền (§4.6); schema: `sessions` cho refresh nhiều tab, `public_id` cho nội dung ẩn danh, `post_attachments` là nguồn sự thật, `messages` chưa phân vùng, `scan_status` của media, bỏ khử trùng lặp object (§2, §5, §9); quy tắc tên sự kiện, giữ outbox 7 ngày, quyền NATS theo user (§6); hợp đồng migration (§11); cấu hình bộ nhớ PostgreSQL (§12); nhiều dòng mới trong §14, §15.
 > v0.4: dữ liệu cho **nội dung nhạy cảm** (mức nhạy cảm của media, cài đặt người dùng, cài đặt trường, danh sách chặn theo hash); cấu hình PostgreSQL theo VPS Linux 6 GB; chi phí có thêm VPS Linux; trường hợp biên cho ảnh nhạy cảm và cho việc chạy trên hai máy (§14.6, §14.8).
 > v0.3: Garnet → **Valkey** (chạy trong Docker); thêm **§14 ma trận trường hợp biên** (tài khoản, nhóm/quyền, nội dung, confession, chặn, media, nhắn tin, đồng bộ, hệ thống); bổ sung xử lý xoá tài khoản xuyên service, lên lớp/ra trường, đếm tham chiếu media.
 > v0.2: phân quyền viết lại theo **mô hình Discord** (role, tag, huy hiệu, ghi đè theo không gian) + **nhóm kiểu VNOJ** (vào lớp/CLB để xem feed riêng); mỗi loại tài khoản có năng lực riêng; mỗi service một database; NATS JetStream; nghiên cứu **online/presence và đồng bộ** theo Slack, Discord, WhatsApp, Telegram; media nhiều kho miễn phí; bỏ mã hoá ổ đĩa, bỏ dữ liệu phụ huynh, bỏ xác minh ảnh thẻ (để sau).
@@ -11,7 +12,7 @@
 | Kho | Vai trò | Ghi chú |
 |---|---|---|
 | **PostgreSQL 18** | Nguồn sự thật | Một cụm, **mỗi service một database** |
-| **NATS JetStream** | Sự kiện giữa service, hàng đợi job, pub/sub cho realtime; **KV** chứa bản sao cấu hình cho các service đọc (Plan 3 §13.5) | Lưu bền trên đĩa; không cần sao lưu (Plan 3 §11) |
+| **NATS JetStream** | Sự kiện giữa service, hàng đợi job, pub/sub cho realtime; **KV** chứa bản sao cấu hình cho các service đọc (Plan 3 §13.5) | Lưu bền trên đĩa; không sao lưu, mất thì dựng lại và phát lại outbox (Plan 3 §11) |
 | **Valkey 9** | Dữ liệu tạm: cache, presence, đang gõ, rate limit, hàng chờ ghép đôi, vị trí | **Mất sạch vẫn không sai dữ liệu**, chỉ chậm hơn |
 | **Cloudflare R2** (+ kho phụ) | File media | §9 |
 
@@ -21,9 +22,9 @@
 |---|---|
 | `identity` | users, credentials, oauth_identities, sessions (refresh token băm), email_otps, password_resets, data_exports, erasure_log |
 | `community` | accounts, account_managers, groups, spaces, memberships, join_requests, invites, roles, member_roles, space_overwrites, tags, member_tags, badges, account_badges, follows, friendships, blocks, mutes |
-| `content` | posts, post_versions, post_attachments, comments, reactions, confession_counters, anonymous_authorship, stories, story_views, feature_projections (bản sao chặn/nhóm) |
+| `content` | posts, post_versions, post_attachments, comments, reactions, confession_counters, anonymous_authorship, stories, story_views, content_holds, feature_projections (bản sao chặn/nhóm) |
 | `media` | media_assets, media_blocklist, storage_pools, upload_tickets |
-| `messaging` | conversations, conversation_members, messages (phân vùng theo tháng), user_events (pts), view_once, read_states |
+| `messaging` | conversations, conversation_members, messages (chưa phân vùng, §5), user_events (pts), view_once, read_states |
 | `notification` | notifications, push_subscriptions, email_log, email_suppressions (tuỳ chọn nhận thông báo nằm ở `settings`) |
 | `moderation` | reports, cases, actions, sanctions, appeals, keyword_rules, audit_log (chỉ thêm) |
 | `campus` | news_sources, news_items, teachers, teacher_reviews, timetables, timetable_slots, places, place_reviews |
@@ -48,6 +49,7 @@ platform
 ```
 
 - Trường cũng là một **group** (loại `school`) → cùng một cơ chế thành viên/role/quyền cho mọi cấp, không viết hai hệ thống.
+- **Tư cách thành viên trường ở P1** (xác minh học sinh tự động để ở P5+): trường người dùng chọn khi đăng ký chỉ là **dữ liệu tự khai**, dùng để gợi ý lớp, CLB và trang nên theo dõi, **không** tự cấp quyền xem nội dung "chỉ trong trường". Tư cách thành viên của nhóm `school` được cấp bằng một trong hai cách: link hoặc mã mời do người có `INVITE_MEMBERS` của trường tạo (ví dụ ban cán sự phát cho lớp mình), hoặc mod trường duyệt yêu cầu tham gia (tính năng `group.join.requireApproval` của nhóm `school`, mặc định bật). Người chưa là thành viên vẫn dùng được phần công khai. Chuyển trường hoặc ra trường thì tư cách thành viên bị thu hồi theo §14.2. Đây là đề xuất của Claude, anh có thể đổi (README).
 - Mọi dữ liệu thuộc trường có `school_id`; lọc theo trường đặt ở tầng truy cập dữ liệu và được test.
 - Thêm trường mới = tạo group `school` + cấu hình (crawler, mẫu TKB), không sửa code.
 
@@ -80,6 +82,18 @@ Mỗi loại là một class đăng ký vào `AccountTypeRegistry`, khai báo n�
 
 Trang tổ chức **không có mật khẩu riêng**; được quản lý bởi nhiều người dùng (owner/admin/editor) → không chia sẻ mật khẩu, biết ai đăng gì, rút quyền dễ.
 
+| Việc trên trang tổ chức | owner | admin | editor |
+|---|---|---|---|
+| Đăng bài với tư cách trang | ✓ | ✓ | ✓ |
+| Sửa, xoá bài của trang do chính mình đăng | ✓ | ✓ | ✓ |
+| Sửa, xoá bài của trang do người khác đăng | ✓ | ✓ | — |
+| Đọc và trả lời hộp thư của trang | ✓ | ✓ | — |
+| Sửa hồ sơ trang (tên, avatar, giới thiệu) | ✓ | ✓ | — |
+| Thêm, gỡ người quản lý; đổi vai trò | ✓ | Chỉ thêm, gỡ editor | — |
+| Chuyển quyền owner, xoá trang | ✓ | — | — |
+
+Bài, bình luận, tin nhắn đăng với tư cách trang lưu `author_account_id` (trang, hiển thị công khai) và `actor_user_id` (người thật, chỉ dùng cho kiểm toán và cho chính các người quản lý của trang xem "ai đã đăng"). Quyền kiểm tra tại service sở hữu dữ liệu ở thời điểm ghi (Plan 3 §4.3): bị rút vai trò giữa chừng thì thao tác kế tiếp bị từ chối. Trang confession không đăng qua cơ chế này: bài của trang confession do hệ thống tạo từ confession ẩn danh, liên kết tác giả nằm ở `anonymous_authorship` và nhật ký xem tác giả riêng (§5).
+
 ### 4.3. Nhóm, không gian và tham gia (kiểu VNOJ)
 
 - Mỗi nhóm có các **không gian (space)** mặc định:
@@ -103,7 +117,7 @@ Quyền lưu dạng số nguyên 64 bit (`bigint` trong PostgreSQL, chuỗi tron
 | Cấp trường (chỉ có nghĩa ở nhóm `school`) | `MODERATE_REPORTS`, `SANCTION_USERS`, `VIEW_ANONYMOUS_AUTHOR`, `GRANT_BADGES`, `POST_OFFICIAL_NEWS`, `MANAGE_CAMPUS_DATA`, `MANAGE_CHILD_GROUPS`, `MANAGE_SCHOOL_SETTINGS` (config và tính năng cấp trường, Plan 3 §13.6) |
 | Đặc biệt | `ADMINISTRATOR` (có mọi quyền trong nhóm) |
 
-Nền tảng có thêm cờ `platform_admin` ở bảng user (rất ít người); chỉ cờ này sửa được config và tính năng cấp hệ thống. **Khởi tạo production lần đầu** bằng `ops/scripts/bootstrap-production` (chạy lại được; bước nào xong rồi thì bỏ qua): tạo database và user riêng cho từng service (lần duy nhất dùng quyền superuser của PostgreSQL), chạy migration của mọi service, tạo trường đầu tiên (THPT Lý Tự Trọng) cùng nhóm `school`, bộ role mặc định (§4.7), trang tổ chức của trường và trang confession, ghi giá trị config ban đầu. Sau đó admin hệ thống đầu tiên được cấp bằng `ops/scripts/grant-platform-admin` (vào máy qua Tailscale); không có API nào tự cấp cờ này. Tài khoản có quyền quản trị hoặc kiểm duyệt bắt buộc xác thực hai bước (Plan 3 §4.1).
+Nền tảng có thêm cờ `platform_admin` ở bảng user (rất ít người); chỉ cờ này sửa được config và tính năng cấp hệ thống. **Khởi tạo production lần đầu** bằng `ops/scripts/bootstrap-production` (chạy lại được; bước nào xong rồi thì bỏ qua; trình tự đầy đủ từ máy trắng, gồm secret, sao lưu đầu tiên, NATS và khoá ký, ở Plan 3 §7.10): tạo database và user riêng cho từng service (lần duy nhất dùng quyền superuser của PostgreSQL), chạy migration của mọi service, tạo trường đầu tiên (THPT Lý Tự Trọng) cùng nhóm `school`, bộ role mặc định (§4.7), trang tổ chức của trường và trang confession, ghi giá trị config ban đầu. Sau đó admin hệ thống đầu tiên được cấp bằng `ops/scripts/grant-platform-admin` (vào máy qua Tailscale); không có API nào cấp hay gỡ cờ này (trang "Người quản trị" chỉ hiện danh sách admin hệ thống; thêm, gỡ admin trường và mod là gán role trong nhóm `school`, làm được trên giao diện, Plan 2 §8.11). Tài khoản có quyền quản trị hoặc kiểm duyệt bắt buộc xác thực hai bước (Plan 3 §4.1).
 
 ### 4.5. Cách tính quyền (theo đúng thuật toán của Discord)
 
@@ -123,7 +137,8 @@ Bổ sung cho mô hình trường học:
 
 ### 4.6. Hiệu năng của phân quyền
 - `community` tính sẵn **quyền hiệu lực** cho (user, nhóm, không gian) khi có thay đổi, lưu vào Valkey; phát sự kiện `community.permissions.changed.v1`.
-- Gateway và các service đọc từ cache trong process (vài giây) → Valkey → nếu thiếu thì hỏi `community`.
+- Gateway và các service đọc từ cache trong process (tối đa 5 s) → Valkey → nếu thiếu thì hỏi `community`. Valkey bị đuổi khoá hay khởi động lại chỉ làm chậm (tính lại), không làm sai.
+- **Làm mất hiệu lực khi quyền đổi**: `community.permissions.changed.v1` làm mọi gateway và service xoá cả cache trong process lẫn khoá Valkey của người đó (`perm`, `aud`, `feed:{user}:first`), nên thường dưới 1 giây quyền mới có hiệu lực; trường hợp xấu nhất (lỡ sự kiện) là hết 5 s của cache trong process. Thao tác ghi và đường đọc nhạy cảm (feed "chỉ thành viên", hộp thư trang tổ chức, công cụ mod) được service sở hữu dữ liệu kiểm tra lại với `community` khi cache trong process cũ hơn 1 s. Thu hồi phiên (khoá tài khoản) không dùng các cache này mà theo Plan 3 §4.2.
 - **Tập khoá người xem** (`audience keys`) của mỗi user (Plan 3 §5.1) được tính cùng lúc, dùng để lọc feed bằng một điều kiện SQL duy nhất.
 
 ### 4.7. Role mặc định khi tạo nhóm
@@ -141,15 +156,15 @@ Quản trị có thể tạo thêm role/tag tuỳ ý.
 
 Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thuộc trường. Nội dung tự xoá thì **xoá cứng**; những gì cần khôi phục/điều tra (báo cáo, xử phạt) thì xoá mềm. Bản ghi đang bị báo cáo có `hold_case_id`: hết hạn hay bị tác giả xoá thì chỉ bị ẩn, hồ sơ đóng mới xử lý tiếp (Plan 3 §5.17).
 
-**identity**: `users(email, email_verified_at, phone_optional, password_hash, birth_date, status, platform_admin)`, `oauth_identities(provider, subject)`, `sessions(user_id, refresh_hash, family_id, device, expires_at, revoked_at)`, `email_otps(user_id, code_hash, purpose, expires_at, attempts)`, `password_resets(user_id, token_hash, expires_at, used_at)`, `mfa_factors(user_id, kind totp|webauthn, secret_enc|credential, created_at, last_used_at)`, `mfa_recovery_codes(user_id, code_hash, used_at)`, `data_exports(user_id, status, object_key, expires_at)`, `erasure_log(user_id, requested_at, erased_at)` (nhật ký xoá, dùng để xoá lại sau khi khôi phục bản sao lưu, §15).
+**identity**: `users(email, email_verified_at, phone_optional, password_hash, birth_date, status, platform_admin)`, `oauth_identities(provider, subject)`, `sessions(user_id, family_id, current_hash, previous_hash, rotated_at, current_token_enc (chỉ giữ trong cửa sổ ân hạn), device, expires_at, revoked_at)` (quy tắc xoay vòng ở Plan 3 §4.2), `email_otps(user_id, code_hash, purpose, expires_at, attempts)`, `password_resets(user_id, token_hash, expires_at, used_at)`, `mfa_factors(user_id, kind totp|webauthn, secret_enc|credential, created_at, last_used_at)`, `mfa_recovery_codes(user_id, code_hash, used_at)`, `data_exports(user_id, status, object_key, expires_at)`, `erasure_log(user_id, requested_at, cancelled_at, erased_at)` (nhật ký xoá; mỗi dòng còn được chép thành object trong bucket `ops-erasure` có khoá chống xoá trên B2, nằm ngoài bản sao lưu PostgreSQL, để xoá lại sau khi khôi phục kể cả khi bản khôi phục cũ hơn lần xoá; Plan 3 §5.18; thời hạn ở §15).
 
 **community**: `accounts(type, handle, display_name, avatar, bio, school_id)`, `account_managers(account_id, user_id, role)`, `groups(type, parent_id, school_id, name, visibility)`, `spaces(group_id, kind, name)`, `memberships(group_id, user_id, status, joined_at, timeout_until)`, `roles(group_id, name, color, position, permissions bigint)`, `member_roles`, `space_overwrites(space_id, target_type, target_id, allow bigint, deny bigint)`, `tags(group_id, name, self_assignable)`, `member_tags`, `badges(kind, issuer)`, `account_badges`, `follows`, `friendships`, `blocks`, `mutes`. (v0.5: `account_settings`, `school_settings`, cột `privacy` và `join_policy` chuyển sang `settings` thành tính năng cấp người dùng, trường, nhóm.)
 
-**content**: `posts(author_account_id, posted_as, space_id, audience_key, kind, body, attachments jsonb, has_sensitive_media, expires_at, edited_at, counters)`, `comments(post_id, parent_id, depth ≤ 2)`, `reactions(target_type, target_id, account_id, kind)` (khoá duy nhất), `anonymous_authorship(content_type, content_id, user_id)` (chỉ truy cập qua use case có quyền + nhật ký), `confession_counters(school_id, last_number)`, `stories(account_id, media_id, audience, expires_at)`, `story_views`.
+**content**: `posts(public_id (UUIDv4, chỉ dùng cho confession), author_account_id, actor_user_id (người thật khi đăng với tư cách trang), space_id, audience_key, kind, body, has_sensitive_media, expires_at (NULL = không hết hạn), edited_at, hold_case_id, counters)`, `post_attachments(post_id, position, kind, media_id, data jsonb)` (nguồn sự thật cho đính kèm: loại theo `AttachmentKind`, `data` theo schema của loại đó; tìm được "bài nào dùng ảnh X" để cập nhật cờ nhạy cảm), `post_versions(post_id, version, body, created_at)`, `content_holds(case_id, target_type, target_id, pinned_version, created_at, released_at)` (bản ghim khi giữ bằng chứng, Plan 3 §5.17), `comments(post_id, parent_id, depth ≤ 2)`, `reactions(target_type, target_id, account_id, kind)` (khoá duy nhất), `anonymous_authorship(content_type, content_id, user_id)` (chỉ truy cập qua use case có quyền + nhật ký), `confession_counters(school_id, last_number)`, `stories(account_id, media_id, audience, expires_at)`, `story_views`.
 
-**messaging**: `conversations(type: direct|group|anonymous|broadcast, last_seq)`, `conversation_members(conversation_id, user_id, last_read_seq, last_delivered_seq, muted_until, role)`, `messages(conversation_id, seq, sender_id, kind, body, client_message_id, revoked_at)` (phân vùng theo tháng), `user_events(user_id, pts, type, payload, created_at)` (giữ 14 ngày), `view_once(message_id, media_id, viewed_at)`.
+**messaging**: `conversations(type: direct|group|anonymous|broadcast, last_seq)`, `conversation_members(conversation_id, user_id, last_read_seq, last_delivered_seq, muted_until, role)`, `messages(conversation_id, seq, sender_id, public_id (chat ẩn danh), kind, body, client_message_id, revoked_at, hold_case_id)` với khoá duy nhất `(conversation_id, seq)` và `(sender_id, client_message_id)`, `user_events(user_id, pts, type, payload, created_at)` (giữ 14 ngày), `view_once(message_id, media_id, viewed_at, viewed_session_id)`. **Chưa phân vùng `messages`** (bản v0.5 đầu ghi phân vùng theo tháng): khoá duy nhất trên bảng phân vùng của PostgreSQL phải chứa cột phân vùng, nên `client_message_id` chỉ còn duy nhất trong từng tháng và tin gửi lại qua nửa đêm cuối tháng có thể bị trùng. Ở quy mô một trường, một bảng có index đúng chịu được hàng chục triệu dòng. Khi số đo cần phân vùng, chuyển chống trùng sang bảng `message_idempotency(sender_id, client_message_id, message_id)` ghi cùng giao dịch, rồi mới phân vùng.
 
-**media**: `media_assets(owner_account_id, bucket public|private, object_key (chuỗi ngẫu nhiên 128 bit), content_hash, phash, sensitivity none|sensitive|restricted, sensitivity_source author|scanner|reports|mod, scan_score, ref_count, variants jsonb, blurhash)`, `media_blocklist(content_hash, phash, reason, case_id)` (ảnh đã bị xoá vì vi phạm, chặn upload lại), `storage_pools(name, provider, bucket, capacity_bytes, used_bytes, state)` (các kho của StoragePool, §9.2), `upload_tickets(owner_account_id, purpose, object_key, max_bytes, expires_at, status)`. Mỗi `media_assets` có `pool_id`; các kích thước ảnh nằm trong cột `variants`, không có bảng riêng.
+**media**: `media_assets(owner_account_id, bucket public|private, object_key (chuỗi ngẫu nhiên 128 bit), content_hash, phash, sensitivity none|sensitive|restricted, sensitivity_source author|scanner|reports|mod, scan_status pending|done|failed|skipped, scan_score, variants jsonb, blurhash, upload_etag)`, `media_blocklist(content_hash, phash, reason, case_id)` (ảnh đã bị xoá vì vi phạm, chặn upload lại), `storage_pools(name, provider, bucket, capacity_bytes, used_bytes, state)` (các kho của StoragePool, §9.2), `upload_tickets(owner_account_id, purpose, object_key, max_bytes, expires_at, status)`. Mỗi `media_assets` có `pool_id`; các kích thước ảnh nằm trong cột `variants`, không có bảng riêng. Mỗi asset thuộc đúng một nội dung và có object riêng (không khử trùng lặp, Plan 3 §5.11), nên không cần đếm tham chiếu.
 
 **notification**: `notifications(recipient_id, type, group_key, actors, count, read_at)`, `push_subscriptions(user_id, endpoint, keys)`, `email_log`, `email_suppressions(email_hash, reason bounce|complaint|unsubscribe, created_at)`.
 
@@ -161,15 +176,16 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 
 ## 6. Sự kiện và NATS JetStream
 
-- Stream `EVENTS` (subject `evt.<service>.<entity>.<action>.v<n>`), lưu file, giữ 7 ngày.
+- **Tên sự kiện**: tên logic `<service>.<thực thể>.<hành động>.v<n>` (ví dụ `content.post.created.v1`, `settings.value.changed.v1`); subject trên NATS là `evt.` + tên logic. Tên logic dùng trong tài liệu và code; `event-catalog.md` sinh từ `contracts` liệt kê cả hai, và CI kiểm tra mọi tên sự kiện nhắc trong `docs/` có trong catalog.
+- Stream `EVENTS` (subject `evt.>`), lưu file, giữ 7 ngày.
 - Stream `JOBS` (work-queue) cho việc nền: xử lý ảnh, dọn nội dung hết hạn, gửi email/push, crawl.
 - Subject realtime không lưu bền (`rt.>`, `presence.>`): pub/sub thuần, nhanh.
-- **Transactional outbox**: use case ghi dữ liệu + ghi sự kiện vào `outbox` trong **cùng giao dịch** → relay đọc outbox, phát lên JetStream với `Nats-Msg-Id = event_id` (JetStream tự loại trùng trong cửa sổ thời gian). Relay chạy trong mỗi bản của service, lấy từng lô bằng `SELECT … FOR UPDATE SKIP LOCKED` theo thứ tự `id`, phát xong thì đánh dấu đã gửi trong cùng giao dịch, nên tăng `replicas` không làm các bản tranh nhau phát; relay chết giữa chừng thì sự kiện có thể phát lại, và `Nats-Msg-Id` cùng `inbox` chặn trùng. Relay thức dậy bằng `LISTEN/NOTIFY`, quét lại mỗi giây phòng mất thông báo.
-- **Consumer idempotent**: ghi `event_id` vào `inbox` trong cùng giao dịch với hiệu ứng → nhận lại cũng không xử lý hai lần.
+- **Transactional outbox**: use case ghi dữ liệu + ghi sự kiện vào `outbox` trong **cùng giao dịch** → relay đọc outbox, phát lên JetStream với `Nats-Msg-Id = event_id` (JetStream tự loại trùng trong cửa sổ thời gian). Relay chạy trong mỗi bản của service, lấy từng lô nhỏ (≤ 100) bằng `SELECT … FOR UPDATE SKIP LOCKED` theo thứ tự `id`, chờ NATS xác nhận từng sự kiện rồi mới đánh dấu `published_at` trong cùng giao dịch, nên tăng `replicas` không làm các bản tranh nhau phát; relay chết sau khi NATS xác nhận nhưng trước khi đánh dấu thì sự kiện được phát lại, và `Nats-Msg-Id` cùng `inbox` chặn trùng. Hai bản relay có thể phát hai sự kiện của cùng một thực thể theo thứ tự đảo, nên mọi sự kiện mang `version` của thực thể và consumer bỏ qua sự kiện cũ hơn trạng thái đang có (§14.8). Relay thức dậy bằng `LISTEN/NOTIFY`, quét lại mỗi giây phòng mất thông báo. Dòng đã phát **được giữ 7 ngày** để phát lại khi mất volume NATS (Plan 3 §11), rồi job xoá.
+- **Consumer idempotent**: ghi `event_id` vào `inbox` trong cùng giao dịch với hiệu ứng → nhận lại cũng không xử lý hai lần; `inbox` giữ 8 ngày (dài hơn outbox). Hiệu ứng nằm ngoài DB (gửi email, push, xoá file trên R2, xoá cache CDN) không nằm trong giao dịch được: consumer ghi trạng thái việc đó vào DB trước (`pending` → `done`), gửi kèm khoá chống trùng nếu nơi nhận hỗ trợ (ví dụ header idempotency của nhà cung cấp email), và chỉ làm những việc lặp lại vô hại (xoá một file hai lần không sao).
 - Lỗi lặp lại → chuyển sang subject "thư chết" (dead letter) + cảnh báo; có công cụ phát lại.
 - Mọi sự kiện có schema Zod trong `contracts`; CI kiểm tra tương thích ngược.
-- **KV cho cấu hình** (Plan 3 §13.5): bucket `cfg`, `feat`, `uprefs` (giữ bản mới nhất của mỗi khoá, lưu file) và `svcstat` (hạn sống 60 s). Chỉ tài khoản NATS của `settings` được ghi; service khác chỉ đọc phần mình cần.
-- Cấu hình stream, consumer và KV nằm trong `ops/nats/`, áp dụng bằng script lúc deploy. NATS không cần sao lưu (Plan 3 §11).
+- **KV cho cấu hình** (Plan 3 §13.5): bucket `cfg`, `feat`, `uprefs` (giữ bản mới nhất của mỗi khoá, lưu file) và `svcstat` (hạn sống 60 s). Mọi service dùng chung **một account NATS**, mỗi service một user có credential riêng; quyền ghi theo subject: `cfg`, `feat`, `uprefs` chỉ user của `settings` được ghi, service khác chỉ đọc phần mình cần; `svcstat` mỗi service chỉ ghi khoá `svcstat.<service>.>` của chính nó. Ma trận quyền NATS nằm trong `ops/nats/` và có test (một service thử ghi sai chỗ phải bị từ chối).
+- Cấu hình stream, consumer và KV nằm trong `ops/nats/`, áp dụng bằng script lúc deploy. NATS không sao lưu; mất volume thì dựng lại từ `ops/nats/` và phát lại outbox (Plan 3 §11).
 
 ## 7. Online/presence, đang gõ, đã xem, đồng bộ — làm sao không kéo sập hiệu năng
 
@@ -212,12 +228,11 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 | `presence:{user}` | hash (thiết bị → thời điểm) | 60 s | Online |
 | `story_seen:{user}` | set | 24 giờ | Story đã xem |
 | `rl:{action}:{key}` | counter | theo cửa sổ | Rate limit |
-| `revoked:{session}` | string | đến khi token hết hạn | Thu hồi phiên ngay |
 | `match:q:{school}` | sorted set | — | Hàng chờ ghép đôi |
 | `loc:{user}` | hash | 15 phút | Vị trí mới nhất |
 | `hll:active:{school}:{yyyymmdd}` | HyperLogLog | 40 ngày | Đếm người dùng hoạt động theo ngày/tuần/tháng (Plan 3 §10) |
 
-Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị đuổi (LRU). Script Lua (rate limit, ghép đôi) được test tích hợp với đúng phiên bản Valkey chạy trên production.
+Giới hạn bộ nhớ cứng, chính sách `allkeys-lru`: **mọi khoá đều có thể bị đuổi**, nên Valkey chỉ chứa dữ liệu mất vẫn đúng. Danh sách phiên bị thu hồi không nằm ở đây (Plan 3 §4.2; bản v0.5 đầu có khoá `revoked:{session}`, đã bỏ). Script Lua (rate limit, ghép đôi) được test tích hợp với đúng phiên bản Valkey chạy trên production.
 
 ## 9. Lưu trữ media: R2 + kho phụ miễn phí
 
@@ -228,7 +243,6 @@ Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị 
 1. **Giảm dung lượng trước tiên** (hiệu quả nhất):
    - Không giữ ảnh gốc; cạnh dài tối đa 1600 px, WebP/AVIF → ảnh trung bình ~150–250 KB.
    - Story, bài tự xoá, ảnh xem một lần **tự xoá** (vòng đời R2 làm lưới an toàn).
-   - Khử trùng lặp theo hash.
    - Video giới hạn 15 s, 720p.
    - Ước tính ở quy mô 1 trường sau khi áp dụng: **~3–5 GB dữ liệu lâu dài mỗi tháng** → 10 GB miễn phí đủ cho vài tháng đầu (và rất lâu khi mới có 5–10 người dùng).
 2. **Nhiều kho thuộc các nhà cung cấp khác nhau** (hợp lệ): lớp `StoragePool` cho phép mỗi file ghi nhớ nó nằm ở kho nào; khi R2 gần đầy, file mới được ghi sang kho tiếp theo:
@@ -243,12 +257,12 @@ Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị 
 - `media-private`: mọi ảnh và video còn lại (bài trong trường, trong nhóm, cho người theo dõi; bài tự xoá; tin nhắn; story; ảnh xem một lần; ảnh `restricted`; bằng chứng của hồ sơ kiểm duyệt; file TKB; file xuất dữ liệu), chỉ truy cập bằng URL ký có hạn (mặc định 1 giờ, ảnh xem một lần 30 giây), không cache ở CDN.
 - Tiền tố trong `media-private` (vòng đời của R2 tính từ lúc file được tạo, khai báo trong `ops/r2/lifecycle.json`): `uploads/` cho file vừa upload chưa xử lý (1 ngày); `ephemeral/2d/` cho story (2 ngày); `ephemeral/10d/` cho bài tự xoá và ảnh xem một lần (10 ngày, dài hơn hạn dài nhất 7 ngày cộng thời gian giữ thêm, Plan 3 §5.4); `evidence/` cho bằng chứng của hồ sơ kiểm duyệt, không có vòng đời, xoá theo hồ sơ (Plan 3 §5.17).
 - v0.4 để story ở bucket công khai có cache: sai, vì story hết hạn vẫn có thể còn trong cache của CDN. Đã sửa.
-- Tên file là chuỗi ngẫu nhiên 128 bit (không dùng UUIDv7 vì lộ thời điểm tạo). Khử trùng lặp chỉ trong cùng một bucket, và không bao giờ giữa file dưới `ephemeral/` với file lâu dài.
+- Tên file là chuỗi ngẫu nhiên 128 bit (không dùng UUIDv7 vì lộ thời điểm tạo). Không khử trùng lặp: mỗi nội dung một object riêng (Plan 3 §5.11). Gỡ, xoá hay chuyển sang giữ làm bằng chứng thì đổi khoá object ngay để URL ký đã cấp chết theo.
 - R2 tính mỗi lượt đọc file là một thao tác loại B (gói miễn phí 10 triệu lượt/tháng; lượt đọc được CDN phục vụ từ cache thì không tính). Ở quy mô một trường ước tính vài triệu lượt mỗi tháng; theo dõi hằng tuần.
 - Backup ở nhà cung cấp khác (B2).
 
 ## 10. Index và truy vấn nóng
-- Feed: `posts (audience_key, id DESC)` (id là UUIDv7 nên sắp theo thời gian), lọc `expires_at`.
+- Feed: `posts (audience_key, id DESC)` (id là UUIDv7 nên sắp theo thời gian), lọc bằng điều kiện chung `expires_at IS NULL OR expires_at > now()` (Plan 3 §5.4); job dọn dùng index riêng `posts (expires_at) WHERE expires_at IS NOT NULL`.
 - Hồ sơ: `posts (author_account_id, id DESC)`.
 - Chat: `messages (conversation_id, seq DESC)`; danh sách chat: `conversation_members (user_id, last_message_at DESC)`.
 - Đồng bộ: `user_events (user_id, pts)`.
@@ -257,19 +271,24 @@ Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị 
 - `pg_stat_statements` bật sẵn; CI chạy kiểm tra kế hoạch truy vấn (EXPLAIN) cho các truy vấn nóng trên dữ liệu mẫu.
 
 ## 11. Migration
-- Drizzle-kit, mỗi service một lịch sử migration.
-- Quy tắc **mở rộng → di chuyển → thu hẹp**: không đổi tên/xoá cột cùng lần deploy với code mới.
-- CI chạy migration trên DB trống và DB có dữ liệu mẫu.
+- Drizzle-kit, mỗi service một lịch sử migration, nằm trong image của service đó.
+- Quy tắc **mở rộng → di chuyển → thu hẹp**: một bản phát hành chỉ chứa migration mở rộng (thêm cột cho phép NULL hoặc có mặc định, thêm bảng, `CREATE INDEX CONCURRENTLY`); di chuyển dữ liệu chạy bằng job nền theo lô; thu hẹp (xoá cột, thêm ràng buộc chặt) ở bản phát hành sau, khi không còn image nào đọc cột cũ. Nhờ vậy image cũ chạy đúng trên schema mới, và quay lui ứng dụng không cần quay lui schema.
+- **Hợp đồng chạy** (Plan 3 §9): manifest phát hành ghi database nào có migration; mỗi database chạy bằng user migration riêng (chủ schema), giữ khoá tư vấn của database đó trong lúc chạy; kết quả từng database ghi vào trạng thái của lần deploy; lỗi thì dừng trước khi cập nhật service nào, chạy lại thì bỏ qua database đã xong. Mỗi migration chạy trong giao dịch, trừ lệnh không chạy được trong giao dịch (`CREATE INDEX CONCURRENTLY`), lệnh đó đứng một mình và viết sao cho chạy lại được (`IF NOT EXISTS`).
+- CI chạy migration trên DB trống và DB có dữ liệu mẫu, **nâng từ đúng schema của bản đang chạy trên production** (lấy từ manifest của bản phát hành trước), rồi chạy bộ test hợp đồng của **image cũ** trên schema mới để chứng minh quay lui được.
 - Seed cho dev: 1 trường, 3 khối, 30 lớp, 10 CLB, 300 học sinh giả, bài viết, tin nhắn.
 
 ## 12. Cấu hình PostgreSQL khởi đầu (VPS Linux 6 GB, dùng chung với các service)
 
 ```
-# Bộ nhớ (máy 6 GB dùng chung với ~15 container)
-shared_buffers = 768MB
+# Bộ nhớ: tổng ngân sách ~1,3 GB lúc đỉnh (Plan 1 §4.4), máy dùng chung với ~15 container
+shared_buffers = 640MB
 effective_cache_size = 3GB
-work_mem = 8MB
-maintenance_work_mem = 256MB
+work_mem = 4MB                 # mỗi phép sắp xếp/băm; role nào cần hơn thì đặt riêng
+hash_mem_multiplier = 2.0
+maintenance_work_mem = 128MB   # migration, tạo index; chỉ một việc tại một thời điểm
+autovacuum_max_workers = 2
+autovacuum_work_mem = 64MB     # không để mặc định (= maintenance_work_mem cho mỗi worker)
+max_parallel_workers_per_gather = 0   # truy vấn song song nhân bộ nhớ lên; quy mô này không cần
 # Kết nối: theo ngân sách bên dưới
 max_connections = 100
 superuser_reserved_connections = 3
@@ -288,6 +307,8 @@ log_min_duration_statement = 250ms
 ```
 `statement_timeout` đặt theo user của từng service (`ALTER ROLE … SET statement_timeout = '5s'`); user chạy migration không bị giới hạn.
 
+**Ngân sách bộ nhớ của PostgreSQL** (ước tính để đặt cấu hình, số đo thật ở P1 thay thế): `shared_buffers` 640 MB; mỗi phiên đang chạy truy vấn dùng thêm phần riêng (vài MB) cộng `work_mem` cho mỗi phép sắp xếp/băm: với ~30 phiên cùng chạy lúc đỉnh, trung bình một phép mỗi phiên, khoảng 30 × (4 MB + 3 MB) ≈ 210 MB; autovacuum 2 × 64 MB; một việc bảo trì hoặc migration 128 MB; cộng lại ~1,1–1,3 GB. Bản v0.5 đầu đặt `shared_buffers` 768 MB, `work_mem` 8 MB, `maintenance_work_mem` 256 MB và để autovacuum dùng mặc định, cộng lại có thể vượt xa 1,2 GB đã dự trù. Ở P1, kiểm thử tải chạy cùng lúc với sao lưu, một migration tạo index và một lần deploy, đo bộ nhớ thật của PostgreSQL rồi chỉnh. Máy 8 GB (khuyến nghị ở Plan 1 §4.4) thì tăng `shared_buffers` lên 1 GB.
+
 **Ngân sách kết nối.** v0.4 ghi chú "10 service × pool 5–10" bên cạnh `max_connections = 100`: sai, vì tổng pool có thể lên 100, chưa tính sao lưu, migration và lúc cập nhật lần lượt có hai bản của một service cùng chạy. Ngân sách mới:
 
 | Service | Pool tối đa (`DB_POOL_MAX`) |
@@ -298,7 +319,7 @@ log_min_duration_statement = 250ms
 | `moderation`, `campus` | 4 mỗi service |
 | `settings` | 3 |
 | **Cộng, mỗi service một bản** | **54** |
-| Lúc cập nhật lần lượt (bản cũ và bản mới của một service cùng chạy) | thêm tối đa 10 |
+| Lúc cập nhật lần lượt (bản cũ và bản mới của **một** service cùng chạy; deploy agent cập nhật từng service một và kiểm tra còn đủ kết nối trước mỗi service, Plan 3 §9) | thêm tối đa 10 |
 | pgBackRest, exporter của Alloy, migration, quản trị | ~12 |
 | **Đỉnh dự kiến** | **~76 / 100** |
 
@@ -333,15 +354,15 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Đặt lại mật khẩu | Thu hồi mọi phiên khác; gửi thông báo |
 | Tắt rồi bật lại xác minh OTP email (`auth.emailOtp`) | Tài khoản tạo trong lúc tắt được đánh dấu "chưa xác minh", bị yêu cầu xác minh ở lần đăng nhập kế tiếp nếu tính năng đang bật |
 | Yêu cầu đặt lại mật khẩu nhiều lần | Link cũ hết hiệu lực khi có link mới; rate limit theo email và theo IP; luôn trả cùng một thông báo |
-| Tắt `auth.google` khi có người chỉ đăng nhập bằng Google | Trước khi tắt, giao diện báo số tài khoản bị ảnh hưởng; những người đó được hướng dẫn đặt mật khẩu bằng "Quên mật khẩu" (email đã được Google xác minh); luôn giữ ít nhất một tài khoản admin hệ thống đăng nhập bằng mật khẩu |
-| Khôi phục DB từ bản sao lưu có trước lúc một tài khoản bị xoá | Trước khi mở lại hệ thống, job đọc `erasure_log` và xoá lại các tài khoản đó (§15) |
+| Tắt `auth.google` khi có người chỉ đăng nhập bằng Google | Trước khi tắt, giao diện báo số tài khoản bị ảnh hưởng và cho gửi email báo trước; những người đó đặt mật khẩu bằng "Quên mật khẩu" (email đã được Google xác minh; email đặt lại mật khẩu cho tài khoản chỉ dùng Google cho đặt mật khẩu lần đầu, Plan 3 §4.1). Đăng nhập bằng Google sau khi trường đã tắt bị từ chối kèm hướng dẫn đó; luôn giữ ít nhất một tài khoản admin hệ thống đăng nhập bằng mật khẩu |
+| Khôi phục DB từ bản sao lưu có trước lúc một tài khoản bị xoá | Bản khôi phục không có dòng nhật ký xoá đó, nên trước khi mở lại hệ thống, job đọc nhật ký xoá **trong bucket `ops-erasure` trên B2** (nằm ngoài bản sao lưu): xoá lại tài khoản đã xoá, đặt lại "chờ xoá" cho yêu cầu chưa tới hạn (§15). Test bằng bản sao lưu cũ hơn lần xoá |
 | Admin hoặc mod mất thiết bị xác thực hai bước | Dùng mã khôi phục; hết mã thì một admin hệ thống khác gỡ sau khi xác minh trực tiếp ngoài hệ thống, ghi nhật ký kiểm toán; trong lúc chờ, tài khoản chỉ có quyền người dùng thường |
 | Đổi handle | Handle cũ bị giữ 30 ngày (tránh người khác chiếm để mạo danh); mention cũ vẫn trỏ đúng người vì lưu theo id |
 | Xoá tài khoản | Trạng thái "chờ xoá" 30 ngày (đăng nhập lại để huỷ) → phát `identity.user.erased.v1` → **mỗi service tự xoá/ẩn danh hoá dữ liệu của mình** (bài viết xoá, bình luận thành "Người dùng đã xoá", tin nhắn trong hội thoại của người khác giữ nội dung nhưng ẩn danh người gửi, confession giữ nhưng xoá liên kết tác giả) → mỗi service báo đã xong, có job đối soát; bản đang giữ làm bằng chứng cho hồ sơ còn mở chỉ bị xoá khi hồ sơ đóng (§15) |
-| Bị khoá tài khoản khi đang online | Thu hồi phiên ngay (danh sách thu hồi trong Valkey), `realtime` đóng kết nối, client về màn hình thông báo |
+| Bị khoá tài khoản khi đang online | Thu hồi phiên ngay (`sessions.revoked_at` + sự kiện, danh sách thu hồi trong RAM của gateway và `realtime`, Plan 3 §4.2), `realtime` đóng kết nối, client về màn hình thông báo |
 | Lách lệnh cấm bằng tài khoản mới | Rate limit tài khoản mới, đánh dấu theo thiết bị/IP băm, mod thấy liên kết nghi vấn (không tự khoá) |
 | Đăng nhập trên quá nhiều thiết bị | Giới hạn N phiên; vượt thì phiên cũ nhất bị thu hồi |
-| Hai tab cùng làm mới token | Xoay vòng refresh token có "cửa sổ ân hạn" vài giây cho request đồng thời, tránh tự đăng xuất nhầm |
+| Hai tab cùng làm mới token, hoặc mất response của lần làm mới | Trong cửa sổ ân hạn 30 s, token vừa bị thay vẫn nhận được, server trả lại đúng token hiện tại thay vì xoay thêm (bảng quy tắc ở Plan 3 §4.2); quá cửa sổ thì coi là đánh cắp |
 
 ### 14.2. Trường, nhóm, năm học
 | Tình huống | Xử lý |
@@ -352,7 +373,7 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Chủ nhóm rời nhóm hoặc xoá tài khoản | Bắt chuyển quyền chủ trước khi rời; nếu tài khoản bị xoá thì quyền chủ chuyển cho quản trị cao nhất, không có thì cho mod trường |
 | Xoá nhóm | Ẩn ngay; xoá thật sau 30 ngày; bài viết trong nhóm bị xoá theo; thông báo cho thành viên |
 | Xoá một role đang được gán | Thành viên mất các quyền từ role đó ngay; ghi đè quyền tham chiếu role đó bị xoá theo |
-| Đổi quyền khi người dùng đang thao tác | Cache quyền bị xoá theo sự kiện; request kế tiếp dùng quyền mới; thao tác đang dở bị từ chối nếu không còn quyền |
+| Đổi quyền khi người dùng đang thao tác | Cache quyền (trong process và Valkey) bị xoá theo sự kiện, thường dưới 1 s, chậm nhất 5 s (§4.6); thao tác ghi và đường đọc nhạy cảm kiểm tra lại tại service sở hữu dữ liệu; cache feed và tập khoá người xem của người đó bị xoá cùng lúc; kết nối WebSocket huỷ các đăng ký không còn quyền (Plan 3 §5.6). Test: request kế tiếp, socket đang mở, feed đã cache, Valkey khởi động lại |
 | Link mời hết hạn / hết lượt / bị thu hồi | Thông báo rõ, không lộ thông tin nhóm riêng |
 | Spam yêu cầu tham gia | Rate limit; bị từ chối 3 lần thì chờ 7 ngày |
 | Mod trường xử lý báo cáo trong feed "chỉ thành viên" của lớp | Chỉ xem được nội dung bị báo cáo và ngữ cảnh gần, có ghi nhật ký; không duyệt toàn bộ feed riêng |
@@ -366,11 +387,11 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Bài gốc bị xoá khi có bài trích dẫn/chia sẻ | Bài trích dẫn hiện "Bài viết không còn tồn tại" |
 | Bình luận/cảm xúc vào bài vừa hết hạn hoặc vừa bị xoá | Từ chối với mã lỗi rõ; client gỡ bài khỏi danh sách |
 | Story, bài tự xoá bị báo cáo rồi hết hạn; bài bị báo cáo rồi bị tác giả xoá | Người dùng không thấy nữa; mod đang xử lý hồ sơ vẫn xem được bản giữ làm bằng chứng; hồ sơ đóng thì xoá theo §15 (Plan 3 §5.17) |
-| Báo cáo gửi sát giờ hết hạn | Job dọn chỉ xoá cứng bản ghi đã quá hạn hơn 1 giờ, nên yêu cầu giữ bằng chứng kịp tới trước khi bản ghi bị xoá |
+| Báo cáo gửi sát giờ hết hạn | Báo cáo chỉ được nhận sau khi service sở hữu nội dung đã gắn giữ bằng chứng (gọi đồng bộ, Plan 3 §5.17); job dọn không bao giờ xoá bản ghi đang được giữ. Nội dung đã bị xoá cứng thì báo cáo vẫn được nhận, ghi "nội dung không còn" |
 | Số đếm lệch do gộp ghi | Job đối soát định kỳ đếm lại từ bảng gốc cho bài có hoạt động |
 | Phân trang khi có bài bị xoá giữa chừng | Phân trang con trỏ theo id nên không lặp/không sót; bài bị xoá đơn giản không trả về |
-| Chỉnh sửa bài | Lưu lịch sử; thông báo đã gửi không đổi nội dung; bài bị báo cáo thì mod xem được bản trước khi sửa |
-| Đăng "với tư cách" trang tổ chức rồi bị rút quyền quản lý | Bài vẫn thuộc trang; người đó không sửa/xoá được nữa |
+| Chỉnh sửa bài | Lưu lịch sử; thông báo đã gửi không đổi nội dung; bài bị báo cáo thì mod xem đúng phiên bản người báo cáo đã thấy (ghim trong `content_holds`) |
+| Đăng "với tư cách" trang tổ chức rồi bị rút quyền quản lý | Bài vẫn thuộc trang (`author_account_id`), `actor_user_id` vẫn ghi người đã đăng; người đó không sửa/xoá được nữa, kiểm tra tại thời điểm ghi theo bảng ở §4.2 |
 | Mention người đã chặn mình / người đã xoá tài khoản | Không tạo thông báo; hiển thị như văn bản thường |
 | Tìm kiếm trả nội dung đã xoá/hết hạn | Luôn lọc ở truy vấn; chỉ mục tìm kiếm (nếu có service riêng) xoá theo sự kiện |
 
@@ -382,7 +403,8 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Biệt danh "Ẩn danh N" | Cố định theo (confession, người bình luận), cấp tăng dần trong luồng; không suy được giữa các luồng khác nhau |
 | Chặn "tác giả" của một confession | Cho phép "Ẩn confession từ người này": server ghi chặn theo người thật mà không tiết lộ là ai; các confession sau của họ bị ẩn với mình |
 | Báo cáo confession | Mod xử lý nội dung; chỉ mod có quyền `VIEW_ANONYMOUS_AUTHOR` mới xem tác giả, phải nhập lý do, có nhật ký |
-| Thời gian đăng chính xác làm lộ tác giả | Hiển thị thời gian làm tròn; thời điểm chính xác chỉ có trong DB |
+| Thời gian đăng chính xác làm lộ tác giả | Hiển thị thời gian làm tròn; API, link, con trỏ, sự kiện realtime và push chỉ mang `public_id` ngẫu nhiên, không mang UUIDv7 (UUIDv7 chứa thời điểm tạo); thời điểm chính xác chỉ có trong DB. Ai đang mở feed vẫn thấy confession xuất hiện lúc nào; trường cần mạnh hơn thì bật đăng sau khoảng ngẫu nhiên (Plan 3 §5.3) |
+| Confession và bài thường của cùng một người dùng cùng một ảnh | Hai object khác nhau (không khử trùng lặp), không có gì nối hai bài với nhau |
 | Số #CFS khi confession bị xoá | Số không tái sử dụng (lỗ hổng trong dãy số là bình thường) |
 | Trường bật "duyệt trước" giữa chừng | Áp dụng cho confession gửi sau thời điểm bật |
 
@@ -391,27 +413,29 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 |---|---|
 | Hai người chặn nhau nhưng cùng một nhóm lớp | Không thấy bài/bình luận của nhau trong nhóm (hiện "Nội dung từ người bạn đã chặn" có thể bấm xem); không mention, không nhắn tin |
 | Người bị chặn đang ở trong chat nhóm chung | Vẫn ở nhóm; tin của họ bị thu gọn với người chặn |
-| Tài khoản riêng tư | Bài chỉ người theo dõi được duyệt mới xem; đổi từ công khai sang riêng tư không ảnh hưởng bài trong nhóm |
+| Tài khoản riêng tư | Bài chỉ người theo dõi được duyệt mới xem; đổi từ công khai sang riêng tư không ảnh hưởng bài trong nhóm; người đang theo dõi từ trước vẫn giữ, người mới phải xin theo dõi. Hiệu lực ngay ở API (đường đọc kiểm tra cài đặt riêng tư), rồi mới đổi phạm vi bài cũ, chuyển ảnh và xoá cache CDN (Plan 3 §13.4) |
 | Ẩn trạng thái online | Có đi có lại: ẩn của mình thì không thấy của người khác |
 
 ### 14.6. Media
 | Tình huống | Xử lý |
 |---|---|
 | Upload xong nhưng không đăng bài | File "mồ côi" bị xoá sau 24 giờ (vòng đời của tiền tố `uploads/` cho file gốc, job đối soát cho bản đã xử lý) |
-| Khử trùng lặp theo hash | **Đếm tham chiếu**: chỉ xoá file khi không còn bài nào dùng; không khử trùng lặp giữa bucket công khai và riêng tư, hay giữa file tạm dưới `ephemeral/` và file lâu dài (ảnh xem một lần luôn là bản riêng) |
+| Cùng một ảnh được đăng ở nhiều bài | Mỗi bài một object riêng, không khử trùng lặp (Plan 3 §5.11): đổi phạm vi, hết hạn hay xoá một bài không ảnh hưởng bài kia |
 | Ảnh HEIC từ iPhone | Client nén lại thành JPEG/WebP trước khi upload; server từ chối định dạng không hỗ trợ với thông báo rõ |
 | Ảnh xoay sai | Xoay theo EXIF rồi mới xoá EXIF |
 | File giả đuôi | Kiểm tra magic bytes, không tin đuôi file hay `Content-Type` |
 | Ảnh bị bộ quét đánh dấu nhầm | Người đăng bấm "Yêu cầu xem xét lại" → vào hàng đợi mod; trong lúc chờ, mức hiện tại giữ nguyên |
 | Người đăng tự gỡ đánh dấu nhạy cảm mà bộ quét hoặc mod đã đặt | Không cho phép: người đăng chỉ được nâng mức, không được hạ |
-| Bộ quét lỗi hoặc quá tải | Thử lại; sau 3 lần đặt `sensitive` + đưa vào hàng đợi mod (không cho hiện thẳng) |
+| Bộ quét lỗi hoặc quá tải | Thử lại; sau 3 lần đặt `scan_status = failed`: ảnh bị che với **mọi** người xem, kể cả người đã tắt cảnh báo, kèm "Ảnh chưa được kiểm tra", vào hàng đợi mod (Plan 3 §5.16) |
+| Upload file khác với dung lượng đã khai, hoặc upload đè sau khi đã báo xong | R2 từ chối vì dung lượng nằm trong chữ ký; worker kiểm tra lại ETag và dung lượng thật, khác thì bỏ (Plan 3 §5.11) |
+| Ảnh "bom giải nén" (file nhỏ, giải mã ra ảnh cực lớn) hoặc video dài, độ phân giải lạ | Từ chối trước khi giải mã: giới hạn megapixel, `ffprobe` kiểm tra thời lượng, độ phân giải, codec; mỗi job có thời hạn (Plan 3 §5.11) |
 | Upload lại ảnh đã bị xoá vì vi phạm (kể cả đã đổi kích thước) | Chặn ngay nhờ `media_blocklist` theo hash nội dung và pHash |
-| Một ảnh dùng chung (khử trùng lặp) ở nhiều bài, một bài bị đánh dấu | Mức nhạy cảm gắn với file, nên áp dụng cho mọi bài dùng file đó |
 | Ảnh nhạy cảm làm avatar hoặc ảnh bìa | Từ chối khi upload nếu bộ quét chấm từ `sensitive` trở lên; nếu lọt qua và bị báo cáo, mod gỡ |
 | Ảnh nhạy cảm trong link chia sẻ, trang SEO, push | Không bao giờ dùng làm `og:image`, ảnh thu nhỏ trong push hay thông báo |
 | Người dùng tắt cảnh báo, rồi trường khoá `safety.sensitive.warn` ở trạng thái bật | Khoá của trường thắng; lựa chọn của người dùng được giữ nhưng không có hiệu lực, công tắc hiện khoá kèm dòng giải thích; trường gỡ khoá thì lựa chọn cũ có hiệu lực lại |
 | Trường tắt `safety.restricted.hideUntilReviewed` | Ảnh `restricted` hiện như `sensitive` với cảnh báo rõ hơn, không bao giờ tự hiện, vẫn vào hàng đợi mod (Plan 3 §5.16) |
-| Ảnh công khai đã xoá nhưng còn trong cache của CDN | Xoá cache theo URL ngay sau khi xoá file, có thử lại; ảnh riêng tư không qua cache, URL ký tự hết hạn |
+| Ảnh công khai đã xoá nhưng còn trong cache của CDN | Xoá cache theo URL ngay sau khi xoá file, có thử lại; ảnh riêng tư không qua cache, và khi bị gỡ thì object đổi khoá nên URL ký đã cấp chết ngay |
+| Link ảnh của nhóm lớp (URL ký) bị chép ra ngoài | Ai có link cũng mở được tới khi URL hết hạn (tối đa 1 giờ, và không quá hạn của nội dung); không thu hồi sớm hơn được trừ khi gỡ nội dung |
 | Bài đổi phạm vi từ công khai sang riêng | Chuyển file sang `media-private`, xoá cache của URL công khai cũ |
 | Ảnh `restricted` trong tin nhắn hoặc ảnh xem một lần | Người nhận thấy "Ảnh đang chờ kiểm duyệt"; ảnh xem một lần không bị tính là đã xem |
 | Người xem bấm "Xem ảnh" rồi lướt đi | Lựa chọn chỉ giữ trong phiên xem màn hình đó; quay lại thấy màn che như cũ |
@@ -420,7 +444,8 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 ### 14.7. Nhắn tin và đồng bộ
 | Tình huống | Xử lý |
 |---|---|
-| Gửi lại tin khi mạng chập chờn | `client_message_id` duy nhất theo người gửi → server trả lại tin đã có, không tạo bản trùng |
+| Gửi lại tin khi mạng chập chờn | Khoá duy nhất `(sender_id, client_message_id)` trên toàn bảng (bảng chưa phân vùng, §5) → server trả lại tin đã có, không tạo bản trùng, kể cả qua nửa đêm cuối tháng |
+| Mở ảnh xem một lần nhưng mất response hoặc ảnh tải lỗi | Trong 60 s sau lần mở đầu, đúng phiên đó xin lại được URL; sau đó hoặc từ thiết bị khác thì không (Plan 3 §5.4) |
 | Hai thiết bị cùng đọc | `last_read_seq` chỉ tăng, không giảm; các thiết bị đồng bộ qua `pts` |
 | Offline lâu hơn thời gian giữ `user_events` (14 ngày) | Server trả "cần đồng bộ lại toàn bộ"; client tải lại danh sách hội thoại và trang tin mới nhất mỗi hội thoại |
 | Thu hồi tin đã được đọc/đã có trong push | Thay nội dung bằng "Tin nhắn đã thu hồi" ở mọi thiết bị; push đã hiện trên máy thì không thu hồi được (nói rõ); bản gốc giữ 30 ngày chỉ để xử lý báo cáo, người nhận vẫn báo cáo được tin đã thu hồi |
@@ -437,10 +462,15 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Service phụ thuộc bị chết | Timeout + circuit breaker; gateway trả dữ liệu thiếu phần đó (ví dụ feed vẫn hiện, thiếu số đếm) thay vì lỗi cả trang |
 | Valkey khởi động lại, mất cache | Hệ thống vẫn đúng: quyền và feed tính lại từ DB; presence trống vài giây rồi tự điền lại |
 | NATS tạm dừng | Outbox giữ sự kiện trong DB, relay phát lại khi NATS trở lại |
-| Migration chạy giữa lúc đang có traffic | Chỉ migration tương thích ngược; thay đổi khoá bảng lớn chạy ngoài giờ cao điểm, có ghi chú review |
+| Migration chạy giữa lúc đang có traffic | Chỉ migration mở rộng (§11); thay đổi khoá bảng lớn chạy ngoài giờ cao điểm, có ghi chú review |
+| Migration của database thứ ba lỗi sau khi hai database đầu đã chạy xong | Dừng trước khi cập nhật service nào; hai database đầu chỉ được mở rộng nên bản ứng dụng đang chạy vẫn đúng; sửa rồi chạy lại, bỏ qua database đã xong (§11) |
+| Hai lần deploy chạy cùng lúc | Deploy agent giữ khoá file trên máy; mỗi database có khoá tư vấn khi chạy migration |
+| Mất volume NATS khi còn sự kiện chưa xử lý | Dựng lại stream, phát lại outbox của 7 ngày, consumer bỏ trùng nhờ `inbox` (Plan 3 §11) |
+| Khôi phục PostgreSQL về một thời điểm trong khi NATS còn sự kiện mới hơn | Xoá sạch stream, phát lại từ outbox đã khôi phục, dựng lại projection, xoá cache Valkey trước khi mở traffic (Plan 3 §11) |
+| B2 gián đoạn lâu, WAL dồn trong `pg_wal` | Không bỏ WAL; cảnh báo theo độ trễ và dung lượng; vượt ngưỡng thì chuyển chỉ đọc; B2 trở lại thì sao lưu đầy đủ ngay (Plan 3 §11) |
 | Giờ máy lệch | `chrony` trên máy chủ (và trong máy ảo staging); mọi so sánh hết hạn dùng giờ của PostgreSQL |
 | Cổng do Docker publish đi vòng qua tường lửa `ufw` | Stack không publish cổng nào ra Internet; CI chặn file stack có `ports:` mở ra ngoài; `verify.sh` quét cổng đang mở sau mỗi lần dựng máy |
-| Chuyển máy: hai connector Cloudflare Tunnel cùng chạy nhưng trỏ về hai database khác nhau | Runbook bắt buộc chặn ghi ở máy cũ trước khi bật connector ở máy mới; connector của máy cũ tắt ngay sau khi kiểm tra xong |
+| Chuyển máy: hai connector Cloudflare Tunnel cùng chạy nhưng trỏ về hai database khác nhau | Runbook chặn ghi ở máy cũ cả bằng cấu hình lẫn ở tầng database, xác nhận WAL cuối đã lên B2, khôi phục đúng tới đó, **tắt connector máy cũ rồi mới bật connector máy mới**; máy cũ chết hẳn thì đổi token của tunnel trước để nó không nối lại được khi sống lại (Plan 3 §11) |
 | Staging dùng nhầm bí mật của production (gửi email thật, ghi vào bucket thật) | Bí mật tách riêng theo môi trường; staging dùng bucket và tunnel riêng; email ở staging chỉ gửi tới danh sách địa chỉ cho phép |
 | Script có ký tự xuống dòng kiểu Windows (CRLF) chạy lỗi trong container Linux | `.gitattributes` ép LF; CI kiểm tra không có file CRLF trong repo |
 | VPS Linux tự khởi động lại sau khi cài bản vá | Chỉ trong khung 3–5 giờ sáng Chủ nhật; Swarm tự chạy lại stack; cảnh báo nếu stack chưa khoẻ sau 5 phút |
@@ -459,19 +489,21 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Không đọc được cài đặt quyền riêng tư của một người | Dùng giá trị an toàn: coi là tài khoản riêng tư, ẩn online, chỉ bạn bè nhắn được |
 | Đổi khoá "cần khởi động lại" | Hiện "Chờ áp dụng" cho tới lần deploy hoặc khởi động lại kế tiếp |
 | Tắt duyệt bài, duyệt thành viên hoặc duyệt confession khi còn mục đang chờ | Mục đang chờ giữ nguyên trong hàng đợi; mod thấy nút "Duyệt tất cả" |
-| Người dùng bật tài khoản riêng tư | `content` nghe `settings.changed.v1` và đổi phạm vi các bài cũ sang `followers:{id}` trong vài giây; có test đo thời gian |
+| Người dùng bật tài khoản riêng tư | Có hiệu lực ngay ở API: đường đọc bài của người đó kiểm tra cài đặt riêng tư, giá trị an toàn là riêng tư. Sau đó `content` nghe `settings.value.changed.v1`, đổi phạm vi các bài cũ sang `followers:{id}`, xoá cache feed; `media` chuyển ảnh sang `media-private`, xoá cache CDN; Cài đặt hiện tiến độ tới khi xong. Test: ngay sau khi bật, người lạ gọi API, mở link trực tiếp, đọc feed đã cache đều không thấy bài |
+| Watch cấu hình bị đứt đúng lúc admin bật một công tắc khẩn | Khoá an toàn và công tắc khẩn cấp có `maxStaleSeconds`: đứt lâu hơn thì dùng giá trị an toàn; trang quản trị chỉ báo "đã áp dụng" khi mọi bản đã ghi phiên bản mới vào `svcstat` (Plan 3 §13.5) |
+| Một lần đồng bộ cấu hình chậm ghi đè giá trị mới hơn | Không xảy ra: ghi KV bằng so-và-đổi, chỉ khi `version` mới lớn hơn; client bỏ qua `version` cũ hơn (Plan 3 §13.5) |
 | Staging hoặc lúc diễn tập, DB lỡ có "gửi email" đang bật | `APP_ENV` ép tắt email và push ra ngoài, bất kể giá trị trong DB (Plan 3 §13.4) |
 | Admin trường tắt một tính năng an toàn được khuyến nghị bật | Bắt nhập lý do, ghi lịch sử, admin hệ thống nhận thông báo; admin hệ thống có thể khoá lại ở cấp hệ thống |
 
 ## 15. Lưu giữ và xoá dữ liệu
 
-Mỗi loại dữ liệu có thời hạn rõ ràng; các con số là config `retention.*` (Plan 3 §13.3), job dọn chạy hằng ngày.
+Mỗi loại dữ liệu có thời hạn rõ ràng; các con số là config `retention.*` (Plan 3 §13.3). Job dọn chạy hằng ngày, riêng nội dung tạm (story, bài tự xoá, ảnh xem một lần) chạy mỗi phút (Plan 3 §5.4).
 
 | Dữ liệu | Giữ bao lâu | Sau đó |
 |---|---|---|
 | Bài viết, bình luận người dùng tự xoá; tin nhắn đã thu hồi | Ẩn ngay; giữ 30 ngày để xử lý báo cáo | Xoá cứng |
 | Nội dung bị mod gỡ | 180 ngày (để xử lý kháng nghị, xét tái phạm) | Xoá cứng; ảnh vi phạm giữ hash trong `media_blocklist` |
-| Story, bài tự xoá, ảnh xem một lần | Đến hạn: story 24 giờ; bài tự xoá theo hạn người đăng chọn (tối đa 7 ngày); ảnh xem một lần 24 giờ sau khi xem, hoặc 7 ngày nếu không mở | Xoá cứng trong vòng 1 giờ sau hạn; vòng đời R2 (2 ngày cho story, 10 ngày cho phần còn lại) làm lưới an toàn |
+| Story, bài tự xoá, ảnh xem một lần | Đến hạn: story 24 giờ; bài tự xoá theo hạn người đăng chọn (tối đa 7 ngày); ảnh xem một lần 24 giờ sau khi xem, hoặc 7 ngày nếu không mở | Không ai xem được ngay khi hết hạn; bản ghi và file bị xoá thật **trong vòng 2 giờ sau hạn** (chờ 1 giờ cho báo cáo gửi sát giờ, Plan 3 §5.4); vòng đời R2 (2 ngày cho story, 10 ngày cho phần còn lại) làm lưới an toàn |
 | Bằng chứng giữ cho hồ sơ kiểm duyệt (bản bị báo cáo, kể cả khi đã hết hạn, bị xoá hay thu hồi) | Đến khi hồ sơ đóng, kể cả khi tác giả xoá tài khoản | Không vi phạm: xoá ngay; có vi phạm: như dòng "Nội dung bị mod gỡ" |
 | Liên kết tác giả confession (`anonymous_authorship`) | Bằng thời gian confession tồn tại | Xoá cùng confession; tài khoản bị xoá thì xoá liên kết (§14.1) |
 | `user_events` (đồng bộ `pts`) | 14 ngày | Xoá |
@@ -483,5 +515,7 @@ Mỗi loại dữ liệu có thời hạn rõ ràng; các con số là config `r
 | Log ứng dụng trên Grafana Cloud | 14 ngày (giới hạn gói miễn phí) | Tự xoá |
 | `email_log` | 30 ngày | Xoá; `email_suppressions` giữ lâu dài, chỉ chứa bản băm của email |
 | File "Tải dữ liệu của tôi" | 7 ngày | Xoá |
-| Tài khoản người dùng yêu cầu xoá | 30 ngày chờ (huỷ được) | Mỗi service xoá hoặc ẩn danh hoá (§14.1); id ghi vào `erasure_log` |
-| Bản sao lưu | Theo pgBackRest: 7 ngày, 4 tuần, 3 tháng | Tự hết hạn. Dữ liệu đã xoá còn trong bản sao lưu cũ tối đa 3 tháng; sau mỗi lần khôi phục phải chạy lại việc xoá theo `erasure_log` |
+| Tài khoản người dùng yêu cầu xoá | 30 ngày chờ (huỷ được) | Mỗi service xoá hoặc ẩn danh hoá (§14.1); id ghi vào `erasure_log` và bucket `ops-erasure` trên B2 |
+| Nhật ký xoá trong bucket `ops-erasure` | Thời gian giữ bản sao lưu dài nhất (3 tháng) + 30 ngày, có khoá chống xoá | Tự hết hạn |
+| Dòng outbox đã phát; `inbox` | 7 ngày; 8 ngày | Xoá |
+| Bản sao lưu | Theo pgBackRest: 7 ngày, 4 tuần, 3 tháng | Tự hết hạn. Dữ liệu đã xoá còn trong bản sao lưu cũ tối đa 3 tháng; sau mỗi lần khôi phục phải chạy lại việc xoá theo nhật ký trong bucket `ops-erasure` (bản trong DB có thể đã bị tua ngược cùng bản sao lưu) |

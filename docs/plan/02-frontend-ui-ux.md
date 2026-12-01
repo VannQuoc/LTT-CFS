@@ -5,6 +5,7 @@
 > v0.3: **khôi phục các phần mạnh của v0.1** đã bị rút gọn (nguyên tắc nền, chi tiết từng màn hình, PWA/push/offline, realtime phía client, bảo mật client, đường lên app native); thêm **§4 tách bạch bài viết thường và confession**; tên app chốt là **LTT Confession**; có **bản HTML xem nhanh** màu và font.
 > v0.4: **chốt thương hiệu**: màu Xanh đồng phục, **Lexend cho tiêu đề + font hệ thống (San Francisco trên máy Apple) cho thân bài**, đủ sáng và tối, thẻ confession nhiều màu (§3.1, §3.2); thêm **màn cảnh báo ảnh nhạy cảm** kiểu Facebook (§3.10).
 > v0.5: thêm **font hiển thị đặc biệt** theo ba vai trò (Tròn, Viết tay, Nổi bật) cho chữ trên story, sticker, tiêu đề đặc biệt và banner (§3.2); chốt giá trị **màu trạng thái** (§3.1); màn hình **quản trị hệ thống** (§8.11) và trang tính năng ở các cấp trường, nhóm, người dùng dựng tự động từ registry (§8.3, §8.4, §8.10); server chỉ render khung app, dữ liệu cá nhân lấy phía client (§5); quên mật khẩu và Turnstile (§8.1); hàng đợi kháng nghị (§8.4); làm mới token giữa nhiều tab và CSP cụ thể (§12).
+> v0.5, bổ sung lần 2 (theo review của Codex CLI): quy tắc màu theo số #CFS (§4.1); chính sách cache và CSP theo route, bỏ nonce vì khung app được cache (§5, §12); cache offline tách theo tài khoản (§10); đăng ký không tự cấp tư cách thành viên trường (§8.1); trang "Người quản trị" không thêm, gỡ admin hệ thống (§8.11).
 
 **Bản xem nhanh màu và font**: [`docs/design/explorations/brand-explorer.html`](../design/explorations/brand-explorer.html). Trang mở sẵn lựa chọn đã chốt (Xanh đồng phục, Lexend + font hệ thống, thẻ nhiều màu); các phương án khác vẫn còn để so sánh. Có thêm mẫu ảnh nhạy cảm trong Trang chủ. Vòng 5 thêm mục **Font hiển thị đặc biệt**: chọn font cho từng vai trò và xem ngay trên khung story, thẻ lời nhắn và banner "Confession của tuần".
 
@@ -183,7 +184,7 @@ Mục tiêu: người dùng **nhìn một giây là biết** đâu là confessio
 | Danh tính | Avatar, tên, tag lớp, huy hiệu | **Không avatar người**; biểu tượng mặt nạ + số **#CFS 1284** |
 | Nguồn | Trang cá nhân / nhóm / trang tổ chức | Trang confession của trường |
 | Bình luận | Hiện tên thật | Có thể bình luận ẩn danh; mỗi người giữ **một biệt danh cố định trong luồng** ("Ẩn danh 1", "Ẩn danh 2"); người đăng confession hiện là "Tác giả" |
-| Màu | Không màu riêng | **6 màu luân phiên theo số #CFS** (đã chốt kiểu nhiều màu); mỗi màu có bản sáng và tối riêng, đã kiểm tra tương phản chữ |
+| Màu | Không màu riêng | **6 màu luân phiên theo số #CFS** (đã chốt kiểu nhiều màu): màu thứ `(số #CFS mod 6) + 1`, một hàm duy nhất trong `design-tokens` dùng cho cả component thật lẫn bản HTML, nên cùng một confession luôn cùng màu ở mọi nơi; mỗi màu có bản sáng và tối riêng, đã kiểm tra tương phản chữ |
 
 ### 4.2. Nơi xuất hiện
 - **Tab Confession** riêng trong Trang chủ (chỉ confession) với nút "Viết confession".
@@ -222,6 +223,17 @@ Mục tiêu: người dùng **nhìn một giây là biết** đâu là confessio
 
 Vì sao phần app không render dữ liệu cá nhân trên server: refresh token là cookie chỉ gửi tới `/api/v1/auth` (Plan 3 §4.2), nên server Next.js không có phiên của người dùng. Giữ như vậy thì Next.js không bao giờ cầm token, không cần đường xác thực thứ hai, khung app cache được ở Cloudflare và service worker, còn app native dùng đúng luồng dữ liệu như web. Để bớt một lượt gọi khi mở app, lần làm mới token đầu tiên trả kèm dữ liệu khởi động (thông tin tài khoản, cài đặt cá nhân, số chưa đọc). Riêng thẻ Open Graph (ảnh và mô tả khi chia sẻ link) của bài công khai được server lấy qua API công khai, không cần phiên; bài không công khai và confession chỉ có thẻ chung của LTT Confession.
 
+**Chính sách cache theo loại đường dẫn** (Caddy và gateway đặt header, có test e2e kiểm tra header):
+
+| Loại | Ví dụ | Cache ở Cloudflare | Service worker |
+|---|---|---|---|
+| File tĩnh có hash trong tên | `/_next/static/*`, font, icon | Lâu dài (`immutable`) | Có |
+| Khung app (HTML không chứa dữ liệu cá nhân) | `/`, `/feed`, `/messages` | Ngắn (5 phút), xoá cache khi deploy | Có |
+| Trang công khai có SEO | bài công khai, trang trường | ISR, theo thời gian làm mới của trang | Không |
+| Làm mới token, dữ liệu khởi động | `/api/v1/auth/*` | **Không** (`no-store`) | Không |
+| API có dữ liệu riêng | còn lại của `/api/v1` | **Không** (`private, no-store`) | Không (dữ liệu offline nằm trong IndexedDB, §10) |
+| Ảnh riêng tư (URL ký) | tên miền của bucket riêng tư | Không | Không |
+
 Nguyên tắc: **không dùng Server Actions cho nghiệp vụ**; mọi thao tác qua API của `gateway` để app native dùng lại được. **Không dùng tối ưu ảnh của Next.js trên server** (tốn CPU); `media` đã tạo sẵn các kích thước.
 
 ## 6. SEO cơ bản
@@ -258,7 +270,7 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Màn hình | Nội dung |
 |---|---|
 | Chào mừng | Giới thiệu ngắn, "Tiếp tục với Google", "Đăng ký bằng email" |
-| Đăng ký | Email, mật khẩu, tên hiển thị, ngày sinh, trường; SĐT tuỳ chọn; Turnstile chạy ngầm, chỉ hiện ô kiểm tra khi Cloudflare nghi ngờ. Tạm đóng khi admin tắt `auth.registration` (hiện lý do, không hiện form) |
+| Đăng ký | Email, mật khẩu, tên hiển thị, ngày sinh, trường (tự khai: dùng để gợi ý, chưa cho xem nội dung "chỉ trong trường"; vào trường bằng link mời hoặc được mod trường duyệt, Plan 4 §3); SĐT tuỳ chọn; Turnstile chạy ngầm, chỉ hiện ô kiểm tra khi Cloudflare nghi ngờ. Tạm đóng khi admin tắt `auth.registration` (hiện lý do, không hiện form) |
 | Xác minh email bằng OTP | Chỉ khi bật tính năng `auth.emailOtp`; mã 6 số, nút gửi lại mở sau thời gian chờ trong config (mặc định 60 s) |
 | Onboarding | Avatar, handle, chọn lớp/CLB để tham gia, gợi ý theo dõi (lớp, CLB, tài khoản trường, trang confession) |
 | Đăng nhập | Giới hạn số lần thử; sau vài lần sai thì thêm Turnstile; thông báo chung "Email hoặc mật khẩu không đúng" để chống dò tài khoản. Nút Google ẩn khi trường tắt `auth.google` |
@@ -364,7 +376,7 @@ Trang Cài đặt **dựng từ các khoá tính năng cấp người dùng** tr
 Đổi là lưu ngay, có toast "Hoàn tác". Công tắc bị trường khoá hiện mờ kèm "Trường đã khoá cài đặt này"; công tắc thiếu điều kiện hiện lý do (ví dụ email chưa xác minh thì chưa bật được email thông báo).
 
 ### 8.11. Quản trị hệ thống (P1, chỉ admin hệ thống)
-Thiết kế dữ liệu và luồng ghi ở Plan 3 §13. Ưu tiên desktop 1280 px nhưng vẫn dùng được ở 390 px. Quyền kiểm tra ở `gateway`; giao diện chỉ ẩn menu, không phải lớp bảo vệ.
+Thiết kế dữ liệu và luồng ghi ở Plan 3 §13. Ưu tiên desktop 1280 px nhưng vẫn dùng được ở 390 px. Quyền kiểm tra chính thức ở service `settings` (gateway chỉ kiểm tra sớm, Plan 3 §4.2); giao diện chỉ ẩn menu, không phải lớp bảo vệ.
 
 | Màn hình | Nội dung |
 |---|---|
@@ -373,7 +385,7 @@ Thiết kế dữ liệu và luồng ghi ở Plan 3 §13. Ưu tiên desktop 1280
 | Tình trạng hệ thống | Phiên bản từng service, môi trường đang chạy, "Đã áp dụng cấu hình ở 9/9 service", nhà cung cấp nào đã cấu hình hay còn thiếu (email, Turnstile, R2, push). Không bao giờ hiện giá trị biến môi trường |
 | Lịch sử thay đổi | Ai, lúc nào, khoá nào, giá trị cũ và mới, lý do; lọc theo mục, người, thời gian; quay về giá trị cũ bằng một nút (cũng qua `DiffDialog`) |
 | Xuất/nhập | Tải file YAML cấu hình hiện tại; nhập file → bảng khác biệt → áp dụng tất cả hoặc không áp dụng gì |
-| Người quản trị | Danh sách admin hệ thống, admin trường, mod; thêm, gỡ (Plan 4 §4.4) |
+| Người quản trị | Danh sách admin hệ thống (chỉ xem; cấp và gỡ bằng công cụ vận hành trên máy chủ, không có API), admin trường và mod (thêm, gỡ bằng cách gán role trong nhóm `school`) (Plan 4 §4.4) |
 
 Câu chữ và trạng thái: `warning` cho "Chờ áp dụng" và giá trị khác mặc định; khoá rủi ro cao mở dialog bắt nhập lý do (§3.6) và bắt xác thực lại nếu lần cuối đã quá 15 phút; lưu xong hiện toast "Đã lưu. Áp dụng ở 9/9 service" khi mọi service đã nhận, hoặc "Đã lưu. Đang chờ 2 service" kèm tên service.
 
@@ -387,8 +399,8 @@ Câu chữ và trạng thái: `warning` cho "Chờ áp dụng" và giá trị kh
 ## 10. PWA, thông báo đẩy, offline
 - Manifest, icon, splash; hướng dẫn "Thêm vào màn hình chính" riêng cho iOS (bắt buộc để nhận push trên iOS 16.4+).
 - Web Push: tin nhắn, trả lời, confession được phản hồi, tin trường quan trọng; người dùng chọn loại muốn nhận (khoá `notification.push.<loại>`, §8.10). Push của confession không chứa định danh.
-- Offline: xem lại feed/chat đã cache, bản nháp lưu cục bộ (tách theo chế độ), hàng đợi gửi khi có mạng lại.
-- Service worker cache app shell để mở lại tức thì.
+- Offline: xem lại feed/chat đã cache, bản nháp lưu cục bộ (tách theo chế độ), hàng đợi gửi khi có mạng lại. Dữ liệu offline nằm trong IndexedDB, **tách theo id tài khoản**; đăng xuất hoặc đổi tài khoản thì xoá phần của tài khoản cũ (kể cả bản nháp và hàng đợi gửi), để người dùng sau trên cùng máy không thấy gì của người trước. Ảnh xem một lần và ảnh nhạy cảm không bao giờ vào cache.
+- Service worker chỉ cache khung app và file tĩnh (bảng ở §5) để mở lại tức thì; không cache response của API.
 
 ## 11. Hiệu năng (ngân sách, CI kiểm tra)
 
@@ -405,9 +417,9 @@ Kỹ thuật: tách code theo route; tải lười phần nặng (bản đồ, t
 
 ## 12. Bảo mật phía client
 - Access token chỉ trong bộ nhớ (không `localStorage`); refresh token là cookie `__Secure-rt` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, Plan 3 §4.2).
-- **Nhiều tab**: refresh token xoay vòng mỗi lần dùng; dùng lại token cũ ngoài cửa sổ ân hạn vài giây (Plan 4 §14.1) bị coi là đánh cắp và thu hồi cả phiên. Để không phụ thuộc vào cửa sổ đó, chỉ một tab được làm mới tại một thời điểm (**Web Locks API**), token mới gửi sang các tab khác qua **BroadcastChannel**.
+- **Nhiều tab**: refresh token xoay vòng mỗi lần dùng; trong cửa sổ ân hạn 30 s, token vừa bị thay vẫn được nhận và server trả lại đúng token hiện tại; ngoài cửa sổ thì bị coi là đánh cắp và thu hồi cả phiên (bảng quy tắc ở Plan 3 §4.2). Để không phụ thuộc vào cửa sổ đó, chỉ một tab được làm mới tại một thời điểm (**Web Locks API**), token mới gửi sang các tab khác qua **BroadcastChannel**.
 - Token không bao giờ nằm trên URL, kể cả WebSocket (gửi trong khung đầu tiên sau khi kết nối, Plan 3 §5.6).
-- **CSP** chặt, script có nonce, không có script quảng cáo hay theo dõi. Chỉ mở cho: Turnstile (`script-src` và `frame-src` `challenges.cloudflare.com`); ảnh và video từ tên miền media công khai và tên miền URL ký của bucket riêng tư, `blob:` cho ảnh xem trước khi upload, `data:` cho ảnh mờ dựng từ blurhash; `connect-src` tới gateway, WebSocket, URL upload của R2 và điểm nhận lỗi của Grafana Faro.
+- **CSP** chặt, không có script quảng cáo hay theo dõi. Không dùng nonce: nonce phải đổi theo từng request, buộc Next.js render động mọi trang, trong khi khung app được cache ở Cloudflare và service worker (§5). Thay vào đó `script-src 'self'` cộng **hash** của các script nội tuyến, sinh lúc build (tính năng SRI của Next.js, kiểm tra ở P0 với bản Next.js thực tế; chưa ổn định thì loại bỏ script nội tuyến). Chỉ mở cho: Turnstile (`script-src` và `frame-src` `challenges.cloudflare.com`); ảnh và video từ tên miền media công khai và tên miền URL ký của bucket riêng tư, `blob:` cho ảnh xem trước khi upload, `data:` cho ảnh mờ dựng từ blurhash; `connect-src` tới gateway, WebSocket, URL upload của R2 và điểm nhận lỗi của Grafana Faro.
 - Không render HTML từ người dùng; nội dung là văn bản thuần + định dạng an toàn (link, mention, hashtag) phân tích phía client.
 - Ảnh xem một lần: không vào cache của service worker, tắt menu chuột phải/kéo thả, URL ký sống 30 giây (không chống được chụp màn hình — nói rõ với người dùng).
 

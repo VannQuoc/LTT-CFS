@@ -2,6 +2,7 @@
 
 > Trạng thái: BẢN NHÁP **v0.5** · Áp dụng cho **mọi** thay đổi, do người hay AI agent (Claude, Codex) viết.
 > v0.5: CI khớp giới hạn GitHub cho repo private: CodeQL và secret scanning không có ở gói Free/Pro nên thay bằng công cụ miễn phí; job nặng chạy trên runner tự host, có ngân sách phút (§6.4); bảo vệ nhánh cần GitHub Pro, không thì `main-guard` (§6.2); production chỉ deploy tag có chữ ký (§6.3); job kiểm tra registry cấu hình và schema env (§6.1); test cho cấu hình ba lớp (§7.4) và các bất biến mới (§7.1); kiểm thử tải sau ra mắt trên VPS thuê theo giờ (§7.2); dữ liệu thật chỉ dùng khi diễn tập khôi phục cách ly (§7.3); Seq đổi thành Grafana Cloud + Faro (§8).
+> v0.5, bổ sung lần 2 (theo review của Codex CLI): job `release-manifest`, `migrations` nâng từ schema của production và chạy image cũ trên schema mới; image phát hành build trên runner của GitHub; định nghĩa dấu review chéo kiểm tra được; bất biến mới hoặc sửa: token phiên trên URL, UUIDv7 của nội dung ẩn danh, ảnh chưa quét được, thu hồi phiên, vòng đời WebSocket, mốc xoá nội dung tạm, nhật ký xoá với bản sao lưu cũ; kiểm thử tải theo giai đoạn.
 > v0.4: thêm job `portability` (repo và file stack chạy được trên cả Linux lẫn Windows, không publish cổng ra ngoài); staging nay ở VPS Windows, production ở VPS Linux; test bất biến cho ảnh nhạy cảm; diễn tập chuyển máy.
 > v0.3: CI chạy **cùng image Docker** với production (production nay là Linux container) → bỏ job smoke trên Windows, thêm smoke trên stack staging, quét image (Trivy) và lint Dockerfile (hadolint); test trường hợp biên lấy từ Plan 4 §14.
 > v0.2: viết lại cho Node.js/microservices; thêm phần riêng cho **Claude Code và Codex** (hook, review chéo, chống "lách test"); test hợp đồng giữa service; bỏ phần pháp lý.
@@ -76,7 +77,7 @@ Bước nào không làm được phải **ghi rõ lý do trong PR**.
 - **UI**: theo token và checklist chống "AI slop"; đủ 4 trạng thái; câu chữ theo bảng thuật ngữ.
 
 ### 4.4. Vùng nhạy cảm (CODEOWNERS bắt buộc anh duyệt kỹ)
-`identity`, phân quyền trong `community`, `anonymous_authorship`, `match`, `location`, `moderation`, `settings` và registry cấu hình, `packages/contracts`, `service-kit`, migration, `ops/` (nhất là `ops/deploy/`: deploy agent và `allowed_signers`), `.github/workflows/`, cấu hình bảo mật (CSP, CORS, cookie, JWT).
+`identity`, phân quyền trong `community`, `anonymous_authorship`, `match`, `location`, `moderation`, `settings` và registry cấu hình, `packages/contracts`, `service-kit`, migration, `ops/` (nhất là `ops/deploy/`: deploy agent; `ops/releases/`: manifest phát hành), `.github/workflows/`, cấu hình bảo mật (CSP, CORS, cookie, JWT).
 
 ## 5. Chống "lách test" và trôi chất lượng (đặc thù khi dùng AI agent)
 
@@ -100,9 +101,10 @@ CI tự động gắn cờ, cần anh duyệt riêng, khi PR:
 | `integration` | Mỗi service với PostgreSQL + NATS + Valkey thật (Testcontainers, cùng phiên bản image với production) | Có |
 | `architecture` | Không import chéo service, đúng hướng phụ thuộc giữa các lớp | Có |
 | `contracts` | Tương thích ngược của DTO/sự kiện so với `main`; client sinh lại không có diff | Có |
-| `migrations` | Chạy trên DB trống + DB mẫu; schema khớp code | Có |
+| `migrations` | Chạy trên DB trống + DB mẫu; **nâng từ đúng schema của bản đang chạy trên production** (theo manifest của bản phát hành trước) rồi chạy test hợp đồng của **image cũ** trên schema mới (chứng minh quay lui được); chỉ cho migration mở rộng trong cùng bản phát hành với code mới; schema khớp code (Plan 4 §11) | Có |
 | `e2e` | Playwright trên toàn bộ hệ thống chạy bằng `compose.ci.yml` (đúng image sẽ deploy) cho các luồng chính | Có |
-| `images` | Build image service bị ảnh hưởng; hadolint; Trivy (chặn lỗ hổng High/Critical có bản vá); kiểm tra kích thước image | Có |
+| `images` | Build thử image service bị ảnh hưởng (không đẩy lên registry); hadolint; Trivy (chặn lỗ hổng High/Critical có bản vá); kiểm tra kích thước image | Có |
+| `release-manifest` | Chỉ ở PR phát hành: từng digest trong `ops/releases/vX.Y.Z.json` khớp manifest do workflow build của `main` sinh ra cho đúng commit nguồn, commit nguồn nằm trên lịch sử của `main` (Plan 3 §9) | Có |
 | `web-quality` | Bundle budget, axe a11y trên Storybook, Lighthouse CI | Có (Lighthouse cảnh báo ở P0, chặn từ P1) |
 | `security` | **Semgrep CE** (quét mã tĩnh, bộ luật cho TypeScript/Node), **gitleaks** (bí mật lọt vào commit), **osv-scanner** + `pnpm audit` (lỗ hổng phụ thuộc), **Trivy fs** (Dockerfile, file cấu hình); bật Dependabot alerts của repo. CodeQL và secret scanning của GitHub không có cho repo private ở gói Free/Pro (Plan 3 §9) | Có với mức High/Critical |
 | `settings-registry` | Mặc định thoả schema của chính nó; đủ nhãn và mô tả tiếng Việt; tên đúng mẫu, không trùng; không khoá nào mang tên kiểu bí mật; ràng buộc chéo hợp lệ; `config-catalog.md`, `feature-catalog.md` sinh lại không có diff (Plan 3 §13.8) | Có (khoá `release.*` quá hạn gỡ: chỉ cảnh báo) |
@@ -110,7 +112,7 @@ CI tự động gắn cờ, cần anh duyệt riêng, khi PR:
 | `test-integrity` | Phát hiện các dấu hiệu ở §5 | Gắn nhãn, cần duyệt |
 | `portability` | File stack không có `ports:` mở ra Internet, không bind mount đường dẫn của máy chủ; repo không có file xuống dòng CRLF, không có tên file chỉ khác chữ hoa/thường, không có symlink (Plan 1 §4.4) | Có |
 | `staging-smoke` | Sau khi deploy agent cập nhật staging (Plan 3 §9): smoke + kiểm tra cập nhật lần lượt/quay lui; kiểm tra thật việc xoá cache CDN sau khi xoá ảnh | Hằng đêm + trước phát hành |
-| `main-guard` | Chỉ khi giữ gói Free: mỗi commit vào `main` phải đến từ PR đã merge, có review chéo; sai thì báo ngay cho anh qua Telegram/email (§6.2) | Không chặn được, chỉ báo |
+| `main-guard` | Chỉ khi giữ gói Free: mỗi commit vào `main` phải đến từ PR đã merge, có dấu review chéo (§6.2); sai thì báo ngay cho anh qua Telegram/email | Không chặn được, chỉ báo |
 | `perf-smoke` | k6 ngắn trên staging cho đường nóng | Hằng đêm, cảnh báo khi vượt ngân sách |
 
 Mục tiêu thời gian CI cho một PR: ≤ 15 phút.
@@ -118,19 +120,21 @@ Mục tiêu thời gian CI cho một PR: ≤ 15 phút.
 ### 6.2. Bảo vệ nhánh `main`
 - **Có GitHub Pro** (câu hỏi T2 ở README): ruleset cho `main` bắt buộc PR, bắt buộc các job ở §6.1 xanh, cấm force-push và xoá nhánh, **không ai được vượt luật** (kể cả tài khoản của anh, vì agent cũng dùng tài khoản đó); ruleset cho tag `v*`.
 - **Giới hạn cần biết**: GitHub không cho người mở PR tự duyệt PR của mình. Agent (Claude Code, Codex) mở PR bằng tài khoản GitHub của anh, nên luật "bắt buộc có người duyệt" và "bắt buộc chủ code duyệt" (CODEOWNERS) không dùng được: đặt số lượt duyệt bắt buộc là 0. Lần merge của anh chính là lần duyệt; CODEOWNERS vẫn dùng để GitHub đánh dấu PR chạm vùng nhạy cảm. Cũng vì agent dùng chung tài khoản, luật "chỉ anh được tạo tag" không ngăn được agent; thứ ngăn được là **chữ ký trên tag** (khoá ký chỉ có trên máy của anh, §6.3).
+- **Dấu review chéo** (kiểm tra được bằng máy, dùng chung cho README, workflow và checklist phát hành): PR có một comment của agent review bắt đầu bằng dòng `Review chéo: ĐẠT` kèm tên agent review và commit đã review, commit đó là commit cuối của PR, và agent review khác agent viết PR (tên agent viết PR ghi trong mô tả PR theo mẫu). Không chặn được việc giả mạo vì cùng một tài khoản GitHub; mục đích là phát hiện quên review, còn an toàn production nằm ở chữ ký (§6.3).
 - **Nếu giữ gói Free**: không bật được luật nào ở trên cho repo private. Kit dặn agent chỉ đẩy lên nhánh riêng và không bao giờ merge; job `main-guard` phát hiện và báo ngay khi có commit vào `main` không qua PR. Staging có thể nhận một commit lỗi, production thì không, nhờ §6.3.
 
 ### 6.3. CD
-Merge `main` → CI build image lên GHCR → deploy agent trên VPS Windows tự kéo về staging. Anh tạo **tag có chữ ký** `vX.Y.Z` (`git tag -s`) → deploy agent trên VPS Linux kiểm tra chữ ký với `ops/deploy/allowed_signers` rồi mới deploy production; tag không ký hoặc ký bằng khoá lạ bị bỏ qua và báo cho anh. Sau deploy chạy smoke test trên production; lỗi → rollback tự động (Plan 3 §9).
+Merge `main` → workflow build trên runner của GitHub đẩy image lên GHCR và ghi manifest digest → deploy agent trên VPS Windows tự kéo về staging theo manifest. Phát hành: PR thêm `ops/releases/vX.Y.Z.json` (qua job `release-manifest`) → anh merge rồi tạo **tag có chữ ký** `vX.Y.Z` (`git tag -s`) → deploy agent trên VPS Linux kiểm tra chữ ký với khoá tin cậy nằm trên máy (`/etc/ltt/allowed_signers`, ngoài repo) rồi mới đọc manifest và chạy đúng các digest đó; tag không ký hoặc ký bằng khoá lạ bị bỏ qua và báo cho anh. Sau deploy chạy smoke test trên production; lỗi → quay lui cả bản phát hành về manifest trước (Plan 3 §9).
 
 ### 6.4. Runner và ngân sách phút
 | Job | Chạy ở | Lý do |
 |---|---|---|
 | `lint-format`, `typecheck`, `unit`, `architecture`, `contracts`, `test-integrity`, `portability`, `security`, `settings-registry`, `env-schema`, `main-guard` | Runner Linux của GitHub | Sạch, cách ly, không cần Docker; dùng ít phút nhờ cache Turborepo |
-| `integration`, `migrations`, `e2e`, `images`, `web-quality` | Runner tự host `ci` trên VPS Windows | Cần Docker và tốn phút nhất |
+| `integration`, `migrations`, `e2e`, `images`, `web-quality` | Runner tự host `ci` trên VPS Windows, mỗi job một daemon Docker mới, không có quyền ghi registry | Cần Docker và tốn phút nhất |
+| Build image phát hành khi merge `main` | Runner Linux của GitHub (máy sạch mỗi job) | Image chạy trên production không được dính trạng thái do code PR để lại (Plan 3 §9) |
 | `staging-smoke`, `perf-smoke` | Runner `ci` | Chạy trên staging |
 
-- Ước tính: job nhẹ cho một PR chạm 1–2 service mất ~4–6 phút; mỗi PR chạy trung bình 2–3 lần (sửa sau review) → ~10–15 phút mỗi PR. 100–150 PR mỗi tháng → 1.000–2.250 phút, tức **tháng bận có thể chạm 2.000 phút** của gói Free (Pro: 3.000). Chỉ dùng runner Linux (runner Windows tính gấp đôi, macOS gấp 10).
+- Ước tính: job nhẹ cho một PR chạm 1–2 service mất ~4–6 phút; mỗi PR chạy trung bình 2–3 lần (sửa sau review) → ~10–15 phút mỗi PR. 100–150 PR mỗi tháng → 1.000–2.250 phút, cộng build image phát hành ~3–6 phút mỗi lần merge (~300–900 phút), tức **tháng bận sẽ vượt 2.000 phút** của gói Free (Pro: 3.000). Hết phút thì job kiểm tra chuyển sang runner `ci`, còn build phát hành chuyển sang user `ci-release` riêng (Plan 3 §9). Chỉ dùng runner Linux (runner Windows tính gấp đôi, macOS gấp 10).
 - Theo dõi hằng tuần; vượt 70% thì chuyển thêm job sang runner `ci` bằng một biến của repo (Plan 3 §9). Hết phút giữa tháng thì mọi job tạm chạy trên runner `ci`.
 - Runner `ci`: user riêng, Docker rootless (tách khỏi Docker của staging), mỗi job một runner sạch (ephemeral), không giữ bí mật, Tailscale ACL chặn đường tới production, chạy mỗi lần một job, tạm dừng khi diễn tập khôi phục.
 - PR nháp chỉ chạy job nhẹ; commit mới huỷ lần chạy cũ (`concurrency`).
@@ -149,25 +153,27 @@ Merge `main` → CI build image lên GHCR → deploy agent trên VPS Windows t�
 
 ### 7.1. Bộ test bất biến (không bao giờ được xoá/tắt)
 - **Ma trận phân quyền**: sinh tự động từ registry quyền × role mặc định × loại không gian; kiểm tra cả allow lẫn deny, ghi đè, thứ bậc role, timeout/ban.
-- **Ẩn danh**: duyệt toàn bộ JSON trả về, sự kiện realtime và payload push của confession/đánh giá/chat ẩn danh; không được chứa id/handle/tên/avatar người đăng.
+- **Ẩn danh**: duyệt toàn bộ JSON trả về, sự kiện realtime, con trỏ phân trang và payload push của confession/đánh giá/chat ẩn danh; không được chứa id/handle/tên/avatar người đăng, và không được chứa UUIDv7 của nội dung đó (chỉ `public_id`, vì UUIDv7 lộ thời điểm tạo); một confession và một bài thường của cùng người với cùng một ảnh không có object hay giá trị nào chung (Plan 3 §3, §5.11).
 - **Feed riêng của nhóm**: người không phải thành viên không bao giờ thấy bài `members`, kể cả qua tìm kiếm, link trực tiếp, thông báo.
 - **Tenant**: user trường A không đọc được dữ liệu riêng của trường B.
 - **Chặn**: người bị chặn không xem/nhắn/ghép được.
-- **Hết hạn**: story/bài tự xoá/ảnh xem một lần không lấy được sau hạn, kể cả qua URL media cũ; bản giữ làm bằng chứng chỉ mod đang xử lý hồ sơ đó xem được; hạn dài nhất cho phép trong registry cộng thời gian giữ thêm luôn ngắn hơn vòng đời trong `ops/r2/lifecycle.json` (Plan 3 §5.4).
+- **Hết hạn**: story/bài tự xoá/ảnh xem một lần không lấy được ngay khi hết hạn, kể cả qua URL media đã cấp trước đó (hạn URL không vượt hạn nội dung); bài thường (`expires_at` rỗng) không bao giờ bị lọc nhầm; bản ghi và file bị xoá thật trong vòng 2 giờ sau hạn, trừ bản đang giữ; báo cáo gửi sát giờ hết hạn luôn giữ được bằng chứng (giả lập NATS và worker chậm); bản giữ làm bằng chứng chỉ mod đang xử lý hồ sơ đó xem được; hạn dài nhất cho phép trong registry cộng thời gian giữ thêm luôn ngắn hơn vòng đời trong `ops/r2/lifecycle.json` (Plan 3 §5.4).
 - **Đồng bộ chat**: mất mạng, gửi lại, nhiều thiết bị → không mất, không trùng, đúng thứ tự.
 - **Vị trí**: không có toạ độ trong DB/log (quét regex log).
 - **Trường hợp biên**: mỗi dòng trong Plan 4 §14 có ít nhất một test; thêm dòng mới vào ma trận khi phát hiện tình huống mới.
-- **Ảnh nhạy cảm** (chạy với cả hai giá trị của `safety.restricted.hideUntilReviewed`): khi bật, API không bao giờ trả URL của ảnh `restricted` cho người không phải người đăng hoặc mod; khi tắt, URL chỉ được trả qua endpoint mở ảnh sau khi người xem bấm "Xem ảnh", không bao giờ nằm sẵn trong dữ liệu feed; ảnh có mức khác `none` không bao giờ xuất hiện trong `og:image`, trang SEO, payload push hay ảnh thu nhỏ của thông báo; người đăng không hạ được mức do bộ quét hoặc mod đặt.
+- **Ảnh nhạy cảm** (chạy với cả hai giá trị của `safety.restricted.hideUntilReviewed`): khi bật, API không bao giờ trả URL của ảnh `restricted` cho người không phải người đăng hoặc mod; khi tắt, URL chỉ được trả qua endpoint mở ảnh sau khi người xem bấm "Xem ảnh", không bao giờ nằm sẵn trong dữ liệu feed; ảnh có mức khác `none` không bao giờ xuất hiện trong `og:image`, trang SEO, payload push hay ảnh thu nhỏ của thông báo; người đăng không hạ được mức do bộ quét hoặc mod đặt; ảnh có `scan_status` khác `done`/`skipped` không bao giờ được cấp URL hiện thẳng, kể cả cho người đã tắt cảnh báo.
 - **Hạ tầng**: tắt đột ngột từng container (PostgreSQL, NATS, Valkey, một service) trên staging → hệ thống hồi phục đúng như Plan 4 §14.8.
 - **Chuyển máy**: cuối mỗi giai đoạn khôi phục bản sao lưu production lên VPS Windows theo runbook (Plan 3 §11), smoke test đạt, ghi thời gian thực tế.
 - **Cấu hình an toàn khi lỗi**: khoá có giá trị an toàn (`failClosedValue`) luôn trả giá trị đó khi không đọc được cấu hình; giá trị bị cấp trên khoá không bao giờ bị cấp dưới ghi đè.
 - **Môi trường không phải production**: `APP_ENV` khác `production` thì không email hay push nào đi ra ngoài danh sách cho phép (test gửi thử phải bị chặn).
-- **Token**: không token nào nằm trên URL (kể cả WebSocket); không token, mật khẩu, mã OTP nào trong log (quét log của bộ test bằng regex).
+- **Token**: không access token, refresh token hay token WebSocket nào nằm trên URL; link đặt lại mật khẩu là ngoại lệ có chủ đích (Plan 3 §4.1) và được kiểm riêng: dùng một lần, hết hạn đúng 30 phút, trang đặt lại có `Referrer-Policy: no-referrer`, đường dẫn đó bị che trong log; không token, mật khẩu, mã OTP nào trong log (quét log của bộ test bằng regex).
+- **Thu hồi phiên**: khoá tài khoản thì request kế tiếp bị từ chối và kết nối WebSocket đóng trong ≤ 1 s, kể cả khi Valkey vừa khởi động lại hoặc bị đầy; gateway khởi động lại không quên phiên đã thu hồi.
+- **Vòng đời WebSocket**: kết nối hết hạn token không nhận được sự kiện nghiệp vụ nào cho tới khi xác thực lại; token của người khác bị từ chối; rời hội thoại thì không còn nhận tin của hội thoại đó (Plan 3 §5.6).
 - **Quyền cao cần hai bước**: tài khoản có quyền quản trị hoặc kiểm duyệt mà chưa bật xác thực hai bước không gọi được API quản trị, kiểm duyệt; thao tác nhạy cảm bị từ chối nếu lần xác thực cuối đã quá thời hạn.
-- **Xoá là xoá**: xoá ảnh công khai thì `media` gửi yêu cầu xoá cache CDN đúng các URL (test với giả lập; staging kiểm tra thật hằng đêm); tài khoản trong nhật ký xoá không "sống lại" sau khi khôi phục bản sao lưu (kiểm tra trong mỗi lần diễn tập).
+- **Xoá là xoá**: xoá ảnh công khai thì `media` gửi yêu cầu xoá cache CDN đúng các URL (test với giả lập; staging kiểm tra thật hằng đêm); tài khoản trong nhật ký xoá không "sống lại" sau khi khôi phục bản sao lưu, **kể cả bản sao lưu cũ hơn lần xoá** (đối soát từ bucket `ops-erasure`, kiểm tra trong mỗi lần diễn tập).
 
 ### 7.2. Kiểm thử tải chuẩn
-500 người dùng ảo (70% feed, 20% chat, 10% đăng/bình luận), 500 kết nối WebSocket, 30 phút. Chạy trên **VPS Linux production** trong khung bảo trì với database dữ liệu giả riêng (trước ra mắt máy chưa có người dùng thật); staging trên VPS Windows có thêm lớp máy ảo nên chỉ dùng cho k6 ngắn hằng đêm, số đo ở đó không đại diện cho production. **Sau ra mắt** không chạy kiểm thử tải trên production đang có người dùng: thuê theo giờ một VPS cùng cấu hình (dưới 0,1 USD mỗi giờ ở các nhà cung cấp phổ biến), dựng bằng `bootstrap.sh`, nạp dữ liệu giả, chạy kiểm thử rồi huỷ máy. Đạt khi: p95 trong ngân sách, lỗi < 0,1%, RAM < 85%, RAM ổn định (không rò rỉ), số gói presence/giây trong giới hạn thiết kế.
+Từ P2: 500 người dùng ảo (70% feed, 20% chat, 10% đăng/bình luận) cộng 500 kết nối WebSocket giữ suốt 30 phút. P1 chưa có chat: 500 người dùng ảo, 85% feed, 15% đăng/bình luận. Báo cáo số request mỗi giây đạt được và độ trễ theo từng loại, không chỉ số người dùng ảo. Ít nhất một lần chạy cùng lúc với xử lý media (upload ảnh và video liên tục), một bản sao lưu và một lần deploy, vì đó là lúc RAM cao nhất. Chạy trên **VPS Linux production** trong khung bảo trì với database dữ liệu giả riêng (trước ra mắt máy chưa có người dùng thật); staging trên VPS Windows có thêm lớp máy ảo nên chỉ dùng cho k6 ngắn hằng đêm, số đo ở đó không đại diện cho production. **Sau ra mắt** không chạy kiểm thử tải trên production đang có người dùng: thuê theo giờ một VPS cùng cấu hình (dưới 0,1 USD mỗi giờ ở các nhà cung cấp phổ biến), dựng bằng `bootstrap.sh`, nạp dữ liệu giả, chạy kiểm thử rồi huỷ máy. Đạt khi: p95 trong ngân sách, lỗi < 0,1%, RAM < 85%, RAM ổn định (không rò rỉ), số gói presence/giây trong giới hạn thiết kế.
 
 ### 7.3. Dữ liệu test
 Sinh giả bằng factory (tên, lớp, nội dung tiếng Việt). **Không dùng dữ liệu thật của học sinh** ngoài production. Ngoại lệ duy nhất: diễn tập khôi phục và chuyển máy dùng bản sao lưu thật, chạy cách ly với `APP_ENV=drill` (không email, push ra ngoài, không mở ra Internet), xoá sạch khi xong (Plan 3 §11).
@@ -177,7 +183,7 @@ Sinh giả bằng factory (tên, lớp, nội dung tiếng Việt). **Không dù
 - **Hàm tính giá trị** (unit, dạng bảng): mọi tổ hợp đặt giá trị ở bốn cấp; cấp trên khoá thì thắng; phụ thuộc còn thiếu; không đọc được thì dùng giá trị an toàn; `APP_ENV=staging` hoặc `drill` ép tắt email, push ra ngoài.
 - **Phân quyền**: admin trường không sửa được khoá cấp hệ thống hay của trường khác; mod nhóm chỉ sửa tính năng của nhóm mình; người dùng chỉ sửa cài đặt của mình; ghi vào khoá đã bị cấp trên khoá thì bị từ chối với mã lỗi rõ ràng.
 - **Luồng ghi** (integration): sai phiên bản (If-Match) → 409; lịch sử ghi đủ giá trị cũ, mới, người sửa, lý do; khoá rủi ro cao thiếu lý do → từ chối; quay về giá trị cũ; nhập file YAML có một khoá sai → không khoá nào được áp dụng.
-- **Áp dụng nóng**: đổi giá trị → mọi service nhận trong ≤ 2 s (đo trên stack CI); tắt `settings` → service vẫn phục vụ bằng giá trị cũ; xoá dữ liệu NATS KV → `settings` dựng lại từ DB; service chưa biết khoá mới thì bỏ qua, gặp giá trị sai schema thì giữ giá trị cũ.
+- **Áp dụng nóng**: đổi giá trị → mọi service nhận trong ≤ 2 s (đo trên stack CI); một lần đồng bộ chậm mang `version` cũ không ghi đè được giá trị mới (KV và client); cắt watch lâu hơn `maxStaleSeconds` thì khoá an toàn chuyển về giá trị an toàn; tắt `settings` → service vẫn phục vụ bằng giá trị cũ; xoá dữ liệu NATS KV → `settings` dựng lại từ DB; service chưa biết khoá mới thì bỏ qua, gặp giá trị sai schema thì giữ giá trị cũ.
 - **Env**: thiếu biến bắt buộc → service thoát, log có tên biến, không có giá trị.
 - **E2E**: admin trường bật "Duyệt confession trước" → confession mới vào hàng chờ; người dùng tắt cảnh báo nội dung nhạy cảm → ảnh `sensitive` hiện thẳng, ảnh `restricted` vẫn bị che; trường tắt ẩn ảnh khoả thân → ảnh `restricted` hiện màn che, không bao giờ tự hiện.
 

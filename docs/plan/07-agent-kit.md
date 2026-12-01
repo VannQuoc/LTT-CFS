@@ -2,6 +2,7 @@
 
 > Trạng thái: BẢN NHÁP **v0.5** · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
 > v0.5: thêm tài liệu và skill cho **cấu hình ba lớp** (`settings.md`; catalog config, tính năng, env sinh tự động; skill `env-var`, `config-key`, `feature-toggle`); quy tắc bất biến mới (không hardcode tham số vận hành, không dùng `process.env` ngoài `env.ts`, font theo Plan 2 §3.2); `release-deploy` theo tag có chữ ký; sửa tham chiếu "khi nào phải hỏi" thành Plan 5 §4.10.
+> v0.5, bổ sung lần 2: skill `new-event`, `db-migration`, `release-deploy`, `realtime-feature` theo các quy tắc mới ở Plan 3 §5.6, §9 và Plan 4 §6, §11.
 > v0.4: `infrastructure.md` theo mô hình VPS Linux (production) + VPS Windows (staging); thêm skill `host-bootstrap`; `new-service` bỏ phần WinSW.
 > v0.3: thêm skill cho Docker/stack và ghi chú bàn giao; thêm `docs/architecture/edge-cases.md` (ma trận trường hợp biên) và quy trình điều phối.
 > Mục tiêu: khi Claude hoặc Codex mở repo, chúng có **đủ ngữ cảnh để làm đúng ngay lần đầu và nhất quán với nhau**. Thiếu ngữ cảnh là nguyên nhân số một khiến agent tạo ra code lệch kiến trúc, lệch phong cách, hoặc "chế" lại thứ đã có.
@@ -92,16 +93,16 @@ tools/generators/                 # sinh khung code
 | `write-feature-rfc` | Đề xuất tính năng mới | Mẫu RFC, bảng quyết định "module mới hay service mới" |
 | `new-service` | Tạo service | Chạy generator, đăng ký vào Caddy, file stack, CI; `env.ts`; pool DB trong ngân sách kết nối (Plan 4 §12); AGENTS.md của service |
 | `new-endpoint` | Thêm API | Contract → use case → controller → quyền → test → sinh client |
-| `new-event` | Thêm sự kiện | Schema, outbox, consumer, inbox, cập nhật event catalog |
-| `db-migration` | Đổi schema | Mở rộng → di chuyển → thu hẹp, index, EXPLAIN, seed |
+| `new-event` | Thêm sự kiện | Tên logic `<service>.<thực thể>.<hành động>.v<n>`, schema có `version` của thực thể, outbox, consumer bỏ qua sự kiện cũ hơn trạng thái đang có, inbox, hiệu ứng ngoài DB có trạng thái và khoá chống trùng, cập nhật event catalog (Plan 4 §6) |
+| `db-migration` | Đổi schema | Chỉ migration mở rộng trong cùng bản phát hành với code mới; di chuyển dữ liệu bằng job theo lô; thu hẹp ở bản sau; `CREATE INDEX CONCURRENTLY` đứng riêng, chạy lại được; test nâng từ schema của production và chạy image cũ trên schema mới; EXPLAIN, seed (Plan 4 §11) |
 | `permission-flag` | Thêm cờ quyền | Cấp bit mới, cập nhật role mặc định, ma trận test |
 | `extension-point` | Thêm loại bài/đính kèm/thông báo/loại tài khoản | Cách đăng ký vào registry thay vì sửa lõi |
 | `env-var` | Thêm biến môi trường | Kiểm tra có thật thuộc lớp env không (quy tắc chọn lớp); khai báo trong `env.ts`; bí mật dùng `*_FILE` + Docker secret; cập nhật `ops/env/*.env`; sinh lại catalog |
 | `config-key` | Thêm tham số vận hành | Chọn mục, đặt tên, schema và khoảng hợp lệ, mặc định, cấp được đặt, áp dụng ngay hay cần khởi động lại, mức rủi ro, service đọc, ràng buộc chéo; đọc qua `SettingsClient`; test |
-| `feature-toggle` | Thêm công tắc tính năng | Chọn cấp, mặc định, có cho khoá không, giá trị an toàn khi lỗi, phụ thuộc, cảnh báo khi tắt; xử lý khi giá trị đổi (`settings.changed.v1`); khoá `release.*` có người phụ trách và hạn gỡ |
+| `feature-toggle` | Thêm công tắc tính năng | Chọn cấp, mặc định, có cho khoá không, giá trị an toàn khi lỗi, phụ thuộc, cảnh báo khi tắt; xử lý khi giá trị đổi (`settings.value.changed.v1`); khoá `release.*` có người phụ trách và hạn gỡ |
 | `ui-component` | Thêm component | Token, font đúng vai trò, Radix, Storybook đủ trạng thái, a11y, chống "AI slop" |
 | `ui-screen` | Thêm màn hình | Route, dữ liệu, 4 trạng thái, ảnh chụp 390/1280 sáng/tối, câu chữ |
-| `realtime-feature` | Đụng tới WebSocket | Giao thức, đăng ký theo nhu cầu, gộp lô, đồng bộ `pts` |
+| `realtime-feature` | Đụng tới WebSocket | Giao thức, vòng đời phiên của kết nối, kiểm tra quyền khi đăng ký và huỷ khi quyền đổi, giới hạn gói và hàng đợi, đăng ký theo nhu cầu, gộp lô, đồng bộ `pts` (Plan 3 §5.6) |
 | `write-tests` | Viết test | Tầng nào cho việc gì, factory dữ liệu, bộ test bất biến |
 | `e2e-flow` | Thêm luồng E2E | Playwright, dữ liệu, ổn định (không phụ thuộc thời gian) |
 | `perf-check` | Đụng đường nóng | k6 smoke, đọc trace, ghi số trước/sau |
@@ -110,7 +111,7 @@ tools/generators/                 # sinh khung code
 | `docker-service` | Thêm/sửa service trong stack | Dockerfile mẫu, giới hạn RAM, healthcheck, update_config, secret, mạng overlay |
 | `handoff` | Dừng giữa chừng hoặc kết thúc phiên | Viết ghi chú bàn giao theo mẫu; đọc ghi chú khi nhận việc |
 | `owner-question` | Cần anh quyết định | Mẫu câu hỏi gom: bối cảnh, phương án, đề xuất, hệ quả; chuyển sang việc khác trong lúc chờ |
-| `release-deploy` | Phát hành | Changelog, ghi chú phát hành, nhờ anh ký tag `vX.Y.Z` (agent không ký được), theo dõi deploy agent cập nhật lần lượt, rollback (Plan 3 §9) |
+| `release-deploy` | Phát hành | Changelog, ghi chú phát hành, PR thêm `ops/releases/vX.Y.Z.json` chép từ manifest của `main` (job `release-manifest` phải xanh), nhờ anh merge và ký tag `vX.Y.Z` (agent không ký được), theo dõi deploy agent cập nhật lần lượt, quay lui cả bản phát hành (Plan 3 §9) |
 | `incident` | Sự cố production | Runbook, thu thập log/trace, postmortem |
 
 Mỗi skill gồm: khi nào dùng, các bước, ví dụ trỏ tới service mẫu vàng, lỗi hay gặp, checklist hoàn thành.
