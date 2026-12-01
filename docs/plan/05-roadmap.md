@@ -1,7 +1,8 @@
 # Plan 5 — Roadmap và điều phối AI agent
 
-> Trạng thái: BẢN NHÁP **v0.2** · Phụ thuộc: Plan 1–4, Plan 6, Plan 7
-> Thay đổi so với v0.1: dồn sức cho **lõi** (core) trước, tính năng nâng cao phát hành dần theo phiên bản; thêm phần **điều phối AI agent** (Claude, Codex) chi tiết; bỏ cổng pháp lý; xác minh ảnh thẻ để sau.
+> Trạng thái: BẢN NHÁP **v0.3** · Phụ thuộc: Plan 1–4, Plan 6, Plan 7
+> v0.3: P0 bắt đầu bằng kiểm tra ảo hoá lồng + dựng VM/Docker; **§4 điều phối viết lại chi tiết**: kênh giao tiếp, nhịp làm việc với người, hàng đợi quyết định, giới hạn việc chờ duyệt, bàn giao giữa agent, xử lý bất đồng, đo chất lượng từng agent.
+> v0.2: dồn sức cho **lõi** (core) trước, tính năng nâng cao phát hành dần theo phiên bản; thêm phần **điều phối AI agent** (Claude, Codex) chi tiết; bỏ cổng pháp lý; xác minh ảnh thẻ để sau.
 
 ## 1. Nguyên tắc
 
@@ -21,13 +22,13 @@
 | Agent kit | Đóng gói rule/skill/docs theo Plan 7 (bước đầu tiên, trước khi viết code nghiệp vụ) |
 | Monorepo | pnpm + Turborepo, `packages/contracts`, `service-kit`, `db-kit`, `testing`, generators |
 | Service mẫu | Một service "mẫu vàng" (golden template) đầy đủ: phân lớp, outbox, consumer, health, trace, test; generator sinh service mới từ mẫu này |
-| Hạ tầng VPS | PostgreSQL, NATS, Garnet, Caddy, cloudflared, Seq, runner; script cài đặt trong `ops/` |
+| Hạ tầng VPS | **Bước 0: kiểm tra ảo hoá lồng** (Plan 1 §4.4) → bật Hyper-V, tạo VM Ubuntu bằng script `ops/hyperv/` → cài Docker Swarm, Tailscale bằng `ops/vm/` → stack hạ tầng (PostgreSQL, NATS, Valkey, Caddy, cloudflared, Alloy, runner) |
 | CI/CD | Toàn bộ cổng chất lượng ở Plan 6; deploy staging + production, deploy lần lượt không downtime |
 | Quan sát | Log, trace xuyên service, cảnh báo về Telegram/email |
 | Sao lưu | Backup + WAL lên B2, **một lần diễn tập khôi phục thành công** |
 | Thiết kế | Bảng tham chiếu, token, 2 phương án font, Storybook với component nền |
 
-**Tiêu chí hoàn thành**: một request đi qua Cloudflare → Caddy → gateway → service mẫu → NATS → service khác, thấy trọn trace trong Seq; CI xanh; đã thử deploy không downtime và khôi phục từ backup; cảnh báo nhận được khi tắt thử một service; agent làm thử 3 task mẫu với kit và đạt yêu cầu review.
+**Tiêu chí hoàn thành**: VM tự chạy lại sau khi khởi động lại host mà không cần đăng nhập; một request đi qua Cloudflare → Caddy → gateway → service mẫu → NATS → service khác, thấy trọn trace trên Grafana Cloud; CI xanh; đã thử deploy không downtime và khôi phục từ backup; cảnh báo nhận được khi tắt thử một service; agent làm thử 3 task mẫu với kit và đạt yêu cầu review.
 
 ### P1 — Lõi xã hội
 | Service | Nội dung |
@@ -79,66 +80,97 @@ P1..P4 ─► P5+ (từng gói độc lập)
 
 ### 4.1. Vai trò
 
-| Vai trò | Ai | Việc |
+| Vai trò | Ai | Việc | Không được |
+|---|---|---|---|
+| **Chủ dự án** | Anh | Duyệt plan, RFC, thiết kế, ADR; trả lời hàng đợi quyết định; review cuối và merge; bấm duyệt deploy production | — |
+| **Điều phối (orchestrator)** | Claude (trong project này) | Biến plan/RFC thành issue, lập đồ thị phụ thuộc, giao việc, theo dõi bảng, gom câu hỏi cho anh, viết bản tóm tắt định kỳ, cập nhật kit | Tự merge; tự quyết thay anh ở các cổng (§4.5) |
+| **Implementer** | Claude Code hoặc Codex | Làm đúng một issue trên một nhánh/worktree riêng, tự kiểm tra (Plan 6 §3), mở PR có bằng chứng | Sửa ngoài phạm vi issue; nới lỏng test; đổi hợp đồng kiểu phá vỡ |
+| **Reviewer** | **Agent khác model** với implementer | Review theo checklist, chạy lại test, phân loại nhận xét | Viết lại PR theo ý mình; duyệt thay anh |
+| **QA** | Claude hoặc Codex | E2E, kiểm thử tải, hồi quy trước phát hành, kiểm tra trên staging | — |
+
+Phân công mặc định ban đầu (điều chỉnh theo số đo ở §4.9): Claude làm điều phối, frontend/thiết kế và tài liệu; Codex làm phần lớn backend; review luôn chéo.
+
+### 4.2. Kênh giao tiếp (mỗi loại thông tin một nơi, không lẫn)
+
+| Thông tin | Nơi duy nhất | Ghi chú |
 |---|---|---|
-| **Chủ dự án** | Anh | Duyệt plan, RFC, thiết kế; review cuối và merge; quyết định khi agent dừng lại hỏi |
-| **Planner** | Claude | Biến plan/RFC thành issue theo mẫu, xác định phụ thuộc và thứ tự, gắn đúng tài liệu cần đọc |
-| **Implementer** | Claude Code hoặc Codex | Làm đúng một issue trên một nhánh riêng, tự kiểm tra theo Plan 6 §3 |
-| **Reviewer** | **Agent còn lại** (Claude viết thì Codex review và ngược lại) | Review theo checklist, chạy lại test, tìm lỗi mà người viết bỏ sót |
-| **QA** | Claude hoặc Codex | Viết/duy trì E2E, kiểm thử tải, kiểm tra hồi quy trước mỗi lần phát hành |
+| Việc cần làm, tiến độ | **GitHub Issues + Projects** | Nguồn sự thật cho trạng thái công việc |
+| Thảo luận kỹ thuật về một thay đổi | **Pull Request** | Mọi nhận xét review, trả lời, bằng chứng test |
+| Quyết định của anh | **Hàng đợi quyết định** (issue nhãn `needs-owner`) + chat project này | Mỗi quyết định ghi lại kết quả trong issue để agent sau đọc được |
+| Quyết định kiến trúc | **ADR** trong `docs/adr/` | Agent không làm trái ADR; muốn đổi phải đề xuất ADR mới |
+| Kiến thức lâu dài (quy ước, bài học) | **Agent kit** (`AGENTS.md`, `docs/`) | Cập nhật qua PR |
+| Bàn giao giữa các phiên/agent | **Ghi chú bàn giao** trong issue (§4.6) | Không dựa vào "trí nhớ" của agent |
 
-Review chéo giữa hai model khác nhau giúp bắt được những lỗi mà một model hay lặp lại.
+### 4.3. Nhịp làm việc với người (anh là điểm nghẽn có chủ đích, nên phải tiết kiệm sự chú ý của anh)
 
-### 4.2. Các loại tài liệu điều khiển công việc
+- **Gom câu hỏi**: agent không hỏi lẻ tẻ. Câu hỏi chặn việc → tạo mục trong hàng đợi quyết định, có **bối cảnh ngắn, các phương án, đề xuất, hệ quả**; agent chuyển sang việc khác không bị chặn trong lúc chờ.
+- **Bản tóm tắt hằng ngày** (điều phối gửi buổi tối giờ Việt Nam): đã xong gì, PR nào chờ anh, quyết định nào chờ anh (xếp theo mức độ chặn), rủi ro mới. Đọc trong 2–3 phút.
+- **Rà soát hằng tuần** (15–30 phút): tiến độ giai đoạn, số đo chất lượng (§4.9), điều chỉnh ưu tiên, cập nhật kit.
+- **Mức khẩn**: chỉ báo ngay (không chờ bản tóm tắt) khi production lỗi, lỗ hổng bảo mật, hoặc nguy cơ mất/lộ dữ liệu.
+- **Giới hạn việc chờ duyệt (WIP)**: tối đa **3 PR chờ anh review** cùng lúc. Đạt giới hạn thì agent không mở PR mới mà chuyển sang viết test, tài liệu, hoặc review chéo — tránh dồn hàng chục PR cho anh.
+- **PR rủi ro thấp được duyệt nhanh**: thay đổi chỉ gồm tài liệu, test, hoặc nâng bản vá phụ thuộc đã qua CI và review chéo → anh có thể duyệt theo lô trong bản tóm tắt.
 
-| Tài liệu | Khi nào | Ai duyệt |
+### 4.4. Tài liệu điều khiển công việc
+
+| Tài liệu | Khi nào | Ai viết | Ai duyệt |
+|---|---|---|---|
+| Plan (bộ này) | Định hướng | Claude + anh | Anh + Claude |
+| ADR | Mỗi quyết định kiến trúc | Agent đề xuất | Anh |
+| Feature RFC | Mỗi tính năng/gói mới: vấn đề, phạm vi, service sở hữu, dữ liệu, sự kiện, quyền, UI, hiệu năng, test, trường hợp biên | Điều phối | Anh |
+| Issue | Một đơn vị việc | Điều phối | Anh xem lướt; issue nhãn `sensitive` cần anh duyệt trước khi bắt đầu |
+
+### 4.5. Cổng bắt buộc có anh (RACI rút gọn)
+
+| Việc | Agent tự làm | Cần anh duyệt trước |
 |---|---|---|
-| **Plan** (bộ này) | Định hướng tổng thể | Anh + Claude |
-| **ADR** | Mỗi quyết định kiến trúc | Anh |
-| **Feature RFC** | Mỗi tính năng/gói tính năng mới: vấn đề, phạm vi, service sở hữu, dữ liệu, sự kiện, quyền, UI, rủi ro hiệu năng, kế hoạch test | Anh |
-| **Issue (task)** | Một đơn vị việc cho agent | Planner tạo, anh có thể chỉnh |
+| Code trong phạm vi issue, test, tài liệu | ✓ | |
+| Merge vào `main` | | ✓ |
+| Deploy production | | ✓ |
+| Thêm thư viện mới | | ✓ (một dòng lý do) |
+| Đổi hợp đồng kiểu phá vỡ, migration xoá/đổi cột có dữ liệu | | ✓ |
+| Chạm vùng nhạy cảm (Plan 6 §4.4) | Làm được | ✓ review kỹ |
+| Đổi ADR, đổi quy tắc trong kit | Đề xuất | ✓ |
+| Nới lỏng/xoá test, hạ ngân sách hiệu năng | | ✓ |
+| Thao tác trên dữ liệu production | | ✓ (và chỉ qua script đã review) |
 
-### 4.3. Kích thước và mẫu task
-- Một task = **một use case, một endpoint, một màn hình, hoặc một thay đổi hạ tầng**; thường ≤ 400 dòng thay đổi (không tính file sinh tự động).
-- Một task chỉ chạm **một service** (hoặc một package). Thay đổi chéo service tách thành nhiều task theo thứ tự §4.4.
-- Không gộp refactor với tính năng.
+### 4.6. Bàn giao giữa agent và giữa các phiên
+Agent không nhớ gì giữa các phiên, nên mọi bối cảnh phải nằm trong repo/issue:
+- **Đầu phiên**: đọc `AGENTS.md`, `AGENTS.md` của service, issue, ADR liên quan, ghi chú bàn giao gần nhất.
+- **Cuối phiên hoặc khi dừng giữa chừng**: viết **ghi chú bàn giao** vào issue theo mẫu: đã làm, chưa làm, quyết định đã đưa ra và lý do, giả định chưa kiểm chứng, lệnh để tiếp tục, rủi ro.
+- **Chuyển PR từ implementer sang reviewer**: mô tả PR theo mẫu (Plan 6 §4.2) là bản bàn giao; reviewer không cần hỏi lại implementer mới hiểu được thay đổi.
 
-Mẫu issue (`.github/ISSUE_TEMPLATE/task.yml`):
-```markdown
-## Bối cảnh            — vì sao, link plan/RFC/ADR
-## Phạm vi             — làm gì / KHÔNG làm gì / thư mục được phép sửa
-## Hợp đồng            — DTO, sự kiện, mã lỗi liên quan (đường dẫn trong packages/contracts)
-## Hành vi             — kịch bản Given/When/Then, kể cả lỗi và trường hợp biên
-## Quyền               — cờ quyền cần, ai được/không được
-## Hiệu năng           — ngân sách p95, truy vấn dự kiến, index cần
-## Tiêu chí nghiệm thu — danh sách test bắt buộc, ảnh chụp (nếu UI)
-## Tài liệu cần đọc    — đường dẫn cụ thể
-```
+### 4.7. Kích thước task, mẫu issue, thứ tự thay đổi chéo service
+- Một task = một use case, một endpoint, một màn hình hoặc một thay đổi hạ tầng; thường ≤ 400 dòng (không tính file sinh tự động); chỉ chạm một service/package; không gộp refactor với tính năng.
+- Mẫu issue (`.github/ISSUE_TEMPLATE/task.yml`): Bối cảnh · Phạm vi (làm / không làm / thư mục được sửa) · Hợp đồng liên quan · Hành vi (Given/When/Then, kể cả lỗi và trường hợp biên từ Plan 4 §14) · Quyền · Hiệu năng (ngân sách, truy vấn, index) · Tiêu chí nghiệm thu (test bắt buộc, ảnh chụp) · Tài liệu cần đọc.
+- **Hợp đồng trước**: (1) PR thêm DTO/sự kiện vào `contracts` → (2) PR phía cung cấp → (3) PR phía sử dụng → (4) PR dọn phần cũ.
 
-### 4.4. Thứ tự cho thay đổi chéo service ("hợp đồng trước")
-1. PR hợp đồng: thêm DTO/sự kiện mới vào `packages/contracts` (chỉ thêm, tương thích ngược).
-2. PR phía cung cấp: service phát sự kiện/cung cấp API.
-3. PR phía sử dụng: service nghe sự kiện/gọi API.
-4. PR dọn dẹp: gỡ phần cũ (nếu có) khi mọi bên đã chuyển.
+### 4.8. Làm song song và xử lý xung đột
+- Mỗi agent một **git worktree/nhánh**: `feat/<service>/<số-issue>-<tên-ngắn>`.
+- **Khoá theo issue**: issue được gán = đang có người làm; điều phối không giao hai issue cùng sửa một module cùng lúc.
+- Vùng chung (`packages/contracts`, `service-kit`, `ops/stack`) chỉ một PR mở cùng lúc, merge ưu tiên.
+- File sinh tự động không sửa tay; xung đột thì sinh lại.
+- **Bất đồng giữa implementer và reviewer**: tối đa **2 vòng** trao đổi trên PR. Chưa thống nhất → reviewer viết tóm tắt hai quan điểm + đề xuất vào hàng đợi quyết định; anh quyết, kết quả ghi vào kit nếu là quy tắc chung.
+- **Agent bị kẹt** (cùng một lỗi sau 3 lần thử, hoặc vượt gấp đôi ước lượng): dừng, viết ghi chú bàn giao, gắn nhãn `blocked`, điều phối quyết định chia nhỏ task hoặc hỏi anh.
 
-### 4.5. Làm song song không xung đột
-- Mỗi agent làm trên **git worktree/nhánh riêng**: `feat/<service>/<số-issue>-<tên-ngắn>`.
-- Tại một thời điểm, **một service chỉ có một task đang sửa cùng một module**; issue được gán (assignee) đóng vai trò "khoá".
-- `packages/contracts` và `service-kit` là vùng chung: chỉ một PR mở cùng lúc, ưu tiên merge trước.
-- File sinh tự động (client API, OpenAPI) không sửa tay; xung đột thì sinh lại.
+### 4.9. Đo chất lượng để cải thiện cách phối hợp
+Điều phối theo dõi theo từng agent và từng loại việc:
+- Thời gian từ nhận issue đến merge; số vòng review; tỉ lệ PR bị trả lại.
+- Lỗi lọt qua review (phát hiện sau merge) theo loại: phân quyền, ẩn danh, hiệu năng, UI, test thiếu.
+- Nhận xét review lặp lại ≥ 2 lần → thành quy tắc mới trong kit hoặc lint rule.
+Số đo được đưa vào rà soát hằng tuần để điều chỉnh phân công (ví dụ agent nào hay sót phân quyền thì không giao task nhạy cảm, hoặc bổ sung skill).
 
-### 4.6. Khi nào agent phải dừng lại và hỏi
+### 4.10. Khi nào agent phải dừng lại và hỏi
 - Yêu cầu mơ hồ hoặc mâu thuẫn với plan/ADR.
-- Cần sửa ngoài thư mục được phép.
-- Muốn thêm thư viện mới, đổi hợp đồng theo kiểu phá vỡ, đổi schema bảng đang có dữ liệu.
-- Test chỉ có thể xanh bằng cách nới lỏng/xoá test.
-- Phát hiện lỗ hổng bảo mật hoặc rò rỉ dữ liệu ẩn danh.
+- Cần sửa ngoài thư mục được phép, thêm thư viện, đổi hợp đồng kiểu phá vỡ, đổi schema bảng có dữ liệu.
+- Test chỉ xanh khi nới lỏng/xoá test.
+- Phát hiện lỗ hổng bảo mật, rò rỉ danh tính ẩn danh, hoặc dữ liệu bị lộ.
 
-### 4.7. Vòng đời một task
+### 4.11. Vòng đời một task
 ```
-Issue "Sẵn sàng" → agent nhận → nhánh/worktree → code + test → tự kiểm tra (Plan 6 §3)
-→ PR draft → CI xanh → Ready → review chéo (agent kia) → sửa → anh review → merge (squash)
-→ deploy staging tự động → kiểm tra → gom vào bản phát hành
+Issue "Sẵn sàng" → điều phối giao → agent đọc kit + issue → worktree → code + test
+→ tự kiểm tra (Plan 6 §3) → PR draft → CI xanh → Ready → review chéo (≤ 2 vòng)
+→ anh review (tối đa 3 PR chờ cùng lúc) → merge squash → staging tự động
+→ QA kiểm tra → gom vào bản phát hành → anh duyệt deploy production
 ```
 
 ## 5. Quản lý tiến độ
@@ -148,8 +180,8 @@ Issue "Sẵn sàng" → agent nhận → nhánh/worktree → code + test → t�
 - Phiên bản phát hành theo SemVer, có changelog sinh từ Conventional Commits.
 
 ## 6. Việc ngay sau khi plan được duyệt
-1. Ghi ADR-0001…0010.
-2. Đóng gói **agent kit** (Plan 7) và chạy thử với 3 task mẫu.
-3. Kiểm tra VPS: phiên bản Windows Server, ổ đĩa, snapshot.
-4. Đăng ký tên miền, cấu hình Cloudflare, tạo bucket R2 và B2.
-5. Planner tạo bộ issue cho P0.
+1. **Kiểm tra ảo hoá lồng trên VPS** (Plan 1 §4.4) — quyết định cách chạy Docker.
+2. Ghi ADR-0001…0011.
+3. Đóng gói **agent kit** (Plan 7) và chạy thử với 3 task mẫu.
+4. Đăng ký tên miền, cấu hình Cloudflare, tạo bucket R2 và B2, tài khoản Grafana Cloud.
+5. Điều phối tạo bộ issue cho P0.

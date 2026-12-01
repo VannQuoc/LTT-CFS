@@ -1,7 +1,8 @@
 # Plan 6 — QA: tự test, tự kiểm tra, code review, CI
 
-> Trạng thái: BẢN NHÁP **v0.2** · Áp dụng cho **mọi** thay đổi, do người hay AI agent (Claude, Codex) viết.
-> Thay đổi so với v0.1: viết lại cho Node.js/microservices; thêm phần riêng cho **Claude Code và Codex** (hook, review chéo, chống "lách test"); test hợp đồng giữa service; bỏ phần pháp lý.
+> Trạng thái: BẢN NHÁP **v0.3** · Áp dụng cho **mọi** thay đổi, do người hay AI agent (Claude, Codex) viết.
+> v0.3: CI chạy **cùng image Docker** với production (production nay là Linux container) → bỏ job smoke trên Windows, thêm smoke trên stack staging, quét image (Trivy) và lint Dockerfile (hadolint); test trường hợp biên lấy từ Plan 4 §14.
+> v0.2: viết lại cho Node.js/microservices; thêm phần riêng cho **Claude Code và Codex** (hook, review chéo, chống "lách test"); test hợp đồng giữa service; bỏ phần pháp lý.
 
 ## 1. Nguyên tắc
 
@@ -94,15 +95,16 @@ CI tự động gắn cờ, cần anh duyệt riêng, khi PR:
 | `lint-format` | ESLint (kể cả boundaries giữa service/lớp), Prettier | Có |
 | `typecheck` | `tsc --noEmit` strict | Có |
 | `unit` | Vitest | Có |
-| `integration` | Mỗi service với PostgreSQL + NATS + Garnet thật (container dịch vụ trên runner Linux) | Có |
+| `integration` | Mỗi service với PostgreSQL + NATS + Valkey thật (Testcontainers, cùng phiên bản image với production) | Có |
 | `architecture` | Không import chéo service, đúng hướng phụ thuộc giữa các lớp | Có |
 | `contracts` | Tương thích ngược của DTO/sự kiện so với `main`; client sinh lại không có diff | Có |
 | `migrations` | Chạy trên DB trống + DB mẫu; schema khớp code | Có |
-| `e2e` | Playwright trên toàn bộ hệ thống (khởi động mọi service) cho các luồng chính | Có |
+| `e2e` | Playwright trên toàn bộ hệ thống chạy bằng `compose.ci.yml` (đúng image sẽ deploy) cho các luồng chính | Có |
+| `images` | Build image service bị ảnh hưởng; hadolint; Trivy (chặn lỗ hổng High/Critical có bản vá); kiểm tra kích thước image | Có |
 | `web-quality` | Bundle budget, axe a11y trên Storybook, Lighthouse CI | Có (Lighthouse cảnh báo ở P0, chặn từ P1) |
 | `security` | `pnpm audit`, CodeQL, secret scanning, gitleaks | Có với mức High/Critical |
 | `test-integrity` | Phát hiện các dấu hiệu ở §5 | Gắn nhãn, cần duyệt |
-| `windows-smoke` | Build + khởi động các service trên `windows-latest`, gọi health (vì production chạy Windows) | Hằng đêm + trước phát hành |
+| `staging-smoke` | Deploy stack staging trên VM, chạy smoke + kiểm tra cập nhật lần lượt/quay lui | Hằng đêm + trước phát hành |
 | `perf-smoke` | k6 ngắn trên staging cho đường nóng | Hằng đêm, cảnh báo khi vượt ngân sách |
 
 Mục tiêu thời gian CI cho một PR: ≤ 15 phút.
@@ -118,7 +120,7 @@ Merge `main` → staging tự động. Tag `vX.Y.Z` → production sau khi anh b
 | Tầng | Công cụ | Phạm vi |
 |---|---|---|
 | Unit | Vitest | Domain, quy tắc nghiệp vụ: tính quyền, audience keys, xếp hạng feed, hết hạn, streak |
-| Integration | Vitest + Fastify inject + DB/NATS/Garnet thật | Endpoint, phân quyền, outbox/inbox, consumer |
+| Integration | Vitest + Fastify inject + Testcontainers (PostgreSQL/NATS/Valkey thật) | Endpoint, phân quyền, outbox/inbox, consumer, các dòng trong Plan 4 §14 |
 | Contract | Schema Zod trong `contracts`, kiểm tra tương thích, test consumer với sự kiện mẫu | Giữa các service, giữa frontend và gateway |
 | Component | Storybook + Testing Library | Mọi trạng thái của component |
 | E2E | Playwright (viewport mobile + desktop) | 15–25 luồng quan trọng nhất |
@@ -134,6 +136,8 @@ Merge `main` → staging tự động. Tag `vX.Y.Z` → production sau khi anh b
 - **Hết hạn**: story/bài tự xoá/ảnh xem một lần không lấy được sau hạn, kể cả qua URL media cũ.
 - **Đồng bộ chat**: mất mạng, gửi lại, nhiều thiết bị → không mất, không trùng, đúng thứ tự.
 - **Vị trí**: không có toạ độ trong DB/log (quét regex log).
+- **Trường hợp biên**: mỗi dòng trong Plan 4 §14 có ít nhất một test; thêm dòng mới vào ma trận khi phát hiện tình huống mới.
+- **Hạ tầng**: tắt đột ngột từng container (PostgreSQL, NATS, Valkey, một service) trên staging → hệ thống hồi phục đúng như Plan 4 §14.8.
 
 ### 7.2. Kiểm thử tải chuẩn
 500 người dùng ảo (70% feed, 20% chat, 10% đăng/bình luận), 500 kết nối WebSocket, 30 phút, staging cấu hình như production. Đạt khi: p95 trong ngân sách, lỗi < 0,1%, RAM < 85%, RAM ổn định (không rò rỉ), số gói presence/giây trong giới hạn thiết kế.

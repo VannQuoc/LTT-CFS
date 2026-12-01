@@ -1,6 +1,7 @@
 # Plan 7 — Bộ kit cho AI agent (rule, skill, docs)
 
-> Trạng thái: BẢN NHÁP **v0.2** (mới) · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
+> Trạng thái: BẢN NHÁP **v0.3** · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
+> v0.3: thêm skill cho Docker/stack và ghi chú bàn giao; thêm `docs/architecture/edge-cases.md` (ma trận trường hợp biên) và quy trình điều phối.
 > Mục tiêu: khi Claude hoặc Codex mở repo, chúng có **đủ ngữ cảnh để làm đúng ngay lần đầu và nhất quán với nhau**. Thiếu ngữ cảnh là nguyên nhân số một khiến agent tạo ra code lệch kiến trúc, lệch phong cách, hoặc "chế" lại thứ đã có.
 
 ## 1. Nguyên tắc thiết kế kit
@@ -31,6 +32,11 @@ docs/
     permissions.md                # registry cờ quyền, thuật toán tính, role mặc định (sinh một phần tự động)
     data-ownership.md             # bảng nào thuộc service nào
     glossary.md                   # thuật ngữ Việt ↔ tên trong code (nhóm=group, không gian=space, cảm xúc=reaction…)
+    edge-cases.md                 # ma trận trường hợp biên (từ Plan 4 §14), mỗi dòng trỏ tới test
+    infrastructure.md             # host Windows → VM Ubuntu → Docker Swarm, sơ đồ mạng, ngân sách RAM
+  process/
+    orchestration.md              # vai trò, kênh giao tiếp, cổng duyệt, WIP, bàn giao (Plan 5 §4)
+    handoff-template.md           # mẫu ghi chú bàn giao
   conventions/
     code-style.md  naming.md  api.md  events.md  database.md  errors.md
     logging.md  testing.md  performance.md  security.md
@@ -89,7 +95,10 @@ tools/generators/                 # sinh khung code
 | `e2e-flow` | Thêm luồng E2E | Playwright, dữ liệu, ổn định (không phụ thuộc thời gian) |
 | `perf-check` | Đụng đường nóng | k6 smoke, đọc trace, ghi số trước/sau |
 | `review-pr` | Review chéo | Checklist Plan 6 §4.3, cách phân loại nhận xét |
-| `release-deploy` | Phát hành | Tag, changelog, theo dõi deploy, rollback |
+| `docker-service` | Thêm/sửa service trong stack | Dockerfile mẫu, giới hạn RAM, healthcheck, update_config, secret, mạng overlay |
+| `handoff` | Dừng giữa chừng hoặc kết thúc phiên | Viết ghi chú bàn giao theo mẫu; đọc ghi chú khi nhận việc |
+| `owner-question` | Cần anh quyết định | Mẫu câu hỏi gom: bối cảnh, phương án, đề xuất, hệ quả; chuyển sang việc khác trong lúc chờ |
+| `release-deploy` | Phát hành | Tag, changelog, `docker stack deploy`, theo dõi cập nhật lần lượt, rollback |
 | `incident` | Sự cố production | Runbook, thu thập log/trace, postmortem |
 
 Mỗi skill gồm: khi nào dùng, các bước, ví dụ trỏ tới service mẫu vàng, lỗi hay gặp, checklist hoàn thành.

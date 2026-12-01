@@ -1,7 +1,8 @@
 # Plan 4 — Database, tài khoản, phân quyền và hạ tầng
 
-> Trạng thái: BẢN NHÁP **v0.2** · Phụ thuộc: Plan 1, Plan 3
-> Thay đổi so với v0.1: phân quyền viết lại theo **mô hình Discord** (role, tag, huy hiệu, ghi đè theo không gian) + **nhóm kiểu VNOJ** (vào lớp/CLB để xem feed riêng); mỗi loại tài khoản có năng lực riêng; mỗi service một database; NATS JetStream; nghiên cứu **online/presence và đồng bộ** theo Slack, Discord, WhatsApp, Telegram; media nhiều kho miễn phí; bỏ mã hoá ổ đĩa, bỏ dữ liệu phụ huynh, bỏ xác minh ảnh thẻ (để sau).
+> Trạng thái: BẢN NHÁP **v0.3** · Phụ thuộc: Plan 1, Plan 3
+> v0.3: Valkey → **Valkey** (chạy trong Docker); thêm **§14 ma trận trường hợp biên** (tài khoản, nhóm/quyền, nội dung, confession, chặn, media, nhắn tin, đồng bộ, hệ thống); bổ sung xử lý xoá tài khoản xuyên service, lên lớp/ra trường, đếm tham chiếu media.
+> v0.2: phân quyền viết lại theo **mô hình Discord** (role, tag, huy hiệu, ghi đè theo không gian) + **nhóm kiểu VNOJ** (vào lớp/CLB để xem feed riêng); mỗi loại tài khoản có năng lực riêng; mỗi service một database; NATS JetStream; nghiên cứu **online/presence và đồng bộ** theo Slack, Discord, WhatsApp, Telegram; media nhiều kho miễn phí; bỏ mã hoá ổ đĩa, bỏ dữ liệu phụ huynh, bỏ xác minh ảnh thẻ (để sau).
 
 ## 1. Các kho dữ liệu
 
@@ -9,7 +10,7 @@
 |---|---|---|
 | **PostgreSQL 18** | Nguồn sự thật | Một cụm, **mỗi service một database** |
 | **NATS JetStream** | Sự kiện giữa service, hàng đợi job, pub/sub cho realtime | Lưu bền trên đĩa |
-| **Garnet** | Dữ liệu tạm: cache, presence, đang gõ, rate limit, hàng chờ ghép đôi, vị trí | **Mất sạch vẫn không sai dữ liệu**, chỉ chậm hơn |
+| **Valkey 9** | Dữ liệu tạm: cache, presence, đang gõ, rate limit, hàng chờ ghép đôi, vị trí | **Mất sạch vẫn không sai dữ liệu**, chỉ chậm hơn |
 | **Cloudflare R2** (+ kho phụ) | File media | §9 |
 
 ## 2. Database theo service
@@ -118,8 +119,8 @@ Bổ sung cho mô hình trường học:
 - **Timeout/ban** ghi đè mọi quyền tương tác.
 
 ### 4.6. Hiệu năng của phân quyền
-- `community` tính sẵn **quyền hiệu lực** cho (user, nhóm, không gian) khi có thay đổi, lưu vào Garnet; phát sự kiện `community.permissions.changed.v1`.
-- Gateway và các service đọc từ cache trong process (vài giây) → Garnet → nếu thiếu thì hỏi `community`.
+- `community` tính sẵn **quyền hiệu lực** cho (user, nhóm, không gian) khi có thay đổi, lưu vào Valkey; phát sự kiện `community.permissions.changed.v1`.
+- Gateway và các service đọc từ cache trong process (vài giây) → Valkey → nếu thiếu thì hỏi `community`.
 - **Tập khoá người xem** (`audience keys`) của mỗi user (Plan 3 §5.1) được tính cùng lúc, dùng để lọc feed bằng một điều kiện SQL duy nhất.
 
 ### 4.7. Role mặc định khi tạo nhóm
@@ -168,7 +169,7 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 - **Telegram**: đồng bộ bằng số thứ tự cập nhật theo người dùng (`pts`) + `getDifference` khi hụt.
 
 ### 7.2. Thiết kế presence
-- Kết nối WebSocket gửi heartbeat mỗi 25 s; `presence:{user}` trong Garnet có TTL 60 s.
+- Kết nối WebSocket gửi heartbeat mỗi 25 s; `presence:{user}` trong Valkey có TTL 60 s.
 - **Không phát cho tất cả bạn bè.** Client gửi `presence.sub([userIds])` cho những người đang hiển thị (danh sách chat đang thấy, đầu hộp thoại, danh sách thành viên đang cuộn tới), tối đa 200 người/kết nối; rời màn hình thì huỷ.
 - `realtime` chỉ đăng ký subject `presence.{id}` trên NATS khi có ít nhất một client cần.
 - **Chống nhấp nháy**: offline chỉ phát sau 30 s không có kết nối nào (đổi wifi sang 4G không làm nhảy trạng thái).
@@ -188,7 +189,7 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 - Client lưu `pts` cuối cùng; kết nối lại → `GET /sync?since=pts` → nhận sự kiện bị lỡ (tối đa N, phân trang) → quá cũ thì tải lại danh sách hội thoại.
 - Hội thoại > 200 thành viên và kênh thông báo dùng `seq` của kênh, không ghi `user_events` cho từng người.
 
-## 8. Garnet — quy ước khoá
+## 8. Valkey — quy ước khoá
 
 | Khoá | Kiểu | TTL | Dùng cho |
 |---|---|---|---|
@@ -204,7 +205,7 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 | `match:q:{school}` | sorted set | — | Hàng chờ ghép đôi |
 | `loc:{user}` | hash | 15 phút | Vị trí mới nhất |
 
-Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị đuổi (LRU). Danh sách lệnh Redis dùng đến được test tích hợp với Garnet (để chuyển sang Redis/Valkey trên Linux sau này không bất ngờ).
+Giới hạn bộ nhớ cứng; khoá `cache`/`card`/`feed` được phép bị đuổi (LRU). Script Lua (rate limit, ghép đôi) được test tích hợp với đúng phiên bản Valkey chạy trên production.
 
 ## 9. Lưu trữ media: R2 + kho phụ miễn phí
 
@@ -272,5 +273,107 @@ Sẽ hiệu chỉnh sau kiểm thử tải.
 | Backblaze B2 (backup) | 0đ trong 10 GB |
 | Email (SMTP tên miền hoặc SES/Brevo/Resend) | 0đ – vài nghìn đồng/tháng |
 | Giám sát ngoài (UptimeRobot/Better Stack free) | 0đ |
+| Grafana Cloud gói miễn phí (log, metrics, trace) | 0đ trong hạn mức |
 | GitHub (repo private + Actions) | 0đ trong hạn mức |
 | Tailscale | 0đ |
+
+## 14. Ma trận trường hợp biên
+
+Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là hành vi bắt buộc; mỗi dòng sẽ thành ít nhất một test (Plan 6).
+
+### 14.1. Tài khoản và đăng nhập
+| Tình huống | Xử lý |
+|---|---|
+| Đăng nhập Google bằng email đã đăng ký bằng mật khẩu | Không tự gộp. Yêu cầu đăng nhập bằng mật khẩu một lần rồi mới liên kết Google (chống chiếm tài khoản qua email trùng) |
+| Đổi email | Gửi OTP tới email mới; email cũ nhận thông báo kèm link huỷ trong 48 giờ |
+| Đặt lại mật khẩu | Thu hồi mọi phiên khác; gửi thông báo |
+| Tắt rồi bật lại xác minh OTP email | Tài khoản tạo trong lúc tắt được đánh dấu "chưa xác minh", bị yêu cầu xác minh ở lần đăng nhập kế tiếp nếu cấu hình yêu cầu |
+| Đổi handle | Handle cũ bị giữ 30 ngày (tránh người khác chiếm để mạo danh); mention cũ vẫn trỏ đúng người vì lưu theo id |
+| Xoá tài khoản | Trạng thái "chờ xoá" 30 ngày (đăng nhập lại để huỷ) → phát `identity.user.erased.v1` → **mỗi service tự xoá/ẩn danh hoá dữ liệu của mình** (bài viết xoá, bình luận thành "Người dùng đã xoá", tin nhắn trong hội thoại của người khác giữ nội dung nhưng ẩn danh người gửi, confession giữ nhưng xoá liên kết tác giả) → mỗi service báo đã xong, có job đối soát |
+| Bị khoá tài khoản khi đang online | Thu hồi phiên ngay (danh sách thu hồi trong Valkey), `realtime` đóng kết nối, client về màn hình thông báo |
+| Lách lệnh cấm bằng tài khoản mới | Rate limit tài khoản mới, đánh dấu theo thiết bị/IP băm, mod thấy liên kết nghi vấn (không tự khoá) |
+| Đăng nhập trên quá nhiều thiết bị | Giới hạn N phiên; vượt thì phiên cũ nhất bị thu hồi |
+| Hai tab cùng làm mới token | Xoay vòng refresh token có "cửa sổ ân hạn" vài giây cho request đồng thời, tránh tự đăng xuất nhầm |
+
+### 14.2. Trường, nhóm, năm học
+| Tình huống | Xử lý |
+|---|---|
+| Lên lớp mỗi năm học | Nhóm lớp gắn năm học; cuối năm, lớp cũ chuyển "lưu trữ" (chỉ đọc), thành viên được mời vào lớp mới; tag "12A1" cập nhật theo năm |
+| Ra trường | Tag "Cựu học sinh", rời các nhóm lớp đang hoạt động, giữ tài khoản và bài viết |
+| Chuyển trường | Đổi trường chính; rời nhóm trường cũ (bài cũ ở lại); quyền theo trường cũ bị thu hồi ngay |
+| Chủ nhóm rời nhóm hoặc xoá tài khoản | Bắt chuyển quyền chủ trước khi rời; nếu tài khoản bị xoá thì quyền chủ chuyển cho quản trị cao nhất, không có thì cho mod trường |
+| Xoá nhóm | Ẩn ngay; xoá thật sau 30 ngày; bài viết trong nhóm bị xoá theo; thông báo cho thành viên |
+| Xoá một role đang được gán | Thành viên mất các quyền từ role đó ngay; ghi đè quyền tham chiếu role đó bị xoá theo |
+| Đổi quyền khi người dùng đang thao tác | Cache quyền bị xoá theo sự kiện; request kế tiếp dùng quyền mới; thao tác đang dở bị từ chối nếu không còn quyền |
+| Link mời hết hạn / hết lượt / bị thu hồi | Thông báo rõ, không lộ thông tin nhóm riêng |
+| Spam yêu cầu tham gia | Rate limit; bị từ chối 3 lần thì chờ 7 ngày |
+| Mod trường xử lý báo cáo trong feed "chỉ thành viên" của lớp | Chỉ xem được nội dung bị báo cáo và ngữ cảnh gần, có ghi nhật ký; không duyệt toàn bộ feed riêng |
+| Không gian chung liên trường | Do mod cấp nền tảng quản lý; mod trường chỉ xử lý người của trường mình |
+
+### 14.3. Nội dung và feed
+| Tình huống | Xử lý |
+|---|---|
+| Đổi phạm vi người xem sau khi đăng (công khai → chỉ thành viên) | Cập nhật `audience_key`, xoá cache feed liên quan; thông báo/bản chia sẻ đã gửi trước đó trỏ về bài sẽ hiện "Bạn không có quyền xem" |
+| Chia sẻ bài "chỉ thành viên" ra ngoài | Không cho chia sẻ ngoài nhóm; link trực tiếp hiện màn hình khoá |
+| Bài gốc bị xoá khi có bài trích dẫn/chia sẻ | Bài trích dẫn hiện "Bài viết không còn tồn tại" |
+| Bình luận/cảm xúc vào bài vừa hết hạn hoặc vừa bị xoá | Từ chối với mã lỗi rõ; client gỡ bài khỏi danh sách |
+| Số đếm lệch do gộp ghi | Job đối soát định kỳ đếm lại từ bảng gốc cho bài có hoạt động |
+| Phân trang khi có bài bị xoá giữa chừng | Phân trang con trỏ theo id nên không lặp/không sót; bài bị xoá đơn giản không trả về |
+| Chỉnh sửa bài | Lưu lịch sử; thông báo đã gửi không đổi nội dung; bài bị báo cáo thì mod xem được bản trước khi sửa |
+| Đăng "với tư cách" trang tổ chức rồi bị rút quyền quản lý | Bài vẫn thuộc trang; người đó không sửa/xoá được nữa |
+| Mention người đã chặn mình / người đã xoá tài khoản | Không tạo thông báo; hiển thị như văn bản thường |
+| Tìm kiếm trả nội dung đã xoá/hết hạn | Luôn lọc ở truy vấn; chỉ mục tìm kiếm (nếu có service riêng) xoá theo sự kiện |
+
+### 14.4. Confession và ẩn danh
+| Tình huống | Xử lý |
+|---|---|
+| Tác giả muốn xoá/sửa confession của mình | Cho phép qua mục "Confession của tôi"; server kiểm tra liên kết tác giả ở bảng riêng, không lộ ra API |
+| Tác giả trả lời bình luận trong confession của mình | Hiện nhãn "Tác giả", không hiện danh tính |
+| Biệt danh "Ẩn danh N" | Cố định theo (confession, người bình luận), cấp tăng dần trong luồng; không suy được giữa các luồng khác nhau |
+| Chặn "tác giả" của một confession | Cho phép "Ẩn confession từ người này": server ghi chặn theo người thật mà không tiết lộ là ai; các confession sau của họ bị ẩn với mình |
+| Báo cáo confession | Mod xử lý nội dung; chỉ mod có quyền `VIEW_ANONYMOUS_AUTHOR` mới xem tác giả, phải nhập lý do, có nhật ký |
+| Thời gian đăng chính xác làm lộ tác giả | Hiển thị thời gian làm tròn; thời điểm chính xác chỉ có trong DB |
+| Số #CFS khi confession bị xoá | Số không tái sử dụng (lỗ hổng trong dãy số là bình thường) |
+| Trường bật "duyệt trước" giữa chừng | Áp dụng cho confession gửi sau thời điểm bật |
+
+### 14.5. Chặn, tắt tiếng, quyền riêng tư
+| Tình huống | Xử lý |
+|---|---|
+| Hai người chặn nhau nhưng cùng một nhóm lớp | Không thấy bài/bình luận của nhau trong nhóm (hiện "Nội dung từ người bạn đã chặn" có thể bấm xem); không mention, không nhắn tin |
+| Người bị chặn đang ở trong chat nhóm chung | Vẫn ở nhóm; tin của họ bị thu gọn với người chặn |
+| Tài khoản riêng tư | Bài chỉ người theo dõi được duyệt mới xem; đổi từ công khai sang riêng tư không ảnh hưởng bài trong nhóm |
+| Ẩn trạng thái online | Có đi có lại: ẩn của mình thì không thấy của người khác |
+
+### 14.6. Media
+| Tình huống | Xử lý |
+|---|---|
+| Upload xong nhưng không đăng bài | File "mồ côi" bị xoá sau 24 giờ (vòng đời bucket `uploads/` + job đối soát) |
+| Khử trùng lặp theo hash | **Đếm tham chiếu**: chỉ xoá file khi không còn bài nào dùng; không khử trùng lặp giữa bucket công khai và riêng tư (ảnh xem một lần luôn là bản riêng) |
+| Ảnh HEIC từ iPhone | Client nén lại thành JPEG/WebP trước khi upload; server từ chối định dạng không hỗ trợ với thông báo rõ |
+| Ảnh xoay sai | Xoay theo EXIF rồi mới xoá EXIF |
+| File giả đuôi | Kiểm tra magic bytes, không tin đuôi file hay `Content-Type` |
+| Ảnh nhạy cảm bị làm mờ nhầm | Người đăng bấm "Yêu cầu xem lại" → vào hàng đợi mod |
+| Kho R2 gần đầy | Cảnh báo ở 80%; StoragePool chuyển file mới sang kho kế tiếp |
+
+### 14.7. Nhắn tin và đồng bộ
+| Tình huống | Xử lý |
+|---|---|
+| Gửi lại tin khi mạng chập chờn | `client_message_id` duy nhất theo người gửi → server trả lại tin đã có, không tạo bản trùng |
+| Hai thiết bị cùng đọc | `last_read_seq` chỉ tăng, không giảm; các thiết bị đồng bộ qua `pts` |
+| Offline lâu hơn thời gian giữ `user_events` (14 ngày) | Server trả "cần đồng bộ lại toàn bộ"; client tải lại danh sách hội thoại và trang tin mới nhất mỗi hội thoại |
+| Thu hồi tin đã được đọc/đã có trong push | Thay nội dung bằng "Tin nhắn đã thu hồi" ở mọi thiết bị; push đã hiện trên máy thì không thu hồi được (nói rõ) |
+| Người nhận chặn người gửi giữa cuộc trò chuyện | Tin mới bị từ chối với mã lỗi chung (không tiết lộ là bị chặn, theo cách các app lớn làm) |
+| Rời chat nhóm | Không nhận tin mới; vẫn xem được lịch sử đến lúc rời (tuỳ cài đặt nhóm) |
+| Streak qua nửa đêm | Ngày tính theo giờ Việt Nam, dùng giờ server (không tin giờ client) |
+
+### 14.8. Hệ thống
+| Tình huống | Xử lý |
+|---|---|
+| Sự kiện đến sai thứ tự | Consumer kiểm tra phiên bản/thời điểm của thực thể, bỏ qua sự kiện cũ hơn trạng thái hiện tại |
+| Sự kiện bị giao hai lần | Bảng `inbox` theo `event_id` |
+| Service phụ thuộc bị chết | Timeout + circuit breaker; gateway trả dữ liệu thiếu phần đó (ví dụ feed vẫn hiện, thiếu số đếm) thay vì lỗi cả trang |
+| Valkey khởi động lại, mất cache | Hệ thống vẫn đúng: quyền và feed tính lại từ DB; presence trống vài giây rồi tự điền lại |
+| NATS tạm dừng | Outbox giữ sự kiện trong DB, relay phát lại khi NATS trở lại |
+| Migration chạy giữa lúc đang có traffic | Chỉ migration tương thích ngược; thay đổi khoá bảng lớn chạy ngoài giờ cao điểm, có ghi chú review |
+| Giờ máy lệch | chrony trong VM; mọi so sánh hết hạn dùng giờ của PostgreSQL |
+
