@@ -13,7 +13,7 @@
 | 5 | [05-roadmap.md](05-roadmap.md) | Giai đoạn và tiêu chí, điều phối AI agent, việc ngay sau khi duyệt |
 | 6 | [06-qa-test-review-ci.md](06-qa-test-review-ci.md) | Tự kiểm tra, review chéo Claude ↔ Codex, chống lách test, CI/CD trong giới hạn GitHub, chiến lược test |
 | 7 | [07-agent-kit.md](07-agent-kit.md) | Bộ rule/skill/docs cho AI agent, đóng gói sau khi plan được duyệt |
-| — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 53 vấn đề tìm thấy và đã sửa, những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ |
+| — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 67 vấn đề tìm thấy và đã sửa (kể cả lượt bổ sung sau review của Codex), những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ |
 
 Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html). Vòng 5 thêm mục **Font hiển thị đặc biệt**: ba vai trò, mỗi vai trò vài phương án để so sánh, có mẫu story với chú thích kiểu viên thuốc như Locket, xem được ở cả sáng và tối.
 
@@ -34,7 +34,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | S3 | Ẩn ảnh khoả thân là tính năng bật tắt được | `safety.restricted.hideUntilReviewed`, mặc định bật, khuyến nghị khoá ở cấp hệ thống; trường nào tắt thì ảnh vẫn bị che với cảnh báo rõ hơn, không bao giờ tự hiện (Plan 1 §6, Plan 3 §5.16) |
 | S4 | Được tạo `main` | Đã tạo `main` (một commit README); bộ plan mở PR vào `main` |
 | S5 | Cấu hình chia ba phần: biến môi trường; config cho mọi tham số vận hành, chia mục, có giao diện cho admin; tính năng có giao diện cho mod và cài đặt của người dùng | **Cấu hình ba lớp**: env (chỉ bí mật và thứ cần trước khi service chạy) / config 13 mục có trang quản trị, lịch sử, quay lại / tính năng ở bốn cấp hệ thống → trường → nhóm → người dùng, cấp trên khoá được cấp dưới; service `settings` (Plan 3 §13, Plan 1 §3.6, Plan 2 §8.3, §8.4, §8.10, §8.11, Plan 4 §2, §5, §14.9) |
-| Rà soát | Soát kỹ Plan 1–7 lần cuối trước khi duyệt | 53 vấn đề (12 cao, 23 trung bình, 18 thấp), đã sửa hết: [ra-soat-v0.5.md](ra-soat-v0.5.md) |
+| Rà soát | Soát kỹ Plan 1–7 lần cuối trước khi duyệt | 67 vấn đề (13 cao, 34 trung bình, 20 thấp), đã sửa hết: [ra-soat-v0.5.md](ra-soat-v0.5.md) |
 
 ## Thay đổi v0.4 → v0.5
 

@@ -157,7 +157,7 @@ Merge `main` → CI build image lên GHCR → deploy agent trên VPS Windows t�
 - **Đồng bộ chat**: mất mạng, gửi lại, nhiều thiết bị → không mất, không trùng, đúng thứ tự.
 - **Vị trí**: không có toạ độ trong DB/log (quét regex log).
 - **Trường hợp biên**: mỗi dòng trong Plan 4 §14 có ít nhất một test; thêm dòng mới vào ma trận khi phát hiện tình huống mới.
-- **Ảnh nhạy cảm**: API không bao giờ trả URL của ảnh `restricted` cho người không có quyền; ảnh có mức khác `none` không bao giờ xuất hiện trong `og:image`, trang SEO, payload push hay ảnh thu nhỏ của thông báo; người đăng không hạ được mức do bộ quét hoặc mod đặt.
+- **Ảnh nhạy cảm** (chạy với cả hai giá trị của `safety.restricted.hideUntilReviewed`): khi bật, API không bao giờ trả URL của ảnh `restricted` cho người không phải người đăng hoặc mod; khi tắt, URL chỉ được trả qua endpoint mở ảnh sau khi người xem bấm "Xem ảnh", không bao giờ nằm sẵn trong dữ liệu feed; ảnh có mức khác `none` không bao giờ xuất hiện trong `og:image`, trang SEO, payload push hay ảnh thu nhỏ của thông báo; người đăng không hạ được mức do bộ quét hoặc mod đặt.
 - **Hạ tầng**: tắt đột ngột từng container (PostgreSQL, NATS, Valkey, một service) trên staging → hệ thống hồi phục đúng như Plan 4 §14.8.
 - **Chuyển máy**: cuối mỗi giai đoạn khôi phục bản sao lưu production lên VPS Windows theo runbook (Plan 3 §11), smoke test đạt, ghi thời gian thực tế.
 - **Cấu hình an toàn khi lỗi**: khoá có giá trị an toàn (`failClosedValue`) luôn trả giá trị đó khi không đọc được cấu hình; giá trị bị cấp trên khoá không bao giờ bị cấp dưới ghi đè.

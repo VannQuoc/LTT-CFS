@@ -22,7 +22,7 @@
 | `identity` | users, credentials, oauth_identities, sessions (refresh token băm), email_otps, password_resets, data_exports, erasure_log |
 | `community` | accounts, account_managers, groups, spaces, memberships, join_requests, invites, roles, member_roles, space_overwrites, tags, member_tags, badges, account_badges, follows, friendships, blocks, mutes |
 | `content` | posts, post_versions, post_attachments, comments, reactions, confession_counters, anonymous_authorship, stories, story_views, feature_projections (bản sao chặn/nhóm) |
-| `media` | media_objects, media_variants, storage_pools, upload_tickets |
+| `media` | media_assets, media_blocklist, storage_pools, upload_tickets |
 | `messaging` | conversations, conversation_members, messages (phân vùng theo tháng), user_events (pts), view_once, read_states |
 | `notification` | notifications, push_subscriptions, email_log, email_suppressions (tuỳ chọn nhận thông báo nằm ở `settings`) |
 | `moderation` | reports, cases, actions, sanctions, appeals, keyword_rules, audit_log (chỉ thêm) |
@@ -103,7 +103,7 @@ Quyền lưu dạng số nguyên 64 bit (`bigint` trong PostgreSQL, chuỗi tron
 | Cấp trường (chỉ có nghĩa ở nhóm `school`) | `MODERATE_REPORTS`, `SANCTION_USERS`, `VIEW_ANONYMOUS_AUTHOR`, `GRANT_BADGES`, `POST_OFFICIAL_NEWS`, `MANAGE_CAMPUS_DATA`, `MANAGE_CHILD_GROUPS`, `MANAGE_SCHOOL_SETTINGS` (config và tính năng cấp trường, Plan 3 §13.6) |
 | Đặc biệt | `ADMINISTRATOR` (có mọi quyền trong nhóm) |
 
-Nền tảng có thêm cờ `platform_admin` ở bảng user (rất ít người); chỉ cờ này sửa được config và tính năng cấp hệ thống. Admin hệ thống đầu tiên được cấp bằng script chạy một lần trên máy chủ (`ops/scripts/grant-platform-admin`, vào máy qua Tailscale); không có API nào tự cấp cờ này. Tài khoản có quyền quản trị hoặc kiểm duyệt bắt buộc xác thực hai bước (Plan 3 §4.1).
+Nền tảng có thêm cờ `platform_admin` ở bảng user (rất ít người); chỉ cờ này sửa được config và tính năng cấp hệ thống. **Khởi tạo production lần đầu** bằng `ops/scripts/bootstrap-production` (chạy lại được; bước nào xong rồi thì bỏ qua): tạo database và user riêng cho từng service (lần duy nhất dùng quyền superuser của PostgreSQL), chạy migration của mọi service, tạo trường đầu tiên (THPT Lý Tự Trọng) cùng nhóm `school`, bộ role mặc định (§4.7), trang tổ chức của trường và trang confession, ghi giá trị config ban đầu. Sau đó admin hệ thống đầu tiên được cấp bằng `ops/scripts/grant-platform-admin` (vào máy qua Tailscale); không có API nào tự cấp cờ này. Tài khoản có quyền quản trị hoặc kiểm duyệt bắt buộc xác thực hai bước (Plan 3 §4.1).
 
 ### 4.5. Cách tính quyền (theo đúng thuật toán của Discord)
 
@@ -149,7 +149,7 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 
 **messaging**: `conversations(type: direct|group|anonymous|broadcast, last_seq)`, `conversation_members(conversation_id, user_id, last_read_seq, last_delivered_seq, muted_until, role)`, `messages(conversation_id, seq, sender_id, kind, body, client_message_id, revoked_at)` (phân vùng theo tháng), `user_events(user_id, pts, type, payload, created_at)` (giữ 14 ngày), `view_once(message_id, media_id, viewed_at)`.
 
-**media**: `media_assets(owner_account_id, bucket public|private, object_key (chuỗi ngẫu nhiên 128 bit), content_hash, phash, sensitivity none|sensitive|restricted, sensitivity_source author|scanner|reports|mod, scan_score, ref_count, variants jsonb, blurhash)`, `media_blocklist(content_hash, phash, reason, case_id)` (ảnh đã bị xoá vì vi phạm, chặn upload lại).
+**media**: `media_assets(owner_account_id, bucket public|private, object_key (chuỗi ngẫu nhiên 128 bit), content_hash, phash, sensitivity none|sensitive|restricted, sensitivity_source author|scanner|reports|mod, scan_score, ref_count, variants jsonb, blurhash)`, `media_blocklist(content_hash, phash, reason, case_id)` (ảnh đã bị xoá vì vi phạm, chặn upload lại), `storage_pools(name, provider, bucket, capacity_bytes, used_bytes, state)` (các kho của StoragePool, §9.2), `upload_tickets(owner_account_id, purpose, object_key, max_bytes, expires_at, status)`. Mỗi `media_assets` có `pool_id`; các kích thước ảnh nằm trong cột `variants`, không có bảng riêng.
 
 **notification**: `notifications(recipient_id, type, group_key, actors, count, read_at)`, `push_subscriptions(user_id, endpoint, keys)`, `email_log`, `email_suppressions(email_hash, reason bounce|complaint|unsubscribe, created_at)`.
 
@@ -164,7 +164,7 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 - Stream `EVENTS` (subject `evt.<service>.<entity>.<action>.v<n>`), lưu file, giữ 7 ngày.
 - Stream `JOBS` (work-queue) cho việc nền: xử lý ảnh, dọn nội dung hết hạn, gửi email/push, crawl.
 - Subject realtime không lưu bền (`rt.>`, `presence.>`): pub/sub thuần, nhanh.
-- **Transactional outbox**: use case ghi dữ liệu + ghi sự kiện vào `outbox` trong **cùng giao dịch** → relay đọc outbox, phát lên JetStream với `Nats-Msg-Id = event_id` (JetStream tự loại trùng trong cửa sổ thời gian).
+- **Transactional outbox**: use case ghi dữ liệu + ghi sự kiện vào `outbox` trong **cùng giao dịch** → relay đọc outbox, phát lên JetStream với `Nats-Msg-Id = event_id` (JetStream tự loại trùng trong cửa sổ thời gian). Relay chạy trong mỗi bản của service, lấy từng lô bằng `SELECT … FOR UPDATE SKIP LOCKED` theo thứ tự `id`, phát xong thì đánh dấu đã gửi trong cùng giao dịch, nên tăng `replicas` không làm các bản tranh nhau phát; relay chết giữa chừng thì sự kiện có thể phát lại, và `Nats-Msg-Id` cùng `inbox` chặn trùng. Relay thức dậy bằng `LISTEN/NOTIFY`, quét lại mỗi giây phòng mất thông báo.
 - **Consumer idempotent**: ghi `event_id` vào `inbox` trong cùng giao dịch với hiệu ứng → nhận lại cũng không xử lý hai lần.
 - Lỗi lặp lại → chuyển sang subject "thư chết" (dead letter) + cảnh báo; có công cụ phát lại.
 - Mọi sự kiện có schema Zod trong `contracts`; CI kiểm tra tương thích ngược.
@@ -294,7 +294,7 @@ log_min_duration_statement = 250ms
 |---|---|
 | `content`, `messaging` | 10 mỗi service |
 | `community` | 8 |
-| `identity`, `notification`, `media` | 5 mỗi service |
+| `identity`, `notification`, `media` (API 3 + `media-worker` 2) | 5 mỗi service |
 | `moderation`, `campus` | 4 mỗi service |
 | `settings` | 3 |
 | **Cộng, mỗi service một bản** | **54** |

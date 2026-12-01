@@ -85,7 +85,7 @@ Dù vậy, microservices mang lại đúng thứ anh muốn: **mỗi service đ�
 | `identity` | Đăng ký, đăng nhập, Google, OTP email, refresh token, phiên, thiết bị | P1 |
 | `community` | Hồ sơ, loại tài khoản, **nhóm** (trường/khối/lớp/CLB), thành viên, **role, tag, huy hiệu xác minh, quyền**, theo dõi/bạn bè/chặn | P1 |
 | `content` | Bài viết, bình luận, reaction, confession, feed, story, bài tự xoá | P1 (story: P3) |
-| `media` | Phiếu upload, xử lý ảnh/video, phân phối, xoá, nhiều kho lưu trữ | P1 |
+| `media` | Phiếu upload, xử lý ảnh/video, phân phối, xoá, nhiều kho lưu trữ. Một codebase, **hai container**: `media` (API, nhẹ) và `media-worker` (sharp, ffmpeg, bộ quét ONNX; mỗi lần một job) | P1 |
 | `notification` | Thông báo trong app, Web Push, email (SMTP) | P1 |
 | `moderation` | Báo cáo, hồ sơ và hàng đợi xử lý, xử phạt theo bậc, kháng nghị, bộ lọc, nhật ký kiểm toán | P1 |
 | `settings` | Cấu hình ba lớp (§3.6): lưu và kiểm tra config, tính năng ở bốn cấp, cài đặt cá nhân; lịch sử thay đổi; chép giá trị sang NATS KV cho các service đọc | P0 (khung, registry); P1 (trang quản trị, cài đặt) |
@@ -253,12 +253,13 @@ Máy dev (của anh và agent): Windows 10/11 dùng Docker Desktop với WSL2 (D
 | Ubuntu Server + Docker Engine | ~400 MB |
 | PostgreSQL | ~1,2 GB (rộng hơn mức 800 MB của v0.3) |
 | Valkey 256 MB, NATS 64 MB, Caddy + cloudflared 80 MB | ~400 MB |
-| `web` 220 MB, `gateway` 110 MB, `realtime` 90 MB | ~420 MB |
-| 9 service nghiệp vụ × ~90 MB (kể cả `settings`) | ~810 MB |
+| `web` 250 MB, `gateway` 130 MB, `realtime` 100 MB | ~480 MB |
+| 9 tiến trình Node nghiệp vụ × ~130 MB (8 service kể cả `settings`, cộng API của `media`) | ~1,17 GB |
+| `media-worker` (sharp, ffmpeg, ONNX Runtime và model quét ảnh; mỗi lần một job) | trần 768 MB |
 | Grafana Alloy (gửi log/metrics lên Grafana Cloud) | ~100 MB |
-| Dư cho đỉnh tải và bộ đệm đĩa | **~2,6 GB** |
+| Dư cho đỉnh tải, lúc deploy và bộ đệm đĩa | **~1,6 GB** |
 
-Phần dư tăng từ ~1,2 GB (v0.3, máy ảo trên Windows) lên ~2,6 GB (đã tính thêm service `settings` của v0.5), nên chưa cần gộp service. Staging trên VPS Windows dùng cùng stack với giới hạn RAM thấp hơn.
+Con số mỗi service lấy theo mức thường gặp khi chạy thật (NestJS + Fastify + Drizzle + OpenTelemetry + client Valkey và NATS: 110–140 MB RSS), không phải mức tối thiểu; `media-worker` tách riêng vì sharp, ffmpeg và ONNX Runtime dùng bộ nhớ ngoài heap của V8 (bản v0.5 đầu tính chung vào ~90 MB/service là sai). Lúc deploy, các service được cập nhật lần lượt nên chỉ cộng thêm tối đa một bản của một service (Plan 3 §9). Không có runner CI hay việc build image nào trên máy production. Phần dư ~1,6 GB vẫn đủ cho tải thiết kế; nếu giá chênh ít thì thuê **8 GB** để thoải mái hơn. Số đo thật ở P1 sẽ thay các ước tính này. Staging trên VPS Windows dùng cùng stack với giới hạn RAM thấp hơn; khi VPS Windows phải gánh production thì dùng thêm `failover.env` (Plan 3 §11).
 
 ## 5. Nguyên tắc để thêm tính năng không chồng chéo
 

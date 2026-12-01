@@ -23,8 +23,9 @@
 |---|---|
 | Agent kit | Đóng gói rule/skill/docs theo Plan 7 (bước đầu tiên, trước khi viết code nghiệp vụ) |
 | Monorepo | pnpm + Turborepo, `packages/contracts`, `service-kit` (gồm `defineEnv`, `SettingsClient`), `db-kit`, `testing`, generators |
+| Kiểm tra runtime | Trước khi viết service: xác nhận bản ổn định thực tế của Node, NestJS, Next.js lúc đó; build một image thử trên `node:26-bookworm-slim` nạp đủ module native (uWebSockets.js, sharp, argon2, onnxruntime-node) và chạy smoke test. Module nào chưa hỗ trợ thì ghim bản Node trước đó; ghi kết quả vào ADR |
 | Service mẫu | Một service "mẫu vàng" (golden template) đầy đủ: phân lớp, outbox, consumer, health, trace, test; generator sinh service mới từ mẫu này |
-| Hạ tầng | **Bước 0: thuê VPS Linux** theo yêu cầu ở Plan 1 §4.4, kiểm tra `systemd-detect-virt` → dựng bằng `ops/hosts/linux/bootstrap.sh` + `verify.sh` (Plan 3 §7.3) → stack production (PostgreSQL, NATS, Valkey, Caddy, cloudflared, Alloy) + deploy agent. Chốt **PostgreSQL 18 hay 19** trước khi có dữ liệu thật (Plan 1 §4.3). **Staging trên VPS Windows**: thử máy ảo Hyper-V, không được thì WSL2 (`ops/hosts/windows/`, Plan 3 §7.4); cùng máy có runner CI tự host `ci` (Docker rootless, tách khỏi staging, Plan 3 §9) |
+| Hạ tầng | **Bước 0: thuê VPS Linux** theo yêu cầu ở Plan 1 §4.4, kiểm tra `systemd-detect-virt` → dựng bằng `ops/hosts/linux/bootstrap.sh` + `verify.sh` (Plan 3 §7.3) → stack production (PostgreSQL, NATS, Valkey, Caddy, cloudflared, Alloy) + deploy agent. Chốt **PostgreSQL 18 hay 19** trước khi có dữ liệu thật; khởi tạo bằng `bootstrap-production` (Plan 4 §4.4) (Plan 1 §4.3). **Staging trên VPS Windows**: thử máy ảo Hyper-V, không được thì WSL2 (`ops/hosts/windows/`, Plan 3 §7.4); cùng máy có runner CI tự host `ci` (Docker rootless, tách khỏi staging, Plan 3 §9) |
 | Cấu hình ba lớp | Schema env cho mọi service (`defineEnv`; sinh `.env.example` và `env-catalog.md`); registry config và tính năng trong `contracts` với các mục ban đầu; service `settings` (API ghi, kiểm tra, lịch sử, outbox, ghi NATS KV); `SettingsClient` (tải lúc khởi động, theo dõi thay đổi, giá trị an toàn khi lỗi). Ở P0 chỉnh qua API có test; giao diện ở P1 (Plan 3 §13) |
 | CI/CD | Toàn bộ cổng chất lượng ở Plan 6; job nhẹ trên runner của GitHub, job nặng trên runner tự host; image lên GHCR; deploy agent trên từng máy tự kéo bản mới: staging theo `main`, production chỉ khi có tag mang chữ ký của anh; deploy lần lượt không downtime (Plan 3 §9). Bật bảo vệ nhánh nếu chọn GitHub Pro, không thì dùng `main-guard` |
 | Quan sát | Log, trace xuyên service, cảnh báo về Telegram/email; theo dõi hạn mức Grafana Cloud, GitHub Actions, R2, cảnh báo ở 70% |
@@ -56,7 +57,7 @@
 ### P3 — Story và nội dung tạm thời
 Story 24 giờ (ảnh/video ngắn, người xem, bạn thân, 4 kiểu chữ ở Plan 2 §8.6), bài tự xoá, ảnh xem một lần.
 
-**Tiêu chí**: nội dung hết hạn không lấy được qua bất kỳ API/URL nào (test tự động); file bị xoá ≤ 10 phút sau hạn; xử lý video không đẩy p95 API vượt ngân sách.
+**Tiêu chí**: nội dung hết hạn không lấy được qua bất kỳ API/URL nào ngay khi hết hạn (test tự động); bản ghi và file bị xoá thật trong vòng 2 giờ sau hạn (chờ 1 giờ cho báo cáo gửi sát giờ, Plan 3 §5.4), trừ bản đang giữ làm bằng chứng; xử lý video không đẩy p95 API vượt ngân sách.
 
 ### P4 — Tiện ích học đường
 `campus`: tin trường (tài khoản trường + crawler), thời khoá biểu (Excel theo mẫu, file gốc, nhập lưới, đóng góp + duyệt), đánh giá giáo viên (ẩn danh/công khai), quán ăn + bản đồ.

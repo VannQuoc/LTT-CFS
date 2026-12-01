@@ -1,6 +1,6 @@
 # Rà soát Plan 1–7 trước khi duyệt (v0.5)
 
-> Ngày: 02/12/2026 · Phạm vi: Plan 1–7, README, bản xem nhanh màu và font · Kết quả: **53 vấn đề, đã sửa hết** trong v0.5; còn 7 điểm để ngỏ có chủ đích (§7).
+> Ngày: 02/12/2026 · Phạm vi: Plan 1–7, README, bản xem nhanh màu và font · Kết quả: **67 vấn đề, đã sửa hết** (53 ở lượt rà soát đầu, 14 ở lượt bổ sung sau góp ý thêm của anh và review của Codex, §8); còn 7 điểm để ngỏ có chủ đích (§7).
 
 Vòng 5 anh yêu cầu soi kỹ từng mục trước khi duyệt: còn thiếu gì, chỗ nào chưa ổn, làm cho đúng và đủ. File này ghi lại cách rà soát, từng vấn đề đã tìm thấy và đã sửa ở đâu, những gì đã kiểm tra nhưng giữ nguyên, và những gì còn để ngỏ. Anh có thể duyệt dựa trên file này mà không cần đọc lại cả bảy plan.
 
@@ -22,10 +22,12 @@ Mức độ:
 
 | Mức | Số vấn đề | Đã sửa |
 |---|---|---|
-| Cao | 12 | 12 |
-| Trung bình | 23 | 23 |
-| Thấp | 18 | 18 |
-| **Cộng** | **53** | **53** |
+| Cao | 12 + 1 | 13 |
+| Trung bình | 23 + 11 | 34 |
+| Thấp | 18 + 2 | 20 |
+| **Cộng** | **67** | **67** |
+
+(Số sau dấu cộng là lượt bổ sung ở §8.)
 
 Ba nhóm đáng chú ý nhất:
 - **CI/CD viết theo tính năng GitHub mà repo private không có** (bảo vệ nhánh, environment, CodeQL), cộng với việc agent dùng chung tài khoản GitHub của anh. Đã viết lại để production chỉ nhận tag có chữ ký của anh, không phụ thuộc vào gói GitHub.
@@ -84,7 +86,7 @@ Ba nhóm đáng chú ý nhất:
 | # | Vấn đề | Đã sửa | Ở đâu |
 |---|---|---|---|
 | L1 | "~900 hoạt động/ngày" không rõ là 900 lượt hay 900 người; ngân sách chưa nhắc Turnstile và GitHub Pro. | Ghi rõ ~900 người dùng hoạt động mỗi ngày (~60% số học sinh); thêm Turnstile và khuyến nghị GitHub Pro vào ngân sách. | Plan 1 §2 |
-| L2 | Sơ đồ kiến trúc, số service và ngân sách RAM chưa tính service `settings`. | Thêm vào sơ đồ; ghi khoảng 12 service (kể cả `web`, `gateway`, `realtime`); RAM tính lại, còn dư ~2,6 GB. | Plan 1 §3.1, §3.2, §4.4 |
+| L2 | Sơ đồ kiến trúc, số service và ngân sách RAM chưa tính service `settings`. | Thêm vào sơ đồ; ghi khoảng 12 service (kể cả `web`, `gateway`, `realtime`); RAM tính lại (lượt bổ sung tính lại lần nữa, xem N3–N4). | Plan 1 §3.1, §3.2, §4.4 |
 | L3 | Plan ngầm hiểu NestJS hỗ trợ JetStream sẵn; thực tế transport NATS của Nest chỉ có NATS lõi. | `service-kit` dùng thẳng thư viện `@nats-io/*` cho JetStream và KV. | Plan 1 §4.3 |
 | L4 | PostgreSQL 19 đã phát hành. | Chốt 18 hay 19 ở P0, trước khi có dữ liệu thật. | Plan 1 §4.3; Plan 5 P0 |
 | L5 | Thiếu ADR cho cấu hình ba lớp và cho cách deploy. | ADR-0013, ADR-0014. | Plan 1 §8 |
@@ -147,3 +149,26 @@ Những phần dưới đây đã đọc lại theo từng luồng và không th
 | Con số tải mục tiêu cho kiểm thử tải | Sau lần kiểm thử tải đầu tiên (Plan 3 §8, Plan 6 §7.2) | Claude |
 | Tên miền `lttcfs.xyz` | Nên mua sớm, ít nhất một tháng trước khi mở cho người dùng, để email không vào thư rác (Plan 3 §4.1) | Anh |
 | Giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được | Đây là đề xuất mới ở bản này (C12). Nếu anh muốn ảnh bị xoá ngay khi xem như v0.4 thì chỉ cần đặt config về 0, không phải sửa thiết kế. | Anh |
+
+## 8. Lượt bổ sung (02/12/2026, sau góp ý thêm của anh và review của Codex trên PR #1)
+
+Anh gửi thêm một bản review chi tiết, và Codex tự review PR #1. Phần lớn điểm trong bản review đó đã được sửa ở v0.5 (Seq, "một font" và tham chiếu sai ở Plan 7, `archive_timeout`, xác thực WebSocket, SSR với cookie refresh, font kiểu Locket và giấy phép SF, giới hạn chỗ dùng font hiển thị, cấu hình ba lớp và ranh giới của `school_settings`). Những điểm còn đúng với v0.5 được sửa như sau:
+
+| # | Mức | Vấn đề | Đã sửa thế nào | Ở đâu |
+|---|---|---|---|---|
+| N1 | Trung bình | Plan 4 §2 ghi bảng của `media` là `media_objects`, `media_variants`, `storage_pools`, `upload_tickets`, còn §5 và Plan 3 dùng `media_assets` (kích thước ảnh nằm trong cột `variants`) và `media_blocklist`. | Thống nhất: `media_assets`, `media_blocklist`, `storage_pools`, `upload_tickets`, có cột cho từng bảng. | Plan 4 §2, §5 |
+| N2 | Thấp | RTO là ≤ 2 giờ ở Plan 3 §1 nhưng mục tiêu chuyển máy là ≤ 1 giờ ở Plan 1 §4.4 và Plan 3 §11. | Thống nhất ≤ 1 giờ, đo bằng diễn tập chuyển máy. | Plan 3 §1 |
+| N3 | Cao | `media` chạy sharp, ffmpeg và ONNX Runtime nhưng được tính ~90 MB như service thường, ví dụ giới hạn 128 MB: upload ảnh đầu tiên là bị hệ điều hành giết. | Tách hai container từ cùng codebase: `media` (API) và `media-worker` (trần 768 MB, mỗi lần một job, sharp `concurrency(1)`, `stop-first` khi deploy). | Plan 1 §3.3, §4.4; Plan 3 §5.16, §7.5; Plan 4 §12 |
+| N4 | Trung bình | Ngân sách RAM lấy ~90 MB mỗi service Node, thấp hơn thực tế (110–140 MB với NestJS, Fastify, Drizzle, OpenTelemetry, client Valkey và NATS). | Tính lại: còn dư ~1,6 GB trên 6 GB (không phải ~2,6 GB); giới hạn 192 MB cho service nghiệp vụ, 320 MB cho `web`; khuyến nghị 8 GB nếu giá chênh ít; đo lại ở P1. | Plan 1 §4.4; Plan 3 §7.5 |
+| N5 | Trung bình | Plan 3 §9 nói `docker stack deploy` cập nhật "từng service", nhưng lệnh đó cập nhật mọi service cùng lúc; với start-first, RAM của bản cũ và bản mới cộng dồn. | `deploy.sh` cập nhật lần lượt từng service bằng `docker service update`; `docker stack deploy` chỉ khi file stack đổi. | Plan 3 §9 |
+| N6 | Trung bình | Còn phương án dự phòng "build image ngay trên máy chủ production". | Bỏ: không bao giờ build trên máy production, image luôn build trên runner `ci`. | Plan 3 §7.6 |
+| N7 | Trung bình | VPS Windows 6 GB chỉ còn ~3,8 GB cho máy ảo, không chạy nổi nguyên cấu hình production khi phải gánh thay. | `ops/env/failover.env`: hạ `shared_buffers`, giới hạn RAM, mỗi service một bản, tạm dừng crawl và upload video; diễn tập chuyển máy dùng đúng file này. | Plan 3 §11; Plan 1 §4.4 |
+| N8 | Trung bình | Ghim Node 26, NestJS 12 cùng nhiều module native mà chưa có bước kiểm tra chúng chạy được trên image đã chọn. | Bước "Kiểm tra runtime" đầu P0: build image thử với uWebSockets.js, sharp, argon2, onnxruntime-node, xác nhận bản ổn định thực tế, ghi ADR. | Plan 5 P0 |
+| N9 | Trung bình | Khi trường tắt ẩn ảnh khoả thân, ảnh `restricted` có nút "Xem ảnh", nhưng test bất biến lại ghi cứng "API không bao giờ trả URL ảnh `restricted`". | Khi tắt, URL chỉ trả qua endpoint mở ảnh sau khi người xem bấm, không có sẵn trong feed; test bất biến chạy với cả hai giá trị của công tắc. | Plan 3 §5.16; Plan 6 §7.1 |
+| N10 | Trung bình | Chưa chốt cách client báo đang "đăng với tư cách" trang tổ chức nào, và ai kiểm tra quyền. | Token chỉ chứa `userId`; header `X-Act-As`, gateway kiểm tra `account_managers`, service ghi cả người thật và tài khoản; confession và chat ẩn danh không nhận header này. | Plan 3 §4.3 |
+| N11 | Trung bình | Chưa có cách xác thực khi service gọi service mà không có phiên người dùng (trang công khai, job của worker). | Token dịch vụ sống 60 giây ký bằng khoá riêng của từng service, kiểm tra `aud` và danh sách endpoint nội bộ được phép; có người dùng thì gửi kèm access token gốc. | Plan 3 §4.2 |
+| N12 | Trung bình | Relay của outbox chưa nói cách tránh phát trùng khi một service chạy nhiều bản. | `SELECT … FOR UPDATE SKIP LOCKED` theo lô, đánh dấu đã gửi trong cùng giao dịch, `LISTEN/NOTIFY` để thức dậy; `Nats-Msg-Id` và `inbox` chặn trùng nếu vẫn lọt. | Plan 4 §6 |
+| N13 | Trung bình | Chưa có quy trình khởi tạo production lần đầu (database, user, trường đầu tiên, role mặc định) và cách chạy migration cho nhiều database. | `ops/scripts/bootstrap-production` chạy lại được; migration chạy theo từng service bằng user của riêng database đó, không dùng superuser. | Plan 4 §4.4; Plan 3 §9; Plan 5 P0 |
+| N14 | Thấp | Codex: tiêu chí P3 "file bị xoá ≤ 10 phút sau hạn" mâu thuẫn với việc chờ 1 giờ cho báo cáo gửi sát giờ (lỗi do chính lượt sửa C12 tạo ra). | Tiêu chí mới: không lấy được ngay khi hết hạn; xoá thật trong vòng 2 giờ, trừ bản giữ làm bằng chứng. | Plan 5 P3 |
+
+Một điểm trong bản review được cân nhắc nhưng giữ nguyên: đề xuất gộp cấu hình vào `community` thay vì service `settings` riêng để tiết kiệm RAM. Giữ service riêng vì cấu hình thuộc mọi service chứ không riêng `community`, chỉ `settings` được ghi vào NATS KV, và các service đọc từ KV nên `settings` dừng cũng không ảnh hưởng (ADR-0013). Cái giá là ~130 MB RAM, đã tính trong ngân sách ở N4. Nếu số đo ở P1 cho thấy thiếu RAM, có thể chạy `settings` chung tiến trình với `community` mà không đổi hợp đồng.

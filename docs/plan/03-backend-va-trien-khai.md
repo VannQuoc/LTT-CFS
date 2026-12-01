@@ -15,7 +15,7 @@
 | Tin nhắn đầu-cuối p95 | ≤ 300 ms |
 | RAM toàn hệ thống lúc đỉnh | ≤ 85% của 6 GB |
 | RAM mỗi kết nối WebSocket | ≤ 10 KB |
-| RPO / RTO | ≤ 15 phút / ≤ 2 giờ |
+| RPO / RTO | ≤ 15 phút / ≤ 1 giờ (đo bằng diễn tập chuyển máy, §11) |
 | Deploy | Không downtime cho API; client realtime tự kết nối lại trong vài giây |
 
 ## 2. Cấu trúc monorepo
@@ -107,10 +107,13 @@ Quy tắc phụ thuộc (test kiến trúc kiểm tra): `domain` không import g
 - Web: refresh token trong cookie `__Secure-rt` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`), chỉ gửi kèm khi gọi endpoint làm mới token; access token chỉ nằm trong bộ nhớ của tab (Plan 2 §12). Endpoint dùng cookie kiểm tra thêm header `Origin` để chống CSRF; các API khác nhận token qua header `Authorization` nên không bị CSRF. App native sau này: lưu trong kho bảo mật của hệ điều hành.
 - **Xoay khoá ký**: mỗi khoá có `kid`; `identity` ký bằng khoá mới nhất, gateway và các service chấp nhận mọi khoá còn hiệu lực (danh sách khoá công khai phát qua NATS KV). Đổi khoá mỗi quý (§12) hoặc ngay khi nghi lộ: thêm khoá mới → ký bằng khoá mới → sau 10 phút (thời gian sống của access token) gỡ khoá cũ. Khoá riêng là Docker secret, staging và production khác nhau.
 - Mỗi phiên gắn thiết bị; người dùng xem và đăng xuất từ xa.
+- **Gọi giữa các service**: mỗi service có khoá ký riêng (Docker secret). Khi gọi service khác (HTTP nội bộ hoặc NATS request), `service-kit` gắn **token dịch vụ** sống 60 giây (`sub = service:<tên>`, `aud = <service đích>`); service đích kiểm tra bằng danh sách khoá công khai trong NATS KV và chỉ cho mỗi service gọi những endpoint nội bộ đã khai báo trong `contracts`. Request bắt nguồn từ người dùng thì gửi kèm access token gốc để service đích tự kiểm tra quyền; request không có người dùng (trang công khai qua gateway, job của worker) chỉ có token dịch vụ và được xử lý như khách hoặc như hệ thống tuỳ endpoint. NATS còn có tài khoản và quyền subject riêng cho từng service (§7.7).
 - Thu hồi ngay lập tức (khi bị khoá tài khoản): danh sách phiên bị thu hồi trong Valkey, gateway kiểm tra.
 
 ### 4.3. Phân quyền
 Theo mô hình kiểu Discord (chi tiết Plan 4 §4): **role** (mang quyền, có thứ tự, màu), **tag** (nhãn danh tính, không mang quyền), **huy hiệu xác minh**, **ghi đè quyền theo không gian**. Service `community` là nơi tính quyền; gateway và các service đọc kết quả đã tính sẵn từ cache (Plan 4 §4.6).
+
+**Đăng với tư cách tài khoản khác** (trang trường, CLB, lớp; Plan 4 §4.2): access token chỉ chứa `userId` và phiên, không chứa tài khoản đang đóng vai. Request thay mặt một tài khoản tổ chức gửi header `X-Act-As: <accountId>`; không có header thì là tài khoản cá nhân. Gateway kiểm tra người dùng có trong `account_managers` của tài khoản đó (đọc cache quyền của `community`), rồi chuyển xuống service phía sau cả `userId` lẫn `actingAccountId`; service ghi cả hai (tài khoản để hiển thị, người thật để kiểm toán). Confession và chat ẩn danh không nhận header này. Bị rút quyền quản lý thì cache bị xoá ngay qua `community.permissions.changed.v1`.
 
 ## 5. Thiết kế các tính năng lõi (đã nghiên cứu cách các nền tảng lớn làm)
 
@@ -264,9 +267,9 @@ Mức cao nhất thắng. Người đăng chỉ được **nâng** mức (tự �
 | "Cảnh báo trước nội dung nhạy cảm" | `safety.sensitive.warn` (tính năng cấp người dùng) | Từng người dùng, trong Cài đặt > Nội dung | Bật. Tắt thì ảnh `sensitive` hiện thẳng; ảnh `restricted` không đổi |
 | Không cho người dùng tắt cảnh báo | Khoá (lock) `safety.sensitive.warn` ở cấp trường | Admin trường | Không khoá |
 
-Vòng 5 chốt: **ẩn ảnh khoả thân là tính năng bật tắt được**. Khi một trường tắt `safety.restricted.hideUntilReviewed`, ảnh mức `restricted` hiện như mức `sensitive` nhưng câu cảnh báo nói rõ hơn ("Ảnh có thể chứa nội dung khoả thân"); ảnh đó **không bao giờ tự hiện** kể cả khi người xem đã tắt cảnh báo, vẫn vào hàng đợi mod, và không bao giờ dùng trong thông báo, link chia sẻ hay trang công khai. Tắt khoá này là thay đổi rủi ro cao: bắt nhập lý do, ghi lịch sử, trang cài đặt hiện cảnh báo.
+Vòng 5 chốt: **ẩn ảnh khoả thân là tính năng bật tắt được**. Khi một trường tắt `safety.restricted.hideUntilReviewed`, ảnh mức `restricted` hiện như mức `sensitive` nhưng câu cảnh báo nói rõ hơn ("Ảnh có thể chứa nội dung khoả thân"); ảnh đó **không bao giờ tự hiện** kể cả khi người xem đã tắt cảnh báo: URL ảnh không nằm sẵn trong dữ liệu feed, chỉ được trả khi người xem bấm "Xem ảnh" (endpoint riêng `POST /api/v1/media/{id}/reveal`, có giới hạn tần suất); ảnh vẫn vào hàng đợi mod, và không bao giờ dùng trong thông báo, link chia sẻ hay trang công khai. Tắt khoá này là thay đổi rủi ro cao: bắt nhập lý do, ghi lịch sử, trang cài đặt hiện cảnh báo.
 
-**Bộ quét**: model phân loại ảnh khoả thân/tình dục mã nguồn mở, chạy ONNX Runtime trên CPU trong worker của `media` (vài trăm ms mỗi ảnh, 1–2 job cùng lúc). Model cụ thể chọn ở P1 bằng một bộ ảnh thử, đo tỉ lệ bắt nhầm và bỏ sót rồi mới đặt ngưỡng. Giới hạn cần biết: model loại này **không nhận ra máu me, bạo lực**, nên mức `sensitive` cho các loại đó chủ yếu đến từ người đăng tự đánh dấu và báo cáo. Video story: quét 3–5 khung hình. Bộ quét lỗi thì thử lại; sau 3 lần vẫn lỗi thì đặt `sensitive` và đưa vào hàng đợi mod, an toàn hơn là cho hiện thẳng.
+**Bộ quét**: model phân loại ảnh khoả thân/tình dục mã nguồn mở, chạy ONNX Runtime trên CPU trong container `media-worker` (vài trăm ms mỗi ảnh, mỗi lần một job). Model cụ thể chọn ở P1 bằng một bộ ảnh thử, đo tỉ lệ bắt nhầm và bỏ sót rồi mới đặt ngưỡng. Giới hạn cần biết: model loại này **không nhận ra máu me, bạo lực**, nên mức `sensitive` cho các loại đó chủ yếu đến từ người đăng tự đánh dấu và báo cáo. Video story: quét 3–5 khung hình. Bộ quét lỗi thì thử lại; sau 3 lần vẫn lỗi thì đặt `sensitive` và đưa vào hàng đợi mod, an toàn hơn là cho hiện thẳng.
 
 **Client không tải ảnh thật trước khi người xem bấm**: API trả `sensitivity` kèm blurhash; ảnh mờ dựng từ blurhash, URL ảnh thật chỉ được tải khi bấm "Xem ảnh". Vừa không lộ ảnh ngoài ý muốn, vừa đỡ tốn băng thông. Với `restricted`, API **không trả URL** cho người không có quyền.
 
@@ -353,9 +356,9 @@ nproc && free -h && df -h /
 ### 7.5. Docker Swarm stack
 - Một file `ops/stack/docker-stack.yml` khai báo toàn bộ hệ thống; `compose.dev.yml` cho máy dev dùng cùng image.
 - Mọi service ứng dụng:
-  - `deploy.resources.limits.memory` cứng (ví dụ 128 MB cho service nghiệp vụ), và `NODE_OPTIONS=--max-old-space-size` ≈ 75% giới hạn để Node dọn rác trước khi bị hệ điều hành giết.
+  - `deploy.resources.limits.memory` cứng theo số đo: service nghiệp vụ 192 MB (thường dùng 110–140 MB), `web` 320 MB, `media-worker` 768 MB; `NODE_OPTIONS=--max-old-space-size` ≈ 60–75% giới hạn để Node dọn rác trước khi bị hệ điều hành giết. Với `media-worker`, phần lớn bộ nhớ của sharp, ffmpeg và ONNX Runtime nằm ngoài heap của V8 nên giới hạn heap không đủ: worker chỉ xử lý **mỗi lần một job**, sharp đặt `concurrency(1)` và tắt cache, ảnh vượt kích thước bị từ chối trước khi giải nén. Đo lại ở P1 rồi chỉnh.
   - `healthcheck` gọi `/health/ready`.
-  - `update_config: order: start-first, failure_action: rollback, monitor: 30s` → bản mới chạy và khoẻ thì bản cũ mới tắt; lỗi thì tự quay lại.
+  - `update_config: order: start-first, failure_action: rollback, monitor: 30s` → bản mới chạy và khoẻ thì bản cũ mới tắt; lỗi thì tự quay lại. Riêng `media-worker` dùng `stop-first` (không nhận request, job chờ trong hàng đợi) để không có hai worker nặng cùng lúc.
   - `restart_policy: on-failure` với giới hạn số lần.
   - `stop_grace_period: 25s` cho tắt êm (§5.15).
 - Mạng overlay riêng cho từng nhóm: `edge` (cloudflared, Caddy, web, gateway, realtime), `app` (service với nhau), `data` (DB, NATS, Valkey chỉ nối với service cần). PostgreSQL/NATS/Valkey **không publish cổng** ra ngoài máy (xem lưu ý về ufw ở §7.3).
@@ -366,7 +369,7 @@ nproc && free -h && df -h /
 - **Multi-stage build**: stage build dùng `pnpm deploy --filter <service>` để chỉ lấy đúng phụ thuộc của service; stage chạy dùng `node:26-bookworm-slim` (có glibc cho `sharp`, uWebSockets.js, ONNX Runtime), chạy bằng user không phải root, `tini` làm init để chuyển tín hiệu đúng.
 - Mục tiêu: image service nghiệp vụ ≤ 200 MB; các service chia sẻ lớp nền nên tải về nhanh.
 - Mỗi image gắn nhãn phiên bản git; quét lỗ hổng bằng Trivy và lint Dockerfile bằng hadolint trong CI.
-- Registry: **GitHub Container Registry (GHCR)**. Theo tài liệu GitHub (kiểm tra 12/2026), dung lượng và băng thông image trên GHCR **hiện miễn phí**, kể cả image private, và GitHub cam kết báo trước ít nhất một tháng nếu đổi; hạn mức 500 MB của GitHub Packages áp dụng cho các loại gói khác. Giữ 10 bản gần nhất mỗi image, job dọn hằng tuần. Dự phòng nếu GHCR bắt đầu tính phí: registry riêng (`registry:2`) trên VPS Windows, chỉ truy cập qua Tailscale; nếu cả hai đều không dùng được thì build ngay trên máy chủ (chậm, chỉ dùng khi khẩn cấp).
+- Registry: **GitHub Container Registry (GHCR)**. Theo tài liệu GitHub (kiểm tra 12/2026), dung lượng và băng thông image trên GHCR **hiện miễn phí**, kể cả image private, và GitHub cam kết báo trước ít nhất một tháng nếu đổi; hạn mức 500 MB của GitHub Packages áp dụng cho các loại gói khác. Giữ 10 bản gần nhất mỗi image, job dọn hằng tuần. Dự phòng nếu GHCR bắt đầu tính phí: registry riêng (`registry:2`) trên VPS Windows, chỉ truy cập qua Tailscale; **không bao giờ build image trên máy production** (build Next.js và cả monorepo chiếm hết CPU và RAM của máy đang phục vụ người dùng); image luôn build trên runner `ci`.
 
 ### 7.7. Cấu hình các thành phần hạ tầng
 
@@ -433,8 +436,8 @@ Vì vậy thiết kế **không dựa vào tính năng trả phí để giữ an
    - Production: có tag `vX.Y.Z` mới **mang chữ ký của anh** (`git tag -s` bằng khoá SSH của anh, có passphrase, tốt nhất nằm trên khoá bảo mật phần cứng; máy chủ chỉ tin khoá công khai trong `ops/deploy/allowed_signers`) → kiểm tra chữ ký trước khi chạy bất kỳ script nào của tag đó → deploy production. Agent tạo được tag nhưng không giả được chữ ký, nên **ký tag chính là bấm duyệt deploy**.
    - Máy chủ chỉ cần quyền đọc repo (deploy key chỉ đọc) và quyền kéo image (token chỉ đọc của GHCR), lưu ngay trên máy đó. Một workflow bị sửa bậy trên GitHub cũng không chạm được production.
 4. **Trình tự deploy** (`ops/scripts/deploy.sh <phiên bản>`, chạy lại được):
-   - Chạy migration bằng container chạy-một-lần (chỉ migration tương thích ngược).
-   - `docker stack deploy` với tag mới → Swarm cập nhật **từng service, từng bản**, start-first, theo dõi health 30 s, lỗi thì tự quay lui.
+   - Chạy migration **theo từng service có thay đổi**: image của mỗi service chứa migration của nó; `deploy.sh` chạy container một-lần `<service> migrate` bằng user migration của riêng database đó (chủ schema, không phải superuser của PostgreSQL), xong service này mới tới service kia. Chỉ migration tương thích ngược (mở rộng trước, thu hẹp ở bản sau). Migration lỗi thì dừng deploy, không cập nhật service nào nữa.
+   - Cập nhật **lần lượt từng service** bằng `docker service update --image … --detach=false` (start-first, theo dõi health 30 s, lỗi thì tự quay lui), service này khoẻ rồi mới tới service kia. Không dùng một lệnh `docker stack deploy` khi chỉ đổi image, vì lệnh đó cập nhật mọi service cùng lúc và cộng dồn RAM của bản cũ và bản mới; `docker stack deploy` chỉ dùng khi file stack đổi.
    - Smoke test sau deploy (health, đăng nhập tài khoản test, đọc feed); lỗi → `docker service rollback`; báo kết quả qua Telegram/email.
 5. **Bảo vệ nhánh `main`**: có GitHub Pro thì bật ruleset (bắt buộc PR, CI xanh, cấm force-push và xoá nhánh, không ai được vượt luật). Agent mở PR bằng tài khoản GitHub của anh, mà GitHub không cho người mở PR tự duyệt, nên **không dùng luật "bắt buộc có người duyệt"**: lần merge của anh là lần duyệt. Cũng vì dùng chung tài khoản, luật "chỉ anh được tạo tag" không ngăn được agent; thứ ngăn được là chữ ký ở bước 3. Nếu giữ gói Free: workflow `main-guard` kiểm tra mọi commit vào `main` phải đến từ PR đã merge và đã được review, sai thì báo ngay cho anh; production vẫn an toàn nhờ bước 3. Chi tiết ở Plan 6 §6.2; câu hỏi chọn gói nằm ở README.
 6. **Staging** chạy trên VPS Windows (§7.4) với database riêng, tên miền phụ `staging.lttcfs.xyz`, **chỉ dữ liệu giả**; `APP_ENV=staging` ép tắt push và chỉ cho gửi email tới danh sách địa chỉ cho phép (§13.4). Diễn tập khôi phục bằng dữ liệu thật chạy riêng, cách ly (§11); trong lúc diễn tập thì tạm dừng tự deploy staging.
@@ -457,7 +460,7 @@ Vì vậy thiết kế **không dựa vào tính năng trả phí để giữ an
 - Diễn tập khôi phục hằng tháng bằng script: dựng PostgreSQL tạm, khôi phục, chạy kiểm tra số liệu, ghi kết quả.
 - **Khoá mã hoá bản sao lưu** (`repo-cipher-pass` của pgBackRest) có bản sao ngoại tuyến trong trình quản lý mật khẩu của anh và một bản in cất riêng: mất khoá là mất toàn bộ bản sao lưu. Diễn tập hằng tháng cũng là cách chứng minh khoá vẫn đúng.
 - **Cách ly khi diễn tập** (bản khôi phục chứa dữ liệu thật của học sinh): chạy với `APP_ENV=drill` → push và email ra ngoài bị ép tắt (§13.4), không bật cloudflared (chỉ vào qua Tailscale), không chạy crawler hay job gửi thông báo; khoá giải mã bản sao lưu chỉ được đưa vào trong lúc diễn tập; xong thì xoá volume và secret, ghi biên bản. Dữ liệu này không bao giờ dùng để dev hay test (Plan 6 §7.3).
-- Runbook **"VPS Linux chết hẳn"** (dự phòng nguội): trên VPS Windows dừng staging → pgBackRest khôi phục bản production mới nhất từ B2 → `docker stack deploy` với `production.env` → bật cloudflared bằng token tunnel production → smoke test. Mục tiêu ≤ 1 giờ. Song song dựng VPS Linux mới bằng `bootstrap.sh` rồi chuyển về theo runbook dưới.
+- Runbook **"VPS Linux chết hẳn"** (dự phòng nguội): trên VPS Windows dừng staging → pgBackRest khôi phục bản production mới nhất từ B2 → `docker stack deploy` với `production.env` **cộng `failover.env`** → bật cloudflared bằng token tunnel production → smoke test. Mục tiêu ≤ 1 giờ. VPS Windows 6 GB chỉ còn ~3,8 GB cho máy ảo sau phần của Windows và Hyper-V/WSL2, nên `ops/env/failover.env` hạ tài nguyên: PostgreSQL `shared_buffers` 512 MB, mỗi service một bản với giới hạn RAM thấp hơn, `media-worker` trần 512 MB, tạm dừng crawl tin trường, Alloy chỉ gửi log từ mức `warn`; admin bật công tắc khẩn cấp tạm dừng upload video. Ưu tiên giữ đăng nhập, feed, đăng bài và chat. Diễn tập chuyển máy dùng đúng file này. Song song dựng VPS Linux mới bằng `bootstrap.sh` rồi chuyển về theo runbook dưới.
 - Runbook **"chuyển máy có kế hoạch"** (Linux ↔ Windows, hoặc sang VPS mới): bật chế độ bảo trì ở máy cũ (chỉ đọc, chặn ghi) → đẩy nốt WAL lên B2 → khôi phục ở máy mới tới thời điểm cuối → deploy stack → bật cloudflared ở máy mới, kiểm tra → tắt cloudflared và stack ở máy cũ. Cloudflare Tunnel cho nhiều connector chạy cùng một tunnel nên **không phải đổi DNS**; chặn ghi ở máy cũ trước để hai database không lệch nhau.
 - Diễn tập chuyển máy cuối mỗi giai đoạn roadmap, ghi thời gian thực tế vào runbook.
 
