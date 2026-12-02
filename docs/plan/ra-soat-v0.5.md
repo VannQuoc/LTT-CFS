@@ -142,7 +142,7 @@ Những phần dưới đây đã đọc lại theo từng luồng và không th
 
 | Điểm | Khi nào chốt | Ai chốt |
 |---|---|---|
-| Font cho từng vai trò font hiển thị | Câu T1 ở README, trước khi làm màn hình có font hiển thị | Anh |
+| Font cho từng vai trò font hiển thị | **Đã chốt 02/12/2026** (T1): Tròn `ui-rounded`/Nunito, Viết tay Patrick Hand, Nổi bật Fraunces | Anh |
 | PostgreSQL 18 hay 19 | P0, trước khi có dữ liệu thật (Plan 1 §4.3) | Claude đề xuất theo tình trạng bản vá, PostGIS và pgBackRest lúc đó; anh duyệt |
 | Model và ngưỡng của bộ quét ảnh nhạy cảm | P1, đo trên một bộ ảnh thử (Plan 3 §5.16) | Claude đề xuất kèm số đo; anh duyệt |
 | Con số tải mục tiêu cho kiểm thử tải | Sau lần kiểm thử tải đầu tiên (Plan 3 §8, Plan 6 §7.2) | Claude |

@@ -103,7 +103,7 @@ Phải:
 
 Anh muốn thêm vài font cho tiêu đề và những chỗ cần nổi bật, kiểu chữ chú thích trên ảnh của Locket (dáng tròn, đậm, giống SF Pro Rounded của Apple). Thiết kế theo **vai trò**, mỗi vai trò một token, nên đổi font chỉ là đổi một dòng:
 
-| Vai trò (token) | Đề xuất | Phương án khác trong bản HTML | Dùng ở | Không dùng ở |
+| Vai trò (token) | Đã chốt (02/12/2026) | Phương án khác trong bản HTML | Dùng ở | Không dùng ở |
 |---|---|---|---|---|
 | **Tròn** (`font-rounded`) | `ui-rounded` (hiện **SF Pro Rounded** trên iPhone, iPad, Mac) → máy khác dùng **Nunito** 800 tự host | M PLUS Rounded 1c, Baloo 2, Quicksand | Chữ trên ảnh story (kiểu chú thích viên thuốc như Locket), sticker | Thẻ confession, nút, ô nhập, số đếm trong giao diện (vẫn là Lexend) |
 | **Viết tay** (`font-hand`) | **Patrick Hand** 400 | Itim, Mali, Sriracha, Dancing Script | Kiểu chữ "Viết tay" trong story, lời nhắn trên thiệp sự kiện (20/11, Tết), lưu bút cuối năm nếu sau này làm | Mọi chữ dài hơn 2 dòng |
@@ -117,7 +117,7 @@ Quy tắc:
 - **Người dùng tắt được**: Cài đặt > Giao diện > "Dùng font trang trí" (tính năng `display.decorativeFonts`, mặc định bật, Plan 3 §13.4). Tắt thì Nổi bật về Lexend, Tròn và Viết tay về font hệ thống; hữu ích cho người đọc khó với chữ viết tay.
 - `ui-rounded` chỉ có trên trình duyệt của Apple (mọi trình duyệt trên iOS đều dùng nhân WebKit nên đều có); máy khác tự rơi xuống Nunito. Giống SF ở trên: không nhúng SF Pro Rounded làm web font vì giấy phép của Apple không cho.
 - Tất cả font đề xuất dùng giấy phép SIL Open Font License, tự host miễn phí, đều có dấu tiếng Việt (đã loại Fredoka vì không có tiếng Việt).
-- Chốt font cho từng vai trò bằng bản HTML (câu hỏi T1 ở README); trước khi chốt, mọi chỗ dùng font hiển thị đều qua review ảnh chụp như các thay đổi UI khác.
+- **Đã chốt ngày 02/12/2026** (câu T1 ở README): giữ cả ba vai trò với font ở cột "Đã chốt". Đổi font sau này là đổi token, qua PR có ảnh chụp như các thay đổi UI khác; mọi chỗ dùng font hiển thị vẫn qua review ảnh chụp.
 
 ### 3.3. Icon
 - **Một bộ duy nhất: Phosphor Icons**, cặp Regular/Fill đồng bộ (viền khi thường, đặc khi đang chọn). Không trộn Lucide/Heroicons.
@@ -448,7 +448,7 @@ packages/
 Quy tắc: `features/A` không import nội bộ `features/B` (ESLint boundaries); `features/post` và `features/confession` tách riêng (§4.4).
 
 ## 15. Quy trình duyệt thiết kế (cổng trước khi làm màn hình)
-1. **Bản HTML xem nhanh** màu/font → **đã chốt ngày 02/12/2026**: Xanh đồng phục, Lexend + font hệ thống, sáng và tối, thẻ confession nhiều màu. Font hiển thị đặc biệt (vòng 5): chọn trong cùng bản HTML (câu hỏi T1 ở README).
+1. **Bản HTML xem nhanh** màu/font → **đã chốt ngày 02/12/2026**: Xanh đồng phục, Lexend + font hệ thống, sáng và tối, thẻ confession nhiều màu. Font hiển thị đặc biệt (vòng 5) **đã chốt cùng ngày**: Tròn `ui-rounded`/Nunito, Viết tay Patrick Hand, Nổi bật Fraunces (§3.2).
 2. Bảng tham chiếu có chú thích từ Threads, Instagram, Messenger, Discord, Telegram.
 3. **6 màn hình chính dựng bằng code thật** ở 390 px và 1280 px, sáng và tối: Feed, Chi tiết confession, Soạn bài (2 chế độ), Chat, Trang nhóm lớp, Hồ sơ.
 4. Duyệt nhiều vòng, góp ý trực tiếp trên bản dựng.
