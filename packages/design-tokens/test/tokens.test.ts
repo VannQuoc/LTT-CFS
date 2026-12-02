@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   colors,
+  confessionColorFor,
   confessionColors,
   contrast,
   fontSize,
@@ -80,5 +81,14 @@ describe('tokensCss', () => {
 
   it('không chứa gradient (Plan 2 §2 mục 1)', () => {
     expect(css).not.toMatch(/gradient/iu);
+  });
+});
+
+describe('confessionColorFor', () => {
+  it('lấy màu theo số #CFS mod 6, kể cả số âm', () => {
+    expect(confessionColorFor(1284)).toBe('cfs-1');
+    expect(confessionColorFor(1286)).toBe('cfs-3');
+    expect(confessionColorFor(6)).toBe('cfs-1');
+    expect(confessionColorFor(-1)).toBe('cfs-6');
   });
 });

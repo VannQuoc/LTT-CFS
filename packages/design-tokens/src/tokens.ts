@@ -23,37 +23,44 @@ export const colors = {
 } as const satisfies Record<string, Pair>;
 
 /**
- * Nền đặc của thẻ confession và màu chữ đi kèm (Plan 2 §3.1, §4).
- * Plan chỉ định "mỗi màu đã kiểm tra tương phản" nhưng bảng màu gốc nằm trong bản HTML
- * không có trong repo: bộ dưới đây là đề xuất, test bắt buộc chữ đạt AA (≥ 4,5:1),
- * chờ chủ dự án duyệt bằng ảnh chụp trước khi đóng băng design system v1.
+ * Nền đặc của thẻ confession và màu chữ đi kèm (Plan 2 §3.1, §4), lấy đúng bảng
+ * "nhiều màu" trong bản HTML đã chốt ngày 02/12/2026 (design/brand-explorer.html trong
+ * thư viện dự án). Test bắt buộc chữ đạt AA (≥ 4,5:1).
  */
 export const confessionColors = {
   'cfs-1': {
-    bg: { light: '#2350D8', dark: '#1B3A9C' },
-    fg: { light: '#FFFFFF', dark: '#F1F4FF' },
+    bg: { light: '#FFE3D3', dark: '#3A2117' },
+    fg: { light: '#4A1D0A', dark: '#FFD9C7' },
   },
   'cfs-2': {
-    bg: { light: '#B4235A', dark: '#8A1B45' },
-    fg: { light: '#FFFFFF', dark: '#FFF0F5' },
+    bg: { light: '#E1ECFF', dark: '#17253F' },
+    fg: { light: '#0F2550', dark: '#D6E4FF' },
   },
   'cfs-3': {
-    bg: { light: '#17694A', dark: '#11523A' },
-    fg: { light: '#FFFFFF', dark: '#EEFFF6' },
+    bg: { light: '#E2F4E6', dark: '#15301F' },
+    fg: { light: '#0E3B1E', dark: '#CFEFD8' },
   },
   'cfs-4': {
-    bg: { light: '#F2C14E', dark: '#B8862A' },
-    fg: { light: '#2A1D00', dark: '#1A1200' },
+    bg: { light: '#EEE4FF', dark: '#2A1D42' },
+    fg: { light: '#2E1460', dark: '#E7DAFF' },
   },
   'cfs-5': {
-    bg: { light: '#5B3CC4', dark: '#45309A' },
-    fg: { light: '#FFFFFF', dark: '#F4F0FF' },
+    bg: { light: '#FFF0C2', dark: '#3A3014' },
+    fg: { light: '#4A3500', dark: '#FFEDB3' },
   },
   'cfs-6': {
-    bg: { light: '#26262B', dark: '#E9E9EE' },
-    fg: { light: '#F7F7F9', dark: '#121214' },
+    bg: { light: '#FFE0EA', dark: '#3D1A28' },
+    fg: { light: '#5A0F2A', dark: '#FFD3E1' },
   },
 } as const satisfies Record<string, { bg: Pair; fg: Pair }>;
+
+export type ConfessionColor = keyof typeof confessionColors;
+
+/** Màu thẻ theo số #CFS: (số mod 6) + 1, cùng quy tắc với bản HTML (Plan 2 §4.1). */
+export function confessionColorFor(cfsNumber: number): ConfessionColor {
+  const index = ((Math.trunc(cfsNumber) % 6) + 6) % 6;
+  return `cfs-${index + 1}` as ConfessionColor;
+}
 
 /** Thang khoảng cách 4 px (Plan 2 §3.4). */
 export const space = [4, 8, 12, 16, 20, 24, 32, 40, 48] as const;
