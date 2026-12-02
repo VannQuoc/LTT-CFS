@@ -181,7 +181,7 @@ export class PgSettingsStore implements SettingsStore {
       SELECT version, deleted, new_value AS value, new_locked AS locked,
         created_at AS "changedAt", actor_id AS "actorId", reason
       FROM settings_history WHERE layer = ${address.layer} AND ${predicate(address)}
-        AND version < ${before} ORDER BY version DESC LIMIT ${limit}
+        AND version < ${before}::bigint ORDER BY version DESC LIMIT ${limit}
     `);
     return rows.map(({ version, changedAt, actorId, reason, ...row }) => ({
       version,

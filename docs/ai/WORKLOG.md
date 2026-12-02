@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 18:13 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Đưa bản sửa lên PR #6 và xử lý lỗi lịch sử từ CI.
+- **Đã làm**: Push `4b81f81`. Bỏ lỗi tràn kiểu khi truy vấn lịch sử trang đầu bằng cách dùng tham số bigint. Thêm kiểm tra trang kế tiếp với cursor.
+- **Kiểm tra**: Lượt CI 46868412317 qua quality, CodeQL, kit hai hệ điều hành, NATS và outbox PostgreSQL. Suite settings dừng ở GET lịch sử trả 500. Turbo của settings 8/8 và kiểm tra kiến trúc đạt local sau khi sửa.
+- **Tiếp theo**: Chờ CI của bản sửa lịch sử và Claude review chéo trước khi chủ dự án merge PR #6.
+
 ## 2026-12-02 18:06 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: Sửa hai nhận xét của review PR #6 và cho CI tích hợp chạy ngay ở Draft.
 - **Đã làm**: Kiểm tra cặp ngưỡng trong giao dịch và dùng chung advisory lock. Relay lưu lịch thử lại từng dòng lỗi, rồi tiếp tục các dòng còn lại. Thêm migration cộng thêm, test đơn vị và ca tích hợp cho hai lỗi.

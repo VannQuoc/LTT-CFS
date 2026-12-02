@@ -119,6 +119,14 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
       { version: 2, override: { value: 'lần hai' } },
       { version: 1, override: { value: 'lần đầu' } },
     ]);
+    const nextPage = await app.server.inject({
+      url: `${url}/history?before=3&limit=1`,
+      headers: { authorization },
+    });
+    expect(nextPage.statusCode).toBe(200);
+    expect(nextPage.json()).toMatchObject([
+      { version: 2, override: { value: 'lần hai' } },
+    ]);
     await vi.waitFor(async () => {
       expect((await manager.streams.info('EVENTS')).state.messages).toBe(3);
       const rows = await db.execute(
