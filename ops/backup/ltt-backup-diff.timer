@@ -1,0 +1,10 @@
+[Unit]
+Description=LTT daily differential backup
+
+[Timer]
+OnCalendar=Mon..Sat *-*-* 03:00:00 Asia/Saigon
+Persistent=true
+Unit=ltt-backup@diff.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+logging {
+  level = "info"
+}
+
+otelcol.receiver.otlp "services" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  // Keep the service endpoint available in staging without exporting data.
+  output {}
+}

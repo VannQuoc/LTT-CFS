@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "start": "node dist/main.js",
     "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",

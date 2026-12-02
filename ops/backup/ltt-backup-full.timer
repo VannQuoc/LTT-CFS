@@ -1,0 +1,10 @@
+[Unit]
+Description=LTT weekly full backup
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00 Asia/Saigon
+Persistent=true
+Unit=ltt-backup@full.service
+
+[Install]
+WantedBy=timers.target

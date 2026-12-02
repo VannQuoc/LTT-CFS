@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+# shellcheck source=ops/scripts/backup-functions.sh
+source "$here/backup-functions.sh"
+require_root
+mode=${1:?Use bootstrap, isolated, or recover.}
+secrets=/etc/ltt/bootstrap-secrets
+state=/var/lib/ltt
+case "$mode" in
+  bootstrap|recover)
+    [[ /proc/$$/fd/9 -ef $state/operation.lock ]] || fail 'This mode requires the bootstrap lock.'
+    flock -n 9 || fail 'Bootstrap must hold the operation lock.'
+    ;;
+  isolated)
+    [[ ! -e $state/bootstrap-state.json ]] || fail 'Use a dedicated restore VPS without a P0 stack.'
+    if docker volume inspect ltt_postgres >/dev/null 2>&1; then fail 'The restore VPS must have no LTT data volume.'; fi
+    install -d -m 0700 "$state"
+    exec 9<>"$state/operation.lock"
+    flock 9
+    set -a
+    # shellcheck source=ops/env/production.env
+    source "$ops/env/production.env"
+    set +a
+    POSTGRES_IMAGE=${2:?Provide the verified PostgreSQL image digest.}
+    ;;
+  *) fail 'Invalid restore mode.' ;;
+esac
+[[ ${POSTGRES_IMAGE:-} =~ @sha256:[a-f0-9]{64}$ ]] || fail 'Restore requires the verified PostgreSQL image digest.'
+install -d -m 0700 "$state/drills"
+start=$(date +%s)
+log="$state/drills/restore-$start.log"
+record() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" | tee -a "$log"; }
+volume="ltt-restore-$start-$$"
+name=$volume
+owned_volume=0
+cleanup() {
+  local result=$?
+  if [[ $mode != recover ]]; then
+    docker rm -f "$name" >/dev/null 2>&1 || true
+  fi
+  if (( owned_volume )) && { [[ $mode != recover ]] || (( result )); }; then
+    docker volume rm "$volume" >/dev/null || result=1
+  fi
+  record "mode=$mode status=$result duration_seconds=$(($(date +%s) - start))"
+  exit "$result"
+}
+trap cleanup EXIT
+if [[ $mode == recover ]]; then
+  # A replacement server starts with an empty daemon and volume. Never overwrite PGDATA.
+  volume=ltt_postgres
+  if docker volume inspect "$volume" >/dev/null 2>&1; then fail 'Recovery target volume already exists.'; fi
+fi
+docker volume create "$volume" >/dev/null
+owned_volume=1
+record "mode=$mode stage=restore-start"
+if [[ $mode == recover ]]; then
+  restore_container recover "$volume" >/dev/null
+  record 'stage=restore-complete'
+  exit 0
+fi
+restore_container check "$volume" -d --name "$name" >/dev/null
+for ((attempt=0; attempt<180; attempt++)); do
+  [[ $(docker inspect -f '{{.State.Running}}' "$name") == true ]] || fail 'Restored PostgreSQL stopped.'
+  if [[ $(docker exec -u postgres "$name" psql -XAtqw -c 'SELECT NOT pg_is_in_recovery()' 2>/dev/null || true) == t ]]; then
+    break
+  fi
+  sleep 2
+done
+(( attempt < 180 )) || fail 'Restored PostgreSQL did not finish recovery.'
+record 'stage=postgres-recovered'
+for entry in sample:records settings:config_values; do
+  database=${entry%:*}
+  relation=${entry#*:}
+  docker exec -u postgres "$name" psql -Xq -w -v ON_ERROR_STOP=1 \
+    -d "$database" -c "SELECT count(*) FROM $relation" >/dev/null
+done
+record 'stage=database-smoke-passed'

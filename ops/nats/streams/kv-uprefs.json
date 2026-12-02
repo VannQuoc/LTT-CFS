@@ -1,0 +1,18 @@
+{
+  "name": "KV_uprefs",
+  "subjects": [
+    "$KV.uprefs.>"
+  ],
+  "storage": "file",
+  "num_replicas": 1,
+  "max_age": 0,
+  "max_bytes": 16777216,
+  "max_msg_size": 16384,
+  "discard": "new",
+  "retention": "limits",
+  "max_msgs_per_subject": 1,
+  "discard_new_per_subject": false,
+  "allow_rollup_hdrs": true,
+  "deny_delete": true,
+  "allow_direct": true
+}

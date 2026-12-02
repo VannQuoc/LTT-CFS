@@ -1,0 +1,13 @@
+{
+  "name": "DLQ",
+  "subjects": [
+    "dlq.>"
+  ],
+  "storage": "file",
+  "num_replicas": 1,
+  "max_age": 604800000000000,
+  "max_bytes": 67108864,
+  "max_msg_size": 65536,
+  "discard": "new",
+  "retention": "limits"
+}

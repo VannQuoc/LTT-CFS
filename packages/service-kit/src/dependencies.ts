@@ -1,4 +1,9 @@
-import { connect, credsAuthenticator } from '@nats-io/transport-node';
+import {
+  connect,
+  credsAuthenticator,
+  nkeyAuthenticator,
+  nkeys,
+} from '@nats-io/transport-node';
 import { Redis } from 'ioredis';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -21,17 +26,24 @@ export function createDependencies(options: Options) {
   redis.on('error', () => {
     // Readiness handles failures, without logging potentially sensitive connection details.
   });
+  const credentials = options.NATS_CREDS;
+  const encoded = credentials
+    ? new TextEncoder().encode(credentials)
+    : undefined;
+  const seed =
+    encoded && /^SU[A-Z2-7]{56}$/.test(credentials ?? '') ? encoded : undefined;
+  const authenticator = seed
+    ? nkeyAuthenticator(seed)
+    : encoded && credsAuthenticator(encoded);
+  const inboxPrefix = seed && `_INBOX.${nkeys.fromSeed(seed).getPublicKey()}`;
   const nats = (reconnect: boolean) =>
     connect({
       servers: options.NATS_URL,
       timeout: options.STARTUP_TIMEOUT_MS,
       reconnect,
       maxReconnectAttempts: -1,
-      ...(options.NATS_CREDS && {
-        authenticator: credsAuthenticator(
-          new TextEncoder().encode(options.NATS_CREDS),
-        ),
-      }),
+      ...(authenticator && { authenticator }),
+      ...(inboxPrefix && { inboxPrefix }),
     });
 
   return { redis, nats };

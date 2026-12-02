@@ -1,0 +1,66 @@
+name: release-staging
+
+on:
+  pull_request:
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-staging-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-manifest:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.selection.outputs.run }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: selection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] &&
+             git diff --quiet origin/main...HEAD -- 'ops/releases/*.json'; then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 -B ops/deploy/release-ci.py "$GITHUB_EVENT_NAME" staging-selection.json
+          echo 'run=true' >> "$GITHUB_OUTPUT"
+      - if: steps.selection.outputs.run == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: staging-selection
+          path: staging-selection.json
+          if-no-files-found: error
+
+  release-staging:
+    needs: release-manifest
+    if: needs.release-manifest.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: staging-selection
+      - run: npx -y pnpm@10.32.1 install --frozen-lockfile
+      - name: Rehearse on a one-node Swarm with profile M
+        run: sudo env "PATH=$PATH" "GITHUB_REPOSITORY=$GITHUB_REPOSITORY" bash ops/deploy/staging.sh staging-selection.json

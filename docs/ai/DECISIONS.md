@@ -80,3 +80,24 @@
 - **Vì sao**: Một lỗi cố định ở đầu hàng không làm kẹt cả lô. Sự kiện lỗi vẫn nằm trong outbox và vẫn được thử lại sau khi relay khởi động lại.
 - **Đừng đảo ngược khi**: Chưa có cơ chế khác giữ sự kiện lỗi qua lần khởi động lại và để sự kiện hợp lệ tiếp tục được phát.
 - **Nguồn**: Review PR #6, Plan 4 §6, Plan 3 §7.7.
+
+## D-012 · NATS P0 dùng NKey riêng và inbox riêng
+- **Ngày**: 2026-12-02
+- **Quyết định**: Account APP dùng NKey tĩnh theo từng danh tính. Swarm cấp seed qua secret, server chỉ cấu hình khoá công khai và subject được phép. Mỗi service xác thực bằng seed dùng prefix inbox gắn với khoá công khai.
+- **Vì sao**: Hạn chế quyền publish theo service và cách ly phản hồi request/reply trong cùng account. Client vẫn hỗ trợ file JWT credentials đã có.
+- **Đừng đảo ngược khi**: Chưa có mô hình credential khác giữ được quyền theo từng service và cách ly inbox.
+- **Nguồn**: Plan 3 §7.7, Plan 4 §6, kiểm tra `tools/check-nats.mjs`.
+
+## D-013 · Manifest tách bản build khỏi duyệt phát hành và ghi fingerprint schema
+- **Ngày**: 2026-12-02
+- **Quyết định**: Artifact của main ghi digest từ kết quả push. PR đối chiếu các digest rồi staging với schema nguồn. VPS chỉ đọc manifest từ tag SSH đã xác minh. Mỗi fingerprint gồm SHA-256 của danh sách tên và checksum migration theo thứ tự trong từng DB. Agent ghi tiến độ để tiếp tục migration và giữ digest cũ cho quay lui ứng dụng.
+- **Vì sao**: Khoá tin cậy ngoài repo và digest cố định giữ nguyên bản đã duyệt khi tag registry bị đẩy đè. Fingerprint nhận diện cả thay đổi mới lẫn lịch sử migration bị sửa.
+- **Đừng đảo ngược khi**: Luồng rolling chỉ cập nhật ứng dụng. Digest PostgreSQL đi qua khung bảo trì vì task dùng volume ghi độc quyền.
+- **Nguồn**: Plan 3 §7.4, §9 và Plan 6 §6.3.
+
+## D-014 · Bootstrap ghi riêng smoke test và diễn tập khôi phục ban đầu
+- **Ngày**: 2026-12-02
+- **Quyết định**: Bootstrap mặc định chạy sao lưu full đầu tiên và kiểm WAL lên B2 ở bước 5, chạy smoke test ở bước 13. Khi diễn tập được tiếp tục, đối số `--restore-drill` mở bước `13-restore` với trạng thái riêng.
+- **Vì sao**: Cần triển khai và xác minh sao lưu lần đầu trong thời gian chủ dự án tạm hoãn diễn tập, đồng thời giữ khả năng chạy diễn tập riêng sau smoke test.
+- **Đừng đảo ngược khi**: Quyết định tạm hoãn còn hiệu lực. Chỉ chạy diễn tập ban đầu với dữ liệu tổng hợp.
+- **Nguồn**: Plan 3 §7.10, §11 và quyết định tạm hoãn ngày 02/12 trong `docs/tasks/readme.md`.

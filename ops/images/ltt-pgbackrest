@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+secret_dir=${LTT_BACKUP_SECRET_DIR:-/run/secrets}
+PGBACKREST_REPO1_S3_KEY=$(cat "$secret_dir/b2_key_id")
+PGBACKREST_REPO1_S3_KEY_SECRET=$(cat "$secret_dir/b2_application_key")
+PGBACKREST_REPO1_CIPHER_PASS=$(cat "$secret_dir/backup_cipher_pass")
+export PGBACKREST_REPO1_S3_KEY PGBACKREST_REPO1_S3_KEY_SECRET PGBACKREST_REPO1_CIPHER_PASS
+export PGBACKREST_REPO1_S3_BUCKET="$B2_BUCKET"
+export PGBACKREST_REPO1_S3_ENDPOINT="$B2_ENDPOINT"
+export PGBACKREST_REPO1_S3_REGION="$B2_REGION"
+export PGBACKREST_REPO1_PATH="$B2_REPO_PATH"
+export PGBACKREST_PG1_PATH="$PGDATA"
+exec pgbackrest --config=/etc/pgbackrest/ltt.conf --stanza=main "$@"

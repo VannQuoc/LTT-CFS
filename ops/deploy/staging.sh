@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$ops/scripts/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$ops/scripts/bootstrap-functions.sh"
+# shellcheck source=ops/scripts/stack-deploy.sh
+source "$ops/scripts/stack-deploy.sh"
+require_root
+[[ $(docker info --format '{{.Swarm.LocalNodeState}}') == inactive ]] ||
+  fail 'Staging requires a fresh Docker daemon with no Swarm.'
+selection=${1:?Pass the validated staging selection}
+work=$(mktemp -d)
+secrets="$work/secrets"
+mkdir "$secrets"
+cleanup() {
+  docker rm -f ltt-staging-availability >/dev/null 2>&1 || true
+  docker swarm leave --force >/dev/null 2>&1 || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+export LTT_OPERATION_LOCK="$work/operation.lock"
+touch "$LTT_OPERATION_LOCK"
+
+node "$here/staging-fixtures.mjs" "$secrets"
+set -a
+# shellcheck source=ops/env/staging.env
+source "$ops/env/staging.env"
+# shellcheck source=ops/env/profile-m.env
+source "$ops/env/profile-m.env"
+# shellcheck source=/dev/null
+source "$secrets/public.env"
+set +a
+
+python3 -B "$here/staging.py" fixtures "$selection" "$work"
+# Use the same agent entry point and real Git SSH signatures, with disposable credentials.
+agent() {
+  bash "$here/deploy.sh" "$@" --repo "$work/repo.git" --signers "$work/allowed_signers" \
+    --state "$work/state.json" --registry "ghcr.io/${GITHUB_REPOSITORY,,}"
+}
+
+expect_refusal() {
+  local expected=$1 log
+  shift
+  if log=$(agent "$@" 2>&1); then fail "Unexpected success: $*"; fi
+  grep -F -- "$expected" <<< "$log" || fail "Wrong refusal: $log"
+}
+
+expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
+expect_refusal 'Unapproved image repository or digest' verify v0.0.4
+agent verify v0.0.1 > "$work/baseline.json"
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE < <(python3 -c '
+import json, sys
+data = json.load(open(sys.argv[1]))["images"]
+print(data["postgres"], data["sample"], data["settings"])
+' "$work/baseline.json")
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE
+
+install -d -m 0755 /var/lib/ltt/observability
+docker swarm init >/dev/null
+install_secrets
+ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 \
+  deploy_stack_file "$ops/stack/docker-stack.yml"
+wait_healthy postgres nats valkey
+nats_provision
+provision_databases
+if python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["previous"] is not None)' "$selection"; then
+  agent bootstrap-schema v0.0.6
+else
+  agent bootstrap-schema v0.0.1
+fi
+deploy_stack_file "$ops/stack/docker-stack.yml"
+wait_healthy postgres nats valkey alloy caddy sample settings
+agent seed v0.0.1
+
+# Exercise the current P0 write path through PostgreSQL, outbox and JetStream.
+record=01900000-0000-7000-8000-000000000002
+docker exec "$(task_container sample)" node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  const token = readFileSync("/run/secrets/operator_token", "utf8").trim();
+  const response = await fetch("http://127.0.0.1:3000/internal/v1/records/" + process.argv[1], {
+    method: "PUT",
+    headers: {Authorization: "Bearer " + token, "Content-Type": "application/json"},
+    body: JSON.stringify({label: "staging fixture"}),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) process.exitCode = 1;
+' "$record"
+deadline=$((SECONDS + 30))
+until [[ $(docker exec -u postgres "$(task_container postgres)" psql -XAtqw -d sample \
+    -c "SELECT label FROM record_projection WHERE id = '$record'") == 'staging fixture' ]]; do
+  (( SECONDS < deadline )) || fail 'P0 record was not projected through JetStream.'
+  sleep 1
+done
+
+expect_refusal 'schema mismatch' deploy v0.0.2
+test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_sample)" = "$SAMPLE_IMAGE"
+
+# The candidate's original tag was actually overwritten on GHCR by release-images.
+read -r alias overwritten < <(python3 -c '
+import json, sys
+data = json.load(open(sys.argv[1]))
+print(data["probe_alias"], data["probe_image"])
+' "$selection")
+docker pull "$alias" >/dev/null
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$alias" | grep -Fx "$overwritten"
+docker run -d --name ltt-staging-availability --network ltt_data "$SAMPLE_IMAGE" \
+  node --input-type=module -e '
+    import { setTimeout } from "node:timers/promises";
+    for (;;) {
+      for (const name of ["sample", "settings"]) {
+        const response = await fetch("http://" + name + ":3000/health/ready",
+          {signal: AbortSignal.timeout(3000)});
+        if (!response.ok) throw new Error(name + " health returned " + response.status);
+        await response.arrayBuffer();
+      }
+      await setTimeout(250);
+    }
+  ' >/dev/null
+agent deploy v0.0.5
+docker run --rm --network ltt_data --mount "type=bind,src=$here/staging-k6.js,dst=/staging-k6.js,readonly" \
+  grafana/k6:1.4.2 run /staging-k6.js
+python3 -B "$here/staging.py" check "$selection" "$ops/env/profile-m.env"
+agent rollback
+if [[ $(docker inspect -f '{{.State.Running}}' ltt-staging-availability) != true ]]; then
+  docker logs ltt-staging-availability
+  fail 'An application stopped serving during rollout or rollback.'
+fi
+test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_sample)" = "$SAMPLE_IMAGE"
+test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_settings)" = "$SETTINGS_IMAGE"

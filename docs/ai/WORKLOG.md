@@ -15,12 +15,43 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 22:58 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: T01, soát nốt bước C.
+- **Đã làm**: Sửa Alloy staging và kiểm OTLP production với secret giả lập. Sửa cảnh báo timeout backup và WAL chờ, thêm tín hiệu Alloy, deploy và container. Kiểm luồng pgBackRest/B2, cập nhật bootstrap và runbook, giữ các thay đổi chưa commit.
+- **Kiểm tra**: Frozen install từ cache, Turbo 24/24 không cache, `test:arch`, `contracts:check`, `check-stack`, Docker CLI render M/L và staging M, ShellCheck, Alloy 1.12.2 validate cả hai cấu hình, fixture OTLP/header/sự kiện Docker, định dạng và kit đều đạt. Python deploy 9/10 vì `ssh-keygen`; test kit và script handoff lỗi tiến trình con trong sandbox.
+- **Quyết định**: D-014 ghi riêng smoke test và diễn tập khôi phục ban đầu. Bước 5 vẫn chạy backup đầu tiên.
+- **Tiếp theo**: Review và commit T01. Chạy CI Linux, sau đó nghiệm thu Grafana Cloud, Telegram và B2 ở T03.
+- **Rủi ro**: Máy thiếu Docker daemon/Linux để xác nhận runtime pgBackRest, sinh bí mật và Swarm. Diễn tập tạm hoãn theo chủ dự án.
+
 ## 2026-12-02 21:40 +07:00 · claude · feat/ui/design-system
 - **Task**: T02, token thiết kế và Storybook, làm song song với Codex (Codex ở `ops/`, nhánh khác).
 - **Đã làm**: `packages/design-tokens` sinh `tokens.css`; `apps/web` Next.js 16.4.6, React 19.3.1, Tailwind 4.3.5, Storybook 11.0.1, Phosphor 2.1.10, Radix Slot 1.5.0; bảng tham chiếu và 6 component nền có story.
 - **Kiểm tra**: turbo lint/typecheck/test/build 32/32, `test:arch`, kit đạt; xem bảng tham chiếu ở 375 px chế độ tối bằng trình duyệt.
 - **Tiếp theo**: chủ dự án duyệt ảnh chụp; T18 dựng màn hình P1 trên bộ component này.
 - **Rủi ro**: chưa có ESLint cho TSX.
+
+## 2026-12-02 20:50 +07:00 · claude · claude/project-thread-xito9a
+- **Task**: Điều phối P0 nửa hai; Codex hết hạn mức giữa bước C.
+- **Đã làm**: Review và commit bước A, B; lưu tạm bước C (`88c476a`). Đưa VPS vào tailnet. Viết hàng đợi task cho Codex P0 → P3 ở `docs/tasks/`.
+- **Kiểm tra**: turbo lint/typecheck/test/build, `test:arch`, kit, `check-stack` đạt trên Windows. Bước C chưa kiểm trên VPS.
+- **Tiếp theo**: Codex chạy `docs/tasks/readme.md` từ T01 khi có hạn mức lại (sau 22:44 ngày 02/12).
+- **Rủi ro**: Sandbox Windows của Codex không ghi được git; xem mục "Chạy Codex" trong `docs/tasks/readme.md`.
+
+## 2026-12-02 19:40 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Sửa review UFW bước A và triển khai phát hành, deploy agent, staging cho P0 bước B.
+- **Đã làm**: Dọn luật SSH ALLOW/LIMIT IPv4 và IPv6 sau khi xác minh Tailscale. GHCR build theo đầu vào thay đổi, kiểm chứng artifact và staging bằng digest. Agent xác minh tag ngoài repo, ghi tiến độ schema, giữ khoá chung và quay lui cả lượt nếu rollout/smoke lỗi.
+- **Kiểm tra**: Frozen install, Turbo 24/24 không cache, `test:arch`, kit, ShellCheck, YAML và render production M/L cùng staging M đạt. 9 ca Python đạt. Windows chặn OpenSSH tạo khóa trong sandbox và Git Bash không khởi động được. Máy thiếu daemon Docker.
+- **Quyết định**: D-013 ghi vòng đời manifest và fingerprint của schema. Chuyển digest PostgreSQL theo khung bảo trì.
+- **Tiếp theo**: Claude commit/review. Chạy workflow trên runner Linux và thử UFW qua Tailscale; thiết lập GHCR/ruleset, thử tag thật và đo RAM VPS, rồi nối hai hook bước C.
+- **Rủi ro**: Cần xác minh cả rollout và quay lui `start-first` dưới tải trên VPS M.
+
+## 2026-12-02 19:16 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Triển khai bước A của P0 nửa hai sau khi PR #6 merge.
+- **Đã làm**: Image cho service và PostgreSQL, smoke native, stack/profile/RAM, bootstrap Linux/production, cấp quyền PostgreSQL/NATS, settings-cli và CI. Claude sẽ commit thay đổi trong worktree.
+- **Kiểm tra**: Frozen install, Turbo 24/24, `test:arch`, kit, ShellCheck, render M/L bằng Docker CLI, import hai gói deploy và nghiệm thu ACL JetStream trên NATS Windows đạt. Git Bash lỗi CreateFileMapping. Image Docker, Swarm runtime và Ubuntu VPS chờ kiểm tra.
+- **Quyết định**: PostgreSQL 18.1 tạm theo Plan 3. Chờ chủ dự án chốt 18 hay 19 trước dữ liệu thật. D-012 ghi cơ chế NKey của NATS.
+- **Tiếp theo**: Claude commit/review và chạy workflow `ops`; B ghim digest, C nối hook backup/restore rồi mới nghiệm thu VPS.
+- **Rủi ro**: Lần đổi SSH/UFW đầu tiên và trạng thái Swarm sẵn có trên VPS. Dùng console của nhà cung cấp theo runbook.
 
 ## 2026-12-02 18:13 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: Đưa bản sửa lên PR #6 và xử lý lỗi lịch sử từ CI.

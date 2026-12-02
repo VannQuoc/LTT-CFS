@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createPrivateKey, createPublicKey } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(new URL('../../packages/service-kit/package.json', import.meta.url));
+const { nkeys } = require('@nats-io/transport-node');
+const root = mkdtempSync(join(tmpdir(), 'ltt-bootstrap-keys-'));
+const script = fileURLToPath(new URL('../scripts/bootstrap-keys.py', import.meta.url));
+const jwksPath = join(root, 'jwks.json');
+
+try {
+  const run = () => execFileSync('python3', ['-B', script, root, jwksPath], { encoding: 'utf8' });
+  const first = run();
+  const names = readdirSync(root);
+  const initial = names.map((name) => {
+    const path = join(root, name);
+    assert.equal(statSync(path).mode & 0o777, 0o600);
+    return readFileSync(path);
+  });
+  assert.equal(run(), first);
+  assert.deepEqual(names.map((name) => readFileSync(join(root, name))), initial);
+
+  const users = ['admin', 'sample', 'settings'];
+  const publicKeys = users.map((user) => {
+    const seed = readFileSync(join(root, 'nats_' + user));
+    return nkeys.fromSeed(seed).getPublicKey();
+  });
+  assert.equal(new Set(publicKeys).size, users.length);
+  assert.equal(first.trim(), publicKeys.join('\n'));
+
+  const jwks = JSON.parse(readFileSync(jwksPath, 'utf8'));
+  for (const role of ['jwt', 'sample', 'settings']) {
+    const privateKey = createPrivateKey(readFileSync(join(root, role + '_signing_key')));
+    const publicKey = createPublicKey(privateKey).export({ format: 'jwk' });
+    const key = jwks.keys.find(({ kid }) => kid.startsWith(role + '-'));
+    assert.equal(key.kty, 'OKP');
+    assert.equal(key.crv, 'Ed25519');
+    assert.equal(key.x, publicKey.x);
+    assert.ok(!Object.hasOwn(key, 'd'));
+  }
+  console.log('Bootstrap secret permissions, idempotency, NKeys and JWKS passed.');
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}

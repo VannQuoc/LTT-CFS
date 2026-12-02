@@ -20,23 +20,13 @@
 > ```
 
 ## claude/project-thread-xito9a
-- **Issue**: yêu cầu P0 của chủ dự án, chưa có issue riêng. PR #6 đã Ready
+- **Issue**: P0 nửa hai (yêu cầu trực tiếp của chủ dự án), chưa có issue riêng. Commit: A `c7a87ab`, B `342cfc1`, C dở dang `88c476a`.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Xử lý nhận xét review PR #6 về ràng buộc chéo của `settings`, sự kiện lỗi trong outbox và xác minh tích hợp trước khi Ready.
-- **Tiêu chí xong**: API từ chối cặp ngưỡng sai kể cả khi xóa override, rollback hoặc ghi đồng thời. Relay giữ sự kiện lỗi để thử lại và tiếp tục phát sự kiện hợp lệ. Ba suite Testcontainers xanh trên GitHub.
-- **Đã xong**: Bản sửa review `4b81f81` đã lên PR. CI qua quality, CodeQL, kit hai hệ điều hành, NATS và outbox PostgreSQL. Suite settings phát hiện trang lịch sử mặc định trả 500. Đã đổi kiểu tham số SQL sang bigint và thêm kiểm thử cursor. Turbo của settings 8/8 và test kiến trúc đạt local.
-- **Còn lại**: Xác nhận CI của bản sửa lịch sử, Claude review chéo trên SHA xanh và chủ dự án duyệt/merge. Áp dụng migration `0001` trước khi chạy relay mới trên database đã có migration `0000`.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit --filter @ltt/sample --filter @ltt/settings test:integration` trên máy có Docker.
-- **Cập nhật**: 2026-12-02 18:13 +07:00
+- **Mục tiêu**: Hoàn tất P0 nửa hai: image, stack, dựng VPS, phát hành có chữ ký, deploy agent, staging, quan sát, sao lưu, token thiết kế; deploy thật lên VPS.
+- **Tiêu chí xong**: PR nửa hai CI xanh; stack P0 (sample, settings, PostgreSQL 18, NATS, Valkey, Caddy, cloudflared, Alloy) chạy trên VPS qua deploy agent; smoke test qua `ltt.vannquoc.xyz`; trace và cảnh báo về Grafana Cloud và Telegram.
+- **Đã xong**: Bước A, B và bản dở C đã commit. Thay đổi T01 trong worktree chưa commit. Alloy 1.12.2 validate cả hai cấu hình, fixture OTLP và các kiểm tra cục bộ đạt theo WORKLOG. VPS đã vào tailnet (`100.64.172.30`, alias `ltt-vps-ts`), đã có năm bí mật ngoài. PostgreSQL chốt 18.
+- **Còn lại**: Review và commit T01, chạy CI Linux. T02 đang ở nhánh khác. T03 xác nhận OTLP Grafana Cloud, Telegram và backup thật lên B2 trong lúc triển khai. Diễn tập và thuê VPS theo giờ đang tạm hoãn.
+- **Lệnh tiếp tục**: `git diff --check`, review thay đổi T01 và chạy workflow `ops`; sau đó theo T03 trong `docs/tasks/readme.md`.
+- **Cập nhật**: 2026-12-02 22:58 +07:00
 
-## feat/ui/design-system
-- **Issue**: T02 trong `docs/tasks/readme.md` (P0, hạng mục Thiết kế), chưa có issue riêng.
-- **Agent**: claude
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Token thiết kế theo Plan 2 §3, khung `apps/web` (Next.js 16, Tailwind v4), Storybook với component nền.
-- **Tiêu chí xong**: test tương phản đạt; build Next.js và Storybook đạt; component đủ trạng thái, sáng/tối, 390/1280 px; chủ dự án duyệt ảnh chụp bảng tham chiếu.
-- **Đã xong**: `packages/design-tokens` (12 test, xác nhận mọi cặp màu Plan 2 §3.1 đạt cam kết); `apps/web` với bảng tham chiếu ở `/`, Button, Input, Avatar (ẩn danh không suy ra người đăng), Skeleton, EmptyState, ErrorState và story; font tự host qua next/font lúc build. ESLint cho web bằng typescript-eslint 8.74.0 (chủ dự án duyệt 02/12/2026).
-- **Còn lại**: thêm component Plan 2 §3.9 (Sheet, Dialog, Toast, Tabs… cần Radix, Vaul, Sonner) cùng màn hình P1; test a11y tự động trong Storybook.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/web storybook` và `npx -y pnpm@10.32.1 --filter @ltt/web dev`.
-- **Cập nhật**: 2026-12-02 21:40 +07:00

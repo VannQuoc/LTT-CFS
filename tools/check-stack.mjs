@@ -1,0 +1,69 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = new URL('../', import.meta.url);
+const stack = 'ops/stack/docker-stack.yml';
+const read = (name) => readFileSync(new URL(name, root), 'utf8');
+const ports = /^\s*ports\s*:/m;
+
+function readEnv(name) {
+  return Object.fromEntries(
+    read(name)
+      .trim()
+      .split('\n')
+      .map((line) => {
+        const match = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9._:/-]+)$/.exec(line);
+        if (!match) throw new Error('Invalid environment entry in ' + name);
+        return match.slice(1);
+      }),
+  );
+}
+
+const profileM = readEnv('ops/env/profile-m.env');
+const profileL = readEnv('ops/env/profile-l.env');
+const numeric = /^\d+(?:\.\d+)?(?:[kmg]b?)?$/i;
+if (
+  Object.keys(profileM).sort().join() !== Object.keys(profileL).sort().join() ||
+  [...Object.values(profileM), ...Object.values(profileL)].some(
+    (value) => !numeric.test(value),
+  )
+) {
+  throw new Error('Profiles must declare the same numeric settings.');
+}
+
+if (ports.test(read(stack)))
+  throw new Error('Swarm stack must publish zero ports.');
+
+if (process.argv.includes('--render')) {
+  const examples = {
+    POSTGRES_IMAGE: 'ltt-postgres:0.0.0',
+    SAMPLE_IMAGE: 'ltt-sample:0.0.0',
+    SETTINGS_IMAGE: 'ltt-settings:0.0.0',
+    OPERATOR_ID: '01900000-0000-7000-8000-000000000001',
+    NATS_ADMIN_PUB: 'example-admin',
+    NATS_SAMPLE_PUB: 'example-sample',
+    NATS_SETTINGS_PUB: 'example-settings',
+  };
+  const production = readEnv('ops/env/production.env');
+  const staging = readEnv('ops/env/staging.env');
+  for (const [deployment, profile] of [
+    [production, profileM],
+    [production, profileL],
+    [staging, profileM],
+  ]) {
+    const result = spawnSync('docker', ['stack', 'config', '-c', stack], {
+      cwd: fileURLToPath(root),
+      encoding: 'utf8',
+      env: { ...process.env, ...deployment, ...profile, ...examples },
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0 || result.stderr.trim()) {
+      throw new Error(result.stderr || 'Docker stack config failed.');
+    }
+    if (ports.test(result.stdout))
+      throw new Error('Rendered Swarm stack publishes ports.');
+  }
+}
+
+console.log('Swarm stack port and profile checks passed.');

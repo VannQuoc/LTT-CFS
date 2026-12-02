@@ -1,0 +1,50 @@
+# Dựng VPS và bootstrap P0
+
+Dùng Ubuntu Server 24.04 hoặc 26.04 trên VPS KVM x86-64. Chuẩn bị console của nhà cung cấp để kiểm tra tài khoản quản trị và truy cập lại nếu SSH gặp lỗi. Chạy từ checkout tin cậy mà chỉ quản trị viên kiểm soát. Hồ sơ mặc định là M.
+
+## Dựng máy và kiểm tra SSH
+
+1. Qua console, chạy `sudo bash ops/hosts/linux/bootstrap.sh ADMIN PUBLIC_KEY_FILE`. Nếu đã chuẩn bị ổ ext4 riêng, truyền UUID làm đối số cuối. Với máy có dữ liệu Docker, lên lịch di chuyển dữ liệu trước khi đổi ổ.
+2. Dùng `sudo passwd ADMIN` từ console để tài khoản mới dùng được sudo. Đăng nhập máy vào tailnet bằng `sudo tailscale up`. Cấp quyền kết nối từ thiết bị quản trị tới TCP 22 theo ACL tailnet.
+3. Mở phiên SSH mới bằng khoá của ADMIN tới IP Tailscale của VPS và giữ console mở. Từ phiên mới, chạy `sudo --preserve-env=SSH_CONNECTION bash ops/hosts/linux/bootstrap.sh ADMIN PUBLIC_KEY_FILE` với cùng UUID nếu có. Sau khi xác nhận, chạy `sudo --preserve-env=SSH_CONNECTION bash ops/hosts/linux/verify.sh`.
+4. Kiểm tra từ một máy ngoài tailnet rằng TCP 22 không truy cập được. Giữ tường lửa của nhà cung cấp giới hạn inbound theo Plan 3 §7.3. Nếu VPS đã vào một Swarm dùng địa chỉ public hoặc có UFW rule tuỳ chỉnh, xử lý ở console trước khi tiếp tục.
+
+## Đầu vào production
+
+Nhập các file dưới `/etc/ltt/` từ trình quản lý mật khẩu. Thư mục `bootstrap-secrets/` thuộc root, mode 0700, mỗi file bí mật mode 0600. Sử dụng đúng cùng dữ liệu khi chạy lại. Xử lý xoay secret theo phiên bản trong bước B.
+
+- `allowed_signers.input` gồm một dòng `principal keytype base64`. Lấy fingerprint SHA256 ở thiết bị tin cậy để đối chiếu lúc chạy.
+- `bootstrap.env` chứa `RELEASE_TAG` và `OPERATOR_ID` theo định dạng `KEY=value`, với UUID cho operator. Bootstrap lấy digest từ tag SSH đã xác minh. Cài user deploy và repo chỉ đọc trước khi chạy. [Runbook phát hành](release.md)
+- PostgreSQL dùng major 18. Image của manifest gồm PostgreSQL, PostGIS và pgBackRest.
+- Nạp `tunnel_token`, `b2_key_id`, `b2_application_key`, `grafana_otlp_auth` và `telegram_bot_token` vào `bootstrap-secrets/`. Grafana dùng chuỗi `base64(instance_id:access_policy_token)`, có thể kèm tiền tố `Basic `. Quyền token gồm ghi metrics, logs và traces. `r2_access_key_id` và `r2_secret_access_key` có thể thiếu ở P0.
+- Cloudflare Tunnel dùng origin `http://caddy:8080`. Caddy phục vụ `/healthz` và giữ các API nội bộ trên mạng ứng dụng. Cấu hình bucket, endpoint B2 và Grafana nằm trong `ops/env/production.env`.
+- Bootstrap tự sinh các mật khẩu DB và Valkey, token vận hành P0, seed NATS riêng, khoá ký Ed25519 và JWKS công khai, `backup_cipher_pass` và `repo_cipher_pass`. File nội bộ đã có được tái sử dụng và không in giá trị. Nếu dùng `bootstrap.env` cũ có các dòng `NATS_*_PUB`, các khoá công khai phải khớp seed. Lưu hai khoá mã hoá ngoại tuyến theo runbook khôi phục.
+
+Từ phiên SSH qua Tailscale, chạy:
+
+```sh
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/bootstrap-production ADMIN PUBLIC_KEY_FILE SHA256:FINGERPRINT m
+```
+
+Truyền UUID ổ dữ liệu làm đối số thứ năm nếu dùng ổ riêng. Script giữ khoá `/var/lib/ltt/operation.lock` và ghi trạng thái từng bước trong `/var/lib/ltt/bootstrap-state.json`. Bước 4 chỉ chạy PostgreSQL, NATS và Valkey. Bước 5 tạo stanza `main`, sao lưu full đầu tiên và chạy `ltt-pgbackrest check` để xác nhận WAL lên B2. Bước 8 chạy migration trong image service bằng role PostgreSQL riêng. Sau bước 10, agent ghi bản phát hành đã ký khi app khoẻ với Tunnel tắt. Bước 13 gọi API settings từ phiên SSH qua Tailscale, sau đó bootstrap bật timer sao lưu và quan sát.
+
+### Diễn tập ban đầu đang tạm hoãn
+
+Khi chủ dự án tiếp tục diễn tập, dùng đối số thứ bảy `--restore-drill` sau `m '' fresh` (hoặc thay `''` bằng UUID ổ dữ liệu). Chỉ dùng trên bootstrap ban đầu với dữ liệu tổng hợp. Script ghi bước `13-restore` riêng để có thể chạy sau smoke test. Xem [runbook khôi phục](recovery.md).
+
+## Gọi settings trong P0
+
+Từ phiên SSH qua Tailscale, chạy:
+
+```sh
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/settings-cli history auth.passwordPolicy.minLength
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/settings-cli put auth.passwordPolicy.minLength 0 mutation.json
+```
+
+Số sau tên khoá là phiên bản hiện tại để gửi trong `If-Match`. File JSON tuân theo hợp đồng `settingsMutation`. Token nằm trong container settings. Xoá token vận hành P0 khi identity và gateway tiếp quản.
+
+## Tài liệu cú pháp đã đối chiếu
+
+- Docker Compose v3, overlay và cập nhật Swarm, tra Context7 Docker 29.10 (dữ liệu hiện hành). [Docker Stack](https://docs.docker.com/engine/swarm/stack-deploy/)
+- JetStream, xác thực NKey và `nkeyAuthenticator`, tra thêm Context7 nats.js 3.5.0. [NATS authentication](https://docs.nats.io/learn/security/authentication-basics)
+- Caddyfile, cấu hình Alloy và `--token-file`. [Caddy](https://caddyserver.com/docs/caddyfile/options) · [Alloy](https://grafana.com/docs/alloy/latest/set-up/install/docker/) · [Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/run-parameters/)

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$here/../hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+require_root
+require_tailnet_ssh
+
+action=${1:-}
+key=${2:-}
+[[ $key =~ ^[a-zA-Z][a-zA-Z0-9_.-]{0,190}$ ]] ||
+  fail 'Usage: settings-cli history KEY or settings-cli put KEY EXPECTED_VERSION JSON_FILE'
+version=${3:-}
+case "$action" in
+  history) [[ $# -eq 2 ]] || fail 'Usage: settings-cli history KEY'; input=/dev/null ;;
+  put)
+    [[ $# -eq 4 && $version =~ ^(0|[1-9][0-9]{0,9})$ && -f $4 ]] ||
+      fail 'Usage: settings-cli put KEY EXPECTED_VERSION JSON_FILE'
+    input=$4
+    ;;
+  *) fail 'Choose history or put.' ;;
+esac
+
+container=$(task_container settings)
+[[ -n $container ]] || fail 'No healthy settings task.'
+# The token stays in the service container. Mutation bodies travel via stdin.
+docker exec -i "$container" node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  const [action, key, version] = process.argv.slice(1);
+  const base = "http://127.0.0.1:3000/internal/v1/settings/platform/" + encodeURIComponent(key);
+  const token = readFileSync("/run/secrets/operator_token", "utf8").trim();
+  const headers = { Authorization: "Bearer " + token };
+  const url = action === "history" ? base + "/history" : base;
+  const options = { headers, signal: AbortSignal.timeout(10000) };
+  if (action === "put") {
+    headers["Content-Type"] = "application/json";
+    headers["If-Match"] = JSON.stringify(version);
+    options.method = "PUT";
+    options.body = readFileSync(0, "utf8");
+  }
+  try {
+    const response = await fetch(url, options);
+    if (!response.ok) {
+      console.error("Settings returned HTTP " + response.status);
+      process.exitCode = 1;
+    } else {
+      console.log(JSON.stringify(await response.json(), null, 2));
+    }
+  } catch {
+    console.error("Settings request failed");
+    process.exitCode = 1;
+  }
+' "$action" "$key" "$version" < "$input"

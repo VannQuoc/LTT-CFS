@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const require = createRequire(
+  new URL('../packages/service-kit/package.json', import.meta.url),
+);
+const {
+  connect,
+  nkeys,
+  nkeyAuthenticator,
+} = require('@nats-io/transport-node');
+const { jetstream } = require('@nats-io/jetstream');
+const { Kvm } = require('@nats-io/kv');
+const folder = mkdtempSync(join(tmpdir(), 'ltt-nats-'));
+const name = 'ltt-nats-' + process.pid;
+const serverImage = 'nats:2.12.4-alpine';
+const cliImage = 'natsio/nats-box:0.19.2';
+const seedFile = (role) => join(folder, 'nats_' + role);
+const docker = (...args) =>
+  execFileSync('docker', args, { cwd: root, encoding: 'utf8' }).trim();
+
+async function verify(endpoint) {
+  const dial = (role) => {
+    const seed = readFileSync(seedFile(role));
+    return connect({
+      servers: endpoint,
+      timeout: 3000,
+      authenticator: nkeyAuthenticator(seed),
+      inboxPrefix: '_INBOX.' + nkeys.fromSeed(seed).getPublicKey(),
+    });
+  };
+  const settings = await dial('settings');
+  try {
+    const sample = await dial('sample');
+    try {
+      const cfg = await new Kvm(settings).open('cfg');
+      await cfg.status();
+      await cfg.put('probe', 'value');
+      assert.equal((await cfg.get('probe')).string(), 'value');
+      assert.equal(
+        (
+          await jetstream(settings).publish(
+            'evt.settings.value.changed.v1',
+            '{}',
+          )
+        ).stream,
+        'EVENTS',
+      );
+
+      const js = jetstream(sample);
+      assert.equal(
+        (await js.publish('evt.sample.record.changed.v1', '{}')).stream,
+        'EVENTS',
+      );
+      const consumer = await js.consumers.get('EVENTS', 'sample-records');
+      const message = await consumer.next({ expires: 1000 });
+      assert.equal(message?.subject, 'evt.sample.record.changed.v1');
+      message.ack();
+      await sample.flush();
+
+      for (const subject of [
+        '$KV.cfg.probe',
+        '$KV.svcstat.svcstat.settings.probe',
+        'evt.settings.value.changed.v1',
+      ]) {
+        await assert.rejects(
+          sample.request(subject, 'write', { timeout: 2000 }),
+          /permission/i,
+        );
+      }
+      assert.equal((await cfg.get('probe')).string(), 'value');
+    } finally {
+      await sample.close();
+    }
+  } finally {
+    await settings.close();
+  }
+}
+
+let networkCreated = false;
+let containerCreated = false;
+try {
+  cpSync(join(root, 'ops/nats'), folder, { recursive: true });
+  const config = readFileSync(join(folder, 'server.conf'), 'utf8');
+  // Verify the same server policy and JetStream limits as profile M.
+  const env = ['-e', 'NATS_MAX_MEMORY=48MB', '-e', 'NATS_MAX_STORE=4GB'];
+  for (const role of ['admin', 'sample', 'settings']) {
+    const pair = nkeys.createUser();
+    const key = pair.getPublicKey();
+    writeFileSync(seedFile(role), pair.getSeed(), { mode: 0o600 });
+    env.push('-e', 'NATS_' + role.toUpperCase() + '_PUB=' + key);
+    env.push(
+      '-e',
+      'NATS_' + role.toUpperCase() + '_INBOX=_INBOX.' + key + '.>',
+    );
+  }
+  // A fresh container filesystem holds all JetStream test data.
+  writeFileSync(
+    join(folder, 'server.conf'),
+    config.replace('/data/jetstream', '/tmp/jetstream'),
+  );
+  docker('network', 'create', name);
+  networkCreated = true;
+  docker(
+    'run',
+    '-d',
+    '--name',
+    name,
+    '--network',
+    name,
+    '--network-alias',
+    'nats',
+    '-p',
+    '127.0.0.1::4222',
+    ...env,
+    '--mount',
+    'type=bind,src=' + join(folder, 'server.conf') + ',dst=/test.conf,readonly',
+    serverImage,
+    '-c',
+    '/test.conf',
+  );
+  containerCreated = true;
+  const port = docker('port', name, '4222/tcp').split(':').at(-1);
+  for (let retry = 0; ; retry++) {
+    try {
+      docker(
+        'exec',
+        name,
+        'wget',
+        '-qO',
+        '/dev/null',
+        'http://127.0.0.1:8222/healthz?js-enabled-only=true',
+      );
+      break;
+    } catch (error) {
+      if (retry >= 15) throw error;
+      await delay(1000);
+    }
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    docker(
+      'run',
+      '--rm',
+      '--network',
+      name,
+      '--mount',
+      'type=bind,src=' + folder + ',dst=/tmp/bootstrap,readonly',
+      '--entrypoint',
+      '/bin/sh',
+      cliImage,
+      '/tmp/bootstrap/apply.sh',
+    );
+  }
+  await verify('nats://127.0.0.1:' + port);
+  console.log('NATS provisioning is repeatable and service ACLs are enforced.');
+} finally {
+  if (containerCreated) docker('rm', '-f', name);
+  if (networkCreated) docker('network', 'rm', name);
+  rmSync(folder, { recursive: true, force: true });
+}
