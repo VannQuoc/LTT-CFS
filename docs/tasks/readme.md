@@ -26,7 +26,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T01 | P0 | Soát nốt bước C | — | ○ |
 | T02 | P0 | Token thiết kế + Storybook | — | ○ |
 | T03 | P0 | Deploy thật lên VPS + PR nửa hai | T01 | ○ (cần chủ dự án) |
-| T10 | P1 | `gateway` khung + xác thực token dịch vụ | T03 | ○ |
+| T10 | P1 | `gateway` khung + xác thực token dịch vụ | T01 (PR nửa hai đã merge; không chờ T03) | ○ |
 | T11 | P1 | `identity` lõi | T10 | ○ |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
 | T13 | P1 | `content` + confession + feed | T12 | ○ |
@@ -55,7 +55,7 @@ Plan 2 §2 (checklist chống "AI slop"), §3 (thương hiệu: Xanh đồng ph�
 Cần chủ dự án: mở PR nửa hai, merge, ký tag phát hành bằng khoá `ltt_release` (`git tag -s`), gắn public hostname `ltt.vannquoc.xyz` trên Cloudflare khi tunnel Healthy. Agent: chạy `ops/hosts/linux/bootstrap.sh` qua `ssh ltt-vps-ts` (Tailscale `100.64.172.30`; giữ console nhà cung cấp mở, chỉ đóng cổng 22 công khai sau khi SSH qua Tailscale chạy), `verify.sh`, `bootstrap-production` bước 1–10 (bước 5 sao lưu đầu tiên vẫn chạy, chỉ hoãn diễn tập), cài deploy agent, nhận bản theo manifest, smoke test qua Tailscale rồi qua tên miền, xác nhận trace trên Grafana Cloud và cảnh báo Telegram khi tắt thử một service. Ghi kết quả vào runbook và PR.
 
 ### T10 — `gateway` (P1)
-Plan 3 §3, §4 (token, phân quyền, cache quyền), §5.13 (rate limit), Plan 1 (định tuyến). Tạo từ mẫu vàng bằng generator. Định tuyến tới service, kiểm tra JWT, rate limit theo khoá config, kiểm tra quyền từ cache. Cập nhật Caddy và stack.
+Không chờ deploy thật (T03): bắt đầu từ `main` ngay khi PR nửa hai được merge, T03 chạy song song. Plan 3 §3, §4 (token, phân quyền, cache quyền), §5.13 (rate limit), Plan 1 (định tuyến). Tạo từ mẫu vàng bằng generator. Định tuyến tới service, kiểm tra JWT, rate limit theo khoá config, kiểm tra quyền từ cache. Cập nhật Caddy và stack.
 
 ### T11 — `identity` (P1)
 Plan 3 §4.1, §4.2, §5.18; Plan 4 phần identity. Email + mật khẩu (argon2), phiên/thiết bị, refresh token xoay vòng, xoay khoá ký JWT, xác thực hai bước bắt buộc cho admin và mod, quên mật khẩu, xoá tài khoản + nhật ký xoá, tải dữ liệu của tôi. Google, OTP email, Turnstile có code và test, mặc định tắt bằng khoá tính năng. Lệnh `grant-platform-admin` (bước 12 của bootstrap-production).
