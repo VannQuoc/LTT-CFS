@@ -1,18 +1,66 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "hooks": {
-    "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent-kit/hooks.mjs\" session-start --agent claude", "timeout": 30 }] }
-    ],
-    "PreCompact": [
-      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent-kit/hooks.mjs\" pre-compact --agent claude", "timeout": 30 }] }
-    ],
-    "Stop": [
-      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent-kit/hooks.mjs\" stop --agent claude", "timeout": 30 }] }
+  "env": {
+    "CAVEMAN_DEFAULT_MODE": "caveman",
+    "CAVEMAN_TELEMETRY": "0",
+    "DO_NOT_TRACK": "1"
+  },
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/secrets/**)"
     ]
   },
-  "disabledMcpjsonServers": ["postgres"],
-  "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.*)", "Read(./**/secrets/**)"]
+  "disabledMcpjsonServers": [
+    "postgres"
+  ],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent-kit/hooks.mjs\" session-start --agent claude",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent-kit/hooks.mjs\" pre-compact --agent claude",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent-kit/hooks.mjs\" stop --agent claude",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true,
+    "caveman@caveman": true
+  },
+  "extraKnownMarketplaces": {
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman",
+        "ref": "v5.1.0"
+      }
+    }
   }
 }

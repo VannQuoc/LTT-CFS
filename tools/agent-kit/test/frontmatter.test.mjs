@@ -17,6 +17,18 @@ test('đọc chuỗi khối gấp dòng >-', () => {
   assert.equal(r.data.description, 'Dòng một dòng hai.');
 });
 
+test('đọc chuỗi thường viết trên nhiều dòng thụt lề như skill của bên thứ ba', () => {
+  const { data, errors } = parseFrontmatter('---\nname: x\ndescription:\n  React composition patterns. Use when\n  refactoring components.\nmetadata:\n  author: v\n---\nbody\n');
+  assert.deepEqual(errors, []);
+  assert.equal(data.description, 'React composition patterns. Use when refactoring components.');
+  assert.deepEqual(data.metadata, { author: 'v' });
+});
+
+test('báo lỗi khi giá trị nhiều dòng thật ra là danh sách YAML', () => {
+  const { errors } = parseFrontmatter('---\nname: x\ndescription:\n  - một\n  - hai\n---\nbody\n');
+  assert.ok(errors.some((e) => e.includes('danh sách')), errors.join('; '));
+});
+
 test('báo lỗi chuỗi thường có ": " vì YAML chuẩn sẽ hiểu khác', () => {
   const r = parseFrontmatter('---\nname: a\ndescription: Does X: then Y\n---\n');
   assert.equal(r.errors.length, 1);

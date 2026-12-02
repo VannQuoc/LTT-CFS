@@ -52,3 +52,10 @@
 - **Vì sao**: Beads trùng vai với GitHub Issues + Projects (nguồn sự thật cho việc cần làm, Plan 5 §4.2) và `docs/ai/`, thành ba nơi ghi trạng thái; `bd init` tự sửa AGENTS.md và cài hook; thêm kho Dolt phải đồng bộ trên Windows lẫn cloud. Chủ dự án chọn hoãn.
 - **Đừng đảo ngược khi**: chưa chạy từ 3 agent song song trở lên, hoặc GitHub Issues vẫn đủ để điều phối phụ thuộc.
 - **Nguồn**: docs/plan/reviews/codex-cli-agent-kit.md (D6); Plan 7 §7
+
+## D-008 · Plugin caveman bật cho mọi phiên Claude trong repo
+- **Ngày**: 2026-12-02
+- **Quyết định**: khai báo plugin `caveman@caveman` (JuliusBrussee/caveman, ghim tag `v5.1.0`) ở `.claude/settings.json`, tự bật mỗi phiên và mỗi subagent của Claude; đặt `CAVEMAN_DEFAULT_MODE=caveman` để cả phiên không tương tác (`claude -p`, SDK) cũng bật; tắt telemetry bằng `CAVEMAN_TELEMETRY=0` và `DO_NOT_TRACK=1`.
+- **Vì sao**: chủ dự án chọn bật cho cả repo để tiết kiệm token. Theo luật của chính skill, caveman chỉ rút gọn lời nói trong chat, giữ ngôn ngữ của người dùng (tiếng Việt), và viết bình thường mọi thứ lưu lại ngoài chat: code, comment, commit, tài liệu, issue, PR, `docs/ai`.
+- **Đừng đảo ngược khi**: chủ dự án chưa đổi ý. Không chạy `/caveman-compress` trên `AGENTS.md`, `CLAUDE.md`, `docs/`, skill: các file đó là luật, phải giữ câu đầy đủ. Tắt trong một phiên: nói "stop caveman"; tắt hẳn trên máy mình: `claude plugin disable caveman@caveman --scope local` (ghi vào `.claude/settings.local.json`; không có `--scope local` thì lệnh sửa `.claude/settings.json` của cả nhóm).
+- **Nguồn**: lựa chọn của chủ dự án trên thẻ quyết định ngày 02/12/2026; `.claude/skills/third-party.md`

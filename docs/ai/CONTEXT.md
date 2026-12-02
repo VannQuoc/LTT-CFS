@@ -23,7 +23,7 @@
 
 ## Môi trường làm việc của agent
 
-- Máy chủ dự án: Windows, repo ở `D:\Code\LTT-CFS`; có Codex CLI 0.172.0, Claude Code 2.1.333, Node 26.4; **chưa có `uv`** nên Serena và Postgres MCP chưa chạy (02/12/2026). Không có symlink (`core.symlinks=false`).
+- Máy chủ dự án: Windows, repo ở `D:\Code\LTT-CFS`; có Codex CLI 0.173.0, Claude Code 2.1.333, Node 26.4, uv 0.13.12 và Serena 2.1.0 (02/12/2026). Không có symlink (`core.symlinks=false`). Claude đăng nhập bằng tài khoản Claude, không dùng API bên thứ ba.
 - Claude còn chạy trên cloud (Linux, clone mới mỗi phiên): trạng thái phải nằm trong repo hoặc issue, không nằm trong trí nhớ agent.
 - Kiểm tra máy: `node tools/agent-kit/doctor.mjs`.
 
