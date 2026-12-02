@@ -10,3 +10,12 @@ export type SessionGrant = {
   now: Date;
   expiresAt: Date;
 };
+export type SessionActor = Pick<SessionGrant, 'userId' | 'sessionId'>;
+
+export type SessionDevice = {
+  sessionId: string;
+  device: string;
+  createdAt: string;
+  expiresAt: string;
+  current: boolean;
+};

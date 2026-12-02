@@ -1,9 +1,16 @@
 import { readFile } from 'node:fs/promises';
-import { identitySessionRevokedEvent } from '@ltt/contracts';
+import {
+  identityRevocationSnapshot,
+  identitySessionList,
+  identitySessionRevokedEvent,
+} from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { SessionDevices } from '../../src/modules/sessions/application/session-devices.js';
+import { SessionRevocations } from '../../src/modules/sessions/application/session-revocations.js';
 import { Sessions } from '../../src/modules/sessions/application/sessions.js';
+import { PgSessionRevocations } from '../../src/modules/sessions/infrastructure/pg-session-revocations.js';
 import { PgSessions } from '../../src/modules/sessions/infrastructure/pg-sessions.js';
 import { createRefreshCipher } from '../../src/modules/sessions/infrastructure/refresh-cipher.js';
 import { refreshTokens } from '../../src/modules/sessions/infrastructure/refresh-tokens.js';
@@ -11,6 +18,7 @@ import { refreshTokens } from '../../src/modules/sessions/infrastructure/refresh
 const userId = 'a4050cb7-a85e-4f61-960d-b09e41eafe09';
 const credential = { userId, credentialVersion: 1, device: 'Firefox' };
 const policy = { accessTtlSeconds: 600, maxDevices: 1, ttlDays: 30 };
+const otherUserId = 'b2e1ba21-00fc-4cc2-ba77-be264fe42fb1';
 const refreshPolicy = {
   accessTtlSeconds: 600,
   'auth.session.refreshGraceSeconds': 30,
@@ -61,6 +69,105 @@ beforeEach(async () => {
   await db.execute(
     sql`INSERT INTO users (id, email) VALUES (${userId}, 'fake@example.test')`,
   );
+});
+
+async function openDevice(owner: string, device: string) {
+  const result = await sessions.open(
+    { ...credential, userId: owner, device },
+    { ...policy, maxDevices: 10 },
+  );
+  if (!result.ok) throw new Error(result.code);
+  return result.accessToken;
+}
+
+it('phân trang thiết bị của chủ phiên kể cả khi phiên mốc đã bị thu hồi', async () => {
+  await db.execute(
+    sql`INSERT INTO users (id, email) VALUES (${otherUserId}, 'other@example.test')`,
+  );
+  const foreign = await openDevice(otherUserId, 'Other');
+  const current = await openDevice(userId, 'Current');
+  const remote = await openDevice(userId, 'Remote');
+  await db.execute(sql`
+    UPDATE sessions SET created_at = created_at - interval '1 day' WHERE id = ${current}
+  `);
+  const actor = { userId, sessionId: current };
+  const devices = new SessionDevices(store);
+  const page = await devices.list(actor, undefined, 1);
+  expect(identitySessionList.parse(page)).toMatchObject({
+    items: [{ sessionId: remote, current: false }],
+    nextCursor: remote,
+  });
+  await expect(devices.revoke(actor, foreign)).resolves.toBe(
+    'session_not_found',
+  );
+  await expect(devices.list(actor, foreign, 1)).resolves.toEqual({
+    items: [],
+    nextCursor: null,
+  });
+  await expect(
+    Promise.all([devices.revoke(actor, remote), devices.revoke(actor, remote)]),
+  ).resolves.toEqual(['revoked', 'revoked']);
+  await expect(devices.list(actor, remote, 1)).resolves.toMatchObject({
+    items: [{ sessionId: current, current: true }],
+    nextCursor: null,
+  });
+  const events = await db.execute(sql`SELECT envelope FROM outbox`);
+  expect(
+    events.map(
+      ({ envelope }) => identitySessionRevokedEvent.parse(envelope).entity_id,
+    ),
+  ).toEqual([remote]);
+  await expect(
+    devices.revoke({ userId, sessionId: foreign }, remote),
+  ).resolves.toBe('invalid_session');
+});
+
+it('snapshot phân trang đồng hạng, chỉ giữ cửa sổ access token và tra cứu nguồn gốc', async () => {
+  const current = await openDevice(userId, 'Current');
+  const first = await openDevice(userId, 'First');
+  const second = await openDevice(userId, 'Second');
+  const stale = await openDevice(userId, 'Stale');
+  const actor = { userId, sessionId: current };
+  await store.revokeDevice(actor, first);
+  await store.revokeDevice(actor, second);
+  await store.revokeDevice(actor, stale);
+  await db.execute(sql`
+    UPDATE sessions SET revoked_at = statement_timestamp() WHERE id IN (${first}, ${second})
+  `);
+  await db.execute(sql`
+    UPDATE sessions SET revoked_at = statement_timestamp() - interval '601 seconds' WHERE id = ${stale}
+  `);
+  const reads = new SessionRevocations(new PgSessionRevocations(db));
+  const one = identityRevocationSnapshot.parse(await reads.list(undefined, 1));
+  const [item] = one.items;
+  if (!item || !one.nextCursor) throw new Error('Thiếu trang tiếp theo.');
+  const two = identityRevocationSnapshot.parse(
+    await reads.list(
+      { sessionId: item.entity_id, revokedAt: item.payload.revokedAt },
+      1,
+    ),
+  );
+  expect([item.entity_id, ...two.items.map((row) => row.entity_id)]).toEqual(
+    [first, second].sort().reverse(),
+  );
+  expect(two.nextCursor).toBeNull();
+  await expect(reads.lookup(stale)).resolves.toEqual({ revoked: true });
+  await expect(reads.lookup(otherUserId)).resolves.toEqual({ revoked: true });
+  await expect(reads.lookup(current)).resolves.toEqual({ revoked: false });
+});
+
+it('hoàn tác đăng xuất từ xa khi không ghi được outbox', async () => {
+  const current = await openDevice(userId, 'Current');
+  const remote = await openDevice(userId, 'Remote');
+  const actor = { userId, sessionId: current };
+  await db.execute(sql`ALTER TABLE outbox ADD CONSTRAINT broken CHECK (false)`);
+  try {
+    await expect(store.revokeDevice(actor, remote)).rejects.toThrow();
+    expect(await store.listDevices(actor, undefined, 3)).toHaveLength(2);
+    expect(await db.execute(sql`SELECT event_id FROM outbox`)).toEqual([]);
+  } finally {
+    await db.execute(sql`ALTER TABLE outbox DROP CONSTRAINT broken`);
+  }
 });
 
 it('lưu SHA-256 và dùng hạn phiên theo cấu hình', async () => {

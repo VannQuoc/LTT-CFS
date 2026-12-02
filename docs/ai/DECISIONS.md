@@ -129,3 +129,10 @@
 - **Vì sao**: Lần thử lại và job dọn dùng cùng mốc. Đổi cấu hình áp dụng cho lượt xoay mới; việc gửi cảnh báo có thể thử lại độc lập.
 - **Đừng đảo ngược khi**: Mở rộng chạy nhiều replica. Các replica cần dùng cùng khóa AES trong cửa sổ ân hạn, và cổng gửi mail cần chống trùng theo mã họ phiên.
 - **Nguồn**: Plan 3 §4.2, Plan 4 §5–6 và D-016.
+
+## D-019 · Giữ nguồn thu hồi và khóa cũ theo hạn access token tối đa
+- **Ngày**: 2026-12-03
+- **Quyết định**: Snapshot và bộ nhớ Gateway dùng trần vòng đời access token. Lần tra trực tiếp xem mã phiên thiếu là đã thu hồi. Xoay khóa dùng mục `keys/signing` hiện có với cập nhật theo revision. Operator công bố khóa mới, dùng `kid` trả về để chuyển tất cả replica ký, rồi giữ khóa cũ ít nhất một vòng đời tối đa tính từ lần ký cũ cuối cùng.
+- **Vì sao**: Giảm TTL cấu hình vẫn phải bảo vệ token đã cấp với TTL dài hơn. Cập nhật theo revision bảo toàn các khóa dịch vụ khi nhiều thao tác xoay diễn ra đồng thời.
+- **Đừng đảo ngược khi**: Đấu nối T10.5 và T11.12. Consumer bền phải được cấp trước khi nạp snapshot. Giữ quyền ghi JWKS ở operator và chỉ chuyển khóa riêng bằng Docker secret.
+- **Nguồn**: Plan 3 §4.2, T10.3, T11.7 và D-015.

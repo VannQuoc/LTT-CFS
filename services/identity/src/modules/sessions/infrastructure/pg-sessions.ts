@@ -8,7 +8,23 @@ import type {
   RefreshTransaction,
   SessionStore,
 } from '../application/sessions.js';
-import type { SessionGrant, SessionPolicy } from '../domain/session.js';
+import type {
+  SessionActor,
+  SessionDevice,
+  SessionGrant,
+  SessionPolicy,
+} from '../domain/session.js';
+
+function activeActor({ userId, sessionId }: SessionActor) {
+  return sql`
+    EXISTS (
+      SELECT 1 FROM sessions AS actor JOIN users ON users.id = actor.user_id
+      WHERE actor.id = ${sessionId} AND actor.user_id = ${userId}
+        AND actor.revoked_at IS NULL AND actor.expires_at > statement_timestamp()
+        AND users.status = 'active'
+    )
+  `;
+}
 
 async function enqueueRevocations(
   tx: DbSession,
@@ -34,6 +50,80 @@ export class PgSessions implements SessionStore {
 
   constructor(db: ServiceDatabase) {
     this.#db = db;
+  }
+
+  async listDevices(
+    actor: SessionActor,
+    cursor: string | undefined,
+    limit: number,
+  ) {
+    const before = cursor
+      ? sql`AND (created_at, id) < (
+          SELECT created_at, id FROM sessions WHERE id = ${cursor}
+            AND user_id = ${actor.userId}
+        )`
+      : sql``;
+    type Row = {
+      id: string;
+      device: string;
+      createdMs: number;
+      expiresMs: number;
+    };
+    const rows = await this.#db.execute<Row | { id: null }>(sql`
+      SELECT id, device,
+        (extract(epoch FROM created_at) * 1000)::float8 AS "createdMs",
+        (extract(epoch FROM expires_at) * 1000)::float8 AS "expiresMs"
+      FROM (SELECT 1 WHERE ${activeActor(actor)}) AS authorized
+      LEFT JOIN LATERAL (
+        SELECT id, device, created_at, expires_at FROM sessions
+        WHERE user_id = ${actor.userId}
+          AND revoked_at IS NULL AND expires_at > statement_timestamp()
+          ${before}
+        ORDER BY created_at DESC, id DESC LIMIT ${limit}
+      ) AS page ON true
+      ORDER BY created_at DESC, id DESC
+    `);
+    if (rows.length === 0) return;
+    return rows
+      .filter((row): row is Row => row.id !== null)
+      .map(({ id, device, createdMs, expiresMs }): SessionDevice => ({
+        sessionId: id,
+        device,
+        createdAt: new Date(createdMs).toISOString(),
+        expiresAt: new Date(expiresMs).toISOString(),
+        current: id === actor.sessionId,
+      }));
+  }
+
+  revokeDevice(actor: SessionActor, targetId: string) {
+    return this.#db.transaction(async (tx) => {
+      const [user] = await tx.execute<{ status: string }>(sql`
+        SELECT status FROM users WHERE id = ${actor.userId} FOR UPDATE
+      `);
+      if (user?.status !== 'active') return 'invalid_session';
+      const [actorStatus] = await tx.execute<{ active: boolean }>(
+        sql`SELECT ${activeActor(actor)} AS active`,
+      );
+      if (!actorStatus?.active) return 'invalid_session';
+
+      const [target] = await tx.execute<{ revoked: boolean }>(sql`
+        SELECT revoked_at IS NOT NULL AS revoked FROM sessions
+        WHERE id = ${targetId} AND user_id = ${actor.userId} FOR UPDATE
+      `);
+      if (!target) return 'session_not_found';
+      if (!target.revoked) {
+        const rows = await tx.execute<{ id: string; revokedMs: number }>(sql`
+          UPDATE sessions SET revoked_at = date_trunc('milliseconds', clock_timestamp()),
+            current_token_enc = NULL
+          WHERE id = ${targetId} RETURNING id,
+            (extract(epoch FROM revoked_at) * 1000)::float8 AS "revokedMs"
+        `);
+        const [row] = rows;
+        if (!row) throw new Error('Không cập nhật được phiên.');
+        await enqueueRevocations(tx, rows, new Date(row.revokedMs));
+      }
+      return 'revoked';
+    });
   }
 
   open<T>(

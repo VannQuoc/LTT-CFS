@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 00:48 +07:00 · codex · feat/identity/t11-phien
+- **Task**: T11.6–T11.7, thiết bị và nguồn xác thực phiên cho Gateway.
+- **Đã làm**: Liệt kê phiên theo chủ sở hữu, thu hồi nguyên tử với outbox và xử lý gọi lặp. Thêm snapshot, tra cứu trực tiếp, JWKS EdDSA theo revision và bộ nhớ thu hồi nhận được sự kiện phát lại. Thay đổi ở worktree trên `8974fa8`.
+- **Kiểm tra**: pnpm 10.32.1 `turbo run lint typecheck test build --filter=!@ltt/web --force` đạt 36/36, `contracts:check` và `node tools/test-arch.mjs` đạt. Dùng Vitest với fixture cục bộ, PostgreSQL 18.4 đạt 11 ca và NATS 2.12.4 đạt 2 ca. Tra Context7 cho NATS.js 3.5.0.
+- **Quyết định**: D-019 giữ khóa cũ và thời gian snapshot theo trần vòng đời access token.
+- **Tiếp theo**: Review chéo, tách commit theo T11.6/T11.7, chạy Testcontainers trên CI. T10.5 đấu nối Gateway, T11.12 đấu nối Identity và quyền NATS runtime.
+- **Rủi ro**: Thiếu Docker. Script handoff gọi Git gặp `EPERM` nên đối chiếu thủ công. Serena bị chặn phê duyệt khi tra symbol nên đọc file trực tiếp.
+
 ## 2026-12-03 00:36 +07:00 · codex · feat/identity/t11-phien
 - **Task**: T11.4–T11.5, mở phiên, ký JWT EdDSA và xoay refresh token.
 - **Đã làm**: Thêm migration, khóa tài khoản/dòng phiên và outbox thu hồi. Refresh lưu bản băm SHA-256 và bản mã AES-256-GCM có hạn, thu hồi cả họ khi dùng lại quá hạn, xếp cảnh báo email và kiểm cookie/Origin ở biên HTTP. Thay đổi nằm trong worktree, trên `d3ee590`.

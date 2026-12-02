@@ -12,6 +12,7 @@ const sessionId = z.uuid();
 const cursor = z.string().min(1);
 const device = z.string().trim().min(1).max(200);
 const refreshToken = z.string().min(1);
+export const maxAccessTokenTtlSeconds = 600;
 
 export const identityRegistration = z.strictObject({
   email,
