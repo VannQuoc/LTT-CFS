@@ -1,0 +1,61 @@
+import { z } from 'zod';
+import { config, defineConfigSection } from './registry.js';
+
+export const contentConfig = defineConfigSection(
+  'content',
+  'Bài viết và confession',
+  {
+    'content.post.maxLength': config(
+      z.int().min(1),
+      5000,
+      'Độ dài bài viết',
+      'Số ký tự tối đa mỗi bài viết.',
+      ['content'],
+      { unit: 'ký tự' },
+    ),
+    'content.post.maxImages': config(
+      z.int().min(1),
+      10,
+      'Số ảnh mỗi bài',
+      'Số ảnh đính kèm tối đa.',
+      ['content'],
+    ),
+    'content.comment.maxLength': config(
+      z.int().min(1),
+      2000,
+      'Độ dài bình luận',
+      'Số ký tự tối đa mỗi bình luận.',
+      ['content'],
+      { unit: 'ký tự' },
+    ),
+    'content.confession.roundingMinutes': config(
+      z.int().min(1),
+      60,
+      'Làm tròn giờ confession',
+      'Bước làm tròn thời gian đăng công khai.',
+      ['content'],
+      { unit: 'phút' },
+    ),
+    'content.confession.randomDelayMinutes': config(
+      z
+        .tuple([z.int().min(1).max(10), z.int().min(1).max(10)])
+        .refine(([min, max]) => min <= max),
+      [1, 10],
+      'Khoảng chờ đăng confession',
+      'Hai đầu của khoảng chờ ngẫu nhiên trước khi hiện bài.',
+      ['content'],
+      { unit: 'phút' },
+    ),
+    'content.post.expiryOptionsHours': config(
+      z
+        .array(z.int().min(1).max(168))
+        .min(1)
+        .refine((values) => new Set(values).size === values.length),
+      [1, 24, 72, 168],
+      'Mức hẹn giờ tự xoá',
+      'Các hạn mà người đăng có thể chọn, tối đa bảy ngày.',
+      ['content', 'web'],
+      { unit: 'giờ' },
+    ),
+  },
+);

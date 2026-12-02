@@ -1,0 +1,27 @@
+{
+  "name": "@ltt/settings",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node dist/main.js",
+    "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --pool=threads --exclude 'test/integration/**'",
+    "test:integration": "vitest run --pool=threads test/integration",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ltt/contracts": "workspace:*",
+    "@ltt/db-kit": "workspace:*",
+    "@ltt/service-kit": "workspace:*",
+    "@nats-io/jetstream": "3.5.0",
+    "@nats-io/kv": "3.5.0",
+    "@nats-io/transport-node": "3.5.0",
+    "fastify": "5.12.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@ltt/testing": "workspace:*"
+  }
+}

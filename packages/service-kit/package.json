@@ -1,0 +1,41 @@
+{
+  "name": "@ltt/service-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --pool=threads --exclude 'test/integration/**'",
+    "test:integration": "vitest run --pool=threads test/integration",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ltt/contracts": "workspace:*",
+    "@nats-io/jetstream": "3.5.0",
+    "@nats-io/kv": "3.5.0",
+    "@nats-io/transport-node": "3.5.0",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-fastify": "12.6.3",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.1",
+    "@opentelemetry/core": "3.1.1",
+    "@opentelemetry/exporter-trace-otlp-http": "0.301.2",
+    "@opentelemetry/resources": "3.1.1",
+    "@opentelemetry/sdk-trace": "3.1.1",
+    "fastify": "5.12.8",
+    "ioredis": "6.1.0",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@ltt/testing": "workspace:*"
+  }
+}

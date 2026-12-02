@@ -59,3 +59,24 @@
 - **Vì sao**: chủ dự án chọn bật cho cả repo để tiết kiệm token. Theo luật của chính skill, caveman chỉ rút gọn lời nói trong chat, giữ ngôn ngữ của người dùng (tiếng Việt), và viết bình thường mọi thứ lưu lại ngoài chat: code, comment, commit, tài liệu, issue, PR, `docs/ai`.
 - **Đừng đảo ngược khi**: chủ dự án chưa đổi ý. Không chạy `/caveman-compress` trên `AGENTS.md`, `CLAUDE.md`, `docs/`, skill: các file đó là luật, phải giữ câu đầy đủ. Tắt trong một phiên: nói "stop caveman"; tắt hẳn trên máy mình: `claude plugin disable caveman@caveman --scope local` (ghi vào `.claude/settings.local.json`; không có `--scope local` thì lệnh sửa `.claude/settings.json` của cả nhóm).
 - **Nguồn**: lựa chọn của chủ dự án trên thẻ quyết định ngày 02/12/2026; `.claude/skills/third-party.md`
+
+## D-009 · Nối snapshot với watch NATS KV bằng version
+- **Ngày**: 2026-12-02
+- **Quyết định**: mở watch trước khi đọc lịch sử KV và gộp dữ liệu chồng lấn bằng version của PostgreSQL. Khi kết nối lại, lặp lại cả hai bước. Xoá giá trị ghi đè bằng một KV PUT chứa tombstone có version.
+- **Vì sao**: thay đổi trong lúc đọc lịch sử vẫn có mặt trong watch. Tombstone tồn tại qua lần mất kết nối và ngăn bản ghi cũ khôi phục giá trị đã xoá.
+- **Đừng đảo ngược khi**: snapshot và watch còn là hai thao tác riêng hoặc lần đồng bộ NATS có thể chạy lại theo thứ tự đảo.
+- **Nguồn**: Plan 3 §13.5, Plan 4 §6.
+
+## D-010 · Adapter PostgreSQL dùng Drizzle và node-postgres
+- **Ngày**: 2026-12-02
+- **Quyết định**: Chủ dự án duyệt `pg` và `@types/pg` 8.23.1 trong `db-kit`. Mỗi service dùng URL và ngân sách pool riêng, tính cả kết nối LISTEN.
+- **Vì sao**: Dùng chung adapter cho SQL, giao dịch và thông báo sau commit.
+- **Đừng đảo ngược khi**: Chưa duyệt đổi driver hoặc ngân sách kết nối.
+- **Nguồn**: Yêu cầu P0 ngày 02/12/2026, Plan 4 §12.
+
+## D-011 · Outbox lùi lịch thử lại cho từng sự kiện lỗi
+- **Ngày**: 2026-12-02
+- **Quyết định**: Khi giải mã hoặc phát một dòng thất bại, relay đặt `retry_after` theo khoảng poll đã cấu hình, báo lỗi và tiếp tục các dòng khác. Xác nhận phát thành công mới ghi `published_at`. Hai service áp dụng migration `0001_outbox_retry.sql` trước khi chạy relay mới.
+- **Vì sao**: Một lỗi cố định ở đầu hàng không làm kẹt cả lô. Sự kiện lỗi vẫn nằm trong outbox và vẫn được thử lại sau khi relay khởi động lại.
+- **Đừng đảo ngược khi**: Chưa có cơ chế khác giữ sự kiện lỗi qua lần khởi động lại và để sự kiện hợp lệ tiếp tục được phát.
+- **Nguồn**: Review PR #6, Plan 4 §6, Plan 3 §7.7.

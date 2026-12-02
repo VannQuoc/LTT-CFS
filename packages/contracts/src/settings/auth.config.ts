@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import { config, defineConfigSection } from './registry.js';
+
+export const authConfig = defineConfigSection(
+  'auth',
+  'Tài khoản và đăng nhập',
+  {
+    'auth.otp.ttlMinutes': config(
+      z.int().min(1),
+      10,
+      'Hạn mã OTP',
+      'Số phút mã OTP còn hiệu lực.',
+      ['identity'],
+      { unit: 'phút' },
+    ),
+    'auth.otp.maxAttempts': config(
+      z.int().min(1),
+      5,
+      'Số lần thử OTP',
+      'Số lần nhập mã sai trước khi phải xin mã mới.',
+      ['identity'],
+    ),
+    'auth.otp.resendSeconds': config(
+      z.int().min(1),
+      60,
+      'Chờ gửi lại OTP',
+      'Thời gian chờ tối thiểu giữa hai lần gửi lại.',
+      ['identity'],
+      { unit: 'giây' },
+    ),
+    'auth.hash.maxConcurrent': config(
+      z.int().min(1).max(2),
+      2,
+      'Lượt băm đồng thời',
+      'Trần lượt băm Argon2id mỗi tiến trình.',
+      ['identity'],
+    ),
+    'auth.passwordPolicy.minLength': config(
+      z.int().min(8),
+      8,
+      'Độ dài mật khẩu tối thiểu',
+      'Số ký tự tối thiểu của mật khẩu mới.',
+      ['identity'],
+      { unit: 'ký tự' },
+    ),
+    'auth.session.maxDevices': config(
+      z.int().min(1),
+      10,
+      'Thiết bị đăng nhập',
+      'Số thiết bị đăng nhập đồng thời tối đa.',
+      ['identity'],
+    ),
+    'auth.session.ttlDays': config(
+      z.int().min(1),
+      30,
+      'Hạn phiên',
+      'Hạn sống mặc định của một phiên.',
+      ['identity'],
+      { unit: 'ngày' },
+    ),
+    'auth.passwordReset.ttlMinutes': config(
+      z.int().min(1),
+      30,
+      'Hạn link đặt lại mật khẩu',
+      'Thời gian còn hiệu lực của liên kết dùng một lần.',
+      ['identity'],
+      { unit: 'phút' },
+    ),
+    'auth.staffReauthMinutes': config(
+      z.int().min(1),
+      15,
+      'Hạn xác thực lại',
+      'Khoảng thời gian cho phép thao tác nhạy cảm sau khi xác thực.',
+      ['identity'],
+      { unit: 'phút' },
+    ),
+    'auth.session.refreshGraceSeconds': config(
+      z.int().min(0).max(60),
+      30,
+      'Ân hạn làm mới phiên',
+      'Khoảng chấp nhận làm mới phiên đồng thời.',
+      ['identity'],
+      { unit: 'giây' },
+    ),
+  },
+);

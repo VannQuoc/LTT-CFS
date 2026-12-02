@@ -9,7 +9,7 @@ LTT Confession là mạng xã hội confession cho học sinh THPT Lý Tự Tr�
 Kiến trúc microservices Node.js + TypeScript, web Next.js, PostgreSQL, NATS, Valkey, chạy Docker Swarm trên một VPS Linux.
 Bộ plan v0.5 đã duyệt nằm ở `docs/plan/` và là nguồn sự thật về kiến trúc, quy ước, lộ trình.
 
-**Trạng thái hiện tại:** chưa có code sản phẩm; đang chuẩn bị P0 (`docs/plan/05-roadmap.md`). Lệnh và thư mục ghi "(từ P0)" chưa tồn tại: không giả như đã có, không bịa lệnh.
+**Trạng thái hiện tại:** đã dựng monorepo và package nền ở P0 (`docs/plan/05-roadmap.md`). Kiểm tra cây thư mục và bảng lệnh trước khi dùng các thành phần dự kiến ở các bước sau.
 
 ## 2. Bắt đầu và kết thúc phiên
 
@@ -36,10 +36,17 @@ docs/adr/  docs/architecture/  docs/conventions/   (từ P0, Plan 7 §2)
 
 ## 4. Lệnh
 
-Có ngay:
-
 | Việc | Lệnh |
 |---|---|
+| Chạy pnpm đúng bản trong package.json | `npx -y pnpm@10.32.1 --version` |
+| Cài phụ thuộc theo lockfile | `npx -y pnpm@10.32.1 install --frozen-lockfile` |
+| Lint, kiểm tra kiểu, unit test, build các package | `npx -y pnpm@10.32.1 turbo run lint typecheck test build` |
+| Kiểm tra kiến trúc và test bị tắt hoặc chạy riêng | `npx -y pnpm@10.32.1 test:arch` |
+| Test tích hợp NATS (cần Docker) | `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` |
+| Test tích hợp PostgreSQL (cần Docker, build trước) | `npx -y pnpm@10.32.1 --filter @ltt/sample --filter @ltt/settings test:integration` |
+| Kiểm tra registry | `npx -y pnpm@10.32.1 contracts:check` |
+| Sinh service từ mẫu vàng | `node tools/generators/new-service.mjs <tên-service>` |
+| Sinh mẫu env và danh mục sau khi build | `node tools/env-artifacts.mjs` (thêm đối số `tên-service=đường/dẫn/dist/env.js` cho từng service có schema) |
 | Kiểm tra toàn bộ kit (CI chạy lệnh này) | `node tools/agent-kit/check.mjs` |
 | Test script của kit | `node --test "tools/agent-kit/test/*.test.mjs"` |
 | Máy đã đủ công cụ, MCP, trust chưa | `node tools/agent-kit/doctor.mjs` |
@@ -47,7 +54,7 @@ Có ngay:
 | Kiểm tra định dạng `docs/ai` | `node tools/agent-kit/ai-docs.mjs check` |
 | Gộp tự động `docs/ai` khi rebase/merge xung đột | `node tools/agent-kit/ai-docs.mjs resolve` |
 
-Từ P0 (Plan 6 §3, lệnh thật sẽ cập nhật vào đây khi có): `pnpm turbo run lint typecheck --filter=...[origin/main]`, `pnpm turbo run test --filter=...[origin/main]`, `pnpm test:arch`, `pnpm contracts:check`.
+Theo Plan 6 §3, dùng bộ lọc `--filter="...[origin/main]"` cho các lệnh Turbo khi chỉ kiểm tra package bị ảnh hưởng. Kiểm tra tương thích DTO/sự kiện và sinh client sẽ bổ sung khi có hợp đồng tương ứng.
 
 ## 5. Quy tắc bất biến
 

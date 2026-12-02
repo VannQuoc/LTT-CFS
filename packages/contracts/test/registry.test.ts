@@ -1,0 +1,116 @@
+import { describe, expect, expectTypeOf, test } from 'vitest';
+import { z } from 'zod';
+import {
+  config,
+  configSections,
+  createRegistry,
+  defineConfigSection,
+  defineFeatureSection,
+  featureSections,
+  scannerThresholds,
+  settingsRegistry,
+} from '../src/index.js';
+import type { SettingValue } from '../src/index.js';
+
+describe('registry', () => {
+  test('gom đủ các mục trong plan và xác thực các giá trị khai báo', () => {
+    expect(configSections.map(({ id }) => id)).toEqual([
+      'auth',
+      'campus',
+      'content',
+      'email',
+      'feed',
+      'media',
+      'messaging',
+      'moderation',
+      'notification',
+      'ops',
+      'ratelimit',
+      'realtime',
+      'retention',
+    ]);
+    expect(featureSections.map(({ id }) => id)).toEqual([
+      'auth',
+      'content',
+      'display',
+      'group',
+      'notification',
+      'ops',
+      'privacy',
+      'release',
+      'safety',
+    ]);
+    expect(Object.keys(settingsRegistry).length).toBeGreaterThan(60);
+    for (const entry of Object.values(settingsRegistry)) {
+      expect(entry.schema.safeParse(entry.default).success).toBe(true);
+    }
+    expectTypeOf<SettingValue<'privacy.dmFrom'>>().toEqualTypeOf<
+      'everyone' | 'friends'
+    >();
+    expectTypeOf<
+      SettingValue<'media.upload.maxImageMB'>
+    >().toEqualTypeOf<number>();
+  });
+
+  test('từ chối khoá trùng giữa config và tính năng', () => {
+    const definition = config(z.int(), 1, 'Nhãn', 'Mô tả', ['test']);
+    const entries = { 'test.sample': definition };
+    expect(() =>
+      createRegistry([
+        defineConfigSection('test', 'Thử', entries),
+        defineFeatureSection('test', 'Thử', entries),
+      ]),
+    ).toThrow('Khoá trùng: test.sample');
+  });
+
+  test('từ chối mặc định ngoài khoảng và tên khoá chứa bí mật', () => {
+    const definition = config(z.int().min(1).max(2), 0, 'Nhãn', 'Mô tả', [
+      'test',
+    ]);
+    expect(() =>
+      createRegistry([
+        defineConfigSection('test', 'Thử', { 'test.sample': definition }),
+      ]),
+    ).toThrow('Giá trị khai báo không qua schema');
+    expect(() =>
+      createRegistry([
+        defineConfigSection('test', 'Thử', { 'test.token': definition }),
+      ]),
+    ).toThrow('Tên khoá dành cho bí mật');
+  });
+
+  test.each([
+    ['media.upload.maxImageMB', 0, 1, 25, 26],
+    ['media.scanner.restrictedThreshold', 0.49, 0.5, 0.99, 1],
+    ['media.signedUrlMinutes', 0, 1, 60, 61],
+    ['auth.session.refreshGraceSeconds', -1, 0, 60, 61],
+    ['messaging.viewOnce.unopenedDays', 0, 1, 7, 8],
+    ['messaging.viewOnce.reportHours', 0, 1, 24, 25],
+  ] as const)('%s áp dụng min/max', (key, below, min, max, above) => {
+    const { schema } = settingsRegistry[key];
+    expect(
+      [below, min, max, above].map((value) => schema.safeParse(value).success),
+    ).toEqual([false, true, true, false]);
+  });
+
+  test('kiểm tra thứ tự ngưỡng quét và khoảng chờ', () => {
+    const thresholdValues = (sensitive: number | null) => ({
+      'media.scanner.sensitiveThreshold': sensitive,
+      'media.scanner.restrictedThreshold': 0.85,
+    });
+    expect(scannerThresholds.safeParse(thresholdValues(null)).success).toBe(
+      true,
+    );
+    expect(scannerThresholds.safeParse(thresholdValues(0.75)).success).toBe(
+      true,
+    );
+    expect(scannerThresholds.safeParse(thresholdValues(0.85)).success).toBe(
+      false,
+    );
+    const { schema } =
+      settingsRegistry['content.confession.randomDelayMinutes'];
+    expect(schema.safeParse([1, 10]).success).toBe(true);
+    expect(schema.safeParse([10, 1]).success).toBe(false);
+    expect(schema.safeParse([0, 10]).success).toBe(false);
+  });
+});

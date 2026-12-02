@@ -15,6 +15,50 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 18:13 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Đưa bản sửa lên PR #6 và xử lý lỗi lịch sử từ CI.
+- **Đã làm**: Push `4b81f81`. Bỏ lỗi tràn kiểu khi truy vấn lịch sử trang đầu bằng cách dùng tham số bigint. Thêm kiểm tra trang kế tiếp với cursor.
+- **Kiểm tra**: Lượt CI 46868412317 qua quality, CodeQL, kit hai hệ điều hành, NATS và outbox PostgreSQL. Suite settings dừng ở GET lịch sử trả 500. Turbo của settings 8/8 và kiểm tra kiến trúc đạt local sau khi sửa.
+- **Tiếp theo**: Chờ CI của bản sửa lịch sử và Claude review chéo trước khi chủ dự án merge PR #6.
+
+## 2026-12-02 18:06 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Sửa hai nhận xét của review PR #6 và cho CI tích hợp chạy ngay ở Draft.
+- **Đã làm**: Kiểm tra cặp ngưỡng trong giao dịch và dùng chung advisory lock. Relay lưu lịch thử lại từng dòng lỗi, rồi tiếp tục các dòng còn lại. Thêm migration cộng thêm, test đơn vị và ca tích hợp cho hai lỗi.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 24/24 không cache, `test:arch`, `contracts:check` (10/10), `test:generator`, kiểm tra kit và test kit (32/32) đạt. Ba suite tích hợp đều dừng vì máy thiếu container runtime.
+- **Quyết định**: D-011. Workflow chạy Testcontainers trên Draft để đáp ứng luồng CI xanh trước Ready trong Plan 6 §4.1.
+- **Tiếp theo**: Commit, push khi được phép, đợi CI tích hợp xanh và Claude review SHA mới trước khi chủ dự án duyệt merge.
+- **Rủi ro**: Migration `0001` phải chạy trước relay mới. Đo độ trễ settings, kiểm tra khóa đồng thời và relay trên PostgreSQL/NATS thật còn chờ CI.
+
+## 2026-12-02 17:15 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Nối PostgreSQL thật cho sample và settings trong P0.
+- **Đã làm**: Dùng Drizzle/node-postgres cho giao dịch, pool hữu hạn và LISTEN. Đăng ký hai suite Testcontainers, bật bước CI và kiểm tra cách ly role giữa hai database. Thay đổi đang ở worktree.
+- **Kiểm tra**: `pnpm install` và frozen install, Turbo lint/typecheck/test/build 24/24 không cache, `test:arch`, `test:generator`, kiểm tra kit và định dạng docs AI, sinh env catalog và phân tích YAML đạt. Hai suite được Vitest đăng ký và dừng ở Testcontainers vì thiếu container runtime. Script handoff gặp `spawnSync git EPERM`, cập nhật thủ công.
+- **Quyết định**: D-010. Đã tra Context7 cho Drizzle 0.45.4 và pg 8.23.1. Context7 trả tài liệu pg hiện hành, đã đối chiếu thêm mã nguồn pool đúng tag.
+- **Tiếp theo**: Review, commit rồi xác minh CI với Docker. Khai báo pool và URL riêng khi cấp database/role trên cụm triển khai.
+- **Rủi ro**: Độ trễ settings qua PostgreSQL outbox và JetStream KV cần xác nhận trong cửa sổ 2 giây.
+
+## 2026-12-02 17:07 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: P0 nửa 1, bước 3/3, test kiến trúc và CI PR.
+- **Đã làm**: thêm `test:arch`, nối các job chất lượng, Testcontainers NATS và CodeQL JS/TS vào workflow có job agent-kit Linux/Windows. Ghi bước tích hợp PostgreSQL chờ driver và runbook cho thiết lập repo public. Thay đổi chờ Claude commit.
+- **Kiểm tra**: frozen install, Turbo 24/24 không cache, `test:arch` cùng thử nghiệm 9 dòng vi phạm, `contracts:check` (10/10), `test:generator`, `node tools/agent-kit/check.mjs`, phân tích YAML và kiểm tra SHA đạt. Máy thiếu actionlint và Docker. Test kit gặp `spawn EPERM`; chạy cùng tiến trình được 22/32. Hai script handoff gặp `spawnSync git EPERM`, bàn giao thủ công.
+- **Tiếp theo**: review và commit bước 3, xác minh job tích hợp và SARIF của CodeQL trên GitHub, đối chiếu Secret scanning, Push protection và Dependabot với runbook. Bật PostgreSQL sau khi driver được duyệt và có test entrypoint.
+- **Rủi ro**: NATS trên runner Ubuntu chưa được xác minh. Cổng tĩnh kiểm tra đường dẫn và phụ thuộc workspace, quyền kết nối PostgreSQL lúc chạy cần được kiểm chứng bằng role của từng service.
+
+## 2026-12-02 16:59 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: P0 nửa 1, bước 2/3, mẫu vàng, settings, transport NATS KV và generator.
+- **Đã làm**: đưa quy tắc staging và drill vào registry, thêm transport NATS KV, bootstrap và trace HTTP/NATS, SQL ghi giá trị/lịch sử/outbox và consumer inbox, API nội bộ P0, generator và mẫu env. Hai service nhận `DatabaseFactory`; các kịch bản tích hợp PostgreSQL đã viết, chờ đăng ký với driver. Thay đổi nằm trong worktree vì Git bị từ chối tạo `index.lock`.
+- **Kiểm tra**: frozen install, Turbo 24/24, `test:generator`, sinh env catalog, `node tools/agent-kit/check.mjs` và `git diff --check` đạt. Test NATS gặp lỗi không có container runtime. Test kit và hai script handoff gặp `spawn EPERM`; bàn giao thủ công theo mẫu skill.
+- **Quyết định**: D-009 ghi cách nối snapshot với watch và giữ tombstone trong KV.
+- **Tiếp theo**: duyệt driver (đề xuất `pg` và `@types/pg` 8.23.1), nối hai điểm vào, đăng ký hai suite PostgreSQL và chạy các test Testcontainers trên máy có Docker.
+- **Rủi ro**: cần xác nhận trên NATS thật rằng watch mở trước lịch sử, CAS giữ version lớn nhất khi relay chạy đồng thời và client tải lại sau mất kết nối. API token vận hành P0 chỉ có quyền cấp hệ thống.
+
+## 2026-12-02 16:32 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: P0 nửa 1, bước 1/3, monorepo và các package nền.
+- **Đã làm**: pnpm qua Corepack cục bộ, Turbo, lockfile, registry Zod, tải env và sinh catalog, logger Pino, SettingsClient với transport giả, khung Drizzle và test. Toàn bộ thay đổi đang trong worktree, Git bị từ chối tạo `index.lock` ở metadata dùng chung.
+- **Kiểm tra**: frozen install đạt, Turbo 16/16 tác vụ và 33/33 test, `contracts:check` 10/10, `node tools/agent-kit/check.mjs` đạt. Bộ test kit và script handoff gặp `spawn EPERM` trên Windows. Chạy kit với `--test-isolation=none` đạt 22/32, 10 test cần tiến trình con vẫn lỗi. Đã bàn giao thủ công theo mẫu skill.
+- **Tiếp theo**: chạy `node --test "tools/agent-kit/test/*.test.mjs"` và commit trong phiên có quyền phù hợp. Bước 2 chọn driver PostgreSQL, nối NATS KV và xây service mẫu.
+- **Rủi ro**: transport phải bảo toàn mốc snapshot/watch, tombstone và phiên bản khi kết nối lại. Chờ chốt các mặc định plan chưa ghi và ngưỡng quét P1. `contracts:check` hiện kiểm tra registry, đối chiếu DTO/sự kiện và sinh client cần có hợp đồng đầu tiên.
+
 ## 2026-12-02 16:09 +07:00 · claude · claude/project-thread-c65wjo
 - **Task**: thêm skill frontend và caveman cho Claude; chạy thử một vòng quy trình kit (PR #5)
 - **Đã làm**: chép 3 skill Vercel kèm LICENSE; bật frontend-design và caveman v5.1.0 (D-008), `CAVEMAN_DEFAULT_MODE=caveman`, telemetry tắt; `.claude/settings.json` để đúng định dạng Claude ghi nên lệnh cài không làm đổi file; hướng dẫn `marketplace add` trước khi cài; frontmatter nhận chuỗi nhiều dòng, từ chối danh sách; chép entry bàn giao của Codex (15:04) từ máy chủ dự án vào WORKLOG

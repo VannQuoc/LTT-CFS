@@ -11,7 +11,7 @@
 ## Giai đoạn hiện tại
 
 - **Bộ plan v0.5 đã duyệt** (PR #1 merge 02/12/2026). Nguồn sự thật: `docs/plan/` (01 kiến trúc, 02 frontend, 03 backend và triển khai, 04 database và hạ tầng, 05 lộ trình và điều phối agent, 06 QA và CI, 07 agent kit, `ra-soat-v0.5.md`).
-- **Chưa có code sản phẩm.** Việc tiếp theo là P0 (`docs/plan/05-roadmap.md` §3 và §6): ADR-0001…0014, khung monorepo, service mẫu vàng, generator, CI.
+- **P0 có monorepo và bốn package nền** (`contracts`, `service-kit`, `db-kit`, `testing`), service mẫu vàng, settings và generator. Cả hai service dùng adapter Drizzle/node-postgres và kết nối bằng `DATABASE_URL` riêng. Workflow PR chạy kiểm tra sản phẩm, agent-kit, CodeQL và tích hợp PostgreSQL 18/NATS bằng Testcontainers ngay từ Draft. Xem `ACTIVE_TASK.md` để biết trạng thái xác minh.
 - **Agent kit v1.0** đã có: `AGENTS.md`, `CLAUDE.md`, `.agents/skills/` (9 skill quy trình), MCP, hook, `docs/ai/`, `docs/process/`. Skill chuyên môn thêm cùng các task P0 đầu tiên.
 
 ## Công nghệ đã chốt (chi tiết Plan 1 §4)
@@ -26,6 +26,9 @@
 - Máy chủ dự án: Windows, repo ở `D:\Code\LTT-CFS`; có Codex CLI 0.173.0, Claude Code 2.1.333, Node 26.4, uv 0.13.12 và Serena 2.1.0 (02/12/2026). Không có symlink (`core.symlinks=false`). Claude đăng nhập bằng tài khoản Claude, không dùng API bên thứ ba.
 - Claude còn chạy trên cloud (Linux, clone mới mỗi phiên): trạng thái phải nằm trong repo hoặc issue, không nằm trong trí nhớ agent.
 - Kiểm tra máy: `node tools/agent-kit/doctor.mjs`.
+- Trên Node 26, dùng `npx -y pnpm@10.32.1` để chạy bản được ghim trong `package.json`.
+- Kiểm tra workspace: `npx -y pnpm@10.32.1 install --frozen-lockfile`, `npx -y pnpm@10.32.1 turbo run lint typecheck test build`, `npx -y pnpm@10.32.1 test:arch` và `npx -y pnpm@10.32.1 contracts:check`.
+- Test tích hợp cần Docker. Sau khi build workspace, chạy `npx -y pnpm@10.32.1 --filter @ltt/service-kit --filter @ltt/sample --filter @ltt/settings test:integration`. Cổng kiến trúc kiểm tra mã, migration và phụ thuộc workspace tĩnh. Các suite PostgreSQL kiểm tra thêm quyền kết nối giữa database của hai service.
 
 ## Tìm gì ở đâu
 
@@ -34,6 +37,7 @@
 | Luật cho agent | `AGENTS.md` |
 | Vai, kênh giao tiếp, cổng duyệt, làm song song | `docs/plan/05-roadmap.md` §4, `docs/process/orchestration.md` |
 | Tự kiểm tra, mẫu PR, checklist review, CI | `docs/plan/06-qa-test-review-ci.md` |
+| Thiết lập bảo mật repo public | `ops/runbooks/github-settings.md` |
 | Cài MCP, xử lý lỗi MCP | `docs/process/mcp.md` |
 | Quyết định có chủ đích, đừng đảo ngược | `docs/ai/DECISIONS.md`, `docs/adr/` (từ P0) |
 | Nhận xét của Codex về plan và kit | `docs/plan/reviews/` |

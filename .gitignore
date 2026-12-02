@@ -1,5 +1,7 @@
 # Phụ thuộc và bản build
 node_modules/
+.local/
+.pnpm-store/
 dist/
 .next/
 .turbo/
