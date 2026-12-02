@@ -3,6 +3,7 @@
 > Trạng thái: BẢN NHÁP **v0.5** · Thực hiện **sau khi toàn bộ plan được duyệt**, là bước đầu tiên của P0.
 > v0.5: thêm tài liệu và skill cho **cấu hình ba lớp** (`settings.md`; catalog config, tính năng, env sinh tự động; skill `env-var`, `config-key`, `feature-toggle`); quy tắc bất biến mới (không hardcode tham số vận hành, không dùng `process.env` ngoài `env.ts`, font theo Plan 2 §3.2); `release-deploy` theo tag có chữ ký; sửa tham chiếu "khi nào phải hỏi" thành Plan 5 §4.10.
 > v0.5, bổ sung lần 2: skill `new-event`, `db-migration`, `release-deploy`, `realtime-feature` theo các quy tắc mới ở Plan 3 §5.6, §9 và Plan 4 §6, §11.
+> v0.5, bổ sung lần 5: `infrastructure.md` theo nguyên tắc hồ sơ máy chỉ khác tài nguyên (M / L), staging là Swarm một node với đúng file stack; skill `host-bootstrap` cập nhật theo.
 > v0.5, bổ sung lần 4: `infrastructure.md` thêm hồ sơ máy S / M / L và staging tạm trên runner của GitHub.
 > v0.5, bổ sung lần 3: `infrastructure.md` và skill `host-bootstrap` theo mô hình một VPS Linux, staging thu gọn trên cùng máy, máy thay thế thuê theo giờ; không còn phần VPS Windows.
 > v0.4: `infrastructure.md` theo mô hình VPS Linux (production) + VPS Windows (staging); thêm skill `host-bootstrap`; `new-service` bỏ phần WinSW.
@@ -38,7 +39,7 @@ docs/
     data-ownership.md             # bảng nào thuộc service nào
     glossary.md                   # thuật ngữ Việt ↔ tên trong code (nhóm=group, không gian=space, cảm xúc=reaction…)
     edge-cases.md                 # ma trận trường hợp biên (từ Plan 4 §14), mỗi dòng trỏ tới test
-    infrastructure.md             # một VPS Linux chạy theo hồ sơ máy S / M / L, staging tạm trên runner GitHub, máy thay thế thuê theo giờ, sơ đồ mạng, ngân sách RAM theo hồ sơ, quy tắc chuyển máy
+    infrastructure.md             # một VPS Linux chạy theo hồ sơ máy M / L (chỉ khác tài nguyên, không khác cách cài đặt), staging là Swarm một node trên runner GitHub, máy thay thế thuê theo giờ, sơ đồ mạng, ngân sách RAM theo hồ sơ và theo service, bài nghiệm thu, quy tắc chuyển máy
     settings.md                   # cấu hình ba lớp: chọn lớp nào, registry, cách tính giá trị, ai chỉnh được gì (Plan 3 §13)
     config-catalog.md             # mọi khoá config: mục, mặc định, khoảng hợp lệ, service đọc (sinh tự động từ registry)
     feature-catalog.md            # mọi khoá tính năng: cấp, mặc định, khoá được không, giá trị an toàn (sinh tự động)
@@ -109,7 +110,7 @@ tools/generators/                 # sinh khung code
 | `e2e-flow` | Thêm luồng E2E | Playwright, dữ liệu, ổn định (không phụ thuộc thời gian) |
 | `perf-check` | Đụng đường nóng | k6 smoke, đọc trace, ghi số trước/sau |
 | `review-pr` | Review chéo | Checklist Plan 6 §4.3, cách phân loại nhận xét |
-| `host-bootstrap` | Dựng hoặc sửa máy chủ | Sửa `ops/hosts/linux/bootstrap.sh`/`verify.sh`, chạy lại được, không publish cổng; thử trên VPS thuê theo giờ trước (staging chạy trên runner GitHub nên không thử được thay đổi của máy); service mới phải được khai báo trong từng file hồ sơ (`profile-*.env`) |
+| `host-bootstrap` | Dựng hoặc sửa máy chủ | Sửa `ops/hosts/linux/bootstrap.sh`/`verify.sh`, chạy lại được, không publish cổng; thử trên VPS thuê theo giờ trước (staging chạy trên runner GitHub nên không thử được thay đổi của máy); service mới phải có giới hạn RAM trong cả hai file hồ sơ (`profile-m.env`, `profile-l.env`) và ngân sách trong `ops/budgets/`; không thêm khác biệt nào về cách cài đặt giữa hai hồ sơ |
 | `docker-service` | Thêm/sửa service trong stack | Dockerfile mẫu, giới hạn RAM, healthcheck, update_config, secret, mạng overlay |
 | `handoff` | Dừng giữa chừng hoặc kết thúc phiên | Viết ghi chú bàn giao theo mẫu; đọc ghi chú khi nhận việc |
 | `owner-question` | Cần anh quyết định | Mẫu câu hỏi gom: bối cảnh, phương án, đề xuất, hệ quả; chuyển sang việc khác trong lúc chờ |

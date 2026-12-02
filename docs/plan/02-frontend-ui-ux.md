@@ -5,7 +5,8 @@
 > v0.3: **khôi phục các phần mạnh của v0.1** đã bị rút gọn (nguyên tắc nền, chi tiết từng màn hình, PWA/push/offline, realtime phía client, bảo mật client, đường lên app native); thêm **§4 tách bạch bài viết thường và confession**; tên app chốt là **LTT Confession**; có **bản HTML xem nhanh** màu và font.
 > v0.4: **chốt thương hiệu**: màu Xanh đồng phục, **Lexend cho tiêu đề + font hệ thống (San Francisco trên máy Apple) cho thân bài**, đủ sáng và tối, thẻ confession nhiều màu (§3.1, §3.2); thêm **màn cảnh báo ảnh nhạy cảm** kiểu Facebook (§3.10).
 > v0.5: thêm **font hiển thị đặc biệt** theo ba vai trò (Tròn, Viết tay, Nổi bật) cho chữ trên story, sticker, tiêu đề đặc biệt và banner (§3.2); chốt giá trị **màu trạng thái** (§3.1); màn hình **quản trị hệ thống** (§8.11) và trang tính năng ở các cấp trường, nhóm, người dùng dựng tự động từ registry (§8.3, §8.4, §8.10); server chỉ render khung app, dữ liệu cá nhân lấy phía client (§5); quên mật khẩu và Turnstile (§8.1); hàng đợi kháng nghị (§8.4); làm mới token giữa nhiều tab và CSP cụ thể (§12).
-> v0.5, bổ sung lần 4 (sau review tối ưu cấu hình của Codex CLI): ở hồ sơ máy S web là bản xuất tĩnh, chưa chạy tiến trình Next.js (§5).
+> v0.5, bổ sung lần 5 (02/12/2026, hạ cấu hình không được hạ chất lượng): bỏ bản xuất tĩnh theo hồ sơ máy của lần 4, web chỉ có một cách render là Next.js standalone ở mọi hồ sơ (§5); ảnh xuất WebP ở mọi hồ sơ (§11).
+> v0.5, bổ sung lần 4 (sau review tối ưu cấu hình của Codex CLI): ở hồ sơ máy S web là bản xuất tĩnh, chưa chạy tiến trình Next.js (§5). Đã thay ở lần 5.
 > v0.5, bổ sung lần 2 (theo review của Codex CLI): quy tắc màu theo số #CFS (§4.1); chính sách cache và CSP theo route, bỏ nonce vì khung app được cache (§5, §12); cache offline tách theo tài khoản (§10); đăng ký không tự cấp tư cách thành viên trường (§8.1); trang "Người quản trị" không thêm, gỡ admin hệ thống (§8.11).
 
 **Bản xem nhanh màu và font**: [`docs/design/explorations/brand-explorer.html`](../design/explorations/brand-explorer.html). Trang mở sẵn lựa chọn đã chốt (Xanh đồng phục, Lexend + font hệ thống, thẻ nhiều màu); các phương án khác vẫn còn để so sánh. Có thêm mẫu ảnh nhạy cảm trong Trang chủ. Vòng 5 thêm mục **Font hiển thị đặc biệt**: chọn font cho từng vai trò và xem ngay trên khung story, thẻ lời nhắn và banner "Confession của tuần".
@@ -211,7 +212,7 @@ Mục tiêu: người dùng **nhìn một giây là biết** đâu là confessio
 | Hạng mục | Chọn |
 |---|---|
 | Framework | **Next.js 16 (App Router)** + React 19 + TypeScript strict |
-| Render | Trang công khai: server render + cache (ISR). Phần app: server chỉ render **khung app không chứa dữ liệu cá nhân** (cache được, kèm skeleton); dữ liệu của người dùng lấy phía client qua `gateway` bằng access token trong bộ nhớ. Ở hồ sơ máy S (thử kín, Plan 1 §4.4) chưa chạy tiến trình Next.js: web là bản xuất tĩnh (khung app và các trang công khai biết trước) do Caddy phục vụ, cache ở Cloudflare; từ hồ sơ M mới chạy Next.js `output: 'standalone'` cho trang công khai cần render theo request. Vì khung app vốn không chứa dữ liệu cá nhân và CSP dùng hash lúc build (§12), hai cách chạy dùng chung một mã nguồn |
+| Render | Trang công khai: server render + cache (ISR). Phần app: server chỉ render **khung app không chứa dữ liệu cá nhân** (cache được, kèm skeleton); dữ liệu của người dùng lấy phía client qua `gateway` bằng access token trong bộ nhớ. Next.js chạy `output: 'standalone'` ở mọi hồ sơ máy (Plan 1 §4.4): chỉ một cách render, một bộ test; hồ sơ máy chỉ đổi giới hạn RAM của tiến trình này |
 | Dữ liệu | Client API sinh từ `packages/contracts`; TanStack Query (feed vô hạn, cập nhật lạc quan) |
 | Trạng thái client | Zustand (ít dùng: phiên, chủ đề, chế độ soạn) |
 | Style | Tailwind CSS v4 với token CSS variables |
@@ -274,7 +275,7 @@ Giai đoạn theo Plan 5: **P1** lõi xã hội · **P2** nhắn tin · **P3** s
 | Đăng ký | Email, mật khẩu, tên hiển thị, ngày sinh, trường (tự khai: dùng để gợi ý, chưa cho xem nội dung "chỉ trong trường"; vào trường bằng link mời hoặc được mod trường duyệt, Plan 4 §3); SĐT tuỳ chọn; Turnstile chạy ngầm, chỉ hiện ô kiểm tra khi Cloudflare nghi ngờ. Tạm đóng khi admin tắt `auth.registration` (hiện lý do, không hiện form) |
 | Xác minh email bằng OTP | Chỉ khi bật tính năng `auth.emailOtp`; mã 6 số, nút gửi lại mở sau thời gian chờ trong config (mặc định 60 s) |
 | Onboarding | Avatar, handle, chọn lớp/CLB để tham gia, gợi ý theo dõi (lớp, CLB, tài khoản trường, trang confession) |
-| Đăng nhập | Giới hạn số lần thử; sau vài lần sai thì thêm Turnstile; thông báo chung "Email hoặc mật khẩu không đúng" để chống dò tài khoản. Nút Google ẩn khi trường tắt `auth.google` |
+| Đăng nhập | Giới hạn số lần thử; sau vài lần sai thì thêm Turnstile, rồi chờ tăng dần (hiện thời gian còn phải chờ), không khoá cứng tài khoản (Plan 3 §4.1); thông báo chung "Email hoặc mật khẩu không đúng" để chống dò tài khoản. Nút Google ẩn khi trường tắt `auth.google` |
 | Quên mật khẩu | Nhập email → luôn hiện "Nếu email này có tài khoản, bạn sẽ nhận được link đặt lại mật khẩu" → mở link (dùng một lần, hết hạn sau 30 phút) → đặt mật khẩu mới → mọi thiết bị khác bị đăng xuất, có email báo vừa đổi mật khẩu (Plan 3 §4.1) |
 | Thiết bị đang đăng nhập | Danh sách phiên, đăng xuất từ xa |
 | Bảo mật tài khoản | Bật passkey hoặc ứng dụng xác thực, xem và tải mã khôi phục; bắt buộc với admin và mod, người chưa bật thấy thanh nhắc và chưa vào được trang quản trị, kiểm duyệt (Plan 3 §4.1) |
@@ -414,7 +415,7 @@ Câu chữ và trạng thái: `warning` cho "Chờ áp dụng" và giá trị kh
 | Lighthouse Performance mobile | ≥ 85 |
 | Font tải ban đầu trang app | ≤ 70 KB (Lexend 3 trọng lượng); font hiển thị chỉ tải ở màn hình dùng tới (§3.2) |
 
-Kỹ thuật: tách code theo route; tải lười phần nặng (bản đồ, trình soạn story, trình xem PDF); `srcset` 320/720/1080 + AVIF/WebP + blurhash; **nén ảnh trên máy người dùng trước khi upload** (giảm 70–90%); ảo hoá danh sách dài.
+Kỹ thuật: tách code theo route; tải lười phần nặng (bản đồ, trình soạn story, trình xem PDF); `srcset` 320/720/1080 dạng WebP + blurhash (một định dạng ở mọi hồ sơ máy, Plan 3 §5.11); **nén ảnh trên máy người dùng trước khi upload** (giảm 70–90%); ảo hoá danh sách dài.
 
 ## 12. Bảo mật phía client
 - Access token chỉ trong bộ nhớ (không `localStorage`); refresh token là cookie `__Secure-rt` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, Plan 3 §4.2).

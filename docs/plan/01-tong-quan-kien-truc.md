@@ -6,6 +6,7 @@
 > v0.4: **production chạy trên VPS Linux** (Docker chạy thẳng, không lớp máy ảo), VPS Windows làm staging và máy dự phòng; quy tắc để chuyển qua lại giữa hai hệ điều hành (§4.4); ảnh nhạy cảm hiện **cảnh báo kiểu Facebook**, bật tắt được (§6); tên miền dự kiến `lttcfs.xyz`.
 > v0.5: **cấu hình ba lớp** (biến môi trường / config có trang quản trị / tính năng bật tắt ở bốn cấp) và service `settings` (§3.3, §3.6); ẩn ảnh khoả thân thành tính năng bật tắt (§6); bổ sung Turnstile, xác thực hai bước cho admin và mod, kháng nghị, tải dữ liệu cá nhân, giữ bằng chứng khi nội dung tạm bị báo cáo (§6); rủi ro về hạn mức gói miễn phí, chỉnh cấu hình qua giao diện và runner CI tự host (§7); ADR-0013, ADR-0014 (§8); ngân sách RAM tính thêm `settings` (§4.4).
 > v0.5, bổ sung lần 2 (theo review của Codex CLI): bảng RAM có tổng và ngưỡng 85%, **khuyến nghị VPS 8 GB** (6 GB là mức tối thiểu, chỉ chốt sau số đo ở P1), PostgreSQL ~1,3 GB theo cấu hình mới (§4.4); mốc xoá nội dung tạm (§6); gọi nội bộ có token dịch vụ (§3.4).
+> v0.5, bổ sung lần 5 (02/12/2026, anh yêu cầu **hạ cấu hình không được hạ chất lượng**, thảo luận lại với Codex CLI): bỏ hồ sơ S; hồ sơ máy chỉ khác nhau ở tài nguyên, không khác cách cài đặt; mọi thành phần lõi chạy ở mọi hồ sơ; staging chạy đúng file stack của production trên Swarm một node; ngân sách RAM tính lại khi không đánh đổi: 4 GB đủ cho P0 và thử kín, còn toàn trường cần qua bài nghiệm thu trên gói này, không qua thì nâng 4 vCPU / 6 GB (§1, §2, §4.4, §7, §8).
 > v0.5, bổ sung lần 4 (02/12/2026, sau review tối ưu cấu hình của Codex CLI): **hồ sơ máy theo giai đoạn** S / M / L; thuê ban đầu **2 vCPU / 4 GB** (hồ sơ M) vì tính năng nặng còn tắt; staging chuyển sang môi trường tạm trên runner của GitHub, không chạy trên máy production ở hồ sơ S, M; ngân sách RAM tính lại theo từng hồ sơ (§2, §4.4, §7).
 > v0.5, bổ sung lần 3 (02/12/2026, anh chốt **Linux làm chính, Windows chỉ dự phòng nếu cần**): chỉ **một VPS Linux**; staging là bản thu gọn chạy trên chính máy đó, chỉ bật khi cần; mọi job CI chạy trên runner của GitHub (repo public nên miễn phí), bỏ runner tự host; không còn máy dự phòng nguội: VPS chính hỏng thì thuê máy mới và khôi phục từ B2; VPS Windows chỉ còn là tuỳ chọn (§2, §3.2, §4.4, §7, §8).
 
@@ -14,7 +15,7 @@
 Mạng xã hội riêng cho học sinh THPT, lấy confession làm hạt nhân, kèm tiện ích học đường. Hệ thống phải:
 
 - **Lõi thật vững**: tài khoản, nhóm/phân quyền, bài viết, feed, nhắn tin, realtime phải đúng và nhanh ngay từ đầu, vì mọi tính năng sau xây trên đó.
-- **Tối ưu đến mức "cực đoan"** để chạy tốt trên một VPS 2 vCPU / 4 GB, không giải quyết vấn đề bằng cách nâng phần cứng. Bắt đầu bằng máy **2 vCPU / 4 GB** khi tính năng nặng còn tắt, nâng theo hồ sơ máy khi số đo cho thấy cần (§4.4).
+- **Tối ưu đến mức "cực đoan" bằng code và cấu hình** (truy vấn gọn, gộp theo lô, giới hạn hàng đợi, ít dependency), không giải quyết vấn đề bằng cách nâng phần cứng, và **không bao giờ hạ chất lượng để vừa máy** (không cắt test, bảo mật, quan sát, không chấp nhận downtime, không có hai cách cài đặt cho một việc). Bắt đầu bằng VPS **2 vCPU / 4 GB**; máy chỉ nâng khi số đo cho thấy cần (§4.4).
 - **Mở rộng tính năng không chồng chéo**: thêm tính năng mới là thêm module/service theo khuôn có sẵn, không sửa lung tung phần lõi.
 - **Chuẩn production**: kiến trúc microservices, quan sát được (log/metrics/trace), deploy không downtime, sao lưu và khôi phục đã diễn tập.
 - **Dễ giao việc cho AI agent** (Claude, Codex): ranh giới service rõ, hợp đồng (contract) có kiểu, quy ước chặt, CI bắt lỗi trước khi người duyệt.
@@ -30,7 +31,7 @@ Mạng xã hội riêng cho học sinh THPT, lấy confession làm hạt nhân, 
 |---|---|
 | Người dùng | 1 trường (~1.500 học sinh), ra mắt 5–10 người quen; sau này nhiều trường trên 1 hệ thống |
 | Tải để thiết kế | ~900 người dùng hoạt động mỗi ngày (~60% của 1.500 học sinh), đỉnh 300–500 online, ~100 request/giây, 500 kết nối WebSocket |
-| Server | **Một VPS Linux** (Ubuntu Server LTS, KVM), Docker chạy thẳng, chạy theo **hồ sơ máy theo giai đoạn**: thuê ban đầu **2 vCPU / 4 GB**, nâng 4 vCPU / 6 GB khi bật quét ảnh và video. Staging dựng tạm trên runner của GitHub. VPS thuê theo giờ cho diễn tập khôi phục và khi máy chính hỏng. VPS Windows đang có không còn vai trò bắt buộc. Chi tiết §4.4 |
+| Server | **Một VPS Linux** (Ubuntu Server LTS, KVM), Docker chạy thẳng, chạy theo **hồ sơ máy** M / L (cùng kiến trúc, chỉ khác tài nguyên): thuê ban đầu **2 vCPU / 4 GB** cho P0 và thử kín; mở toàn trường trên gói này khi bài nghiệm thu đạt, không đạt thì nâng 4 vCPU / 6 GB; bật quét ảnh và video thì lập kế hoạch 8 GB. Staging là Swarm một node dựng tạm trên runner của GitHub với đúng file stack của production. VPS thuê theo giờ cho diễn tập khôi phục và khi máy chính hỏng. VPS Windows đang có không còn vai trò bắt buộc. Chi tiết §4.4 |
 | Tên miền | Dự kiến **`lttcfs.xyz`** (chưa chốt) |
 | Ngân sách | Gần 0đ ngoài tiền VPS và tên miền; Cloudflare R2, Turnstile, Backblaze B2, Grafana Cloud đều dùng gói miễn phí (hạn mức ở Plan 4 §13). Repo để public nên GitHub Actions trên runner của GitHub, GHCR, bảo vệ nhánh, CodeQL và secret scanning đều miễn phí, không cần GitHub Pro (Plan 3 §9) |
 | Đội ngũ | Chủ dự án (senior, nhiều năm chạy production trên Windows, nay chuyển sang Linux làm chính) + AI agent (Claude, Codex) |
@@ -71,8 +72,8 @@ Dù vậy, microservices mang lại đúng thứ anh muốn: **mỗi service đ�
                                         │  PostgreSQL 18 ◄───────┼──────► NATS JetStream      Valkey              │
                                         │  (mỗi service 1 DB)    │        (sự kiện, job, KV)  (cache, presence)   │
                                         │                                                                         │
-                                        │  Chạy theo hồ sơ máy S / M / L: service của tính năng đang tắt không    │
-                                        │  chạy. Staging dựng tạm trên runner của GitHub, không ở máy này         │
+                                        │  Hồ sơ máy M / L: cùng kiến trúc, cùng thành phần, chỉ khác tài nguyên. │
+                                        │  Staging: Swarm một node dựng tạm trên runner GitHub, không ở máy này.  │
                                         └──────────────┬──────────────────────────────────────────────────────────┘
                                                        │ sao lưu liên tục (pgBackRest)
                                         ┌──────────────▼───────────┐    ┌───────────────────────────────────────┐
@@ -202,7 +203,7 @@ Discord không viết lại cả hệ thống bằng Rust. Họ làm hai việc 
 | Web | **Next.js 16** (App Router) + React 19 | Bản stable mới nhất khi bắt đầu P0, ghim phiên bản |
 | App native (sau) | React Native + Expo | Dùng chung `contracts`, `api-client`, design token |
 | Reverse proxy | **Caddy** (container) | Cấu hình bằng `Caddyfile` trong repo, hỗ trợ WebSocket tốt |
-| Máy chủ | Một **VPS Linux, Docker chạy thẳng trên Ubuntu Server LTS**, chạy theo hồ sơ máy theo giai đoạn (thuê ban đầu 2 vCPU / 4 GB); staging tạm trên runner của GitHub | §4.4 |
+| Máy chủ | Một **VPS Linux, Docker chạy thẳng trên Ubuntu Server LTS**, chạy theo hồ sơ máy M / L (cùng kiến trúc, chỉ khác tài nguyên; thuê ban đầu 2 vCPU / 4 GB); staging là Swarm một node tạm trên runner của GitHub | §4.4 |
 | Container | **Docker Engine + Docker Swarm (1 node)**; Docker Compose cho máy dev và CI | Swarm cho cập nhật lần lượt, health check, secret, giới hạn RAM; Mirantis đã gia hạn hỗ trợ Swarm thêm 5 năm từ 2025 |
 | Monorepo | pnpm workspaces + Turborepo | Build/test có cache, chỉ chạy phần bị ảnh hưởng |
 | Media | Cloudflare R2 (+ kho phụ khi cần, Plan 4) | Upload trực tiếp, CDN miễn phí băng thông. Hai bucket: công khai (qua CDN) chỉ cho nội dung công khai; còn lại ở bucket riêng tư, xem bằng URL ký (Plan 4 §9.3) |
@@ -217,8 +218,8 @@ Vòng 4 anh thuê thêm VPS Linux cho production và giữ VPS Windows làm stag
 
 | Máy | Vai trò | Cách chạy Docker |
 |---|---|---|
-| **VPS Linux** (thường trực) | **Production**, chạy theo hồ sơ máy theo giai đoạn (mục bên dưới). Staging không chạy ở đây với hồ sơ S, M | Docker Engine chạy thẳng trên Ubuntu Server LTS, chế độ Swarm 1 node. Không có lớp máy ảo |
-| **VPS thuê theo giờ** (không thường trực) | Diễn tập khôi phục hằng tháng, diễn tập chuyển máy, kiểm thử tải sau ra mắt, thử bản nâng Docker hay nâng Ubuntu; **máy thay thế** khi VPS chính hỏng | Dựng bằng cùng `bootstrap.sh`, xong việc thì huỷ (trừ khi nó trở thành máy chính). Dưới 0,1 USD mỗi giờ ở các nhà cung cấp phổ biến |
+| **VPS Linux** (thường trực) | **Production**, chạy theo hồ sơ máy (mục bên dưới). Không chạy staging | Docker Engine chạy thẳng trên Ubuntu Server LTS, chế độ Swarm 1 node. Không có lớp máy ảo |
+| **VPS thuê theo giờ** (không thường trực) | Diễn tập khôi phục hằng tháng, diễn tập chuyển máy, bài nghiệm thu tải trước mỗi lần mở rộng phạm vi, thử bản nâng Docker hay nâng Ubuntu; **máy thay thế** khi VPS chính hỏng | Dựng bằng cùng `bootstrap.sh`, xong việc thì huỷ (trừ khi nó trở thành máy chính). Dưới 0,1 USD mỗi giờ ở các nhà cung cấp phổ biến |
 | **VPS Windows đang có** (tuỳ chọn) | Không có vai trò bắt buộc, plan không phụ thuộc vào nó. Nếu anh vẫn giữ và nhà cung cấp bật ảo hoá lồng, dùng được làm nơi diễn tập khôi phục thay cho VPS thuê theo giờ (Plan 3 §7.4) | Máy ảo Ubuntu trên Hyper-V chạy cùng `bootstrap.sh` |
 
 **Đánh đổi đã chấp nhận**: không có máy dự phòng chạy sẵn, nên khi VPS chính hỏng hẳn phải thuê máy mới, dựng bằng script rồi khôi phục từ B2. Mục tiêu khôi phục là ≤ 4 giờ thay vì ≤ 1 giờ (Plan 3 §11). Dữ liệu không mất thêm: RPO vẫn 15 phút vì WAL lên B2 liên tục, media nằm ở R2.
@@ -234,7 +235,7 @@ Vì sao chọn Linux:
 |---|---|
 | Loại ảo hoá của VPS | **KVM** (hoặc VMware, Xen, Hyper-V: loại ảo hoá đầy đủ). **Không thuê loại OpenVZ/LXC**: đó là VPS dạng container, dùng chung nhân với máy chủ của nhà cung cấp, Docker thường không chạy được hoặc thiếu tính năng. **Không cần bật ảo hoá lồng**. Kiểm tra khi nhận máy: lệnh `systemd-detect-virt` phải in ra `kvm` (hoặc `vmware`, `xen`, `microsoft`) |
 | Hệ điều hành | Ubuntu Server **26.04 LTS**, hoặc 24.04 LTS nếu nhà cung cấp chưa có. Cả hai nằm trong danh sách Docker hỗ trợ chính thức |
-| CPU / RAM | **2 vCPU / 4 GB** để bắt đầu (hồ sơ M); 4 vCPU / 6 GB khi bật quét ảnh và video (hồ sơ L). CPU đời mới, không bị chia quá mức. Bảng hồ sơ và ngân sách RAM bên dưới |
+| CPU / RAM | **2 vCPU / 4 GB** để bắt đầu (hồ sơ M: P0, thử kín, toàn trường nếu bài nghiệm thu đạt); 4 vCPU / 6 GB (hồ sơ L) nếu bài nghiệm thu trên 4 GB không đạt; bật quét ảnh và video thì lập kế hoạch 8 GB. Nên chọn nhà cung cấp nâng gói tại chỗ được và cho thuê cùng gói theo giờ. CPU đời mới, không bị chia quá mức. Bảng hồ sơ và ngân sách RAM bên dưới |
 | Ổ đĩa | SSD hoặc NVMe, ≥ 80 GB |
 | Mạng | 1 IPv4; băng thông không giới hạn hoặc ≥ 2 TB/tháng; đặt ở Việt Nam (hoặc Singapore) cho độ trễ thấp |
 | Nên có | Snapshot do nhà cung cấp làm, console khẩn cấp (VNC) khi lỡ khoá SSH, tường lửa ở tầng nhà cung cấp |
@@ -255,69 +256,83 @@ Mọi thành phần chạy trong **container Linux** và mọi dữ liệu cần
 
 Máy dev (của anh và agent): Windows 10/11 dùng Docker Desktop với WSL2 (Docker Desktop chỉ không hỗ trợ Windows Server, bản Windows thường thì được), để mã nguồn trong ổ của WSL cho nhanh; macOS dùng Docker Desktop hoặc OrbStack; Linux dùng Docker Engine.
 
-#### Hồ sơ máy theo giai đoạn
+#### Hồ sơ máy
 
-Các tính năng nặng (quét ảnh bằng AI, video, crawl tin trường, ghép đôi) tạm tắt ở giai đoạn đầu, nên chưa cần thuê máy cho chúng. Máy chạy theo một trong ba **hồ sơ** (`ops/env/profile-s.env`, `profile-m.env`, `profile-l.env`, dùng cùng `production.env`). Mỗi hồ sơ ghi service nào chạy, giới hạn RAM từng container và cấu hình PostgreSQL, Valkey, NATS, log. Các con số lấy từ review của Codex CLI ([reviews/codex-cli-toi-uu-cau-hinh.md](reviews/codex-cli-toi-uu-cau-hinh.md)), Claude đã đối chiếu ở `ra-soat-v0.5.md` §11.
+Nguyên tắc anh chốt ngày 02/12/2026: **hạ cấu hình không được hạ chất lượng**. Máy nhỏ hơn phải đạt được bằng code và cấu hình tốt hơn, không bằng hai cách cài đặt cho cùng một việc, nới bảo mật, bớt test, bớt quan sát hay chấp nhận downtime. Vì vậy hồ sơ máy (`ops/env/profile-m.env`, `profile-l.env`, dùng cùng `production.env`) **chỉ được khác nhau** ở:
 
-| Hồ sơ | Máy | Dùng cho | Chạy | Tắt |
-|---|---|---|---|---|
-| **S** | 2 vCPU / 2 GB | Thử kín 5–10 người, chủ yếu bài chữ | 7 service nghiệp vụ (mỗi service một process), `gateway`, PostgreSQL, NATS, Caddy, một `cloudflared`, bộ gửi log nhẹ; web là trang tĩnh do Caddy phục vụ | Upload ảnh và video mới, chat và `realtime`, Valkey, `media-worker`, crawler, ghép đôi, vị trí, story, nhập thời khoá biểu từ file |
-| **M** (thuê ban đầu) | **2 vCPU / 4 GB** | Toàn trường ~1.500 học sinh | Thêm `messaging`, `realtime`, `web` (Next.js), Valkey 64 MB, Alloy cấu hình gọn, worker ảnh nhẹ (ảnh ≤ 12 MP, chỉ xuất WebP, mỗi lần một job) | Quét ảnh bằng AI, video, crawler, ghép đôi, vị trí, nhập file nặng |
-| **L** | 4 vCPU / 6 GB (8 GB nếu giữ ảnh 40 MP và video 1080p) | Bật lại quét ảnh và video | Thêm worker đầy đủ: ONNX một luồng, ffmpeg 1–2 luồng, mỗi lần một job nặng, video giới hạn ~720p / 30 fps / 15 giây | Crawler, ghép đôi, nhập file nặng (chưa nằm trong ngân sách này) |
+- giới hạn RAM và CPU của từng container;
+- tham số số học: pool kết nối, bộ nhớ PostgreSQL, `maxmemory` của Valkey, trần của NATS và Alloy;
+- worker nặng nào được cấp chỗ (quét ảnh bằng AI, video).
 
-- **Tính năng nằm ngoài hồ sơ bị khoá ở cấp hệ thống** (khoá tính năng, §3.6), nên trường hay nhóm không bật được thứ chưa deploy. Khi tắt một tính năng có worker: đóng đường nhận việc mới trước, xử lý hết việc tồn có chủ đích, các job xoá và giữ bằng chứng vẫn chạy.
-- **Không gộp service để tiết kiệm**: mọi hồ sơ vẫn giữ mỗi service một process, một database và user riêng, outbox riêng. Phần tiết kiệm đến từ việc không chạy thứ chưa dùng và cấu hình gọn hơn.
+Hồ sơ **không được khác nhau** ở cách cài đặt, cách render web, cơ chế bảo mật, bộ test, quy trình deploy hay SLO. Mọi hồ sơ chạy cùng một tập thành phần: 8 service nghiệp vụ (mỗi service một process), `gateway`, `realtime`, `web` (Next.js standalone), `media-worker`, PostgreSQL, NATS, Valkey, Caddy, hai `cloudflared`, Alloy. CI render và kiểm tra cả hai file hồ sơ (Plan 6 §7.1). Lượt trước có thêm hồ sơ S (2 vCPU / 2 GB: web tĩnh, không Valkey, không realtime); đã bỏ, vì đó là một kiến trúc khác chứ không phải một máy nhỏ hơn ([ra-soat-v0.5.md](ra-soat-v0.5.md) §12).
+
+| Hồ sơ | Máy | Dùng cho | Worker nặng được cấp chỗ |
+|---|---|---|---|
+| **M** (thuê ban đầu) | **2 vCPU / 4 GB** | P0 và thử kín 5–10 người; toàn trường **chỉ khi** bài nghiệm thu bên dưới đạt trên đúng gói này | `media-worker` xử lý ảnh (kiểm tra file, xoá EXIF/GPS, tạo WebP, ảnh tới 40 MP, mỗi lần một job). Quét ảnh bằng AI và video chưa bật |
+| **L** | **4 vCPU / 6 GB** | Toàn trường nếu bài nghiệm thu trên 4 GB không đạt; bật quét ảnh và video | Như M, cộng quét ảnh (ONNX Runtime một luồng) và video (ffmpeg 1–2 luồng), cả máy một job nặng tại một thời điểm. Bật quét và video thì lập kế hoạch **8 GB**, chỉ giữ 6 GB nếu bài tải có bật quét và video đạt |
+
+- **Tính năng chưa bật là quyết định sản phẩm theo giai đoạn** (Plan 5), không phải do máy: quét ảnh bằng AI, video, crawl tin trường, ghép đôi, vị trí, nhập thời khoá biểu từ file. Chúng bị khoá ở cấp hệ thống (§3.6); code và test của chúng vẫn chạy trong CI ở trạng thái bật. Quét ảnh tắt là bớt một lớp bảo vệ: ảnh vẫn qua kiểm tra file, xoá EXIF/GPS, đối chiếu danh sách hash bị chặn, người đăng tự gắn nhãn nhạy cảm, người xem báo cáo (Plan 3 §5.16). Nếu lúc mở toàn trường cần quét tự động thì máy phải ở hồ sơ L và bài nghiệm thu chạy với quét bật.
+- **Không gộp service để tiết kiệm**: mọi hồ sơ giữ mỗi service một process, một database và user riêng, outbox riêng.
 - **Đổi hồ sơ** là nâng gói VPS (hoặc chuyển máy theo runbook, Plan 3 §11), đổi file hồ sơ rồi deploy lại theo manifest. Không đổi code.
-- **Tín hiệu phải nâng máy** (đo trong giờ cao điểm, sau khi đã sửa rò rỉ bộ nhớ và dời việc nặng ra ngoài giờ cao điểm):
+- **Tín hiệu phải nâng máy** (đo trong giờ cao điểm, sau khi đã sửa rò rỉ bộ nhớ và dời việc nặng ra ngoài giờ cao điểm; tìm thủ phạm bằng `memory.current`, `memory.stat`, `memory.events` của cgroup từng container):
   - RAM máy > 80% kéo dài 15 phút ở nhiều đỉnh, hoặc vượt 85% lặp lại.
   - Có OOM, hoặc áp lực bộ nhớ (PSI `memory full avg60` > 1%) trùng lúc p95 tăng.
   - CPU > 70% kéo dài 15 phút kèm p95 vượt ngân sách hoặc event loop lag > 200 ms.
   - Thời gian chờ pool DB p95 > 20 ms kéo dài.
   - Hàng đợi media tăng mãi trong khi CPU đã hết (Plan 3 §10).
 
-#### Staging: môi trường tạm trên runner của GitHub
+#### Staging: Swarm một node dựng tạm trên runner của GitHub
 
-Không có máy staging, và ở hồ sơ S, M staging **không chạy trên máy production** vì không đủ chỗ. Repo public nên runner chuẩn của GitHub (4 vCPU / 16 GB, có Docker) miễn phí và còn mạnh hơn chính máy production. Staging là một môi trường dựng tạm trên runner đó rồi bỏ:
+Không có máy staging, và không chạy staging trên máy production. Repo public nên runner chuẩn của GitHub (4 vCPU / 16 GB, có Docker) miễn phí. Staging là một môi trường dựng tạm trên runner đó rồi bỏ, nhưng **chạy đúng như production**:
 
-- **Trước mỗi bản phát hành**: job `release-staging` trên PR phát hành dựng toàn hệ thống bằng `compose.ci.yml` với **đúng các digest** trong manifest. Job nâng schema từ đúng schema của bản đang chạy trên production, nạp dữ liệu giả, chạy smoke test, e2e luồng chính và k6 ngắn. Job đỏ thì PR không được merge, nên không có tag nào để ký (Plan 3 §9, Plan 6 §6.1).
-- **Hằng đêm**: workflow theo lịch chạy cùng bộ đó với bản mới nhất của `main`. Số đo k6 chỉ để so giữa các đêm.
-- **Việc cần máy thật** (Cloudflare Tunnel, xoá cache CDN thật, kiểm thử tải đầy đủ, thử nâng Docker hay Ubuntu, diễn tập khôi phục): làm trên VPS thuê theo giờ, trước mỗi lần mở rộng giai đoạn và theo lịch diễn tập.
-- **Cách ly**: chỉ dữ liệu giả; `APP_ENV=staging` ép tắt push và email ra ngoài. Nếu cần R2 thật thì dùng bucket staging riêng, khoá lưu trong environment `staging` của GitHub (repo public bật được người duyệt bắt buộc cho environment). Không bao giờ dùng khoá production.
-- **Hồ sơ L**: nếu đo được đỉnh production ngoài giờ cộng staging thu gọn vẫn dưới 80% RAM thì có thể bật lại stack staging trên cùng máy (thiết kế ở Plan 3 §7.4). Mặc định không cần.
+- **Cùng stack**: runner chạy `docker swarm init` rồi deploy **đúng `docker-stack.yml` và `profile-m.env`** bằng cùng công cụ render, cùng digest, cùng cách dùng Swarm secret và config (giá trị giả), cùng giới hạn RAM và CPU. Chỉ dữ liệu, bí mật, tên miền và đầu ra là khác. Job so cấu hình Swarm đã áp dụng (`docker service inspect`) với manifest và file hồ sơ. Không còn file `compose.ci.yml` riêng.
+- **Trước mỗi bản phát hành**: job `release-staging` trên PR phát hành nâng schema từ `source_schema` ghi trong manifest (schema của bản production đang chạy), nạp dữ liệu giả, chạy smoke test, e2e luồng chính, thử cập nhật lần lượt và quay lui giữa digest cũ và mới, k6 ngắn kèm đo RAM từng container. Job đỏ thì PR không được merge, nên không có tag nào để ký. Lúc deploy, agent so schema đang chạy trên production với `source_schema` của manifest; khác thì dừng (Plan 3 §9).
+- **Hằng đêm**: workflow theo lịch chạy cùng bộ đó với bản mới nhất của `main`, thêm **ma trận tính năng** (bật quét ảnh và video, vì runner đủ RAM) và **thử xoá cache CDN thật** trên tên miền và bucket staging. Số đo k6 chỉ để so giữa các đêm.
+- **Việc cần máy thật** (Cloudflare Tunnel, bài nghiệm thu tải, thử nâng Docker hay Ubuntu, diễn tập khôi phục): làm trên VPS thuê theo giờ **cùng gói** với máy production.
+- **Cách ly**: chỉ dữ liệu giả; `APP_ENV=staging` ép tắt push và email ra ngoài. Khoá của bucket R2 staging và token xoá cache chỉ có quyền trên tài nguyên staging, lưu trong environment `staging` của GitHub và chỉ workflow chạy trên nhánh `main` dùng được (PR không nhận được). Không bao giờ dùng khoá production.
 
 #### Ngân sách RAM theo hồ sơ
 
-Đơn vị là MiB. Đây là mức dự trù khi đang phục vụ tải của từng giai đoạn, không phải tổng giới hạn cgroup. Vùng nhớ chung của PostgreSQL tính một lần, swap không tính. Số lấy theo review của Codex CLI; số đo thật ở P0–P1 sẽ thay thế.
+Đơn vị là MiB. Đây là ngân sách thiết kế khi phục vụ tải toàn trường (100 request/giây, 500 WebSocket), không phải tổng giới hạn cgroup; số đo thật thay thế ở P0–P1. Vùng nhớ chung của PostgreSQL tính một lần, swap tính bằng 0. Số lấy theo hai lượt review của Codex CLI ([giảm cấu hình](reviews/codex-cli-toi-uu-cau-hinh.md), [không hạ chất lượng](reviews/codex-cli-chat-luong-khi-giam-cau-hinh.md)).
 
-| Thành phần (MiB) | S · 2 GB | M · 4 GB | L · 6 GB |
-|---|---:|---:|---:|
-| Linux, Docker/Swarm, Tailscale, deploy agent, phần kernel | 310 | 400 | 450 |
-| Caddy + một `cloudflared` | 75 | 100 | 100 |
-| `web` (Next.js) | 0 (trang tĩnh) | 200 | 230 |
-| `gateway` | 90 | 125 | 150 |
-| `realtime` | 0 | 125 | 160 |
-| Service nghiệp vụ, mỗi service một process | 630 (7) | 905 (8) | 1.040 (8) |
-| PostgreSQL (Plan 4 §12) | 255 | 680 | 950 |
-| NATS JetStream + KV | 55 | 95 | 125 |
-| Valkey | 0 | 100 | 170 |
-| Log, metrics, trace | 40 | 125 | 170 |
-| pgBackRest, đẩy WAL | 20 | 35 | 50 |
-| Worker media | 0 | 200 (ảnh nhẹ) | 1.050 (AI + video tuần tự) |
-| **Cộng khi phục vụ tải** | **1.475** | **3.090** | **4.645** |
-| Ngưỡng 85% | 1.740 | 3.481 | 5.222 |
-| Dự phòng cho một lần sao lưu đầy đủ, migration hoặc deploy (tuần tự, không chồng nhau) | 180 | 300 | 480 |
-| **Còn dư tới 85% sau dự phòng** | **85** | **91** | **97** |
+| Thành phần (MiB) | M · 4 GB | L · 6 GB |
+|---|---:|---:|
+| Linux, Docker/Swarm, Tailscale, deploy agent, phần kernel | 400 | 450 |
+| Caddy + hai `cloudflared` | 140 | 140 |
+| `web` (Next.js standalone) | 200 | 230 |
+| `gateway` | 125 | 150 |
+| `realtime` (gồm hàng đợi gửi) | 125 | 160 |
+| 8 service nghiệp vụ, phần nền | 905 | 1.040 |
+| Hai lượt băm Argon2id đồng thời trong `identity` | 128 | 128 |
+| PostgreSQL (Plan 4 §12) | 680 | 950 |
+| NATS JetStream + KV | 95 | 125 |
+| Valkey | 100 | 170 |
+| Alloy: log, metrics, trace (gồm tail sampling) | 125 | 170 |
+| pgBackRest, đẩy WAL | 35 | 50 |
+| `media-worker` (ảnh 40 MP, một job; quét và video tắt) | 384 | 384 |
+| **Đỉnh phục vụ** | **3.442** | **4.147** |
+| Dự phòng cho **một** tác vụ vận hành: bản mới lớn nhất khi cập nhật lần lượt (`identity`, ~288 MiB gồm hai lượt băm), hoặc sao lưu đầy đủ, hoặc migration | 300 | 480 |
+| **Đỉnh phải nghiệm thu** | **3.742** | **4.627** |
+| Ngưỡng 85% | 3.481 | 5.222 |
+| **Chênh lệch** | **thiếu 261** | **dư 595** |
 
-Con số của bản v0.5 trước (~4,5 GB) cao cho giai đoạn ra mắt. Bảng đó trộn mức sử dụng, cấu hình và giới hạn cứng, và tính đủ 9 service cùng `media-worker` 768 MB từ ngày đầu.
+Bật quét ảnh và video ở hồ sơ L: `media-worker` lên ~1.152 MiB, đỉnh phải nghiệm thu ~5.395 MiB, vượt ngưỡng 85% của máy 6 GB khoảng 173 MiB. Vì vậy lập kế hoạch 8 GB (ngưỡng 6.963 MiB), chỉ giữ 6 GB nếu bài tải đầy đủ đạt.
 
-Ngân sách mới dư rất ít ở cả ba hồ sơ, nên ba điều kiện là bắt buộc:
-1. Sao lưu đầy đủ, migration nặng và deploy **không chạy chồng nhau**: deploy agent và lịch sao lưu dùng chung một khoá trên máy (Plan 3 §9, §11).
-2. Deploy agent kiểm tra RAM trống trước mỗi service, không đủ thì chuyển sang `stop-first` (Plan 3 §9).
-3. **Kiểm thử tải ở P1 trên VPS thuê theo giờ cùng gói** phải đạt trước khi mở toàn trường.
+**Kết luận**: máy 4 GB đủ cho P0 và thử kín, vì tải lúc đó nhỏ hơn nhiều so với bảng. Với tải toàn trường, ngân sách thiết kế vượt ngưỡng 85% khoảng 261 MiB. Số đo thật có thể thấp hơn ngân sách nhưng không được giả định: toàn trường trên 4 GB chỉ được duyệt khi bài nghiệm thu dưới đây đạt trên VPS cùng gói; không đạt thì nâng lên 4 vCPU / 6 GB trước khi mở toàn trường. **Không** tắt thành phần, đổi cách cài đặt hay nới giới hạn an toàn để vừa 4 GB.
 
-Hồ sơ S chỉ dư ~85 MiB nên dễ OOM khi có gì lệch. Claude khuyên thuê thẳng hồ sơ M, vì thường chỉ chênh ít tiền.
+**Bài nghiệm thu mở toàn trường** (trên VPS thuê theo giờ cùng gói, tải bắn từ một máy khác, Plan 6 §7.2): 100 request/giây thực tới origin theo kịch bản của phạm vi sắp mở, 500 WebSocket trong ít nhất 30 phút, upload ảnh sát giới hạn; thêm một đợt đăng nhập dồn, client đọc chậm và kết nối lại hàng loạt; lặp dưới tải với **từng** tác vụ: sao lưu đầy đủ, migration, cập nhật lần lượt, quay lui. Phải đạt đồng thời:
 
-Kết quả đo ghi thành bảng theo từng container: RSS lúc rảnh và lúc đỉnh, giới hạn, bộ nhớ ngoài heap. Swap 1–2 GB chỉ là lưới an toàn, không tính vào ngưỡng. Ở hồ sơ S và M không có runner CI, việc build image hay staging nào trên máy này.
+- API đọc p95 ≤ 150 ms, ghi và chat p95 ≤ 300 ms, lỗi ngoài dự kiến < 0,1%; cập nhật lần lượt và quay lui không gây lỗi phục vụ; đồng bộ lại không mất, không trùng tin.
+- RAM máy (`1 − MemAvailable/MemTotal`) ≤ 85% ở mọi kịch bản, không OOM, không swap-in/out kéo dài; chờ pool DB p95 ≤ 20 ms ở tải ổn định; hàng đợi không tăng mãi; worker xong việc trong thời hạn đã đặt.
+- RPO ≤ 15 phút, RTO ≤ 4 giờ qua diễn tập; có bằng chứng về xoá cache CDN, bảo vệ đăng nhập khi Valkey lỗi và trace của request lỗi, chậm.
+
+Điều kiện vận hành bắt buộc ở mọi hồ sơ:
+
+1. Sao lưu đầy đủ, migration nặng và deploy **không chạy chồng nhau**: dùng chung một khoá trên máy (Plan 3 §9, §11). Đẩy WAL vẫn chạy liên tục.
+2. Deploy luôn `start-first` cho service không có dữ liệu. Agent kiểm tra RAM và kết nối DB trước mỗi service; không đủ thì **dừng và báo**, không tự chuyển sang `stop-first` (Plan 3 §9).
+3. **Ngân sách theo service nằm trong repo** (`ops/budgets/`): RAM lúc nền, lúc đỉnh tải và lúc khởi động của từng service ở hồ sơ M. `perf-smoke` đo bằng cgroup trên staging và chặn hồi quy (Plan 6 §6.1). Muốn vượt thì sửa code, hoặc chuyển ngân sách giữa các service có duyệt; trần của máy và SLO không đổi.
+
+Kết quả đo ghi theo từng container bằng cgroup (`memory.current`, `memory.peak`, `memory.events`, `memory.stat`, gồm tiến trình con), kèm RSS và PSS để chẩn đoán. Swap 2 GB chỉ là lưới an toàn. Trên máy production không có runner CI, việc build image hay staging nào.
 
 ## 5. Nguyên tắc để thêm tính năng không chồng chéo
 
@@ -355,9 +370,9 @@ Phần pháp lý đã gỡ theo yêu cầu. Giữ lại những nguyên tắc k�
 
 | Rủi ro | Mức | Giảm thiểu |
 |---|---|---|
-| Ngân sách RAM sát trên máy nhỏ (OOM lúc deploy, sao lưu, migration) | Trung bình | Hồ sơ máy chỉ chạy service của tính năng đang bật; sao lưu đầy đủ, migration nặng và deploy dùng chung một khoá để không chồng nhau; deploy kiểm tra RAM trước mỗi service, thiếu thì `stop-first`; giới hạn RAM cứng từng container; kiểm thử tải trên VPS cùng gói trước khi mở toàn trường; tín hiệu nâng máy rõ ràng (§4.4) |
+| Ngân sách RAM sát trên máy 4 GB (OOM lúc deploy, sao lưu, migration) | Trung bình | Không cắt thành phần hay chất lượng để vừa máy; sao lưu đầy đủ, migration nặng và deploy dùng chung một khoá để không chồng nhau; deploy `start-first`, thiếu RAM hay kết nối DB thì dừng và báo; giới hạn RAM cứng từng container; ngân sách RAM theo service kiểm tra trong CI; mở toàn trường chỉ khi bài nghiệm thu trên VPS cùng gói đạt, không đạt thì nâng 4 vCPU / 6 GB; tín hiệu nâng máy rõ ràng (§4.4) |
 | VPS Linux hỏng hẳn | Thấp | Không có máy chạy sẵn (anh chấp nhận để tiết kiệm): cô lập máy cũ bằng cách đổi token tunnel, thuê VPS Linux mới cùng gói, dựng bằng `bootstrap.sh`, khôi phục từ B2; mục tiêu ≤ 4 giờ, RPO vẫn 15 phút; diễn tập cuối mỗi giai đoạn trên VPS thuê theo giờ (Plan 3 §11) |
-| Staging trên runner GitHub khác máy thật | Thấp–trung bình | Cùng image, cùng digest, cùng file compose với production; việc cần máy thật (tunnel, CDN, kiểm thử tải, nâng hệ điều hành) làm trên VPS thuê theo giờ trước mỗi lần mở rộng giai đoạn (§4.4) |
+| Staging trên runner GitHub khác máy thật | Thấp–trung bình | Cùng image, cùng digest, cùng `docker-stack.yml` và file hồ sơ trên Swarm một node, cùng giới hạn RAM; kết quả `release-staging` gắn với `source_schema` của manifest; việc cần máy thật (tunnel, CDN, kiểm thử tải, nâng hệ điều hành) làm trên VPS thuê theo giờ trước mỗi lần mở rộng giai đoạn (§4.4) |
 | Cổng Docker publish đi vòng qua tường lửa `ufw` | Trung bình nếu không biết | Stack không publish cổng nào ra Internet (cloudflared kết nối ra ngoài); CI chặn file stack có `ports:` công khai (Plan 3 §7.3) |
 | Tên miền mới bị bộ lọc thư rác nghi ngờ (email OTP vào thư rác) | Trung bình | Mua tên miền sớm, cấu hình SPF/DKIM/DMARC, gửi qua dịch vụ email giao dịch có uy tín, thử với Gmail/Outlook trước khi ra mắt (Plan 3 §4.1) |
 | Lỗi nhất quán dữ liệu giữa service | Trung bình | Outbox, idempotency, test hợp đồng, công cụ phát lại sự kiện |
@@ -379,7 +394,7 @@ Ghi vào `docs/adr/` sau khi plan được duyệt:
 - ADR-0004: NATS JetStream + transactional outbox thay cho Kafka
 - ADR-0005: Mỗi service một database PostgreSQL
 - ADR-0006: Valkey làm cache/presence
-- ADR-0007: Docker Swarm 1 node chạy thẳng trên một VPS Linux theo hồ sơ máy theo giai đoạn (S / M / L); staging là môi trường tạm trên runner của GitHub; máy thay thế thuê theo giờ khi cần; quy tắc chuyển máy; Caddy + Cloudflare Tunnel
+- ADR-0007: Docker Swarm 1 node chạy thẳng trên một VPS Linux theo hồ sơ máy M / L, hồ sơ chỉ khác tài nguyên, không khác cách cài đặt; staging là Swarm một node dựng tạm trên runner của GitHub với đúng file stack của production; máy thay thế thuê theo giờ khi cần; quy tắc chuyển máy; Caddy + Cloudflare Tunnel
 - ADR-0008: Media trên Cloudflare R2, upload trực tiếp; bucket công khai qua CDN chỉ cho nội dung công khai, còn lại ở bucket riêng tư với URL ký; kho lưu trữ mở rộng được nhiều nhà cung cấp
 - ADR-0009: Mô hình phân quyền kiểu Discord (role, tag, huy hiệu, ghi đè theo không gian)
 - ADR-0010: Đồng bộ kiểu Telegram (số thứ tự sự kiện theo người dùng + lấy phần chênh lệch)

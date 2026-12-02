@@ -3,6 +3,7 @@
 > Trạng thái: BẢN NHÁP **v0.5** · Phụ thuộc: Plan 1, Plan 3
 > v0.5: database `settings` và bucket NATS KV cho cấu hình ba lớp (§2, §5, §6); cài đặt người dùng, cài đặt trường, chính sách tham gia nhóm chuyển sang `settings`; cờ quyền `MANAGE_SCHOOL_SETTINGS`; bảng cho quên mật khẩu, xác thực hai bước, kháng nghị, email bị trả lại, nhật ký xoá; phân bucket media theo phạm vi người xem và tiền tố có vòng đời khớp với hạn của nội dung tạm (§9.3); sửa cấu hình PostgreSQL: `archive_timeout`, ngân sách kết nối (§12); chi phí theo hạn mức đã kiểm tra (§13); trường hợp biên cho cấu hình (§14.9) và cho bằng chứng khi nội dung bị báo cáo (§14.3, §14.7); **bảng lưu giữ dữ liệu** (§15).
 > v0.5, bổ sung lần 2 (theo review của Codex CLI, `ra-soat-v0.5.md` §9): cơ sở cấp tư cách thành viên trường ở P1 (§3); quyền của người quản lý trang tổ chức (§4.2); làm mất hiệu lực cache quyền (§4.6); schema: `sessions` cho refresh nhiều tab, `public_id` cho nội dung ẩn danh, `post_attachments` là nguồn sự thật, `messages` chưa phân vùng, `scan_status` của media, bỏ khử trùng lặp object (§2, §5, §9); quy tắc tên sự kiện, giữ outbox 7 ngày, quyền NATS theo user (§6); hợp đồng migration (§11); cấu hình bộ nhớ PostgreSQL (§12); nhiều dòng mới trong §14, §15.
+> v0.5, bổ sung lần 5 (02/12/2026, hạ cấu hình không được hạ chất lượng): bỏ hồ sơ S khỏi cấu hình PostgreSQL và ngân sách kết nối, `max_connections` đủ chỗ cho đỉnh lúc cập nhật lần lượt (§12); bảng `auth_throttle` cho chống dò mật khẩu, không dựa vào Valkey (§5, §8, §14.1); ảnh WebP (§9.2); trường hợp biên về deploy và schema (§14.8).
 > v0.5, bổ sung lần 4 (02/12/2026, sau review tối ưu cấu hình của Codex CLI): cấu hình PostgreSQL và ngân sách kết nối theo hồ sơ máy S / M / L, sửa công thức bộ nhớ lúc đỉnh (§12); presence tối đa 50 người mỗi kết nối (§7.2); chi phí VPS 2 vCPU / 4 GB (§13).
 > v0.5, bổ sung lần 3 (02/12/2026, chỉ một VPS Linux): chi phí bỏ VPS Windows, thêm VPS thuê theo giờ, GitHub không cần Pro vì repo public (§13); kết nối DB của staging thu gọn (§12); trường hợp biên của staging chung máy (§14).
 > v0.4: dữ liệu cho **nội dung nhạy cảm** (mức nhạy cảm của media, cài đặt người dùng, cài đặt trường, danh sách chặn theo hash); cấu hình PostgreSQL theo VPS Linux 6 GB; chi phí có thêm VPS Linux; trường hợp biên cho ảnh nhạy cảm và cho việc chạy trên hai máy (§14.6, §14.8).
@@ -158,7 +159,7 @@ Quản trị có thể tạo thêm role/tag tuỳ ý.
 
 Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thuộc trường. Nội dung tự xoá thì **xoá cứng**; những gì cần khôi phục/điều tra (báo cáo, xử phạt) thì xoá mềm. Bản ghi đang bị báo cáo có `hold_case_id`: hết hạn hay bị tác giả xoá thì chỉ bị ẩn, hồ sơ đóng mới xử lý tiếp (Plan 3 §5.17).
 
-**identity**: `users(email, email_verified_at, phone_optional, password_hash, birth_date, status, platform_admin)`, `oauth_identities(provider, subject)`, `sessions(user_id, family_id, current_hash, previous_hash, rotated_at, current_token_enc (chỉ giữ trong cửa sổ ân hạn), device, expires_at, revoked_at)` (quy tắc xoay vòng ở Plan 3 §4.2), `email_otps(user_id, code_hash, purpose, expires_at, attempts)`, `password_resets(user_id, token_hash, expires_at, used_at)`, `mfa_factors(user_id, kind totp|webauthn, secret_enc|credential, created_at, last_used_at)`, `mfa_recovery_codes(user_id, code_hash, used_at)`, `data_exports(user_id, status, object_key, expires_at)`, `erasure_log(user_id, requested_at, cancelled_at, erased_at)` (nhật ký xoá; mỗi dòng còn được chép thành object trong bucket `ops-erasure` có khoá chống xoá trên B2, nằm ngoài bản sao lưu PostgreSQL, để xoá lại sau khi khôi phục kể cả khi bản khôi phục cũ hơn lần xoá; Plan 3 §5.18; thời hạn ở §15).
+**identity**: `users(email, email_verified_at, phone_optional, password_hash, birth_date, status, platform_admin)`, `oauth_identities(provider, subject)`, `sessions(user_id, family_id, current_hash, previous_hash, rotated_at, current_token_enc (chỉ giữ trong cửa sổ ân hạn), device, expires_at, revoked_at)` (quy tắc xoay vòng ở Plan 3 §4.2), `email_otps(user_id, code_hash, purpose, expires_at, attempts)`, `password_resets(user_id, token_hash, expires_at, used_at)`, `auth_throttle(scope account|source, key_hash, window_start, failures, blocked_until)` (chống dò mật khẩu; khoá chính `(scope, key_hash)`, index theo `window_start` để dọn theo lô; Plan 3 §4.1), `mfa_factors(user_id, kind totp|webauthn, secret_enc|credential, created_at, last_used_at)`, `mfa_recovery_codes(user_id, code_hash, used_at)`, `data_exports(user_id, status, object_key, expires_at)`, `erasure_log(user_id, requested_at, cancelled_at, erased_at)` (nhật ký xoá; mỗi dòng còn được chép thành object trong bucket `ops-erasure` có khoá chống xoá trên B2, nằm ngoài bản sao lưu PostgreSQL, để xoá lại sau khi khôi phục kể cả khi bản khôi phục cũ hơn lần xoá; Plan 3 §5.18; thời hạn ở §15).
 
 **community**: `accounts(type, handle, display_name, avatar, bio, school_id)`, `account_managers(account_id, user_id, role)`, `groups(type, parent_id, school_id, name, visibility)`, `spaces(group_id, kind, name)`, `memberships(group_id, user_id, status, joined_at, timeout_until)`, `roles(group_id, name, color, position, permissions bigint)`, `member_roles`, `space_overwrites(space_id, target_type, target_id, allow bigint, deny bigint)`, `tags(group_id, name, self_assignable)`, `member_tags`, `badges(kind, issuer)`, `account_badges`, `follows`, `friendships`, `blocks`, `mutes`. (v0.5: `account_settings`, `school_settings`, cột `privacy` và `join_policy` chuyển sang `settings` thành tính năng cấp người dùng, trường, nhóm.)
 
@@ -229,12 +230,12 @@ Cột chung: `id uuid` (v7), `created_at`, `updated_at`; `school_id` nếu thu�
 | `cnt:{type}:{id}` | hash | — (gộp ghi DB) | Số đếm cảm xúc/bình luận |
 | `presence:{user}` | hash (thiết bị → thời điểm) | 60 s | Online |
 | `story_seen:{user}` | set | 24 giờ | Story đã xem |
-| `rl:{action}:{key}` | counter | theo cửa sổ | Rate limit |
+| `rl:{action}:{key}` | counter | theo cửa sổ | Rate limit chung (mất khoá thì còn trần trong process, Plan 3 §5.13) |
 | `match:q:{school}` | sorted set | — | Hàng chờ ghép đôi |
 | `loc:{user}` | hash | 15 phút | Vị trí mới nhất |
 | `hll:active:{school}:{yyyymmdd}` | HyperLogLog | 40 ngày | Đếm người dùng hoạt động theo ngày/tuần/tháng (Plan 3 §10) |
 
-Giới hạn bộ nhớ cứng, chính sách `allkeys-lru`: **mọi khoá đều có thể bị đuổi**, nên Valkey chỉ chứa dữ liệu mất vẫn đúng. Danh sách phiên bị thu hồi không nằm ở đây (Plan 3 §4.2; bản v0.5 đầu có khoá `revoked:{session}`, đã bỏ). Script Lua (rate limit, ghép đôi) được test tích hợp với đúng phiên bản Valkey chạy trên production.
+Giới hạn bộ nhớ cứng, chính sách `allkeys-lru`: **mọi khoá đều có thể bị đuổi**, nên Valkey chỉ chứa dữ liệu mất vẫn đúng. Danh sách phiên bị thu hồi không nằm ở đây (Plan 3 §4.2; bản v0.5 đầu có khoá `revoked:{session}`, đã bỏ), bộ đếm chống dò mật khẩu cũng không (bảng `auth_throttle` của `identity`, Plan 3 §4.1). Số đếm gộp ghi (`cnt`) mất thì dựng lại từ dữ liệu gốc (job đối soát hằng ngày, Plan 3 §12); HyperLogLog chỉ phục vụ thống kê, mất thì bảng điều khiển ghi rõ ngày bị thiếu. Đo hit rate và số khoá bị đuổi theo tiền tố khoá. Script Lua (rate limit, ghép đôi) được test tích hợp với đúng phiên bản Valkey chạy trên production.
 
 ## 9. Lưu trữ media: R2 + kho phụ miễn phí
 
@@ -243,7 +244,7 @@ Giới hạn bộ nhớ cứng, chính sách `allkeys-lru`: **mọi khoá đều
 
 ### 9.2. Cách hợp lệ để dùng lâu dài gần như miễn phí
 1. **Giảm dung lượng trước tiên** (hiệu quả nhất):
-   - Không giữ ảnh gốc; cạnh dài tối đa 1600 px, WebP/AVIF → ảnh trung bình ~150–250 KB.
+   - Không giữ ảnh gốc; cạnh dài tối đa 1600 px, WebP → ảnh trung bình ~150–250 KB.
    - Story, bài tự xoá, ảnh xem một lần **tự xoá** (vòng đời R2 làm lưới an toàn).
    - Video giới hạn 15 s, 720p.
    - Ước tính ở quy mô 1 trường sau khi áp dụng: **~3–5 GB dữ liệu lâu dài mỗi tháng** → 10 GB miễn phí đủ cho vài tháng đầu (và rất lâu khi mới có 5–10 người dùng).
@@ -281,7 +282,7 @@ Giới hạn bộ nhớ cứng, chính sách `allkeys-lru`: **mọi khoá đều
 
 ## 12. Cấu hình PostgreSQL khởi đầu (theo hồ sơ máy, dùng chung máy với các service)
 
-Một cụm PostgreSQL, mỗi service một database và user riêng ở mọi hồ sơ. Các tham số bộ nhớ và kết nối đổi theo hồ sơ máy (Plan 1 §4.4), đặt trong `ops/env/profile-<s|m|l>.env`; khối dưới là hồ sơ **M** (2 vCPU / 4 GB, thuê ban đầu):
+Một cụm PostgreSQL, mỗi service một database và user riêng ở mọi hồ sơ. Chỉ các tham số bộ nhớ và kết nối đổi theo hồ sơ máy (Plan 1 §4.4), đặt trong `ops/env/profile-<m|l>.env`; durability, autovacuum, WAL và sao lưu giống nhau ở mọi hồ sơ; khối dưới là hồ sơ **M** (2 vCPU / 4 GB, thuê ban đầu):
 
 ```
 # Bộ nhớ (hồ sơ M): dự trù ~680 MB lúc phục vụ tải (Plan 1 §4.4)
@@ -294,7 +295,7 @@ autovacuum_max_workers = 2
 autovacuum_work_mem = 24MB     # không để mặc định (= maintenance_work_mem cho mỗi worker)
 max_parallel_workers_per_gather = 0   # truy vấn song song nhân bộ nhớ lên; quy mô này không cần
 # Kết nối: theo ngân sách bên dưới
-max_connections = 48
+max_connections = 56          # đỉnh dự kiến ~40 kể cả lúc cập nhật lần lượt (bảng bên dưới)
 superuser_reserved_connections = 3
 idle_in_transaction_session_timeout = 30s
 # WAL và sao lưu (RPO ≤ 15 phút, Plan 3 §11)
@@ -311,42 +312,42 @@ log_min_duration_statement = 250ms
 ```
 `statement_timeout` đặt theo user của từng service (`ALTER ROLE … SET statement_timeout = '5s'`); user chạy migration không bị giới hạn.
 
-| Tham số | Hồ sơ S · 2 GB | Hồ sơ M · 4 GB | Hồ sơ L · 6 GB |
-|---|---|---|---|
-| `shared_buffers` | 128MB | 256MB | 384MB |
-| `effective_cache_size` | 512MB | 1GB | 2GB |
-| `work_mem` | 1MB | 2MB | 4MB |
-| `maintenance_work_mem` | 48MB | 64MB | 96MB |
-| `autovacuum_work_mem` (× 2 worker) | 16MB | 24MB | 32MB |
-| `max_connections` | 32 | 48 | 64 |
-| Dự trù RAM lúc phục vụ tải (Plan 1 §4.4) | ~255 MB | ~680 MB | ~950 MB |
+| Tham số | Hồ sơ M · 4 GB | Hồ sơ L · 6 GB |
+|---|---|---|
+| `shared_buffers` | 256MB | 384MB |
+| `effective_cache_size` | 1GB | 2GB |
+| `work_mem` | 2MB | 4MB |
+| `maintenance_work_mem` | 64MB | 96MB |
+| `autovacuum_work_mem` (× 2 worker) | 24MB | 32MB |
+| `max_connections` | 56 | 72 |
+| Dự trù RAM lúc phục vụ tải (Plan 1 §4.4) | ~680 MB | ~950 MB |
 
 **Ngân sách bộ nhớ của PostgreSQL** (ước tính để đặt cấu hình, số đo thật ở P1 thay thế). Một phiên có thể dùng **nhiều lần** `work_mem` cùng lúc: mỗi phép sắp xếp một lần, mỗi phép băm `work_mem × hash_mem_multiplier`. Vì vậy đỉnh tính theo phiên có một sort và một hash, cộng phần riêng của phiên (~3 MB). Ví dụ hồ sơ M, 20 phiên chạy cùng lúc: 20 × (3 + 2 + 4) = 180 MB. Cộng `shared_buffers` 256 MB, autovacuum 2 × 24 MB, một việc bảo trì 64 MB và tiến trình nền ra ~600–700 MB. Bản trước ghi 30 × (4 + 3) = 210 MB cho phần phiên, thấp hơn thực tế; với cấu hình cũ, đúng công thức phải là 30 × (3 + 4 + 8) = 450 MB. Siết quá tay thì truy vấn tràn ra file tạm và vacuum chậm hơn, nên theo dõi `temp_bytes`, truy vấn chậm, tuổi giao dịch, độ trễ I/O, và chỉ tăng từng tham số khi có số đo.
 
 **Ngân sách kết nối.** Pool nhỏ, mở kết nối khi cần, có thời hạn chờ pool và giới hạn hàng chờ; theo dõi thời gian chờ pool trước khi tăng. Ước tính: 100 request/giây, mỗi request 2 truy vấn, mỗi truy vấn giữ kết nối 25 ms, trung bình chỉ cần ~5 kết nối đang bận; phần còn lại là cho burst và cho từng service.
 
-| Service | S | M | L |
-|---|---|---|---|
-| `content` | 3 | 6 | 8 |
-| `messaging` | — | 5 | 6 |
-| `community` | 2 | 4 | 5 |
-| `identity` | 2 | 3 | 3 |
-| `notification`, `moderation`, `settings` | 1 mỗi service | 2 mỗi service | 2 mỗi service |
-| `media` (API, cộng worker nếu có) | 1 | 2 | 4 |
-| `campus` (khi bật) | — | — | 2 |
-| **Cộng, mỗi service một bản** | **11** | **26** | **34** |
-| Lúc cập nhật lần lượt (bản cũ và bản mới của **một** service cùng chạy; deploy agent kiểm tra còn đủ kết nối trước mỗi service, Plan 3 §9) | thêm 4 | thêm 6 | thêm 8 |
-| pgBackRest, exporter, migration, quản trị | ~6 | ~8 | ~10 |
-| **Đỉnh dự kiến / `max_connections`** | **~21 / 32** | **~40 / 48** | **~52 / 64** |
+| Service | M | L |
+|---|---|---|
+| `content` | 6 | 8 |
+| `messaging` | 5 | 6 |
+| `community` | 4 | 5 |
+| `identity` | 3 | 3 |
+| `notification`, `moderation`, `settings` | 2 mỗi service | 2 mỗi service |
+| `media` (API và worker) | 2 | 4 |
+| `campus` (khi tới giai đoạn của nó) | 2 | 2 |
+| **Cộng, mỗi service một bản** (chưa có `campus`) | **26** | **34** |
+| Lúc cập nhật lần lượt (bản cũ và bản mới của **một** service cùng chạy; deploy agent kiểm tra còn đủ kết nối trước mỗi service, Plan 3 §9) | thêm 6 | thêm 8 |
+| pgBackRest, exporter, migration, quản trị | ~8 | ~10 |
+| **Đỉnh dự kiến / `max_connections`** | **~40 / 56** | **~52 / 72** |
 
-`gateway`, `realtime`, `web` không kết nối DB. Tăng `replicas` của service nào thì tính lại pool; chỉ thêm **PgBouncer** (chế độ transaction) khi số kết nối thật hoặc số bản gây áp lực, và khi đó kiểm tra prepared statement cùng các tính năng phụ thuộc phiên. Cảnh báo khi số kết nối vượt 80% `max_connections`. Staging trên runner GitHub chạy PostgreSQL riêng trong `compose.ci.yml`; staging trên máy ở hồ sơ L dùng `max_connections` 40, mỗi service pool 1–2. Sẽ hiệu chỉnh sau kiểm thử tải.
+`gateway`, `realtime`, `web` không kết nối DB. Tăng `replicas` của service nào thì tính lại pool; chỉ thêm **PgBouncer** (chế độ transaction) khi số kết nối thật hoặc số bản gây áp lực, và khi đó kiểm tra prepared statement cùng các tính năng phụ thuộc phiên. Cảnh báo khi số kết nối vượt 80% `max_connections` kéo dài 5 phút (đỉnh ngắn lúc cập nhật lần lượt đã nằm trong bảng); ba kết nối dành cho superuser không tính vào đỉnh. Staging trên runner GitHub chạy đúng cấu hình PostgreSQL của hồ sơ M (cùng file hồ sơ, Plan 3 §7.4). Sẽ hiệu chỉnh sau kiểm thử tải.
 
 ## 13. Dịch vụ đi kèm và chi phí
 
 | Dịch vụ | Chi phí |
 |---|---|
-| VPS Linux (production, KVM, Ubuntu): **2 vCPU / 4 GB** lúc đầu (hồ sơ M), 4 vCPU / 6 GB khi bật quét ảnh và video (hồ sơ L) | Theo báo giá nhà cung cấp; thường rẻ hơn VPS Windows cùng cấu hình |
-| VPS thuê theo giờ (diễn tập khôi phục hằng tháng, diễn tập chuyển máy, kiểm thử tải sau ra mắt) | Dưới 0,1 USD mỗi giờ; vài giờ mỗi tháng, thường dưới 1 USD/tháng |
+| VPS Linux (production, KVM, Ubuntu): **2 vCPU / 4 GB** lúc đầu (hồ sơ M); 4 vCPU / 6 GB (hồ sơ L) nếu bài nghiệm thu toàn trường trên 4 GB không đạt; lập kế hoạch 8 GB khi bật quét ảnh và video (Plan 1 §4.4) | Theo báo giá nhà cung cấp; thường rẻ hơn VPS Windows cùng cấu hình |
+| VPS thuê theo giờ (diễn tập khôi phục hằng tháng, diễn tập chuyển máy, bài nghiệm thu tải trước mỗi lần mở rộng phạm vi) | Dưới 0,1 USD mỗi giờ; vài giờ mỗi tháng, thường dưới 1 USD/tháng |
 | VPS Windows đang có | Không còn cần; huỷ được, trừ khi anh muốn giữ làm nơi diễn tập (Plan 3 §7.4) |
 | Tên miền (dự kiến `lttcfs.xyz`) | ~300.000–400.000đ/năm; năm đầu thường rẻ hơn, xem kỹ **giá gia hạn** trước khi mua |
 | Cloudflare Free (DNS, Tunnel, cache, WAF cơ bản) | 0đ |
@@ -377,6 +378,8 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Đổi handle | Handle cũ bị giữ 30 ngày (tránh người khác chiếm để mạo danh); mention cũ vẫn trỏ đúng người vì lưu theo id |
 | Xoá tài khoản | Trạng thái "chờ xoá" 30 ngày (đăng nhập lại để huỷ) → phát `identity.user.erased.v1` → **mỗi service tự xoá/ẩn danh hoá dữ liệu của mình** (bài viết xoá, bình luận thành "Người dùng đã xoá", tin nhắn trong hội thoại của người khác giữ nội dung nhưng ẩn danh người gửi, confession giữ nhưng xoá liên kết tác giả) → mỗi service báo đã xong, có job đối soát; bản đang giữ làm bằng chứng cho hồ sơ còn mở chỉ bị xoá khi hồ sơ đóng (§15) |
 | Bị khoá tài khoản khi đang online | Thu hồi phiên ngay (`sessions.revoked_at` + sự kiện, danh sách thu hồi trong RAM của gateway và `realtime`, Plan 3 §4.2), `realtime` đóng kết nối, client về màn hình thông báo |
+| Có người dò mật khẩu đúng lúc Valkey khởi động lại hoặc bị đầy | Bộ đếm chống dò nằm trong bảng `auth_throttle` của `identity`, không ở Valkey, nên vẫn bắt Turnstile và chờ tăng dần như thường; giới hạn tần suất chung còn trần trong process. Không đọc được bộ đếm thì đường mật khẩu từ chối, đăng nhập Google vẫn chạy (Plan 3 §4.1, §5.13) |
+| Kẻ xấu cố tình nhập sai để khoá tài khoản của người khác | Không khoá cứng tài khoản: vượt ngưỡng chỉ bắt Turnstile và chờ tăng dần có trần; đếm riêng theo nguồn nên nguồn của kẻ xấu bị chặn trước (Plan 3 §4.1) |
 | Lách lệnh cấm bằng tài khoản mới | Rate limit tài khoản mới, đánh dấu theo thiết bị/IP băm, mod thấy liên kết nghi vấn (không tự khoá) |
 | Đăng nhập trên quá nhiều thiết bị | Giới hạn N phiên; vượt thì phiên cũ nhất bị thu hồi |
 | Hai tab cùng làm mới token, hoặc mất response của lần làm mới | Trong cửa sổ ân hạn 30 s, token vừa bị thay vẫn nhận được, server trả lại đúng token hiện tại thay vì xoay thêm (bảng quy tắc ở Plan 3 §4.2); quá cửa sổ thì coi là đánh cắp |
@@ -488,12 +491,12 @@ Mỗi dòng là một tình huống dễ bị bỏ sót. Cột "Xử lý" là h�
 | Giờ máy lệch | `chrony` trên máy chủ; mọi so sánh hết hạn dùng giờ của PostgreSQL |
 | Cổng do Docker publish đi vòng qua tường lửa `ufw` | Stack không publish cổng nào ra Internet; CI chặn file stack có `ports:` mở ra ngoài; `verify.sh` quét cổng đang mở sau mỗi lần dựng máy |
 | Chuyển máy: hai connector Cloudflare Tunnel cùng chạy nhưng trỏ về hai database khác nhau | Runbook chặn ghi ở máy cũ cả bằng cấu hình lẫn ở tầng database, xác nhận WAL cuối đã lên B2, khôi phục đúng tới đó, **tắt connector máy cũ rồi mới bật connector máy mới**; máy cũ chết hẳn thì đổi token của tunnel trước để nó không nối lại được khi sống lại (Plan 3 §11) |
-| Trường hay nhóm bật một tính năng nằm ngoài hồ sơ máy đang chạy (ví dụ quét ảnh khi worker không chạy) | Tính năng ngoài hồ sơ bị khoá ở cấp hệ thống, giao diện hiện lý do; đổi hồ sơ mới mở khoá (Plan 1 §4.4) |
+| Trường hay nhóm muốn bật một tính năng chưa tới giai đoạn (ví dụ quét ảnh khi máy chưa ở hồ sơ L) | Tính năng bị khoá ở cấp hệ thống, giao diện hiện lý do; chỉ admin hệ thống mở khoá, sau khi máy đủ tài nguyên và bài nghiệm thu với tính năng bật đã đạt (Plan 1 §4.4) |
+| Deploy giữa chừng thì RAM trống hoặc kết nối DB không đủ cho bản mới của service kế tiếp | Dừng tại service đó, các service đã cập nhật giữ bản mới (mọi bản tương thích ngược), báo anh kèm số đo; không tự chuyển sang `stop-first` (Plan 3 §9) |
+| Production đổi schema sau khi bản phát hành đã qua `release-staging` (ví dụ bản sửa khẩn cấp chen vào) | Deploy agent so schema đang chạy với `source_schema` của manifest, khác thì dừng; bản đó phải qua `release-staging` lại (Plan 3 §9) |
 | Staging dùng nhầm bí mật của production (gửi email thật, ghi vào bucket thật) | Bí mật tách riêng theo môi trường; staging dùng bucket và tunnel riêng; email ở staging chỉ gửi tới danh sách địa chỉ cho phép |
 | Script có ký tự xuống dòng kiểu Windows (CRLF) chạy lỗi trong container Linux | `.gitattributes` ép LF; CI kiểm tra không có file CRLF trong repo |
 | VPS Linux tự khởi động lại sau khi cài bản vá | Chỉ trong khung 3–5 giờ sáng Chủ nhật; Swarm tự chạy lại stack; cảnh báo nếu stack chưa khoẻ sau 5 phút |
-| (Chỉ khi bật staging trên máy ở hồ sơ L) Staging quên tắt hoặc chiếm RAM của production | Timer tự tắt staging sau 2 giờ, khi RAM máy > 80% hoặc trước sao lưu đầy đủ; staging có trần RAM, CPU, số tiến trình; cảnh báo nếu staging chạy ngoài khung giờ mà không phải anh bật tay (Plan 3 §7.4) |
-| (Chỉ khi bật staging trên máy ở hồ sơ L) Service staging lỡ nối vào database hay secret của production | Mạng overlay và secret có tiền tố riêng; CI kiểm tra file stack: service staging chỉ dùng secret và mạng `staging_*`; user database của staging không tồn tại trong cụm production (Plan 3 §7.8) |
 
 ### 14.9. Cấu hình và tính năng
 | Tình huống | Xử lý |

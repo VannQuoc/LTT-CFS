@@ -149,6 +149,7 @@ Những phần dưới đây đã đọc lại theo từng luồng và không th
 | Tên miền `lttcfs.xyz` | Nên mua sớm, ít nhất một tháng trước khi mở cho người dùng, để email không vào thư rác (Plan 3 §4.1) | Anh |
 | Có giữ VPS Windows không | Không còn ảnh hưởng tới plan (§10). Nếu anh giữ, Claude kiểm tra ảo hoá lồng; không có thì nên huỷ (Plan 3 §7.4) | Anh |
 | Repo giữ public hay chuyển private | Plan viết cho repo public (miễn phí Actions, ruleset, CodeQL). Chuyển private vẫn an toàn nhờ tag có chữ ký, chỉ cần áp phần "nếu chuyển private" ở Plan 3 §9 và Plan 6 §6.4 | Anh |
+| Giữ 2 vCPU / 4 GB cho toàn trường hay nâng 4 vCPU / 6 GB | Sau bài nghiệm thu ở cuối P1 trên VPS thuê theo giờ cùng gói (Plan 1 §4.4); trên giấy 4 GB thiếu ~261 MiB nên khả năng cao phải nâng (§12) | Claude đo và báo kèm số liệu; anh quyết |
 | Cách cấp tư cách thành viên trường ở P1 (link mời hoặc mod trường duyệt, K19) | Đề xuất của Claude ở bản này; anh có thể chọn cách khác, ví dụ tin trường tự khai trong giai đoạn thử nghiệm kín | Anh |
 | Giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được | Đây là đề xuất mới ở bản này (C12). Nếu anh muốn ảnh bị xoá ngay khi xem như v0.4 thì chỉ cần đặt config về 0, không phải sửa thiết kế. | Anh |
 
@@ -271,6 +272,8 @@ Nguồn đã kiểm tra: tài liệu GitHub về tính phí Actions (repo public
 
 ## 11. Hồ sơ máy theo giai đoạn (02/12/2026, sau review tối ưu cấu hình của Codex CLI)
 
+> Một phần của mục này đã được thay ở §12 (hồ sơ S, web tĩnh, không Valkey, worker ảnh 12 MP, một `cloudflared`, trace 1–5%, `stop-first` khi thiếu RAM, staging trên máy ở hồ sơ L, `compose.ci.yml`). Phần sửa chỗ tính sai (H1–H6) vẫn giữ. Đọc §12 để biết phương án cuối.
+
 Anh nhận xét các tính năng nặng (quét ảnh, video…) đang tạm tắt nên chưa cần máy 4 vCPU / 8 GB, và nhờ hỏi Codex cách tối ưu để giảm cấu hình. Codex CLI chạy trên máy anh, chế độ chỉ đọc, trên commit `fab5859`; nguyên văn ở [reviews/codex-cli-toi-uu-cau-hinh.md](reviews/codex-cli-toi-uu-cau-hinh.md). Codex đề xuất ba mức (2 GB thử kín, 4 GB toàn trường, 6 GB khi bật quét ảnh và video) và khuyên thuê 2 vCPU / 4 GB nếu cần nhận ảnh ngay từ đầu.
 
 ### 11.1. Chỗ plan tính sai, đã sửa
@@ -309,4 +312,55 @@ Anh nhận xét các tính năng nặng (quét ảnh, video…) đang tạm tắ
 - Cả ba hồ sơ chỉ dư ~85–97 MiB tới ngưỡng 85% sau phần dự phòng, nên ba điều kiện ở Plan 1 §4.4 là bắt buộc: không chạy chồng việc nặng, deploy kiểm tra RAM và `stop-first` khi thiếu, kiểm thử tải trên VPS cùng gói trước khi mở toàn trường. Nếu yêu cầu "API không downtime" phải giữ tuyệt đối khi thiếu RAM, phải hoãn deploy hoặc nâng máy.
 - Staging trên runner GitHub không giống hệt máy thật (không có tunnel, CDN thật, cùng cỡ RAM); những thứ đó kiểm tra trên VPS thuê theo giờ trước mỗi lần mở rộng giai đoạn.
 - Mọi con số là ngân sách thiết kế, chưa phải số đo của ứng dụng; số đo ở P0–P1 thay thế.
+
+## 12. Hạ cấu hình không hạ chất lượng: phương án cuối (02/12/2026)
+
+Sau §11, anh yêu cầu: "Hạ cấu hình xuống không đồng nghĩa với việc giảm chất lượng code xuống, làm lại để plan luôn là ổn nhất, thảo luận lại với codex và chốt phương án cuối cùng."
+
+Claude rà lại lượt §11 và thấy 7 chỗ máy nhỏ hơn đã kéo theo chất lượng thấp hơn (Q1–Q7 bên dưới), rồi gửi Codex CLI kèm 7 đề xuất sửa (C1–C7) để phản biện. Codex chạy trên máy anh, chế độ chỉ đọc, trên commit `d6ff465`; nguyên văn ở [reviews/codex-cli-chat-luong-khi-giam-cau-hinh.md](reviews/codex-cli-chat-luong-khi-giam-cau-hinh.md). Codex đồng ý cả 7 chỗ (3 chỗ đồng ý một phần), tìm thêm 6 chỗ, chấp nhận C1–C7 kèm bổ sung, và tính lại ngân sách RAM khi không đánh đổi gì.
+
+**Nguyên tắc chốt**: hồ sơ máy chỉ được khác nhau ở giới hạn tài nguyên, tham số số học và worker nặng nào được cấp chỗ. Không được khác nhau ở cách cài đặt, cách render, cơ chế bảo mật, bộ test, quy trình deploy hay SLO. Tính năng chưa bật là quyết định sản phẩm theo giai đoạn, khoá ở cấp hệ thống, vẫn có test ở trạng thái bật.
+
+### 12.1. Chỗ làm giảm chất lượng, đã sửa
+
+| # | Vấn đề ở bản §11 | Sửa thế nào | Ở đâu |
+|---|---|---|---|
+| Q1 | Hồ sơ S là kiến trúc khác: web xuất tĩnh (mất ISR, route handler), không Valkey (cache và giới hạn tần suất có cách cài đặt thứ hai), không realtime. Code phải chạy hai kiểu, test phải phủ hai kiểu. | **Bỏ hồ sơ S.** Còn M (2 vCPU / 4 GB) và L (4 vCPU / 6 GB), cùng tập thành phần: Next.js standalone, Valkey, realtime, `media-worker` có ở mọi hồ sơ. | Plan 1 §4.4; Plan 2 §5; Plan 3 §7.1, §7.7; Plan 4 §12 |
+| Q2 | Chống dò mật khẩu có hai đường: ở S trong DB, ở M/L trong Valkey `allkeys-lru` nên bộ đếm có thể bị đuổi khỏi bộ nhớ. | Một cách ở mọi hồ sơ: bảng `auth_throttle` trong DB của `identity`, đếm theo tài khoản và nguồn, cập nhật nguyên tử, không khoá cứng tài khoản (Turnstile rồi chờ tăng dần), lỗi thì từ chối. Giới hạn tần suất chung vẫn ở Valkey, cộng trần trong process luôn bật. | Plan 3 §4.1, §5.13; Plan 4 §5, §8, §14.1; Plan 6 §7.1 |
+| Q3 | Deploy thiếu RAM thì tự hạ xuống `stop-first`, tức tự chấp nhận downtime mà không ai quyết định (có từ trước §11, §11 đưa vào điều kiện vận hành). | Luôn `start-first`; ngân sách chừa chỗ cho bản mới lớn nhất; thiếu RAM hay kết nối DB thì **dừng và báo**. Gián đoạn chỉ khi anh chạy tay `--stop-first`. | Plan 1 §4.4; Plan 3 §9; Plan 4 §14.8 |
+| Q4 | Staging trên runner dùng `compose.ci.yml` riêng, khác file stack, giới hạn, secret, mạng của production. | Runner chạy Swarm một node với **đúng** `docker-stack.yml` + `profile-m.env`, cùng công cụ render, cùng giới hạn; so cấu hình đã áp dụng với manifest. Bỏ `compose.ci.yml`; `e2e` dùng cùng stack. | Plan 1 §4.4; Plan 3 §2, §7.4; Plan 6 §6.1 |
+| Q5 | Giới hạn ảnh đổi theo máy (12 MP ở M, 40 MP ở L), định dạng đầu ra cũng đổi (AVIF chỉ từ L), video 720p hay 1080p tuỳ RAM. | Một pipeline: 40 MP, video ≤ 15 s / 1080p / 60 fps khi bật, đầu ra WebP ở mọi hồ sơ. ONNX Runtime và ffmpeg chỉ nạp khi bật. RAM của worker tính cho ảnh lớn nhất hợp lệ. | Plan 3 §5.11, §7.5, §13.3; Plan 2 §11; Plan 4 §9.2 |
+| Q6 | Gợi ý heap Node cố định 64–96 MB dễ gây GC dày, restart. | Heap chọn theo số đo (RSS, bộ nhớ ngoài heap, thời gian dừng GC, p99). | Plan 3 §6, §7.5 |
+| Q7 | Trace lấy mẫu đầu request 1–5% để tiết kiệm RAM, mất cam kết giữ trace của request lỗi, chậm. | Tail sampling trong Alloy có trần bộ nhớ (tối đa 2.000 trace, ~vài chục MB ở 100 request/giây): giữ mọi request lỗi, chậm cộng 10% request thường; tỷ lệ chỉnh theo hạn mức Grafana, không theo RAM. | Plan 3 §7.7, §10 |
+
+### 12.2. Codex tìm thêm, đã sửa
+
+| Vấn đề | Sửa thế nào | Ở đâu |
+|---|---|---|
+| Một `cloudflared`: bản đó chết hay đang cập nhật thì mất đường vào. | Hai bản ở mọi hồ sơ, cập nhật lần lượt; thử tắt một bản dưới tải ở P0. | Plan 3 §7.7; Plan 5 P0 |
+| Hai lượt băm Argon2id (~128 MB) cộng phần nền của `identity` vượt trần chung 160 MB. | `identity` có giới hạn riêng 320 MB; một trần chung cho mọi đường dùng Argon2id; kiểm tra giới hạn tần suất và Turnstile trước khi vào hàng đợi băm. | Plan 3 §4.1, §7.5; Plan 1 §4.4 |
+| Hàng đợi WebSocket 64 KB dễ đóng nhầm client bình thường. | Gộp presence, đang gõ trước khi vào hàng đợi; đo `ws_slow_close_total`; kết nối lại có jitter, tin bền luôn đồng bộ đủ. | Plan 3 §5.6 |
+| Staging thu gọn trên máy ở hồ sơ L bỏ `media-worker`; xoá cache CDN thật chỉ thử trước mỗi lần mở rộng giai đoạn. | Bỏ hẳn staging trên máy production. Hằng đêm trên runner chạy ma trận tính năng (quét ảnh, video bật) và xoá cache CDN thật trên tài nguyên staging. | Plan 1 §4.4; Plan 3 §7.4; Plan 6 §6.1 |
+| Kết quả staging chuyển sang PR nhưng không gắn với điểm xuất phát lúc deploy; cổng mở toàn trường dùng kịch bản chưa có chat; Plan 6 §7.2 vừa đòi chạy chồng vừa đòi chạy tuần tự. | Manifest ghi `source_schema`, deploy agent so với schema đang chạy, khác thì dừng. Mỗi lần mở rộng phạm vi có bài nghiệm thu riêng (toàn trường theo P1, bật chat theo P2, bật quét và video với chúng bật). Tác vụ vận hành chạy **lần lượt** dưới tải, thử chạy chồng chỉ để chứng minh khoá. | Plan 3 §9; Plan 5 P1, P2; Plan 6 §7.2 |
+| Tắt quét ảnh bị viết như điều kiện của máy M trong khi P1 vẫn ghi quét ảnh. | Ghi là quyết định sản phẩm theo giai đoạn: code và test xong ở P1, staging hằng đêm chạy với quét bật, bật trên production khi máy ở hồ sơ L. | Plan 1 §4.4; Plan 3 §5.11, §5.16; Plan 5 P1 |
+| Pool DB đỉnh 40/48 đã qua ngưỡng cảnh báo 80%. | `max_connections` 56 ở M, 72 ở L; cảnh báo khi vượt 80% kéo dài 5 phút. | Plan 4 §12 |
+| Ngân sách M chỉ dư 91 MiB trên giấy, chưa tính hai lượt băm, connector thứ hai, worker cho ảnh 40 MP. | Bảng tính lại, kèm bài nghiệm thu và ngân sách RAM theo service trong `ops/budgets/`, `perf-smoke` chặn hồi quy. | Plan 1 §4.4; Plan 3 §6; Plan 6 §6.1, §4.3 |
+
+### 12.3. Ngân sách RAM khi không đánh đổi, và hệ quả cho máy 4 GB
+
+| | M · 4 GB | L · 6 GB |
+|---|---:|---:|
+| Đỉnh phục vụ toàn trường (MiB) | 3.442 | 4.147 |
+| Cộng dự phòng một tác vụ vận hành | 3.742 | 4.627 |
+| Ngưỡng 85% | 3.481 | 5.222 |
+| Chênh lệch | **thiếu 261** | **dư 595** |
+
+- Máy **2 vCPU / 4 GB** anh đã thuê **vẫn đúng** cho P0 và thử kín: tải lúc đó nhỏ hơn nhiều so với bảng.
+- **Mở toàn trường trên 4 GB** chỉ khi bài nghiệm thu trên VPS cùng gói đạt (Plan 1 §4.4). Trên giấy đang thiếu 261 MiB, nên khả năng cao sẽ phải nâng **4 vCPU / 6 GB** trước khi mở toàn trường. Nâng gói không phải sửa code; nên chọn nhà cung cấp nâng gói tại chỗ được.
+- **Bật quét ảnh và video**: lập kế hoạch 8 GB, chỉ giữ 6 GB nếu bài tải có bật chúng đạt.
+- Không tắt thành phần, đổi cách cài đặt hay nới giới hạn an toàn để vừa 4 GB.
+
+### 12.4. Giữ nguyên từ §11
+
+Các tối ưu chỉ là tham số và không làm giảm chất lượng vẫn giữ: PostgreSQL nhỏ hơn có theo dõi `temp_bytes` và vacuum, pool nhỏ, Valkey 64 MB có đo hit rate, NATS có trần và outbox thử lại khi đầy, presence 50 người mỗi kết nối (giao diện chỉ đăng ký mục đang hiện), hàng đợi WebSocket có trần, pgBackRest `process-max=1`, khoá chung cho sao lưu, migration và deploy, staging trên runner GitHub thay vì trên máy, không gộp service, giữ Swarm.
 
