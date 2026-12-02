@@ -59,6 +59,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ○ |
 | T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ |
 | T18.1 | P1 | Màn đăng ký, đăng nhập (form theo hợp đồng identity, chưa nối gateway) | T11.2 | ✓ |
+| T18.2 | P1 | Giữ phiên bằng refresh cookie (Web Locks, BroadcastChannel), màn thiết bị đang đăng nhập | T11.6, T18.1 | ✓ |
 | T19 | P1 | `web` feed, bài viết, confession, nhóm, hồ sơ, thông báo | T13, T18 | ○ |
 | T1A | P1 | `web` mod, cài đặt (dựng từ registry), quản trị hệ thống | T16, T17, T19 | ○ |
 | T20 | P2 | `messaging` | P1 xong | ○ |

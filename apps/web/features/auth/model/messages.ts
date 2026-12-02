@@ -19,6 +19,10 @@ export function failureMessage(failure: AuthFailure): string {
     case 'identity.hash_busy':
     case 'identity.unavailable':
       return `Hệ thống đang bận. Thử lại sau ${waitText(failure.retryAfterSeconds)}.`;
+    case 'identity.invalid_session':
+      return 'Phiên đăng nhập đã hết hạn. Bạn đăng nhập lại nhé.';
+    case 'identity.session_not_found':
+      return 'Thiết bị này đã đăng xuất từ trước.';
     case 'network':
       return 'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.';
     default:

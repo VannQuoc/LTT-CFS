@@ -1,4 +1,9 @@
-import { identityAccess, identityProblem } from '@ltt/contracts';
+import {
+  identityAccess,
+  identityProblem,
+  identitySessionList,
+} from '@ltt/contracts';
+import type { z } from 'zod';
 import type { LoginForm, RegisterForm } from '../model/schemas';
 
 /**
@@ -30,18 +35,43 @@ export type AuthResult<T> =
 
 type Fetch = typeof fetch;
 
+export type Access = z.infer<typeof identityAccess>;
+export type SessionPage = z.infer<typeof identitySessionList>;
+
 export function createAuthClient(request: Fetch = fetch) {
-  async function post(path: string, body: unknown) {
+  async function send(path: string, init: RequestInit) {
     try {
       return await request(`${authBasePath}${path}`, {
-        method: 'POST',
         credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        cache: 'no-store',
+        ...init,
       });
     } catch {
       return undefined;
     }
+  }
+
+  function post(path: string, body: unknown) {
+    return send(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  function bearer(accessToken: string) {
+    return { authorization: `Bearer ${accessToken}` };
+  }
+
+  async function parseAccess(
+    response: Response | undefined,
+  ): Promise<AuthResult<Access>> {
+    if (!response) return { ok: false, failure: { code: 'network' } };
+    if (!response.ok) return { ok: false, failure: await toFailure(response) };
+    const parsed = identityAccess.safeParse(await readJson(response));
+    return parsed.success
+      ? { ok: true, value: parsed.data }
+      : { ok: false, failure: { code: 'unknown' } };
   }
 
   return {
@@ -60,19 +90,44 @@ export function createAuthClient(request: Fetch = fetch) {
       form: LoginForm,
       device: string,
       challengeToken?: string,
-    ): Promise<AuthResult<{ accessToken: string; expiresInSeconds: number }>> {
-      const response = await post('/login', {
-        ...form,
-        device,
-        challengeToken,
+    ): Promise<AuthResult<Access>> {
+      return parseAccess(
+        await post('/login', { ...form, device, challengeToken }),
+      );
+    },
+
+    /** Làm mới bằng cookie `__Secure-rt`; trình duyệt tự gửi, JS không đọc được cookie. */
+    async refresh(): Promise<AuthResult<Access>> {
+      return parseAccess(await send('/refresh', { method: 'POST' }));
+    },
+
+    async listSessions(
+      accessToken: string,
+      cursor?: string,
+    ): Promise<AuthResult<SessionPage>> {
+      const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
+      const response = await send(`/sessions${query}`, {
+        headers: bearer(accessToken),
       });
       if (!response) return { ok: false, failure: { code: 'network' } };
-      if (response.ok) {
-        const parsed = identityAccess.safeParse(await readJson(response));
-        return parsed.success
-          ? { ok: true, value: parsed.data }
-          : { ok: false, failure: { code: 'unknown' } };
-      }
+      if (!response.ok)
+        return { ok: false, failure: await toFailure(response) };
+      const parsed = identitySessionList.safeParse(await readJson(response));
+      return parsed.success
+        ? { ok: true, value: parsed.data }
+        : { ok: false, failure: { code: 'unknown' } };
+    },
+
+    async revokeSession(
+      accessToken: string,
+      sessionId: string,
+    ): Promise<AuthResult<null>> {
+      const response = await send(
+        `/sessions/${encodeURIComponent(sessionId)}`,
+        { method: 'DELETE', headers: bearer(accessToken) },
+      );
+      if (!response) return { ok: false, failure: { code: 'network' } };
+      if (response.ok) return { ok: true, value: null };
       return { ok: false, failure: await toFailure(response) };
     },
   };

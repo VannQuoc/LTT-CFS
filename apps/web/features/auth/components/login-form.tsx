@@ -10,7 +10,7 @@ import { describeDevice } from '../model/device';
 import { failureMessage } from '../model/messages';
 import { loginFormSchema } from '../model/schemas';
 import type { LoginForm as LoginValues } from '../model/schemas';
-import { setSession } from '../model/session';
+import { sessionSync } from '../model/session-runtime';
 import { FormNotice } from './auth-shell';
 
 const client = createAuthClient();
@@ -34,7 +34,7 @@ export function LoginForm() {
       setNotice(failureMessage(result.failure));
       return;
     }
-    setSession(result.value.accessToken, result.value.expiresInSeconds);
+    sessionSync().publish(result.value);
     router.replace('/');
   });
 
