@@ -197,7 +197,11 @@ Chủ dự án yêu cầu đóng gói kit để Claude Code và Codex CLI cùng 
 
 ### 7.5. Việc còn lại
 
-- Thử chéo trên máy chủ dự án: Codex đọc AGENTS.md, skill (`$handoff-start`), MCP, hook sau khi trust; Claude đọc CLAUDE.md, skill, hook. Cài `uv` và Serena là việc của chủ dự án (`docs/process/mcp.md` mục 2).
+- Đã thử chéo trên máy chủ dự án (Windows, Codex 0.172.0, Claude Code 2.1.333, 02/12/2026):
+  - Codex đọc AGENTS.md, thấy 7 skill (2 skill tắt gọi ngầm bị ẩn đúng thiết kế), hook SessionStart và Stop chạy, có Context7 và Playwright.
+  - Mở Codex ở thư mục con thì hook và MCP stdio hỏng vì đường dẫn tương đối; Codex review trên PR #2 cũng chỉ ra. Đã sửa bằng đoạn `node -e` tìm gốc repo (`tools/agent-kit/lib/bootstrap.mjs`), thử chạy được ở cmd, Windows PowerShell 5.1 và Git Bash.
+  - Claude nạp đủ 9 skill, hook SessionStart với `$CLAUDE_PROJECT_DIR` chạy đúng trên Windows, Playwright MCP kết nối.
+- Còn trên máy chủ dự án: cài `uv` và Serena, đặt `CONTEXT7_API_KEY`, chạy `install-driver` (`docs/process/mcp.md` mục 2). Thử lại Codex từ thư mục con sau khi PR #2 có bản sửa.
 - Kiểm thử kit bằng 3 task mẫu (§5) khi P0 có service mẫu vàng.
 - Từ P0: hook format/lint/typecheck, job CI so test với Spec SHA, skill chuyên môn, subagent còn lại, lệnh kiểm tra chung.
 

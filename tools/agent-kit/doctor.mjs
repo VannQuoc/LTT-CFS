@@ -17,7 +17,12 @@ const rows = [];
 const add = (status, item, detail) => rows.push({ status, item, detail });
 
 function version(cmd, args = ['--version']) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', shell: process.platform === 'win32', timeout: 20000 });
+  // Windows: claude/codex/uv là file .cmd nên phải qua shell; ghép thành một chuỗi (tham số là hằng số)
+  // để không truyền mảng args kèm shell: true (Node 24+ cảnh báo DEP0190).
+  const opts = { encoding: 'utf8', timeout: 20000 };
+  const r = process.platform === 'win32'
+    ? spawnSync([cmd, ...args].join(' '), { ...opts, shell: true })
+    : spawnSync(cmd, args, opts);
   if (r.error || r.status !== 0) return null;
   return (r.stdout || r.stderr).trim().split('\n')[0];
 }

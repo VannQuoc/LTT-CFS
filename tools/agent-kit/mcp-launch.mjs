@@ -15,8 +15,11 @@ export const PINNED = {
 };
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+// Tên role bắt buộc: chặn nối nhầm bằng tài khoản có quyền rộng (postgres, admin, chính chủ DB...).
+// Restricted mode của Postgres MCP Pro vẫn đọc được mọi thứ role được cấp, nên quyền phải nằm ở role.
+const AGENT_ROLE = /^agent_ro(_[a-z0-9_]+)?$/;
 
-/** Chỉ cho Postgres MCP nối DB trên chính máy dev; trả về thông báo lỗi hoặc null. */
+/** Chỉ cho Postgres MCP nối DB trên chính máy dev bằng role agent_ro; trả về thông báo lỗi hoặc null. */
 export function checkDatabaseUri(uri) {
   if (!uri) return 'Chưa đặt LTT_AGENT_DATABASE_URI (chuỗi kết nối tới DB dev cục bộ, role chỉ đọc). Xem docs/process/mcp.md.';
   let url;
@@ -27,7 +30,8 @@ export function checkDatabaseUri(uri) {
   }
   if (!['postgres:', 'postgresql:'].includes(url.protocol)) return 'LTT_AGENT_DATABASE_URI phải bắt đầu bằng postgresql://';
   if (!LOCAL_HOSTS.has(url.hostname)) return `Postgres MCP chỉ được nối DB dev trên máy này (localhost); "${url.hostname}" bị từ chối. Không bao giờ trỏ vào staging hay production.`;
-  if (['postgres', 'root'].includes(decodeURIComponent(url.username))) return 'Không dùng superuser cho agent; tạo role chỉ đọc (xem docs/process/mcp.md).';
+  const user = decodeURIComponent(url.username);
+  if (!AGENT_ROLE.test(user)) return `Postgres MCP chỉ dùng role chỉ đọc tên agent_ro (hoặc agent_ro_<tên>); "${user || '(trống)'}" bị từ chối. Tạo role theo docs/process/mcp.md mục 3.`;
   return null;
 }
 

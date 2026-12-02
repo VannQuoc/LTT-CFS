@@ -3,9 +3,11 @@
 # Chỉ khai báo MCP và vai; không ép model, mức suy luận hay chế độ duyệt (đó là lựa chọn của người dùng).
 # Bộ MCP phải khớp .mcp.json của Claude; `node tools/agent-kit/check.mjs` kiểm tra. Hướng dẫn: docs/process/mcp.md.
 
+# Codex chạy MCP với thư mục làm việc của phiên (có thể là thư mục con), nên `args` dùng `node -e` để tìm gốc repo
+# rồi nạp tools/agent-kit/mcp-launch.mjs. Chuỗi này sinh từ tools/agent-kit/lib/bootstrap.mjs; check.mjs báo lỗi nếu lệch.
 [mcp_servers.serena]
 command = "node"
-args = ["tools/agent-kit/mcp-launch.mjs", "serena", "--client", "codex"]
+args = ["-e", "let r='.';try{r=require('child_process').execSync('git rev-parse --show-toplevel',{stdio:['ignore','pipe','ignore']}).toString().trim()}catch(e){}process.argv.splice(1,0,r+'/tools/agent-kit/mcp-launch.mjs');import(require('url').pathToFileURL(process.argv[1]).href)", "serena", "--client", "codex"]
 startup_timeout_sec = 60
 
 [mcp_servers.context7]
@@ -14,7 +16,7 @@ env_http_headers = { "CONTEXT7_API_KEY" = "CONTEXT7_API_KEY" }
 
 [mcp_servers.playwright]
 command = "node"
-args = ["tools/agent-kit/mcp-launch.mjs", "playwright", "--client", "codex"]
+args = ["-e", "let r='.';try{r=require('child_process').execSync('git rev-parse --show-toplevel',{stdio:['ignore','pipe','ignore']}).toString().trim()}catch(e){}process.argv.splice(1,0,r+'/tools/agent-kit/mcp-launch.mjs');import(require('url').pathToFileURL(process.argv[1]).href)", "playwright", "--client", "codex"]
 startup_timeout_sec = 60
 
 # Chỉ bật khi có DB dev cục bộ và role chỉ đọc (từ P0). Bật trong ~/.codex/config.toml của máy mình:
@@ -22,7 +24,7 @@ startup_timeout_sec = 60
 #   enabled = true
 [mcp_servers.postgres]
 command = "node"
-args = ["tools/agent-kit/mcp-launch.mjs", "postgres", "--client", "codex"]
+args = ["-e", "let r='.';try{r=require('child_process').execSync('git rev-parse --show-toplevel',{stdio:['ignore','pipe','ignore']}).toString().trim()}catch(e){}process.argv.splice(1,0,r+'/tools/agent-kit/mcp-launch.mjs');import(require('url').pathToFileURL(process.argv[1]).href)", "postgres", "--client", "codex"]
 env_vars = ["LTT_AGENT_DATABASE_URI"]
 startup_timeout_sec = 60
 enabled = false

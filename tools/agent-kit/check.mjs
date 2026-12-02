@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkAll } from './ai-docs.mjs';
+import { codexHookCommand, codexMcpArgs } from './lib/bootstrap.mjs';
 import { repoRoot } from './lib/repo.mjs';
 import { diffClaudeCopies, lintAll } from './skills.mjs';
 
@@ -31,6 +32,30 @@ if (existsSync(mcpJson) && existsSync(codexToml)) {
   }
 } else {
   problems.push('thiếu .mcp.json hoặc .codex/config.toml.');
+}
+
+// Lệnh của Codex phải tìm gốc repo (Codex chạy lệnh ở thư mục của phiên, có thể là thư mục con); xem lib/bootstrap.mjs.
+const HOOK_EVENTS = { SessionStart: 'session-start', PostCompact: 'post-compact', PreCompact: 'pre-compact', Stop: 'stop' };
+const codexHooks = join(root, '.codex/hooks.json');
+if (existsSync(codexHooks)) {
+  const hooks = JSON.parse(readFileSync(codexHooks, 'utf8')).hooks ?? {};
+  for (const [name, event] of Object.entries(HOOK_EVENTS)) {
+    const cmds = (hooks[name] ?? []).flatMap((g) => g.hooks ?? []).map((h) => h.command);
+    if (!cmds.includes(codexHookCommand(event))) problems.push(`.codex/hooks.json: ${name} phải chạy đúng lệnh codexHookCommand('${event}') trong tools/agent-kit/lib/bootstrap.mjs.`);
+  }
+} else {
+  problems.push('thiếu .codex/hooks.json.');
+}
+if (existsSync(codexToml)) {
+  const toml = readFileSync(codexToml, 'utf8');
+  for (const m of toml.matchAll(/^\[mcp_servers\.([A-Za-z0-9_-]+)\]\s*\n((?:(?!\[)[^\n]*\n?)*)/gm)) {
+    const [, server, body] = m;
+    if (!/^command\s*=\s*"node"\s*$/m.test(body)) continue; // server HTTP không có lệnh
+    const line = body.match(/^args\s*=\s*(\[.*\])\s*$/m);
+    let args = null;
+    try { args = line && JSON.parse(line[1]); } catch { args = null; }
+    if (JSON.stringify(args) !== JSON.stringify(codexMcpArgs(server))) problems.push(`.codex/config.toml: mcp_servers.${server}.args phải là codexMcpArgs('${server}') trong tools/agent-kit/lib/bootstrap.mjs.`);
+  }
 }
 
 // Chuỗi AGENTS.md của Codex có trần 32 KiB (project_doc_max_bytes mặc định).

@@ -2,6 +2,7 @@
 
 > Bộ MCP giống nhau cho Claude Code (`.mcp.json`) và Codex (`.codex/config.toml`); `node tools/agent-kit/check.mjs` báo lỗi nếu hai file lệch.
 > Mọi server stdio khởi động qua `node tools/agent-kit/mcp-launch.mjs <server>` để chạy giống nhau trên Windows và Linux, với phiên bản ghim (D-002).
+> Riêng Codex chạy lệnh hook và MCP ở thư mục của phiên (có thể là thư mục con) và không có biến chỉ gốc dự án, nên `.codex/hooks.json` và `.codex/config.toml` gọi script qua một đoạn `node -e` tìm gốc bằng `git rev-parse --show-toplevel`. Đoạn này sinh từ `tools/agent-kit/lib/bootstrap.mjs`; đừng sửa tay, `check.mjs` báo lỗi nếu lệch.
 > Luật **khi nào** dùng MCP nào: `AGENTS.md` mục 10. Kiểm tra máy: `node tools/agent-kit/doctor.mjs`.
 
 ## 1. Bộ MCP
@@ -43,7 +44,7 @@
 
 2. Đặt `LTT_AGENT_DATABASE_URI=postgresql://agent_ro:<mật khẩu dev>@localhost:5432/content` (biến môi trường của máy, không ghi vào repo).
 3. Claude: `/mcp` → bật `postgres`. Codex: thêm vào `~/.codex/config.toml` của máy mình `[mcp_servers.postgres]` với `enabled = true`.
-4. `mcp-launch.mjs` từ chối host không phải localhost và user `postgres`/`root`, để agent không nối nhầm DB thật.
+4. `mcp-launch.mjs` chỉ chấp nhận host localhost và role tên `agent_ro` (hoặc `agent_ro_<tên>`, ví dụ `agent_ro_content`), để agent không nối nhầm DB thật hay dùng tài khoản quyền rộng. Restricted mode chỉ chặn ghi, không giới hạn đọc, nên role phải thật sự chỉ được cấp `SELECT`.
 
 ## 4. Thêm hoặc đổi một MCP server
 

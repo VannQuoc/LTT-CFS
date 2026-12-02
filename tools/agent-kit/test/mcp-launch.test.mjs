@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkDatabaseUri, commandFor } from '../mcp-launch.mjs';
 
-test('Postgres MCP chỉ nhận DB trên localhost với role không phải superuser', () => {
+test('Postgres MCP chỉ nhận DB trên localhost với role agent_ro', () => {
   assert.equal(checkDatabaseUri('postgresql://agent_ro:x@localhost:5432/content'), null);
   assert.equal(checkDatabaseUri('postgres://agent_ro:x@127.0.0.1/content'), null);
   assert.match(checkDatabaseUri(''), /Chưa đặt/);
   assert.match(checkDatabaseUri('postgresql://agent_ro:x@db.lttcfs.xyz/content'), /localhost/);
-  assert.match(checkDatabaseUri('postgresql://postgres:x@localhost/content'), /superuser/);
+  assert.equal(checkDatabaseUri('postgresql://agent_ro_content:x@localhost/content'), null);
+  for (const user of ['postgres', 'root', 'admin', 'content_owner', 'agent_rw', 'agent_ro-x']) {
+    assert.match(checkDatabaseUri(`postgresql://${user}:x@localhost/content`), /agent_ro/, user);
+  }
+  assert.match(checkDatabaseUri('postgresql://localhost/content'), /trống/);
   assert.match(checkDatabaseUri('mysql://a@localhost/x'), /postgresql/);
 });
 
