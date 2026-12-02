@@ -41,13 +41,3 @@
 - **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `python3 -B -m unittest discover -s ops/deploy` trên CI Linux, sau đó workflow `release-staging`.
 - **Cập nhật**: 2026-12-02 23:54 +07:00
 
-## feat/identity/t11-loi
-- **Issue**: T11.1–T11.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
-- **Agent**: codex
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Gộp lõi thông tin xác thực, hợp đồng Identity và chống dò mật khẩu vào cùng PR trên `feat/gateway/t10-khung` tại `1aa6322`.
-- **Tiêu chí xong**: Cùng HTTP 202 cho đăng ký mới và email trùng, ma trận tuyến khớp, bộ đếm đồng thời đúng, chặn trước khi băm và từ chối an toàn khi lỗi.
-- **Đã xong**: T11.1 ở `ae6b47d`. T11.2–T11.3 đã triển khai trong worktree. Turbo backend đạt 36/36. Hai bài tích hợp chạy với PostgreSQL 18.4 cục bộ đạt.
-- **Còn lại**: Review chéo và commit hai phần riêng vào cùng PR T11.1. Xác nhận Testcontainers và build web mới trên CI. T11.12 đấu nối HTTP, nguồn IP tin cậy, registry, khóa HMAC, bí mật Turnstile và tác vụ dọn hết hạn.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/identity test:integration` sau build và trên máy có Docker.
-- **Cập nhật**: 2026-12-03 00:21 +07:00
