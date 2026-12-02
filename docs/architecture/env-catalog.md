@@ -7,8 +7,11 @@
 - `APP_ENV` (bắt buộc) · string · Môi trường triển khai.
 - `CONSUMER_MAX_DELIVER` (bắt buộc) · integer · Số lần tối đa trước khi chuyển sự kiện sang dead letter.
 - `CONSUMER_RETRY_MS` (bắt buộc) · integer · Khoảng chờ trước khi thử lại sự kiện lỗi.
-- `DATABASE_URL_FILE` (bắt buộc, file bí mật) · string · Chuỗi kết nối PostgreSQL của service.
+- `DATABASE_URL_FILE` (bắt buộc, file bí mật) · string · Chuỗi kết nối tới database và role PostgreSQL riêng của service.
+- `DB_POOL_IDLE_TIMEOUT_MS` (bắt buộc) · integer · Thời gian giữ kết nối PostgreSQL rảnh.
 - `DB_POOL_MAX` (bắt buộc) · integer · Số kết nối PostgreSQL, gồm listener outbox.
+- `DB_POOL_MAX_WAITING` (bắt buộc) · integer · Số lượt chờ kết nối PostgreSQL tối đa.
+- `DB_POOL_TIMEOUT_MS` (bắt buộc) · integer · Thời hạn chờ lấy kết nối PostgreSQL.
 - `HTTP_HOST` (bắt buộc) · string · Địa chỉ lắng nghe HTTP.
 - `HTTP_PORT` (bắt buộc) · integer · Cổng HTTP.
 - `LOG_LEVEL` (bắt buộc) · string · Mức log Pino.
@@ -27,8 +30,11 @@
 ## settings
 
 - `APP_ENV` (bắt buộc) · string · Môi trường triển khai.
-- `DATABASE_URL_FILE` (bắt buộc, file bí mật) · string · Chuỗi kết nối PostgreSQL của service.
+- `DATABASE_URL_FILE` (bắt buộc, file bí mật) · string · Chuỗi kết nối tới database và role PostgreSQL riêng của service.
+- `DB_POOL_IDLE_TIMEOUT_MS` (bắt buộc) · integer · Thời gian giữ kết nối PostgreSQL rảnh.
 - `DB_POOL_MAX` (bắt buộc) · integer · Số kết nối PostgreSQL, gồm listener outbox.
+- `DB_POOL_MAX_WAITING` (bắt buộc) · integer · Số lượt chờ kết nối PostgreSQL tối đa.
+- `DB_POOL_TIMEOUT_MS` (bắt buộc) · integer · Thời hạn chờ lấy kết nối PostgreSQL.
 - `HTTP_HOST` (bắt buộc) · string · Địa chỉ lắng nghe HTTP.
 - `HTTP_PORT` (bắt buộc) · integer · Cổng HTTP.
 - `LOG_LEVEL` (bắt buộc) · string · Mức log Pino.

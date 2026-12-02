@@ -18,16 +18,24 @@ import { createSettingsService } from '../../src/app.module.js';
 export function settingsIntegration(openDatabase: DatabaseFactory) {
   it('đồng bộ cấu hình trong 2 giây, phát sự kiện và quay lại bằng phiên bản mới', async () => {
     await using cleanup = new AsyncDisposableStack();
+    const migration = await readFile(
+      new URL('../../src/db/migrations/0000_settings.sql', import.meta.url),
+      'utf8',
+    );
     const options = {
-      ...(await p0Fixture(cleanup)),
+      ...(await p0Fixture(cleanup, 'settings', migration)),
       OPERATOR_ID: randomUUID(),
       SETTINGS_RECONCILE_MS: 60_000,
     };
-    const database = openDatabase({
-      connectionString: options.DATABASE_URL,
-      maxConnections: options.DB_POOL_MAX,
-      timeoutMs: options.STARTUP_TIMEOUT_MS,
-    });
+    const forbidden = openDatabase(options.forbiddenDatabaseOptions);
+    try {
+      await expect(forbidden.execute(sql`SELECT 1`)).rejects.toMatchObject({
+        code: '42501',
+      });
+    } finally {
+      await forbidden.close();
+    }
+    const database = openDatabase(options.databaseOptions);
     // The test owns the pool. The application still closes consumers and Redis/NATS.
     cleanup.defer(() => database.close());
     const db = {
@@ -36,11 +44,6 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
       listen: database.listen.bind(database),
       close: async () => {},
     };
-    const migration = await readFile(
-      new URL('../../src/db/migrations/0000_settings.sql', import.meta.url),
-      'utf8',
-    );
-    await db.execute(sql.raw(migration));
 
     const nc = await connect({ servers: options.NATS_URL });
     cleanup.defer(() => nc.close());
@@ -111,7 +114,12 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
     });
     expect(history.statusCode).toBe(200);
     expect(history.json()).toMatchObject([
-      { version: 3, override: { value: 'lần đầu' }, reason: 'khôi phục' },
+      {
+        version: 3,
+        override: { value: 'lần đầu' },
+        reason: 'khôi phục',
+        changedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/u),
+      },
       { version: 2, override: { value: 'lần hai' } },
       { version: 1, override: { value: 'lần đầu' } },
     ]);

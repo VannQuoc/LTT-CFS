@@ -66,3 +66,10 @@
 - **Vì sao**: thay đổi trong lúc đọc lịch sử vẫn có mặt trong watch. Tombstone tồn tại qua lần mất kết nối và ngăn bản ghi cũ khôi phục giá trị đã xoá.
 - **Đừng đảo ngược khi**: snapshot và watch còn là hai thao tác riêng hoặc lần đồng bộ NATS có thể chạy lại theo thứ tự đảo.
 - **Nguồn**: Plan 3 §13.5, Plan 4 §6.
+
+## D-010 · Adapter PostgreSQL dùng Drizzle và node-postgres
+- **Ngày**: 2026-12-02
+- **Quyết định**: Chủ dự án duyệt `pg` và `@types/pg` 8.23.1 trong `db-kit`. Mỗi service dùng URL và ngân sách pool riêng, tính cả kết nối LISTEN.
+- **Vì sao**: Dùng chung adapter cho SQL, giao dịch và thông báo sau commit.
+- **Đừng đảo ngược khi**: Chưa duyệt đổi driver hoặc ngân sách kết nối.
+- **Nguồn**: Yêu cầu P0 ngày 02/12/2026, Plan 4 §12.

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node dist/main.js",
     "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --pool=threads --exclude 'test/integration/**'",

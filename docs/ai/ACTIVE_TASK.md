@@ -23,9 +23,9 @@
 - **Issue**: yêu cầu P0 của chủ dự án, chưa có số issue
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: P0 nửa 1, bước 3/3, cổng kiến trúc và CI PR.
-- **Tiêu chí xong**: cổng kiến trúc chặn import sai lớp, phụ thuộc chéo service, đọc env sai chỗ và tắt/chạy riêng test. Workflow chạy cổng sản phẩm và agent-kit, CodeQL JS/TS và tích hợp NATS. Bước PostgreSQL chờ duyệt driver.
-- **Đã xong**: bước 1 và 2 ở `d196586`, `41e1b8d`. Bước 3 nằm trong worktree để Claude commit. Frozen install, Turbo 24/24 với cache tắt, kiến trúc, contracts, generator, kiểm tra kit và phân tích YAML đạt.
-- **Còn lại**: Claude review và commit, xác minh CI trên GitHub và chủ dự án đối chiếu thiết lập repo theo runbook. NATS cần Docker, bộ test kit đầy đủ cần quyền chạy tiến trình con. Sau khi chủ dự án duyệt driver PostgreSQL, nối hai điểm vào với `DatabaseFactory`, đăng ký `outboxIntegration` và `settingsIntegration` rồi bật bước PostgreSQL trong CI.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` trên máy có Docker.
-- **Cập nhật**: 2026-12-02 17:07 +07:00
+- **Mục tiêu**: Nối PostgreSQL thật cho P0 sau ba bước ở `d196586`, `41e1b8d`, `0d6b165`.
+- **Tiêu chí xong**: Sample và settings dùng Drizzle/pg, pool theo env và role theo service; CI chạy xác minh outbox, idempotency, bỏ event cũ, đồng bộ settings trong 2 giây và quay lại có lịch sử.
+- **Đã xong**: Adapter, hai suite PostgreSQL 18/NATS và bước CI nằm trong worktree. Fixture tạo hai database/role độc lập và kiểm tra từ chối kết nối chéo. Install, Turbo 24/24 không cache, cổng kiến trúc và kit đạt.
+- **Còn lại**: Claude review và commit, xác minh hai suite trên CI có Docker. Hai suite đã được Vitest tìm thấy, Testcontainers thiếu container runtime trong sandbox. Cấp database, runtime role, role migration và timeout trên cụm triển khai theo Plan 4.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/sample --filter @ltt/settings test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-02 17:15 +07:00

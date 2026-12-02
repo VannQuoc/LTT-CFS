@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 17:15 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Nối PostgreSQL thật cho sample và settings trong P0.
+- **Đã làm**: Dùng Drizzle/node-postgres cho giao dịch, pool hữu hạn và LISTEN. Đăng ký hai suite Testcontainers, bật bước CI và kiểm tra cách ly role giữa hai database. Thay đổi đang ở worktree.
+- **Kiểm tra**: `pnpm install` và frozen install, Turbo lint/typecheck/test/build 24/24 không cache, `test:arch`, `test:generator`, kiểm tra kit và định dạng docs AI, sinh env catalog và phân tích YAML đạt. Hai suite được Vitest đăng ký và dừng ở Testcontainers vì thiếu container runtime. Script handoff gặp `spawnSync git EPERM`, cập nhật thủ công.
+- **Quyết định**: D-010. Đã tra Context7 cho Drizzle 0.45.4 và pg 8.23.1. Context7 trả tài liệu pg hiện hành, đã đối chiếu thêm mã nguồn pool đúng tag.
+- **Tiếp theo**: Review, commit rồi xác minh CI với Docker. Khai báo pool và URL riêng khi cấp database/role trên cụm triển khai.
+- **Rủi ro**: Độ trễ settings qua PostgreSQL outbox và JetStream KV cần xác nhận trong cửa sổ 2 giây.
+
 ## 2026-12-02 17:07 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: P0 nửa 1, bước 3/3, test kiến trúc và CI PR.
 - **Đã làm**: thêm `test:arch`, nối các job chất lượng, Testcontainers NATS và CodeQL JS/TS vào workflow có job agent-kit Linux/Windows. Ghi bước tích hợp PostgreSQL chờ driver và runbook cho thiết lập repo public. Thay đổi chờ Claude commit.

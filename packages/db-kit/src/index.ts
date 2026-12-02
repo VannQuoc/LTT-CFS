@@ -7,6 +7,7 @@ import type { PgSession } from 'drizzle-orm/pg-core';
 
 export * from './session.js';
 export * from './outbox.js';
+export { openPostgres } from './postgres.js';
 
 export type DatabaseOptions = {
   connectionString: string;

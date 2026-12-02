@@ -6,6 +6,7 @@ const events = [
   'service.stopped',
   'service.requestFailed',
   'service.backgroundFailed',
+  'database.connectionLost',
   'settings.invalid',
   'settings.stale',
   'settings.unavailable',

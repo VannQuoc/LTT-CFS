@@ -26,12 +26,21 @@ export const commonServiceEnv = {
   ),
   DATABASE_URL: secret(
     url(/^postgres(?:ql)?$/),
-    'Chuỗi kết nối PostgreSQL của service.',
+    'Chuỗi kết nối tới database và role PostgreSQL riêng của service.',
     true,
   ),
   DB_POOL_MAX: field(
     positive.min(2),
     'Số kết nối PostgreSQL, gồm listener outbox.',
+  ),
+  DB_POOL_MAX_WAITING: field(
+    positive,
+    'Số lượt chờ kết nối PostgreSQL tối đa.',
+  ),
+  DB_POOL_TIMEOUT_MS: field(positive, 'Thời hạn chờ lấy kết nối PostgreSQL.'),
+  DB_POOL_IDLE_TIMEOUT_MS: field(
+    positive,
+    'Thời gian giữ kết nối PostgreSQL rảnh.',
   ),
   NATS_URL: field(publicUrl(/^(nats|tls)$/), 'Địa chỉ NATS.'),
   NATS_CREDS: secret(

@@ -118,7 +118,7 @@ export class PgSettingsStore implements SettingsStore {
 
   async history(address: Address, before: number, limit: number) {
     const rows = await this.#database.execute<
-      Row & { changedAt: Date; actorId: string; reason: string | null }
+      Row & { changedAt: string; actorId: string; reason: string | null }
     >(sql`
       SELECT version, deleted, new_value AS value, new_locked AS locked,
         created_at AS "changedAt", actor_id AS "actorId", reason
@@ -127,7 +127,7 @@ export class PgSettingsStore implements SettingsStore {
     `);
     return rows.map(({ version, changedAt, actorId, reason, ...row }) => ({
       version,
-      changedAt,
+      changedAt: new Date(changedAt),
       actorId,
       reason,
       override: override({ ...row, version }),

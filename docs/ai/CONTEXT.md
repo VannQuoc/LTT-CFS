@@ -11,7 +11,7 @@
 ## Giai đoạn hiện tại
 
 - **Bộ plan v0.5 đã duyệt** (PR #1 merge 02/12/2026). Nguồn sự thật: `docs/plan/` (01 kiến trúc, 02 frontend, 03 backend và triển khai, 04 database và hạ tầng, 05 lộ trình và điều phối agent, 06 QA và CI, 07 agent kit, `ra-soat-v0.5.md`).
-- **P0 có monorepo và bốn package nền** (`contracts`, `service-kit`, `db-kit`, `testing`), service mẫu vàng, settings và generator. Workflow PR chạy kiểm tra sản phẩm, agent-kit, CodeQL và tích hợp NATS bằng Testcontainers khi PR sẵn sàng. Hai suite tích hợp PostgreSQL chờ duyệt driver và đăng ký với adapter. Xem `ACTIVE_TASK.md` để biết trạng thái xác minh.
+- **P0 có monorepo và bốn package nền** (`contracts`, `service-kit`, `db-kit`, `testing`), service mẫu vàng, settings và generator. Cả hai service dùng adapter Drizzle/node-postgres và kết nối bằng `DATABASE_URL` riêng. Workflow PR chạy kiểm tra sản phẩm, agent-kit, CodeQL và tích hợp PostgreSQL 18/NATS bằng Testcontainers khi PR sẵn sàng. Xem `ACTIVE_TASK.md` để biết trạng thái xác minh.
 - **Agent kit v1.0** đã có: `AGENTS.md`, `CLAUDE.md`, `.agents/skills/` (9 skill quy trình), MCP, hook, `docs/ai/`, `docs/process/`. Skill chuyên môn thêm cùng các task P0 đầu tiên.
 
 ## Công nghệ đã chốt (chi tiết Plan 1 §4)
@@ -28,7 +28,7 @@
 - Kiểm tra máy: `node tools/agent-kit/doctor.mjs`.
 - Trên Node 26, dùng `npx -y pnpm@10.32.1` để chạy bản được ghim trong `package.json`.
 - Kiểm tra workspace: `npx -y pnpm@10.32.1 install --frozen-lockfile`, `npx -y pnpm@10.32.1 turbo run lint typecheck test build`, `npx -y pnpm@10.32.1 test:arch` và `npx -y pnpm@10.32.1 contracts:check`.
-- Test tích hợp NATS cần Docker. Sau khi build workspace, chạy `npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration`. Cổng kiến trúc kiểm tra mã, migration và phụ thuộc workspace tĩnh. Ranh giới kết nối PostgreSQL lúc chạy do quyền DB của từng service cưỡng chế.
+- Test tích hợp cần Docker. Sau khi build workspace, chạy `npx -y pnpm@10.32.1 --filter @ltt/service-kit --filter @ltt/sample --filter @ltt/settings test:integration`. Cổng kiến trúc kiểm tra mã, migration và phụ thuộc workspace tĩnh. Các suite PostgreSQL kiểm tra thêm quyền kết nối giữa database của hai service.
 
 ## Tìm gì ở đâu
 

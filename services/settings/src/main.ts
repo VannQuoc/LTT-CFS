@@ -1,9 +1,10 @@
+import { openPostgres } from '@ltt/db-kit';
 import type { DatabaseFactory } from '@ltt/db-kit';
 import { bootstrap } from '@ltt/service-kit';
 import { createSettingsService } from './app.module.js';
 import { env } from './env.js';
 
-export function startService(openDatabase: DatabaseFactory) {
+export function startService(openDatabase: DatabaseFactory = openPostgres) {
   return bootstrap(() => {
     const options = env.read();
     return {
@@ -19,10 +20,16 @@ export function startService(openDatabase: DatabaseFactory) {
           openDatabase({
             connectionString: options.DATABASE_URL,
             maxConnections: options.DB_POOL_MAX,
-            timeoutMs: options.STARTUP_TIMEOUT_MS,
+            maxWaiting: options.DB_POOL_MAX_WAITING,
+            timeoutMs: options.DB_POOL_TIMEOUT_MS,
+            idleTimeoutMs: options.DB_POOL_IDLE_TIMEOUT_MS,
+            onConnectionError: () =>
+              logger.log('warn', 'database.connectionLost'),
           }),
           logger,
         ),
     };
   });
 }
+
+if (import.meta.main) await startService();

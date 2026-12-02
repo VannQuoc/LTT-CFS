@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { recordChangedEvent } from '@ltt/contracts';
-import { sql } from '@ltt/db-kit';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { DatabaseFactory } from '@ltt/db-kit';
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { p0Fixture } from '@ltt/testing';
@@ -17,17 +18,26 @@ import {
 export function outboxIntegration(openDatabase: DatabaseFactory) {
   it('relay phát sau ghi DB và consumer bỏ qua cả event trùng lẫn phiên bản cũ', async () => {
     await using cleanup = new AsyncDisposableStack();
+    const migration = await readFile(
+      new URL('../../src/db/migrations/0000_records.sql', import.meta.url),
+      'utf8',
+    );
     const options = {
-      ...(await p0Fixture(cleanup)),
+      ...(await p0Fixture(cleanup, serviceName, migration)),
       WATCH_RETRY_MS: 100,
       CONSUMER_MAX_DELIVER: 3,
       CONSUMER_RETRY_MS: 100,
+      OUTBOX_POLL_MS: 100,
     };
-    const database = openDatabase({
-      connectionString: options.DATABASE_URL,
-      maxConnections: options.DB_POOL_MAX,
-      timeoutMs: options.STARTUP_TIMEOUT_MS,
-    });
+    const forbidden = openDatabase(options.forbiddenDatabaseOptions);
+    try {
+      await expect(forbidden.execute(sql`SELECT 1`)).rejects.toMatchObject({
+        code: '42501',
+      });
+    } finally {
+      await forbidden.close();
+    }
+    const database = openDatabase(options.databaseOptions);
     cleanup.defer(() => database.close());
     const db = {
       execute: database.execute.bind(database),
@@ -35,11 +45,6 @@ export function outboxIntegration(openDatabase: DatabaseFactory) {
       listen: database.listen.bind(database),
       close: async () => {},
     };
-    const migration = await readFile(
-      new URL('../../src/db/migrations/0000_records.sql', import.meta.url),
-      'utf8',
-    );
-    await db.execute(sql.raw(migration));
 
     const nc = await connect({ servers: options.NATS_URL });
     cleanup.defer(() => nc.close());
@@ -61,6 +66,33 @@ export function outboxIntegration(openDatabase: DatabaseFactory) {
     );
     cleanup.defer(() => app.close());
     expect((await app.server.inject('/health/ready')).statusCode).toBe(200);
+    const stagedId = randomUUID();
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`
+        INSERT INTO records (id, label, version) VALUES (${stagedId}, 'staged', 1)
+      `);
+      await enqueue(tx, {
+        subject: recordChangedEvent(serviceName),
+        envelope: {
+          event_id: randomUUID(),
+          entity_id: stagedId,
+          version: 1,
+          payload: { label: 'staged' },
+        },
+        trace: {},
+      });
+      // Give the running relay time to poll while the write is uncommitted.
+      await delay(options.OUTBOX_POLL_MS * 2);
+      expect((await manager.streams.info('EVENTS')).state.messages).toBe(0);
+    });
+    await vi.waitFor(async () => {
+      expect((await manager.streams.info('EVENTS')).state.messages).toBe(1);
+      expect(
+        await db.execute(
+          sql`SELECT label, version FROM record_projection WHERE id = ${stagedId}`,
+        ),
+      ).toEqual([{ label: 'staged', version: 1 }]);
+    });
     const id = randomUUID();
     const requestId = randomUUID();
     for (const label of ['đầu', 'mới']) {
@@ -88,10 +120,15 @@ export function outboxIntegration(openDatabase: DatabaseFactory) {
     `);
     expect(outbox[0]?.trace).toMatchObject({ request_id: requestId });
     const bus = jetstream(nc);
-    // Bypasses JetStream's message-ID deduplication to exercise the DB inbox.
+    // A new version with the same event ID isolates inbox deduplication
+    // from the projection's version check and JetStream deduplication.
     await bus.publish(
       subject,
-      JSON.stringify({ ...outbox[0]?.envelope, payload: { label: 'trùng' } }),
+      JSON.stringify({
+        ...outbox[0]?.envelope,
+        version: 3,
+        payload: { label: 'trùng' },
+      }),
     );
     await bus.publish(
       subject,
@@ -106,7 +143,7 @@ export function outboxIntegration(openDatabase: DatabaseFactory) {
     await vi.waitFor(async () => {
       expect(
         await db.execute(sql`SELECT count(*)::int AS count FROM inbox`),
-      ).toEqual([{ count: 3 }]);
+      ).toEqual([{ count: 4 }]);
       const info = await manager.consumers.info('EVENTS', consumerName);
       expect(info.num_ack_pending).toBe(0);
       expect(info.num_pending).toBe(0);

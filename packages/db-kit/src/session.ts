@@ -17,5 +17,8 @@ export { sql } from 'drizzle-orm';
 export type DatabaseFactory = (options: {
   connectionString: string;
   maxConnections: number;
+  maxWaiting: number;
   timeoutMs: number;
+  idleTimeoutMs: number;
+  onConnectionError?: () => void;
 }) => ServiceDatabase;
