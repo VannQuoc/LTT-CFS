@@ -31,11 +31,26 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T10.2 | P1 | Hợp đồng định tuyến nội bộ và ma trận bên gọi | T10.1 | ✓ adcbab3 |
 | T10.3 | P1 | Ký và kiểm tra token dịch vụ, nguồn khóa NATS KV | T10.2 | ✓ 2523e33 |
 | T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ○ |
-| T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11 (nguồn khóa và phiên) | ○ |
+| T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11.7 | ○ |
 | T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ○ |
 | T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ○ |
 | T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ○ |
 | T11 | P1 | `identity` lõi | T10.3 | ○ |
+| T11.1 | P1 | Lõi đăng ký và kiểm tra thông tin xác thực bằng Argon2id | T10.3 | ✓ |
+| T11.2 | P1 | Hợp đồng HTTP, sự kiện thu hồi phiên và khóa cấu hình xác thực (đăng ký trùng email không được lộ qua HTTP: trả phản hồi chung, Plan 2 §8 chống dò tài khoản) | T11.1, T10.2 | ○ |
+| T11.3 | P1 | Chống dò mật khẩu trong PostgreSQL và Turnstile | T11.1, T11.2 | ○ |
+| T11.4 | P1 | Mở phiên theo thiết bị và cấp JWT EdDSA | T11.2, T11.3 | ○ |
+| T11.5 | P1 | Xoay refresh token và xử lý dùng lại | T11.4 | ○ |
+| T11.6 | P1 | Danh sách thiết bị và đăng xuất từ xa | T11.4 | ○ |
+| T11.7 | P1 | Nguồn khóa ký và trạng thái thu hồi cho Gateway | T11.4, T11.6 | ○ |
+| T11.8 | P1 | Xác minh email qua OTP | T11.2, T11.3 | ○ |
+| T11.9 | P1 | Đăng nhập và liên kết Google | T11.4 | ○ |
+| T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ○ |
+| T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ○ |
+| T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ |
+| T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ○ |
+| T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
+| T11.15 | P1 | Yêu cầu, hủy và thực thi xóa tài khoản; nhật ký xóa | T11.6, T11.12 | ○ |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
 | T13 | P1 | `content` + confession + feed | T12 | ○ |
 | T14 | P1 | `media` | T13 | ○ |
@@ -89,6 +104,40 @@ T03 có thể chạy song song. Chủ dự án đã duyệt triển khai T10 tr�
 
 ### T11 — `identity` (P1)
 Plan 3 §4.1, §4.2, §5.18; Plan 4 phần identity. Email + mật khẩu (argon2), phiên/thiết bị, refresh token xoay vòng, xoay khoá ký JWT, xác thực hai bước bắt buộc cho admin và mod, quên mật khẩu, xoá tài khoản + nhật ký xoá, tải dữ liệu của tôi. Google, OTP email, Turnstile có code và test, mặc định tắt bằng khoá tính năng. Lệnh `grant-platform-admin` (bước 12 của bootstrap-production).
+
+PR T11.1 dùng base `feat/gateway/t10-khung` tại `1aa6322` và cần review vùng `sensitive`.
+
+#### T11.1 — Lõi thông tin xác thực email
+
+- **Bối cảnh** — Tạo và xác minh thông tin xác thực của tài khoản trong Identity theo Plan 3 §4.1.
+- **Phạm vi** — `services/identity/`, lockfile, bước chạy test tích hợp trong CI và tài liệu task/bàn giao. Bao gồm lưu tài khoản mới trong PostgreSQL, chuẩn hóa email, chính sách mật khẩu và một hàng đợi Argon2id dùng chung cho băm lẫn kiểm tra. Đây là module nội bộ với cổng chính sách bắt buộc. Phiên, adapter chống dò, HTTP và tích hợp Gateway nằm ở các task sau.
+- **Hợp đồng** — Cổng kho thông tin xác thực, chính sách trước khi băm và ghi nhận đăng nhập sai thuộc Identity. Hợp đồng liên service thuộc T11.2.
+- **Hành vi** — Given chính sách cho phép và dữ liệu hợp lệ, when đăng ký, then tạo một tài khoản và chỉ lưu bản băm mật khẩu. Given cùng một email được gửi đồng thời, when lưu, then ràng buộc DB chỉ cho một bản ghi. Given email lạ hoặc mật khẩu sai, when xác minh, then dùng cùng mã lỗi và vẫn thực hiện một lượt Argon2id. Given cổng chống lạm dụng lỗi hoặc hàng đợi đầy, when yêu cầu băm, then từ chối và trả lỗi an toàn.
+- **Quyền** — Module nội bộ. Cổng chính sách phải cho phép từng thao tác trước khi truy cập đường băm.
+- **Hiệu năng** — Một truy vấn theo chỉ mục email khi xác minh, một lệnh insert khi đăng ký. Mỗi lượt Argon2id dùng 64 MiB, tối đa hai lượt theo `auth.hash.maxConcurrent`. Sức chứa hàng đợi và thời gian thử lại lấy từ cấu hình.
+- **Nghiệm thu** — Kiểm Argon2id thật, email trùng đồng thời, lỗi đăng nhập đồng nhất, cổng chính sách lỗi, quá tải và giải phóng suất băm. Kiểm mã trả về khi adapter lỗi có chứa email hoặc dữ liệu SQL.
+- **Tài liệu và phụ thuộc** — Plan 3 §4.1, §13; Plan 4 §5, §14.1; D-005; ADR-0002; `services/identity/agents.md`. Chờ T10.3.
+
+#### Các phần tiếp theo của T11
+
+Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đọc có xác thực kiểm quyền ở Identity và chỉ lấy dữ liệu của chủ tài khoản. Các tuyến trước đăng nhập giới hạn tần suất theo Plan 3 §5.13. T11.2 khai báo hợp đồng trước khi Identity cung cấp và Gateway sử dụng.
+
+- **T11.2** · `packages/contracts/` · Plan 3 §3, §4, §13. Định nghĩa tuyến, quyền gọi, DTO, lỗi, sự kiện `identity.session.revoked.v1` và khóa còn thiếu cho băm, chống dò và token. Kiểm đồng bộ ma trận tuyến, cấu hình và schema sự kiện. Chốt tên khóa ân hạn giữa §4.2 và registry trước khi viết refresh.
+- **T11.3** · `services/identity/` · Plan 3 §4.1, §5.13, Plan 4 §14.1, D-005. Ghi bộ đếm nguyên tử theo tài khoản và nguồn đáng tin cậy, dọn theo chỉ mục, áp dụng chờ tăng dần và Turnstile theo cờ. Kiểm nhiều lần sai đồng thời, mất Valkey, lỗi DB, cờ Turnstile và yêu cầu bị chặn trước khi băm.
+- **T11.4** · `services/identity/` · Plan 3 §4.2, Plan 4 §5, §14.1. Khóa theo tài khoản khi mở phiên, đối chiếu phiên bản thông tin xác thực và trạng thái tài khoản trước khi cấp, lưu bản băm refresh token, thu hồi phiên cũ nhất và nối outbox trong cùng giao dịch, ký JWT EdDSA. Kiểm hạn phiên, đổi mật khẩu đồng thời, đăng nhập đồng thời ở trần thiết bị và rollback khi ghi outbox lỗi.
+- **T11.5** · `services/identity/` · Plan 3 §4.2. Khóa dòng phiên khi xoay token, mã hóa token kế nhiệm trong khoảng ân hạn, dọn sau hạn và thu hồi cả họ phiên khi dùng lại quá hạn. Kiểm hai lần refresh đồng thời, mất phản hồi, token sai hoặc hết hạn và cookie/Origin tại biên HTTP.
+- **T11.6** · `services/identity/` · Plan 3 §4.2. Xem và thu hồi phiên của chính mình. Kiểm chủ sở hữu, gọi lặp, phân trang và tính nguyên tử của outbox.
+- **T11.7** · `services/identity/` · Plan 3 §4.2, T10.3. Cấp snapshot và tra cứu phiên thu hồi cho bên gọi được phép, cập nhật JWKS khóa hiện hành và giữ khóa cũ đủ vòng đời token. Kiểm sai bên gọi, xoay khóa và Gateway bắt kịp sự kiện sau gián đoạn.
+- **T11.8** · `services/identity/` · Plan 3 §4.1. Gửi, xác nhận và gửi lại OTP theo cờ và cấu hình. Kiểm dùng một lần, hết hạn, hết lượt thử và lỗi gửi thư.
+- **T11.9** · `services/identity/` · Plan 3 §4.1, Plan 4 §14.1. Đăng nhập Google và liên kết khi chứng minh quyền sở hữu tài khoản hiện có. Kiểm cờ trường, email trùng và state/nonce.
+- **T11.10** · `services/identity/` · Plan 3 §4.1, Plan 6 §4.3. Link một lần và phản hồi yêu cầu đồng nhất. Kiểm hết hạn, hai yêu cầu dùng cùng link và thu hồi mọi phiên sau khi đổi thành công.
+- **T11.11** · `services/identity/` · Plan 3 §4.1. Passkey hoặc TOTP, mã khôi phục và hồ sơ xác thực lại. Kiểm người chưa bật chỉ có quyền thường, mã dùng một lần và xác thực lại hết hạn.
+- **T11.12** · `services/identity/` và các thay đổi đấu nối hạ tầng theo PR riêng · Plan 3 §4.1–4.2, §5.13, §7. Đấu nối qua token dịch vụ, khóa cấu hình/tính năng và xác thực Origin với cookie. Kiểm log đầu cuối, kiểm rate limit, probe, luồng qua Gateway và cờ mặc định môi trường triển khai.
+- **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
+- **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
+- **T11.15** · `services/identity/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, hủy, thực thi xóa và nhật ký ngoài bản sao lưu. Kiểm hết thời gian chờ, hủy đúng hạn, retry outbox và áp lại nhật ký sau khôi phục.
+
+**Cần chủ dự án chốt cho T11.2.** Plan 3 §4.2 gọi khóa ân hạn là `auth.refreshReuseSeconds`, còn registry hiện có `auth.session.refreshGraceSeconds`. Đề xuất giữ khóa registry và sửa tên trong plan để giữ tương thích. Nếu chọn tên ở §4.2 thì cần kế hoạch chuyển khóa trước khi T11.5 dùng cấu hình này.
 
 ### T12 — `community` + phân quyền (P1)
 Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, role/tag/huy hiệu/ghi đè quyền (gồm `MANAGE_SCHOOL_SETTINGS`), theo dõi/bạn bè/chặn. Bộ test ma trận role × quyền × không gian đạt 100%. Seed bước 11 của bootstrap-production.

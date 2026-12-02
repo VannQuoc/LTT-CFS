@@ -93,6 +93,8 @@ jobs:
         run: |
           npx -y pnpm@10.32.1 --filter @ltt/sample test:integration
           npx -y pnpm@10.32.1 --filter @ltt/settings test:integration
+      - name: PostgreSQL Identity
+        run: npx -y pnpm@10.32.1 --filter @ltt/identity test:integration
 
   codeql:
     name: CodeQL JS/TS

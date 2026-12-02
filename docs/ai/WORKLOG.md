@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 00:10 +07:00 · codex · feat/identity/t11-loi
+- **Task**: T11.1, lõi đăng ký và xác minh thông tin xác thực email.
+- **Đã làm**: Chia T11, thêm migration tài khoản, adapter PostgreSQL, hàng đợi Argon2id và cổng chính sách. Thay đổi nằm trong worktree trên base Gateway `1aa6322`. Context7 đã tra `argon2@0.44.0`.
+- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir .local/pnpm-store`, Turbo `lint typecheck test build --filter='!@ltt/web' --force` (36/36), `contracts:check`, `test:arch`, kit và định dạng đạt. Test tích hợp đạt với PostgreSQL 18.4 cục bộ. Testcontainers cần Docker. Build web toàn workspace dừng ở `spawn EPERM`.
+- **Tiếp theo**: Review chéo, commit `feat(identity): thêm lõi xác thực email và mật khẩu`, PR riêng trên `feat/gateway/t10-khung`. Chốt khóa ân hạn cho T11.2 rồi mới làm phần phiên và refresh.
+- **Rủi ro**: Script handoff gọi Git bị EPERM và Serena bị chính sách phê duyệt chặn; đã đối chiếu thủ công. CI cần xác nhận build web và luồng Testcontainers.
+
 ## 2026-12-02 23:42 +07:00 · codex · feat/gateway/t10-khung
 - **Task**: T10.2 và T10.3, hợp đồng tuyến và token dịch vụ.
 - **Đã làm**: Registry, ma trận sinh tự động, ký/xác minh Ed25519 theo audience và bên gọi, đọc JWKS từ NATS KV và ACL cho `settings`. T10.1 đã ở `34d7996`. Thay đổi mới nằm trong worktree theo yêu cầu.

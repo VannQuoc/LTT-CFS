@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/identity/t11-loi
+- **Issue**: T11.1 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Lõi thông tin xác thực email và mật khẩu Argon2id, PR riêng trên `feat/gateway/t10-khung` tại `1aa6322`.
+- **Tiêu chí xong**: Kiểm tra đăng ký, xác minh thông tin xác thực, quá tải và lỗi an toàn.
+- **Đã xong**: T11.1 trong worktree. Turbo backend đạt 36/36, gồm 5 test Identity. Test đăng ký đồng thời đạt với PostgreSQL 18.4 cục bộ.
+- **Còn lại**: Commit và mở PR riêng trên nhánh Gateway sau review chéo. Xác nhận Testcontainers và build web trên CI. T11.2 cần chốt tên khóa ân hạn khi dùng lại refresh token.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/identity test:integration` sau build và trên máy có Docker.
+- **Cập nhật**: 2026-12-03 00:10 +07:00
+
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
