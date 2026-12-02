@@ -13,6 +13,7 @@ const ignoredDirs = new Set([
   '.next',
   '.turbo',
   'test-results',
+  'storybook-static',
 ]);
 const sourceExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const testName = /\.(?:test|spec)\.[^.]+$/;

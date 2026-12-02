@@ -29,3 +29,4 @@
 - **Còn lại**: Review và commit T01, chạy CI Linux. T02 đang ở nhánh khác. T03 xác nhận OTLP Grafana Cloud, Telegram và backup thật lên B2 trong lúc triển khai. Diễn tập và thuê VPS theo giờ đang tạm hoãn.
 - **Lệnh tiếp tục**: `git diff --check`, review thay đổi T01 và chạy workflow `ops`; sau đó theo T03 trong `docs/tasks/readme.md`.
 - **Cập nhật**: 2026-12-02 22:58 +07:00
+
