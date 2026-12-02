@@ -46,6 +46,27 @@ async function verify(endpoint) {
   try {
     const sample = await dial('sample');
     try {
+      const admin = await dial('admin');
+      try {
+        const keys = await new Kvm(admin).open('keys');
+        await keys.put('signing', '{"keys":[]}');
+        await keys.put('other', '{}');
+        const reader = await new Kvm(settings).open('keys', {
+          allow_direct: true,
+        });
+        assert.deepEqual((await reader.get('signing')).json(), { keys: [] });
+        await assert.rejects(reader.get('other'), /permission/i);
+        await assert.rejects(reader.put('signing', 'write'), /permission/i);
+        await assert.rejects(
+          sample.request('$JS.API.DIRECT.GET.KV_keys.$KV.keys.signing', '', {
+            timeout: 2000,
+          }),
+          /permission/i,
+        );
+        assert.deepEqual((await keys.get('signing')).json(), { keys: [] });
+      } finally {
+        await admin.close();
+      }
       const cfg = await new Kvm(settings).open('cfg');
       await cfg.status();
       await cfg.put('probe', 'value');

@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 23:42 +07:00 · codex · feat/gateway/t10-khung
+- **Task**: T10.2 và T10.3, hợp đồng tuyến và token dịch vụ.
+- **Đã làm**: Registry, ma trận sinh tự động, ký/xác minh Ed25519 theo audience và bên gọi, đọc JWKS từ NATS KV và ACL cho `settings`. T10.1 đã ở `34d7996`. Thay đổi mới nằm trong worktree theo yêu cầu.
+- **Kiểm tra**: pnpm 10.32.1 Turbo `lint typecheck test build --force` đạt 28/28. `contracts:check`, `test:arch`, kit và smoke xoay khóa, ACL trên NATS 2.12.4 chạy trực tiếp đạt. `test:integration` và `tools/check-nats.mjs` bị chặn bởi Docker trong sandbox.
+- **Quyết định**: D-015 giữ quy tắc `kid` của bootstrap và đọc đúng mục JWKS hiện hành.
+- **Tiếp theo**: Commit T10.2 và T10.3 vào cùng PR T10.1, chạy bộ Docker trên CI Linux.
+- **Rủi ro**: Script handoff gọi Git gặp EPERM, đã bàn giao thủ công. Tra Context7 NATS.js 3.5.0, đối chiếu mã package ghim khi cấu hình direct read.
+
 ## 2026-12-02 23:31 +07:00 · codex · feat/gateway/t10-khung
 - **Task**: T10.1, khung gateway và probe sức khỏe.
 - **Đã làm**: Chia T10 theo phụ thuộc. Sinh service bằng `node tools/generators/new-service.mjs gateway`, giữ bootstrap chung và cấu hình HTTP. Chưa commit.

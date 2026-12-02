@@ -101,3 +101,10 @@
 - **Vì sao**: Cần triển khai và xác minh sao lưu lần đầu trong thời gian chủ dự án tạm hoãn diễn tập, đồng thời giữ khả năng chạy diễn tập riêng sau smoke test.
 - **Đừng đảo ngược khi**: Quyết định tạm hoãn còn hiệu lực. Chỉ chạy diễn tập ban đầu với dữ liệu tổng hợp.
 - **Nguồn**: Plan 3 §7.10, §11 và quyết định tạm hoãn ngày 02/12 trong `docs/tasks/readme.md`.
+
+## D-015 · Token dịch vụ dùng kid của bootstrap và đọc JWKS hiện hành
+- **Ngày**: 2026-12-02
+- **Quyết định**: Token Ed25519 có kiểu `service+jwt`. Khi xác minh, tính lại `kid` theo tên service trong `sub` và fingerprint khóa như bootstrap. Tra đúng mục `keys/signing` qua direct get trên mỗi lần xác minh.
+- **Vì sao**: Gắn khóa với bên gọi để khóa của service khác không thể ký thay. Đọc bản hiện hành để việc gỡ khóa có hiệu lực ở lần xác minh tiếp theo. Quyền direct get giới hạn đến đúng mục JWKS.
+- **Đừng đảo ngược khi**: Bootstrap còn phát JWKS theo quy tắc này. Nếu tối ưu đường đọc, cần giữ hiệu lực xoay và gỡ khóa.
+- **Nguồn**: Plan 3 §4.2, §7.7 và `ops/scripts/bootstrap-keys.py`.
