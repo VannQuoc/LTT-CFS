@@ -63,7 +63,7 @@ Plan 2 §2 (checklist chống "AI slop"), §3 (thương hiệu: Xanh đồng ph�
 Cần chủ dự án: mở PR nửa hai, merge, ký tag phát hành bằng khoá `ltt_release` (`git tag -s`), gắn public hostname `ltt.vannquoc.xyz` trên Cloudflare khi tunnel Healthy. Agent: chạy `ops/hosts/linux/bootstrap.sh` qua `ssh ltt-vps-ts` (Tailscale `100.64.172.30`; giữ console nhà cung cấp mở, chỉ đóng cổng 22 công khai sau khi SSH qua Tailscale chạy), `verify.sh`, `bootstrap-production` bước 1–10 (bước 5 sao lưu đầu tiên vẫn chạy, chỉ hoãn diễn tập), cài deploy agent, nhận bản theo manifest, smoke test qua Tailscale rồi qua tên miền, xác nhận trace trên Grafana Cloud và cảnh báo Telegram khi tắt thử một service. Ghi kết quả vào runbook và PR.
 
 ### T10 — `gateway` (P1)
-T03 có thể chạy song song. Chủ dự án đã duyệt triển khai T10 trên `feat/gateway/t10-khung` từ `claude/project-thread-xito9a` khi PR nửa hai còn chờ merge. Ghi chú PR phải nêu nhánh nền và SHA `8257a985d941aad0ef3140aa75d6ff98b3fc8547`. T10 hoàn tất khi đủ các task con. T11 cung cấp khóa và thông tin thu hồi phiên cho T10.5. T12 cung cấp cache quyền cho T10.8.
+T03 làm sau khi T10.1–T10.4 merge (PR #9) để bản phát hành đầu tiên có gateway. T10 hoàn tất khi đủ các task con. T11 cung cấp khóa và thông tin thu hồi phiên cho T10.5. T12 cung cấp cache quyền cho T10.8.
 
 #### T10.1 — Khung gateway
 
@@ -75,7 +75,7 @@ T03 có thể chạy song song. Chủ dự án đã duyệt triển khai T10 tr�
 - **Hiệu năng** — Hai probe xử lý tại chỗ, không có I/O tới service khác.
 - **Nghiệm thu** — Test health, readiness, đường API chưa đăng ký và lỗi cấu hình HTTP. Chạy lint, typecheck, test, build, cổng kiến trúc và kiểm tra registry.
 - **Tài liệu** — Plan 1 §3, Plan 3 §2–4, §5.13, §7.5, Plan 4 §4.6 và luật trong `services/sample/agents.md`.
-- **Phụ thuộc** — Commit `8257a98` của PR nửa hai, theo phê duyệt của chủ dự án.
+- **Phụ thuộc** — PR #8 (P0 nửa hai), đã merge.
 
 #### Các phần tiếp theo của T10
 
