@@ -91,7 +91,9 @@ def publish(output):
         is_db = service == "postgres"
         dockerfile = f"ops/images/{'postgres' if is_db else 'service'}.dockerfile"
         paths = [dockerfile, ".dockerignore"]
-        if not is_db:
+        if is_db:
+            paths += ["ops/images/ltt-pgbackrest", "ops/images/pgbackrest.conf", "ops/images/ltt-restore"]
+        else:
             paths += ["ops/images/migrate.mjs", "packages", f"services/{service}",
                       "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
         fingerprint = git("ls-tree", commit, "--", *paths)

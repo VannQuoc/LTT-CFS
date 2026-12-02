@@ -1,4 +1,16 @@
-// Step C supplies receivers, filters and exporters.
 logging {
   level = "info"
+}
+
+otelcol.receiver.otlp "services" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces = [otelcol.exporter.debug.staging.input]
+  }
+}
+
+otelcol.exporter.debug "staging" {
+  verbosity = "basic"
 }

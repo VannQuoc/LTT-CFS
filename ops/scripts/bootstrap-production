@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set +x
 set -euo pipefail
 umask 077
 
@@ -12,14 +13,18 @@ source "$here/swarm-common.sh"
 source "$here/bootstrap-functions.sh"
 # shellcheck source=ops/scripts/stack-deploy.sh
 source "$here/stack-deploy.sh"
+# shellcheck source=ops/scripts/backup-functions.sh
+source "$here/backup-functions.sh"
 require_root
 require_tailnet_ssh
 
-admin=${1:?Usage: bootstrap-production ADMIN PUBLIC_KEY_FILE SIGNER_FINGERPRINT [m|l] [DOCKER_DISK_UUID]}
+admin=${1:?Usage: bootstrap-production ADMIN PUBLIC_KEY_FILE SIGNER_FINGERPRINT [m|l] [DOCKER_DISK_UUID] [fresh|recover|drill]}
 public_key=${2:?Specify the administrator SSH public key file}
 fingerprint=${3:?Specify the owner-confirmed SHA256 signer fingerprint}
 profile=${4:-m}
 disk_uuid=${5:-}
+mode=${6:-fresh}
+[[ $mode == fresh || $mode == recover || $mode == drill ]] || fail 'Invalid bootstrap mode.'
 [[ $profile == m || $profile == l ]] || fail 'Use profile m or l.'
 [[ $fingerprint =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]] || fail 'Expected an OpenSSH SHA256 signer fingerprint.'
 secure=/etc/ltt
@@ -33,6 +38,14 @@ chown root:deploy "$state_dir/operation.lock"
 chmod 0660 "$state_dir/operation.lock"
 exec 9<>"$state_dir/operation.lock"
 flock 9
+if [[ -e $state_dir/bootstrap-mode ]]; then
+  require_trusted_file "$state_dir/bootstrap-mode"
+  [[ $(<"$state_dir/bootstrap-mode") == "$mode" ]] || fail 'Bootstrap mode cannot change on this host.'
+else
+  # A legacy bootstrap without a marker was always a fresh installation.
+  [[ ! -e $state || $mode == fresh ]] || fail 'Recovery requires a fresh replacement VPS.'
+  printf '%s\n' "$mode" > "$state_dir/bootstrap-mode"
+fi
 
 if [[ -e $state ]]; then require_trusted_file "$state"; fi
 step=''
@@ -104,20 +117,27 @@ load_stack_env() {
   # shellcheck source=/dev/null
   source "$ops/env/profile-$profile.env"
   set +a
-  for name in RELEASE_TAG NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB OPERATOR_ID; do
+  if [[ $mode == drill ]]; then
+    export APP_ENV=drill B2_REPO_PATH=/ltt/drill
+  fi
+  LTT_NODE=$(hostname)
+  export LTT_NODE
+  for name in RELEASE_TAG OPERATOR_ID; do
     unset "$name"
   done
   while IFS='=' read -r name value || [[ -n $name ]]; do
     case "$name" in
-      RELEASE_TAG|NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|OPERATOR_ID)
+      RELEASE_TAG|OPERATOR_ID)
         [[ ! -v $name ]] || fail "Duplicate bootstrap.env key: $name"
         export "$name=$value"
+        ;;
+      NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB)
+        [[ $value == "${!name}" ]] || fail "Legacy $name does not match its seed."
         ;;
       ''|\#*) ;;
       *) fail 'Unexpected key in bootstrap.env.' ;;
     esac
   done < "$secure/bootstrap.env"
-  [[ $APP_ENV == production ]] || fail 'bootstrap-production requires APP_ENV=production.'
   [[ ${PG_REPLICAS:-} == 1 && ${NATS_REPLICAS:-} == 1 && ${VALKEY_REPLICAS:-} == 1 ]] ||
     fail 'Each stateful service must have exactly one replica.'
   [[ ${RELEASE_TAG:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
@@ -143,10 +163,10 @@ select_release() {
   images=$(python3 -c '
 import hashlib, json, sys
 manifest = json.load(sys.stdin)
-if set(manifest["source_schema"].values()) != {hashlib.sha256(b"").hexdigest()}:
+if sys.argv[1] != "recover" and set(manifest["source_schema"].values()) != {hashlib.sha256(b"").hexdigest()}:
     raise SystemExit("Initial bootstrap requires an empty source schema")
 print(*(manifest["images"][service] for service in ["postgres", "sample", "settings"]))
-' <<< "$release")
+' "$mode" <<< "$release")
   if [[ -e $state_dir/bootstrap-images ]]; then
     [[ $(<"$state_dir/bootstrap-images") == "$images" ]] ||
       fail 'Cannot change the selected release images during an in-progress bootstrap.'
@@ -173,55 +193,48 @@ deploy_stack() (
   if [[ $1 == apps ]]; then wait_healthy sample settings caddy alloy; fi
 )
 
-run_ops_hook() {
-  local hook="$secure/$1"
-  require_trusted_file "$hook"
-  [[ -x $hook ]] || fail "Step C must install the executable hook $hook."
-  # Contract: hook runs under the lock already held by bootstrap.
-  "$hook"
+generate_internal_secrets() {
+  install -d -m 0700 -o root -g root "$secrets"
+  local keys
+  keys=$(python3 -B "$here/bootstrap-keys.py" "$secrets" "$secure/public-keys.json") ||
+    fail 'Internal secret generation failed.'
+  read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB <<< "${keys//$'\n'/ }"
+  export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB
+  printf '%s\n' 'Save backup_cipher_pass and repo_cipher_pass in the password manager.'
 }
+
+install_operations() {
+  install -d -m 0755 "$state_dir/observability" /opt/ltt/ops/{observability,scripts,hosts/linux}
+  install -m 0644 "$ops/observability/collect.py" /opt/ltt/ops/observability/
+  install -m 0644 "$here/"{backup.sh,swarm-common.sh} /opt/ltt/ops/scripts/
+  install -m 0644 "$ops/hosts/linux/common.sh" /opt/ltt/ops/hosts/linux/
+  install -m 0644 "$ops/observability/"ltt-observability.* "$ops/backup/"ltt-backup* /etc/systemd/system/
+  systemctl daemon-reload
+}
+
+recover_postgres() (
+  load_stack_env
+  bash "$here/restore-drill" recover
+)
 
 verify_initial_backup() {
-  run_ops_hook backup-bootstrap
-  local container
+  local container deadline=$((SECONDS + 900))
   container=$(task_container postgres)
   [[ -n $container ]] || fail 'No healthy PostgreSQL task after configuring backup.'
+  until [[ $(docker exec -u postgres "$container" psql -XAtqw -c 'SELECT NOT pg_is_in_recovery()' 2>/dev/null || true) == t ]]; do
+    (( SECONDS < deadline )) || fail 'PostgreSQL did not finish recovery.'
+    sleep 2
+  done
   [[ $(docker exec -u postgres "$container" psql -XAtq -c 'SHOW archive_mode') == on ]] ||
     fail 'PostgreSQL WAL archiving must be enabled before continuing.'
-  docker exec -u postgres "$container" pgbackrest --stanza=main check >/dev/null 2>&1 ||
-    fail 'pgBackRest could not verify the stanza and WAL archive.'
+  bash "$here/backup.sh" bootstrap
 }
 
-publish_public_keys() {
-  local file="$secure/public-keys.json" tmp
-  require_trusted_file "$file"
-  python3 - "$file" <<'PY'
-import json
-from pathlib import Path
-import sys
-
-jwks = json.loads(Path(sys.argv[1]).read_text())
-keys = jwks.get('keys', [])
-allowed = {'kty', 'crv', 'x', 'y', 'n', 'e', 'kid', 'use', 'alg', 'key_ops'}
-if set(jwks) != {'keys'} or len(keys) < 3 or any(
-    not isinstance(key, dict) or set(key) - allowed or
-    not all(key.get(field) for field in ('kty', 'kid')) or
-    key['kty'] not in ('OKP', 'EC', 'RSA') for key in keys
-):
-    raise SystemExit('Expected a public JWKS for JWT, sample and settings.')
-if len({key['kid'] for key in keys}) != len(keys):
-    raise SystemExit('Duplicate public key IDs.')
-PY
-  secret_file nats_admin
-  tmp=$(mktemp -d "$state_dir/jwks.XXXXXX")
-  (
-    trap 'rm -f -- "$tmp/public-keys.json"; rmdir "$tmp"' EXIT
-    install -m 0600 "$file" "$tmp/public-keys.json"
-    tar -cf - -C "$secrets" nats_admin -C "$tmp" public-keys.json |
-      nats_batch kv put keys signing >/dev/null
-  )
-  tar -cf - -C "$secrets" nats_admin | nats_batch kv get keys signing >/dev/null
-}
+restored_schema() (
+  load_stack_env
+  runuser -u deploy -- python3 "$ops/deploy/release.py" verify-schema "$RELEASE_TAG"
+  reset_outbox '7 days'
+)
 
 migrate_all() (
   load_stack_env
@@ -231,21 +244,34 @@ migrate_all() (
 smoke_and_restore() {
   wait_healthy postgres nats valkey sample settings caddy alloy
   bash "$here/settings-cli" history auth.passwordPolicy.minLength >/dev/null
-  run_ops_hook restore-drill
+  if [[ $mode != recover ]]; then
+    bash "$here/backup.sh" bootstrap
+    (load_stack_env; bash "$here/restore-drill" bootstrap)
+  fi
 }
 
 run_step 1 'Linux host and Tailscale' host_setup
 bash "$ops/hosts/linux/verify.sh"
 run_step 2 'Trusted release signer' signer_setup
 select_release
+generate_internal_secrets
 run_step 3 'Swarm secrets' install_secrets
+run_step 3-ops 'Install operation units' install_operations
+if [[ $mode == recover ]]; then
+  run_step 3-restore 'Restore PostgreSQL on the replacement VPS' recover_postgres
+fi
 run_step 4 'PostgreSQL, NATS and Valkey' deploy_stack infra
 run_step 5 'Initial pgBackRest backup and B2 WAL check' verify_initial_backup
 run_step 6 'JetStream streams, KV and consumer' nats_provision
 run_step 7 'Separate service and migration database roles' provision_databases
-run_step 8 'Application database migrations' migrate_all
-run_step 9 'Publish public signing keys' publish_public_keys
+if [[ $mode == recover ]]; then
+  run_step 8 'Verify restored schema and queue outbox for replay' restored_schema
+else
+  run_step 8 'Application database migrations' migrate_all
+fi
+run_step 9 'Publish public signing keys' publish_public_keys "$secure/public-keys.json"
 run_step 10 'Application stack with tunnel disabled' deploy_stack apps
 seed_release
 run_step 13 'Tailscale smoke test and isolated restore drill' smoke_and_restore
-printf '%s\n' 'Production bootstrap checks passed. The tunnel is still disabled.'
+systemctl enable --now ltt-observability.timer ltt-backup-full.timer ltt-backup-diff.timer
+printf '%s\n' 'P0 bootstrap checks passed. The tunnel is still disabled.'

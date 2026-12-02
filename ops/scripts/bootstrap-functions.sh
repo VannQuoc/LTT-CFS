@@ -19,10 +19,15 @@ hex_password() {
 database_url() {
   local name=$1 role=$2
   hex_password "$name"
-  if ! secret_exists "${name}_url"; then
-    printf 'postgresql://%s:%s@postgres:5432/%s' "${name%_*}_$role" "$(<"$secrets/$name")" "${name%_*}" |
-      docker secret create "${name}_url" - >/dev/null
+  local target="${name}_url" expected temporary
+  expected=$(printf 'postgresql://%s:%s@postgres:5432/%s' "${name%_*}_$role" "$(<"$secrets/$name")" "${name%_*}")
+  if [[ ! -e $secrets/$target && ! -L $secrets/$target ]]; then
+    temporary=$(mktemp "$secrets/.url.XXXXXX")
+    printf '%s' "$expected" > "$temporary"
+    mv -T -- "$temporary" "$secrets/$target"
   fi
+  secret_file "$target"
+  [[ $(<"$secrets/$target") == "$expected" ]] || fail "$target does not match its password file."
 }
 
 valkey_acl() {
@@ -34,6 +39,24 @@ valkey_acl() {
   done
 }
 
+grafana_basic_header() {
+  python3 -B - "$secrets/grafana_otlp_auth" <<'PY'
+import base64
+import binascii
+from pathlib import Path
+import sys
+
+encoded = Path(sys.argv[1]).read_bytes().strip()
+try:
+    instance, separator, token = base64.b64decode(encoded, validate=True).partition(b':')
+except binascii.Error:
+    raise SystemExit("grafana_otlp_auth must contain base64(instance:token)")
+if not instance.isdigit() or not separator or not token or any(value < 33 or value > 126 for value in token):
+    raise SystemExit("grafana_otlp_auth must contain base64(instance:token)")
+sys.stdout.buffer.write(b'Basic ' + encoded)
+PY
+}
+
 install_secrets() {
   local name service
   hex_password pg_admin
@@ -42,14 +65,30 @@ install_secrets() {
     database_url "${service}_database" app
     database_url "${service}_migrate" migrate
   done
-  if ! secret_exists valkey_acl; then valkey_acl | docker secret create valkey_acl - >/dev/null; fi
+  if [[ ! -e $secrets/valkey_acl && ! -L $secrets/valkey_acl ]]; then
+    local temporary
+    temporary=$(mktemp "$secrets/.acl.XXXXXX")
+    valkey_acl > "$temporary"
+    mv -T -- "$temporary" "$secrets/valkey_acl"
+  fi
   while IFS= read -r name; do
+    [[ $name == \#* || -z $name ]] && continue
     [[ $name =~ ^[a-z0-9_]+$ ]] || fail 'Invalid secret manifest entry.'
+    if [[ $name == r2_* && ! -e $secrets/$name && ! -L $secrets/$name ]]; then continue; fi
+    secret_file "$name"
     if ! secret_exists "$name"; then
-      secret_file "$name"
-      docker secret create "$name" - < "$secrets/$name" >/dev/null
+      if [[ $name == grafana_otlp_auth ]]; then
+        local header
+        header=$(grafana_basic_header) || fail 'Invalid Grafana OTLP secret format.'
+        printf '%s' "$header" | docker secret create "$name" - >/dev/null
+      else
+        docker secret create "$name" - < "$secrets/$name" >/dev/null
+      fi
     fi
   done < "$ops/secrets.manifest"
+  if [[ ! -s $secrets/r2_access_key_id || ! -s $secrets/r2_secret_access_key ]]; then
+    printf '%s\n' 'R2 credentials are optional in P0. Missing R2 secrets were skipped.' >&2
+  fi
 }
 
 nats_batch() {
@@ -109,4 +148,35 @@ provision_databases() {
       fi
     done
   done
+}
+
+publish_public_keys() {
+  local file="$1" tmp
+  require_trusted_file "$file"
+  python3 - "$file" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+jwks = json.loads(Path(sys.argv[1]).read_text())
+keys = jwks.get('keys', [])
+allowed = {'kty', 'crv', 'x', 'y', 'n', 'e', 'kid', 'use', 'alg', 'key_ops'}
+if set(jwks) != {'keys'} or len(keys) < 3 or any(
+    not isinstance(key, dict) or set(key) - allowed or
+    not all(key.get(field) for field in ('kty', 'kid')) or
+    key['kty'] not in ('OKP', 'EC', 'RSA') for key in keys
+):
+    raise SystemExit('Expected a public JWKS for JWT, sample and settings.')
+if len({key['kid'] for key in keys}) != len(keys):
+    raise SystemExit('Duplicate public key IDs.')
+PY
+  secret_file nats_admin
+  tmp=$(mktemp -d /var/lib/ltt/jwks.XXXXXX)
+  (
+    trap 'rm -f -- "$tmp/public-keys.json"; rmdir "$tmp"' EXIT
+    install -m 0600 "$file" "$tmp/public-keys.json"
+    tar -cf - -C "$secrets" nats_admin -C "$tmp" public-keys.json |
+      nats_batch kv put keys signing >/dev/null
+  )
+  tar -cf - -C "$secrets" nats_admin | nats_batch kv get keys signing >/dev/null
 }

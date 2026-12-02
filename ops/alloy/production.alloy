@@ -1,0 +1,157 @@
+logging {
+  level = "info"
+}
+
+local.file "grafana_auth" {
+  filename  = "/run/secrets/grafana_otlp_auth"
+  is_secret = true
+}
+
+otelcol.auth.headers "cloud" {
+  header {
+    key   = "Authorization"
+    value = local.file.grafana_auth.content
+  }
+}
+
+otelcol.exporter.otlphttp "cloud" {
+  client {
+    endpoint = sys.env("GRAFANA_OTLP_ENDPOINT")
+    auth     = otelcol.auth.headers.cloud.handler
+  }
+}
+
+otelcol.processor.batch "cloud" {
+  timeout = "2s"
+  send_batch_size = 256
+  send_batch_max_size = 512
+  output {
+    logs    = [otelcol.exporter.otlphttp.cloud.input]
+    metrics = [otelcol.exporter.otlphttp.cloud.input]
+    traces  = [otelcol.exporter.otlphttp.cloud.input]
+  }
+}
+
+otelcol.processor.memory_limiter "ingress" {
+  check_interval = "1s"
+  limit = "80MiB"
+  spike_limit = "20MiB"
+  output {
+    logs    = [otelcol.processor.batch.cloud.input]
+    metrics = [otelcol.processor.batch.cloud.input]
+    traces  = [otelcol.processor.tail_sampling.services.input]
+  }
+}
+
+otelcol.receiver.otlp "services" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    logs    = [otelcol.processor.memory_limiter.ingress.input]
+    metrics = [otelcol.processor.memory_limiter.ingress.input]
+    traces  = [otelcol.processor.memory_limiter.ingress.input]
+  }
+}
+
+otelcol.processor.tail_sampling "services" {
+  decision_wait = "10s"
+  num_traces = 2000
+  expected_new_traces_per_sec = 100
+  policy {
+    name = "errors"
+    type = "status_code"
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+  policy {
+    name = "slow"
+    type = "latency"
+    latency {
+      threshold_ms = 800
+    }
+  }
+  policy {
+    name = "baseline"
+    type = "probabilistic"
+    probabilistic {
+      sampling_percentage = 10
+    }
+  }
+  output {
+    traces = [otelcol.processor.batch.cloud.input]
+  }
+}
+
+discovery.docker "swarm" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "logs" {
+  targets = discovery.docker.swarm.targets
+  // PostgreSQL may report SQL text. Alloy's own logs can reveal upstream errors
+  // and cause feedback during outages. Collect only these P0 service logs.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    regex = "ltt_(sample|settings|caddy|nats|valkey|cloudflared)"
+    action = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    regex = "ltt_(.+)"
+    target_label = "service_name"
+  }
+}
+
+loki.source.docker "swarm" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.logs.output
+  forward_to = [otelcol.receiver.loki.swarm.receiver]
+}
+
+otelcol.receiver.loki "swarm" {
+  output {
+    logs = [otelcol.processor.memory_limiter.ingress.input]
+  }
+}
+
+prometheus.exporter.unix "operations" {
+  set_collectors = ["textfile"]
+  textfile {
+    directory = "/var/lib/ltt/observability"
+  }
+}
+
+prometheus.scrape "operations" {
+  targets = prometheus.exporter.unix.operations.targets
+  job_name = "ltt-p0"
+  scrape_interval = "30s"
+  forward_to = [prometheus.relabel.operations.receiver]
+}
+
+prometheus.relabel "operations" {
+  forward_to = [otelcol.receiver.prometheus.operations.receiver]
+  rule {
+    source_labels = ["__name__"]
+    regex = "ltt_.+"
+    action = "keep"
+  }
+  rule {
+    target_label = "ltt_environment"
+    replacement = sys.env("APP_ENV")
+  }
+  rule {
+    target_label = "instance"
+    replacement = sys.env("LTT_NODE")
+  }
+}
+
+otelcol.receiver.prometheus "operations" {
+  output {
+    metrics = [otelcol.processor.memory_limiter.ingress.input]
+  }
+}

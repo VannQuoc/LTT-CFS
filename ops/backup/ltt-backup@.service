@@ -1,0 +1,10 @@
+[Unit]
+Description=LTT pgBackRest %i backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/ltt/ops/scripts/backup.sh %i
+TimeoutStartSec=infinity
+UMask=0077

@@ -1,0 +1,790 @@
+{
+  "folderUid": "REPLACE_FOLDER_UID",
+  "title": "ltt-p0",
+  "interval": 60,
+  "rules": [
+    {
+      "uid": "ltt-swarm-down",
+      "title": "Service Swarm thiếu task khoẻ",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "ltt_swarm_desired - ltt_swarm_healthy",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "2m",
+      "annotations": {
+        "summary": "Service Swarm thiếu task khoẻ ({{ $labels.service }})",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-host-ram",
+      "title": "RAM VPS vượt 85%",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "ltt_host_memory_ratio",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.85
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "2m",
+      "annotations": {
+        "summary": "RAM VPS vượt 85%",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-host-disk",
+      "title": "Ổ đĩa VPS vượt 80%",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "ltt_host_disk_ratio",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.8
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "2m",
+      "annotations": {
+        "summary": "Ổ đĩa VPS vượt 80% ({{ $labels.mount }})",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-pg-wal-fail",
+      "title": "PostgreSQL đang lỗi đẩy WAL",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "ltt_wal_last_failure_timestamp_seconds - ltt_wal_last_success_timestamp_seconds",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "1m",
+      "annotations": {
+        "summary": "PostgreSQL đang lỗi đẩy WAL",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-pg-wal-delay",
+      "title": "WAL chờ lên B2 hơn 10 phút",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "(time() - ltt_wal_last_success_timestamp_seconds) * (ltt_wal_pending > bool 0)",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    600
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "1m",
+      "annotations": {
+        "summary": "WAL chờ lên B2 hơn 10 phút",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-pg-wal-size",
+      "title": "pg_wal vượt 4 GiB",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "ltt_wal_bytes",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    4294967296
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "1m",
+      "annotations": {
+        "summary": "pg_wal vượt 4 GiB",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-backup-fail",
+      "title": "Sao lưu lỗi hoặc chờ khoá quá 2 giờ",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "ltt_backup_failure + on(instance,ltt_environment) ltt_backup_lock_timeout",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "1m",
+      "annotations": {
+        "summary": "Sao lưu lỗi hoặc chờ khoá quá 2 giờ",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-backup-stale",
+      "title": "Quá 26 giờ chưa chạy backup",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "time() - ltt_backup_last_run_timestamp_seconds",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    93600
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "5m",
+      "annotations": {
+        "summary": "Quá 26 giờ chưa chạy backup",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    },
+    {
+      "uid": "ltt-host-signal",
+      "title": "VPS mất tín hiệu quan sát",
+      "condition": "B",
+      "folderUID": "REPLACE_FOLDER_UID",
+      "ruleGroup": "ltt-p0",
+      "orgID": 1,
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "REPLACE_PROMETHEUS_UID",
+          "model": {
+            "refId": "A",
+            "expr": "(time() - ltt_probe_timestamp_seconds{ltt_environment=\"production\"} > bool 180) or absent_over_time(ltt_probe_timestamp_seconds{ltt_environment=\"production\"}[4m])",
+            "instant": true,
+            "range": false,
+            "datasource": {
+              "type": "prometheus",
+              "uid": "REPLACE_PROMETHEUS_UID"
+            },
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "B",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                },
+                "operator": {
+                  "type": "and"
+                },
+                "query": {
+                  "params": [
+                    "B"
+                  ]
+                },
+                "reducer": {
+                  "type": "last",
+                  "params": []
+                },
+                "type": "query"
+              }
+            ],
+            "intervalMs": 1000,
+            "maxDataPoints": 43200
+          }
+        }
+      ],
+      "noDataState": "Alerting",
+      "execErrState": "Error",
+      "for": "1m",
+      "annotations": {
+        "summary": "VPS mất tín hiệu quan sát",
+        "description": "Kiểm tra ops/runbooks/observability.md và ops/runbooks/recovery.md."
+      },
+      "labels": {
+        "project": "ltt",
+        "stage": "p0"
+      },
+      "isPaused": false,
+      "notificationSettings": {
+        "receiver": "ltt-p0"
+      }
+    }
+  ]
+}

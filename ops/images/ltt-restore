@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+mode=$1
+shift
+install -d -m 0700 -o postgres -g postgres "$PGDATA" /run/secrets
+chown postgres:postgres /run/secrets
+for name in b2_key_id b2_application_key backup_cipher_pass; do
+  install -m 0400 -o postgres -g postgres "/bootstrap-secrets/$name" "/run/secrets/$name"
+done
+gosu postgres ltt-pgbackrest --recovery-option='restore_command=/usr/local/bin/ltt-pgbackrest archive-get %f "%p"' "$@" restore
+if [ "$mode" = check ]; then
+  exec docker-entrypoint.sh postgres -c 'listen_addresses=' -c archive_mode=off \
+    -c shared_buffers=64MB -c max_connections=20 -c max_parallel_workers=0
+fi

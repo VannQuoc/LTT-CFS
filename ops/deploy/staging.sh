@@ -62,6 +62,7 @@ print(data["postgres"], data["sample"], data["settings"])
 ' "$work/baseline.json")
 export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE
 
+install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
 install_secrets
 ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 \

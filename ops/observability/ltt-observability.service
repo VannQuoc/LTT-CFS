@@ -1,0 +1,9 @@
+[Unit]
+Description=Collect LTT host and Swarm telemetry
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/ltt/ops/observability/collect.py
+TimeoutStartSec=50s
+UMask=0022

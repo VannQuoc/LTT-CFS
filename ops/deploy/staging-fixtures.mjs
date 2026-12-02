@@ -24,7 +24,8 @@ for (const key of [
   'settings_migrate', 'valkey_sample', 'valkey_settings', 'operator_token',
   'tunnel_token', 'jwt_signing_key', 'sample_signing_key', 'settings_signing_key',
   'r2_access_key_id', 'r2_secret_access_key', 'b2_key_id', 'b2_application_key',
-  'backup_cipher_pass', 'repo_cipher_pass',
+  'backup_cipher_pass', 'repo_cipher_pass', 'telegram_bot_token',
 ]) {
   write(key, hex() + '\n');
 }
+write('grafana_otlp_auth', Buffer.from('1000:' + hex()).toString('base64'));

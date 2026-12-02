@@ -13,7 +13,7 @@ function readEnv(name) {
       .trim()
       .split('\n')
       .map((line) => {
-        const match = /^([A-Z_]+)=([a-zA-Z0-9._-]+)$/.exec(line);
+        const match = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9._:/-]+)$/.exec(line);
         if (!match) throw new Error('Invalid environment entry in ' + name);
         return match.slice(1);
       }),
@@ -46,11 +46,16 @@ if (process.argv.includes('--render')) {
     NATS_SETTINGS_PUB: 'example-settings',
   };
   const production = readEnv('ops/env/production.env');
-  for (const profile of [profileM, profileL]) {
+  const staging = readEnv('ops/env/staging.env');
+  for (const [deployment, profile] of [
+    [production, profileM],
+    [production, profileL],
+    [staging, profileM],
+  ]) {
     const result = spawnSync('docker', ['stack', 'config', '-c', stack], {
       cwd: fileURLToPath(root),
       encoding: 'utf8',
-      env: { ...process.env, ...production, ...profile, ...examples },
+      env: { ...process.env, ...deployment, ...profile, ...examples },
     });
     if (result.error) throw result.error;
     if (result.status !== 0 || result.stderr.trim()) {

@@ -467,7 +467,7 @@ class Deployment:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("poll", "verify", "bootstrap-schema", "seed", "deploy", "rollback", "status"))
+    parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "seed", "deploy", "rollback", "status"))
     parser.add_argument("tag", nargs="?")
     parser.add_argument("--repo", type=Path, default=Path("/var/lib/ltt/release/repo.git"))
     parser.add_argument("--signers", type=Path, default=Path("/etc/ltt/allowed_signers"))
@@ -476,8 +476,8 @@ def main():
     parser.add_argument("--reserve-percent", type=int, default=os.environ.get("LTT_DEPLOY_RESERVE_PERCENT", "15"))
     parser.add_argument("--wait-seconds", type=int, default=os.environ.get("LTT_DEPLOY_WAIT_SECONDS", "180"))
     args = parser.parse_args()
-    if (args.action in ("verify", "bootstrap-schema", "seed", "deploy")) != bool(args.tag):
-        parser.error("verify, bootstrap-schema, seed and deploy take one release tag")
+    if (args.action in ("verify", "verify-schema", "bootstrap-schema", "seed", "deploy")) != bool(args.tag):
+        parser.error("verify, verify-schema, bootstrap-schema, seed and deploy take one release tag")
     if not (0 <= args.reserve_percent < 100 and args.wait_seconds > 0):
         parser.error("Invalid RAM reserve or wait timeout")
 
@@ -516,6 +516,9 @@ def main():
             raise Refused(f"Tag {args.tag} was not found on origin")
         if args.action == "verify":
             print(json.dumps(release["manifest"]))
+            return
+        if args.action == "verify-schema":
+            deployment.require_schema(release["manifest"]["target_schema"])
             return
         repo.keep(release)
         if args.action == "seed":
