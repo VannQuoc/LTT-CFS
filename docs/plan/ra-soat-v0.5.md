@@ -147,7 +147,6 @@ Những phần dưới đây đã đọc lại theo từng luồng và không th
 | Model và ngưỡng của bộ quét ảnh nhạy cảm | P1, đo trên một bộ ảnh thử (Plan 3 §5.16) | Claude đề xuất kèm số đo; anh duyệt |
 | Con số tải mục tiêu cho kiểm thử tải | Sau lần kiểm thử tải đầu tiên (Plan 3 §8, Plan 6 §7.2) | Claude |
 | Tên miền `lttcfs.xyz` | Nên mua sớm, ít nhất một tháng trước khi mở cho người dùng, để email không vào thư rác (Plan 3 §4.1) | Anh |
-| Cấu hình VPS thuê ban đầu (hồ sơ máy S / M / L) | Câu T4 ở README; Claude đề xuất 2 vCPU / 4 GB (hồ sơ M), xem lại bằng số đo ở P1 (Plan 1 §4.4, §11 dưới đây) | Anh |
 | Có giữ VPS Windows không | Không còn ảnh hưởng tới plan (§10). Nếu anh giữ, Claude kiểm tra ảo hoá lồng; không có thì nên huỷ (Plan 3 §7.4) | Anh |
 | Repo giữ public hay chuyển private | Plan viết cho repo public (miễn phí Actions, ruleset, CodeQL). Chuyển private vẫn an toàn nhờ tag có chữ ký, chỉ cần áp phần "nếu chuyển private" ở Plan 3 §9 và Plan 6 §6.4 | Anh |
 | Cách cấp tư cách thành viên trường ở P1 (link mời hoặc mod trường duyệt, K19) | Đề xuất của Claude ở bản này; anh có thể chọn cách khác, ví dụ tin trường tự khai trong giai đoạn thử nghiệm kín | Anh |
