@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const scopes = ['platform', 'school', 'group', 'user'] as const;
 export type SettingScope = (typeof scopes)[number];
+export type AppEnvironment = 'production' | 'staging' | 'drill' | 'dev';
 
 type Apply = 'live' | 'restart';
 type Risk = 'normal' | 'high';
@@ -20,6 +21,7 @@ export type SettingDefinition<S extends z.ZodType = z.ZodType> = {
   recommended?: z.output<S>;
   offWarning?: string;
   failClosedValue?: z.output<S>;
+  forcedValues?: Readonly<Partial<Record<AppEnvironment, z.output<S>>>>;
   maxStaleSeconds?: number;
   requires?: readonly string[];
   groupDefaults?: Readonly<Partial<Record<GroupKind, z.output<S>>>>;
@@ -71,6 +73,7 @@ export function toggle(
       | 'recommended'
       | 'offWarning'
       | 'failClosedValue'
+      | 'forcedValues'
       | 'maxStaleSeconds'
       | 'groupDefaults'
       | 'requires'
@@ -151,6 +154,7 @@ export function createRegistry<const T extends readonly Section[]>(
       const values = [
         definition.default,
         ...Object.values(definition.groupDefaults ?? {}),
+        ...Object.values(definition.forcedValues ?? {}),
       ];
       if (definition.recommended !== undefined)
         values.push(definition.recommended);

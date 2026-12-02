@@ -4,6 +4,8 @@ import type { DestinationStream, Level } from 'pino';
 const events = [
   'service.started',
   'service.stopped',
+  'service.requestFailed',
+  'service.backgroundFailed',
   'settings.invalid',
   'settings.stale',
   'settings.unavailable',

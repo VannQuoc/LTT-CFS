@@ -38,10 +38,11 @@ docs/adr/  docs/architecture/  docs/conventions/   (từ P0, Plan 7 §2)
 
 | Việc | Lệnh |
 |---|---|
-| Bật pnpm (đã có Corepack) | `corepack enable pnpm` |
-| Cài phụ thuộc theo lockfile | `pnpm install --frozen-lockfile` |
-| Lint, kiểm tra kiểu, unit test, build các package | `pnpm turbo run lint typecheck test build` (có các lệnh riêng `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`) |
-| Kiểm tra registry | `pnpm contracts:check` |
+| Chạy pnpm đúng bản trong package.json | `npx -y pnpm@10.32.1 --version` |
+| Cài phụ thuộc theo lockfile | `npx -y pnpm@10.32.1 install --frozen-lockfile` |
+| Lint, kiểm tra kiểu, unit test, build các package | `npx -y pnpm@10.32.1 turbo run lint typecheck test build` |
+| Kiểm tra registry | `npx -y pnpm@10.32.1 contracts:check` |
+| Sinh service từ mẫu vàng | `node tools/generators/new-service.mjs <tên-service>` |
 | Sinh mẫu env và danh mục sau khi build | `node tools/env-artifacts.mjs` (thêm đối số `tên-service=đường/dẫn/dist/env.js` cho từng service có schema) |
 | Kiểm tra toàn bộ kit (CI chạy lệnh này) | `node tools/agent-kit/check.mjs` |
 | Test script của kit | `node --test "tools/agent-kit/test/*.test.mjs"` |

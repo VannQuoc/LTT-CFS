@@ -5,6 +5,9 @@ import type { MigrationConfig } from 'drizzle-orm/migrator';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { PgSession } from 'drizzle-orm/pg-core';
 
+export * from './session.js';
+export * from './outbox.js';
+
 export type DatabaseOptions = {
   connectionString: string;
   maxConnections: number;

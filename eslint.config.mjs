@@ -3,7 +3,7 @@ import { stripTypeScriptTypes } from 'node:module';
 export default [
   { ignores: ['**/dist/**', '.local/**'] },
   {
-    files: ['packages/**/*.ts'],
+    files: ['packages/**/*.ts', 'services/**/*.ts'],
     processor: {
       meta: { name: 'typescript-strip' },
       preprocess: (source) => [stripTypeScriptTypes(source, { mode: 'strip' })],

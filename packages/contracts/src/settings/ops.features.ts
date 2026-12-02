@@ -23,7 +23,12 @@ export const opsFeatures = defineFeatureSection('ops', 'Vận hành', {
     'Cho phép gửi email ra ngoài danh sách môi trường thử.',
     ['platform'],
     ['notification'],
-    { risk: 'high', failClosedValue: false, maxStaleSeconds: 60 },
+    {
+      risk: 'high',
+      failClosedValue: false,
+      maxStaleSeconds: 60,
+      forcedValues: { staging: false, drill: false },
+    },
   ),
   'ops.outboundPush': toggle(
     true,
@@ -31,6 +36,11 @@ export const opsFeatures = defineFeatureSection('ops', 'Vận hành', {
     'Cho phép gửi thông báo đẩy ra ngoài.',
     ['platform'],
     ['notification'],
-    { risk: 'high', failClosedValue: false, maxStaleSeconds: 60 },
+    {
+      risk: 'high',
+      failClosedValue: false,
+      maxStaleSeconds: 60,
+      forcedValues: { staging: false, drill: false },
+    },
   ),
 });

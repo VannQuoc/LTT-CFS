@@ -1,5 +1,6 @@
 import { isSettingKey, scopes, settingsRegistry } from '@ltt/contracts';
 import type {
+  AppEnvironment,
   GroupKind,
   SettingDefinition,
   SettingKey,
@@ -7,14 +8,12 @@ import type {
   SettingValue,
 } from '@ltt/contracts';
 
-type AppEnv = 'production' | 'staging' | 'drill' | 'dev';
-
 type SettingAddress = { key: string; version: number } & (
-  | { scope: 'platform'; scopeId?: never }
+  | { scope: 'platform'; scopeId?: undefined }
   | { scope: Exclude<SettingScope, 'platform'>; scopeId: string }
 );
 export type SettingsUpdate = SettingAddress &
-  ({ value: unknown; locked?: boolean } | { deleted: true });
+  ({ value: unknown; locked?: boolean | undefined } | { deleted: true });
 type Stored = {
   version: number;
   locked: boolean;
@@ -48,7 +47,7 @@ export type SettingsContext = {
 
 type Options = {
   reader: string;
-  appEnv: AppEnv;
+  appEnv: AppEnvironment;
   now?: () => number;
   warn?: (
     code: 'settings.invalid' | 'settings.stale' | 'settings.unavailable',
@@ -130,12 +129,8 @@ export class SettingsClient {
     context: SettingsContext = {},
   ): SettingValue<K> {
     const definition: SettingDefinition = settingsRegistry[key];
-    // Staging email can only use the separate staging allowlist path in notification.
-    if (this.options.appEnv === 'staging' || this.options.appEnv === 'drill') {
-      if (key === 'ops.outboundEmail' || key === 'ops.outboundPush') {
-        return false as SettingValue<K>;
-      }
-    }
+    const forced = definition.forcedValues?.[this.options.appEnv];
+    if (forced !== undefined) return structuredClone(forced) as SettingValue<K>;
     if (!this.loaded) {
       return structuredClone(
         definition.failClosedValue ??

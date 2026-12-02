@@ -59,3 +59,10 @@
 - **Vì sao**: chủ dự án chọn bật cho cả repo để tiết kiệm token. Theo luật của chính skill, caveman chỉ rút gọn lời nói trong chat, giữ ngôn ngữ của người dùng (tiếng Việt), và viết bình thường mọi thứ lưu lại ngoài chat: code, comment, commit, tài liệu, issue, PR, `docs/ai`.
 - **Đừng đảo ngược khi**: chủ dự án chưa đổi ý. Không chạy `/caveman-compress` trên `AGENTS.md`, `CLAUDE.md`, `docs/`, skill: các file đó là luật, phải giữ câu đầy đủ. Tắt trong một phiên: nói "stop caveman"; tắt hẳn trên máy mình: `claude plugin disable caveman@caveman --scope local` (ghi vào `.claude/settings.local.json`; không có `--scope local` thì lệnh sửa `.claude/settings.json` của cả nhóm).
 - **Nguồn**: lựa chọn của chủ dự án trên thẻ quyết định ngày 02/12/2026; `.claude/skills/third-party.md`
+
+## D-009 · Nối snapshot với watch NATS KV bằng version
+- **Ngày**: 2026-12-02
+- **Quyết định**: mở watch trước khi đọc lịch sử KV và gộp dữ liệu chồng lấn bằng version của PostgreSQL. Khi kết nối lại, lặp lại cả hai bước. Xoá giá trị ghi đè bằng một KV PUT chứa tombstone có version.
+- **Vì sao**: thay đổi trong lúc đọc lịch sử vẫn có mặt trong watch. Tombstone tồn tại qua lần mất kết nối và ngăn bản ghi cũ khôi phục giá trị đã xoá.
+- **Đừng đảo ngược khi**: snapshot và watch còn là hai thao tác riêng hoặc lần đồng bộ NATS có thể chạy lại theo thứ tự đảo.
+- **Nguồn**: Plan 3 §13.5, Plan 4 §6.

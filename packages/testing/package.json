@@ -14,5 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --pool=threads",
     "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "testcontainers": "12.2.2"
   }
 }

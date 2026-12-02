@@ -23,9 +23,9 @@
 - **Issue**: yêu cầu P0 của chủ dự án, chưa có số issue
 - **Agent**: codex
 - **Trạng thái**: bị chặn
-- **Mục tiêu**: P0 nửa 1, bước 1/3, monorepo và bốn package nền.
-- **Tiêu chí xong**: lockfile cài được, lint/typecheck/test/build và kiểm tra kit đạt.
-- **Đã xong**: monorepo và bốn package nền trong worktree. Frozen install đạt, Turbo 16/16 tác vụ với 33 test, contracts:check 10/10, kiểm tra kit đạt. Chưa commit.
-- **Còn lại**: chạy lại test kit ở môi trường cho phép Node tạo tiến trình con, rồi commit `feat(p0): dựng monorepo và các package nền`. Sandbox hiện chặn cả tiến trình con dùng pipe và Git ghi index trong metadata ngoài worktree. Review tập trung vào đổi snapshot/watch và giá trị an toàn trước khi làm bước 2.
-- **Lệnh tiếp tục**: `node --test "tools/agent-kit/test/*.test.mjs"`
-- **Cập nhật**: 2026-12-02 16:32 +07:00
+- **Mục tiêu**: P0 nửa 1, bước 2/3, mẫu vàng, API settings, transport NATS KV và generator.
+- **Tiêu chí xong**: bootstrap chạy với driver PostgreSQL đã duyệt, test NATS/PostgreSQL/Valkey đạt, đổi khoá tới client trong 2 giây và quay lại tạo version mới, generator sinh service có typecheck/test đạt.
+- **Đã xong**: bước 1 ở `d196586`. Worktree có transport NATS KV `cfg`/`feat`, giá trị an toàn theo registry, bootstrap và trace, mã API settings và mẫu vàng nhận `DatabaseFactory`, migration SQL, kịch bản test tích hợp và generator. Frozen install, Turbo 24/24, kiểm tra kit, sinh mẫu env và test generator đạt. Git từ chối tạo `index.lock`.
+- **Còn lại**: chủ dự án duyệt PostgreSQL driver. Nối `DatabaseFactory` cho hai điểm vào, gắn `outboxIntegration` và `settingsIntegration` vào test runner, rồi chạy test tích hợp trên máy có Docker. Test NATS đã khởi chạy nhưng Testcontainers không tìm thấy runtime trong sandbox.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-02 16:59 +07:00
