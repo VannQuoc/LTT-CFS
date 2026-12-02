@@ -1,5 +1,5 @@
 // Bộ đọc frontmatter YAML tối giản, cố ý chặt: chỉ hỗ trợ đúng tập con mà skill dùng chung
-// được phép dùng (chuỗi một dòng, chuỗi khối `>`/`|`, và một map `metadata` một cấp).
+// được phép dùng (chuỗi một dòng, chuỗi thường nhiều dòng thụt lề, chuỗi khối `>`/`|`, và một map `metadata` một cấp).
 // Gặp cú pháp khác thì báo lỗi thay vì đoán, để skill không phụ thuộc vào trình đọc YAML riêng của từng agent.
 
 const KEY_RE = /^([A-Za-z][A-Za-z0-9_-]*):(?:[ \t]+(.*))?$/;
@@ -41,7 +41,18 @@ export function parseFrontmatter(text) {
     const key = m[1];
     const rest = (m[2] ?? '').trim();
     if (key in data) errors.push(`Khoá "${key}" bị khai báo hai lần.`);
-    if (rest === '' ) {
+    if (rest === '' && i + 1 < lines.length && /^[ ]{2,}\S/.test(lines[i + 1]) && !KEY_RE.test(lines[i + 1].trim())) {
+      // chuỗi thường viết trên nhiều dòng thụt lề (YAML gộp thành một dòng, cách nhau dấu cách)
+      const parts = [];
+      i += 1;
+      while (i < lines.length && /^[ ]{2,}\S/.test(lines[i])) {
+        parts.push(lines[i].trim());
+        i += 1;
+      }
+      data[key] = parseScalar(parts.join(' '), errors, i + 1);
+      continue;
+    }
+    if (rest === '') {
       // map lồng một cấp (chỉ dùng cho metadata)
       const map = {};
       i += 1;

@@ -27,6 +27,7 @@
 4. **Context7:** tạo khoá rồi đặt biến môi trường người dùng `CONTEXT7_API_KEY` (Windows: `setx CONTEXT7_API_KEY "<khoá>"`, mở lại terminal). Không ghi khoá vào file nào trong repo.
 5. **Codex:** mở `codex` ở gốc repo lần đầu và chọn trust thư mục. Không trust thì Codex bỏ qua `AGENTS.md`, `.codex/config.toml` và hook của dự án. Sau đó duyệt hook một lần bằng `/hooks` (Codex hỏi lại khi file hook đổi).
 6. **Claude Code:** lần đầu mở repo, Claude hỏi duyệt các server trong `.mcp.json`; duyệt `serena`, `context7`, `playwright`.
+   Plugin dự án khai báo trong `.claude/settings.json` (`enabledPlugins`) chỉ bật, không tự tải về; mỗi clone chạy một lần: `claude plugin install frontend-design@claude-plugins-official --scope project` và `claude plugin install caveman@caveman --scope project`, rồi `/reload-plugins`. Skill bên thứ ba chép sẵn trong `.claude/skills/` (nguồn và commit: `.claude/skills/third-party.md`).
 7. **Merge driver cho docs/ai** (một lần mỗi clone): `node tools/agent-kit/ai-docs.mjs install-driver`.
 8. Chạy `node tools/agent-kit/doctor.mjs`; mọi dòng `THIẾU` phải hết trước khi giao task thật.
 
