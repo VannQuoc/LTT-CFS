@@ -29,6 +29,7 @@ AGENTS.md  CLAUDE.md          luật cho agent (file này; CLAUDE.md import file
 docs/ai/                      bộ nhớ dự án: CONTEXT, ACTIVE_TASK, WORKLOG, DECISIONS
 docs/plan/                    bộ plan đã duyệt (01–07, ra-soat, reviews/)
 docs/process/                 orchestration.md, agent-roles.md, mcp.md, handoff-template.md
+docs/tasks/readme.md          hàng đợi task P0 → P3 cho agent (thứ tự, phụ thuộc, trạng thái)
 tools/agent-kit/              script của kit (Node, không phụ thuộc thư viện ngoài)
 apps/ services/ packages/ ops/   code sản phẩm và hạ tầng (từ P0, cấu trúc ở Plan 3 §2)
 docs/adr/  docs/architecture/  docs/conventions/   (từ P0, Plan 7 §2)

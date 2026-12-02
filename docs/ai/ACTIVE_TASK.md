@@ -20,12 +20,12 @@
 > ```
 
 ## claude/project-thread-xito9a
-- **Issue**: yêu cầu P0 nửa hai, bước B và sửa review bước A, chưa có issue riêng. Bước A ở `c7a87ab`.
-- **Agent**: codex
+- **Issue**: P0 nửa hai (yêu cầu trực tiếp của chủ dự án), chưa có issue riêng. Commit: A `c7a87ab`, B `342cfc1`, C dở dang `88c476a`.
+- **Agent**: claude
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Đóng luật SSH công cộng dạng LIMIT và phát hành P0 theo manifest ký SSH, có Swarm staging và quay lui theo digest.
-- **Tiêu chí xong**: Chữ ký hợp lệ, đúng schema và digest, RAM/DB đủ trước khi cập nhật từng app. Tác vụ dùng chung khoá, smoke lỗi quay lui. Staging thật từ chối tag không ký, digest bị ghi đè và schema lệch.
-- **Đã xong**: Thay đổi trong worktree, chưa commit. Frozen install, Turbo 24/24 chạy lại không cache, test kiến trúc, ShellCheck, render M/L/staging M và 9 ca Python trên Windows đạt.
-- **Còn lại**: Chạy `ops`, `release-images` trên main và `release-staging` trên GitHub. Xác nhận GHCR public, ruleset, ký SSH, flock và UFW qua Tailscale/VPS. Chốt PostgreSQL 18/19 trước dữ liệu thật. Bước C cần hook backup/restore cho bước 5 và 13 của bootstrap.
-- **Lệnh tiếp tục**: `python3 -B -m unittest discover -s ops/deploy` và `bash ops/deploy/test-lock.sh` trên Linux. Xem `ops/runbooks/release.md` để dựng PR và nghiệm thu.
-- **Cập nhật**: 2026-12-02 19:40 +07:00
+- **Mục tiêu**: Hoàn tất P0 nửa hai: image, stack, dựng VPS, phát hành có chữ ký, deploy agent, staging, quan sát, sao lưu, token thiết kế; deploy thật lên VPS.
+- **Tiêu chí xong**: PR nửa hai CI xanh; stack P0 (sample, settings, PostgreSQL 18, NATS, Valkey, Caddy, cloudflared, Alloy) chạy trên VPS qua deploy agent; smoke test qua `ltt.vannquoc.xyz`; trace và cảnh báo về Grafana Cloud và Telegram.
+- **Đã xong**: Bước A, B, C (dở) đã commit. VPS vào tailnet (`100.64.172.30`, alias `ltt-vps-ts`). Chủ dự án đã nạp `tunnel_token`, `b2_key_id`, `b2_application_key`, `grafana_otlp_auth`, `telegram_bot_token` vào `/etc/ltt/bootstrap-secrets/`. PostgreSQL chốt 18.
+- **Còn lại**: Hàng đợi `docs/tasks/readme.md`: T01 (soát nốt bước C), T02 (token thiết kế + Storybook), T03 (deploy thật). Theo chủ dự án (02/12/2026): **tạm hoãn diễn tập sao lưu và thuê VPS theo giờ**, giữ code và runbook; làm tiếp P1 → P3 theo hàng đợi.
+- **Lệnh tiếp tục**: đọc `docs/tasks/readme.md`, chạy task đầu tiên chưa xong.
+- **Cập nhật**: 2026-12-02 20:50 +07:00

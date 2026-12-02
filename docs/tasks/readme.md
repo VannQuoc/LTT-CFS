@@ -1,0 +1,103 @@
+# Hàng đợi task cho agent (P0 → P3)
+
+> Lập 02/12/2026 theo yêu cầu chủ dự án: Codex làm phần lớn việc code, Claude review và điều phối.
+> Nguồn sự thật vẫn là bộ plan v0.5 (`docs/plan/`). File này chỉ xếp thứ tự và cắt việc; mâu thuẫn với plan thì plan thắng, và dừng lại hỏi (skill `owner-question`).
+
+## Nguyên tắc chung cho mọi task
+
+1. **Đầu task:** `$handoff-start`. Đọc các mục plan ghi ở task. Nếu task lớn hơn một PR hợp lý (khoảng ≤ 1.500 dòng code không tính lockfile), dùng skill `write-task-spec` cắt thành task con, ghi thêm vào bảng dưới và làm task con đầu tiên.
+2. **Mục tiêu giai đoạn này: chạy ổn cho vài chục người dùng trước**, nhưng **không đổi kiến trúc** đã chốt (microservices, outbox, NATS, registry config/tính năng, phân quyền theo không gian, ẩn danh tách danh tính). Tiết kiệm bằng cách: hồ sơ máy M, mỗi service 1 replica, tính năng tốn tài nguyên để công tắc tắt (quét ảnh nhạy cảm, Turnstile, OTP email…) nhưng vẫn có code và test như plan yêu cầu. Không bỏ test, phân quyền, ẩn danh, bảo mật.
+3. **Tạm hoãn (chủ dự án quyết 02/12/2026):** diễn tập sao lưu/khôi phục, diễn tập B2 gián đoạn, diễn tập thay máy và mọi việc cần **thuê VPS theo giờ**, bài nghiệm thu tải trên VPS thuê. Giữ code và runbook đã có, không xoá; ghi "tạm hoãn" trong PR khi tiêu chí plan có nhắc tới.
+4. **Mỗi task một nhánh từ `main` mới nhất**, tên theo AGENTS.md §8 (`feat/<service>/<tên-ngắn>`), một PR. Task sau phụ thuộc task trước thì chờ PR trước merge (hoặc tạo nhánh từ nhánh trước và ghi rõ trong PR).
+5. **Kiểm tra trước khi xong:** `npx -y pnpm@10.32.1 install --frozen-lockfile`, `npx -y pnpm@10.32.1 turbo run lint typecheck test build`, `npx -y pnpm@10.32.1 test:arch`, `npx -y pnpm@10.32.1 contracts:check`, `node tools/agent-kit/check.mjs`. Test tích hợp cần Docker chạy trên CI.
+6. **Thư viện:** chỉ thư viện plan nêu tên hoặc đã duyệt trong `docs/ai/DECISIONS.md`. Cần thêm thì dừng và hỏi.
+7. **Cuối task:** `$handoff-end`, đánh dấu ✓ ở bảng dưới kèm SHA hoặc số PR.
+
+## Chạy Codex
+
+Sandbox `workspace-write` của Codex trên Windows **không ghi được git** (worktree dùng `.git` chung ngoài thư mục) và không chạy được test kit cần tiến trình con. Hai cách:
+- **Khuyên dùng:** chạy `codex` tương tác trong worktree của task, duyệt lệnh git khi nó hỏi.
+- **Không tương tác:** `codex exec -C <worktree> -s workspace-write -c sandbox_workspace_write.network_access=true "Làm task <ID> trong docs/tasks/readme.md"`. Codex để thay đổi chưa commit và ghi commit dự kiến; Claude hoặc chủ dự án commit, chạy `node --test "tools/agent-kit/test/*.test.mjs"` ngoài sandbox, rồi push.
+
+## Bảng task
+
+| ID | Giai đoạn | Việc | Phụ thuộc | Trạng thái |
+|---|---|---|---|---|
+| T01 | P0 | Soát nốt bước C | — | ○ |
+| T02 | P0 | Token thiết kế + Storybook | — | ○ |
+| T03 | P0 | Deploy thật lên VPS + PR nửa hai | T01 | ○ (cần chủ dự án) |
+| T10 | P1 | `gateway` khung + xác thực token dịch vụ | T03 | ○ |
+| T11 | P1 | `identity` lõi | T10 | ○ |
+| T12 | P1 | `community` + phân quyền | T11 | ○ |
+| T13 | P1 | `content` + confession + feed | T12 | ○ |
+| T14 | P1 | `media` | T13 | ○ |
+| T15 | P1 | `notification` | T13 | ○ |
+| T16 | P1 | `moderation` | T13 | ○ |
+| T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ○ |
+| T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ |
+| T19 | P1 | `web` feed, bài viết, confession, nhóm, hồ sơ, thông báo | T13, T18 | ○ |
+| T1A | P1 | `web` mod, cài đặt (dựng từ registry), quản trị hệ thống | T16, T17, T19 | ○ |
+| T20 | P2 | `messaging` | P1 xong | ○ |
+| T21 | P2 | `realtime` (uWebSockets.js) | T20 | ○ |
+| T22 | P2 | `web` nhắn tin + realtime | T21 | ○ |
+| T30 | P3 | Story 24 giờ, bài tự xoá, ảnh xem một lần (backend) | P2 xong | ○ |
+| T31 | P3 | `web` story và nội dung tạm thời | T30 | ○ |
+
+## Chi tiết từng task
+
+### T01 — Soát nốt bước C (P0)
+Commit `88c476a` là bản dở của bước C (Codex hết hạn mức giữa chừng). Đọc Plan 3 §10, §11, §7.10. Soát và hoàn thiện: Alloy → Grafana Cloud (OTLP, header từ secret `grafana_otlp_auth`), luật cảnh báo Telegram (chat `-1001922603443`, secret `telegram_bot_token`), pgBackRest lên B2 (`ltt-pgbackrest-meomeo`, `s3.us-east-005.backblazeb2.com`), tự sinh bí mật nội bộ trong `bootstrap-production` (không sinh đè, không in giá trị). Bí mật bên ngoài đã có trên VPS: `tunnel_token`, `b2_key_id`, `b2_application_key`, `grafana_otlp_auth`, `telegram_bot_token`; `r2_*` cho phép thiếu ở P0. Script diễn tập giữ nguyên nhưng **không chạy** (tạm hoãn). Cập nhật `docs/ai/DECISIONS.md` nếu có quyết định mới. Không tạo nhánh mới: làm tiếp trên `claude/project-thread-xito9a`.
+
+### T02 — Token thiết kế + Storybook (P0)
+Plan 2 §2 (checklist chống "AI slop"), §3 (thương hiệu: Xanh đồng phục, Lexend + font hệ thống, màu trạng thái, ba font hiển thị theo vai trò đã chốt), Plan 5 P0 dòng Thiết kế. Package token (CSS variables + TS), chế độ sáng/tối, bảng tham chiếu, Storybook với component nền (Button, Input, Card, Avatar, Badge, Dialog, Toast…) đủ 4 trạng thái. Một bộ icon theo plan. Kiểm 390px và 1280px, sáng/tối, bàn phím bằng Playwright MCP. Làm trên `claude/project-thread-xito9a` (thuộc PR nửa hai).
+
+### T03 — Deploy thật lên VPS (P0)
+Cần chủ dự án: mở PR nửa hai, merge, ký tag phát hành bằng khoá `ltt_release` (`git tag -s`), gắn public hostname `ltt.vannquoc.xyz` trên Cloudflare khi tunnel Healthy. Agent: chạy `ops/hosts/linux/bootstrap.sh` qua `ssh ltt-vps-ts` (Tailscale `100.64.172.30`; giữ console nhà cung cấp mở, chỉ đóng cổng 22 công khai sau khi SSH qua Tailscale chạy), `verify.sh`, `bootstrap-production` bước 1–10 (bước 5 sao lưu đầu tiên vẫn chạy, chỉ hoãn diễn tập), cài deploy agent, nhận bản theo manifest, smoke test qua Tailscale rồi qua tên miền, xác nhận trace trên Grafana Cloud và cảnh báo Telegram khi tắt thử một service. Ghi kết quả vào runbook và PR.
+
+### T10 — `gateway` (P1)
+Plan 3 §3, §4 (token, phân quyền, cache quyền), §5.13 (rate limit), Plan 1 (định tuyến). Tạo từ mẫu vàng bằng generator. Định tuyến tới service, kiểm tra JWT, rate limit theo khoá config, kiểm tra quyền từ cache. Cập nhật Caddy và stack.
+
+### T11 — `identity` (P1)
+Plan 3 §4.1, §4.2, §5.18; Plan 4 phần identity. Email + mật khẩu (argon2), phiên/thiết bị, refresh token xoay vòng, xoay khoá ký JWT, xác thực hai bước bắt buộc cho admin và mod, quên mật khẩu, xoá tài khoản + nhật ký xoá, tải dữ liệu của tôi. Google, OTP email, Turnstile có code và test, mặc định tắt bằng khoá tính năng. Lệnh `grant-platform-admin` (bước 12 của bootstrap-production).
+
+### T12 — `community` + phân quyền (P1)
+Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, role/tag/huy hiệu/ghi đè quyền (gồm `MANAGE_SCHOOL_SETTINGS`), theo dõi/bạn bè/chặn. Bộ test ma trận role × quyền × không gian đạt 100%. Seed bước 11 của bootstrap-production.
+
+### T13 — `content` (P1)
+Plan 3 §5.1, §5.2, §5.3. Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính: không lộ người đăng ở API, sự kiện, thông báo, log), feed fan-out khi đọc + audience keys, số đếm gộp ghi. Test chống lộ danh tính ẩn danh.
+
+### T14 — `media` (P1)
+Plan 3 §5.11, §5.16. Upload trực tiếp R2 (cần chủ dự án tạo bucket R2 và nạp `r2_*`), hai bucket công khai/riêng tư, xử lý ảnh (sharp), xoá EXIF, quét ảnh nhạy cảm có code và test, **tắt trên production ở hồ sơ M**, xoá cache CDN khi xoá ảnh.
+
+### T15 — `notification` (P1)
+Plan 3 §5.12. Trong app, Web Push, email; cài đặt theo loại; email dội và List-Unsubscribe. Staging chỉ gửi tới danh sách cho phép (khoá `ops.outboundEmail`/`ops.outboundPush` đã ép tắt ở staging).
+
+### T16 — `moderation` (P1)
+Plan 3 §5.17. Báo cáo gộp thành hồ sơ, giữ bằng chứng, hàng đợi, xử lý theo bậc, kháng nghị, hàng đợi ảnh nhạy cảm, nhật ký kiểm toán.
+
+### T17 — `settings` phần P1
+Plan 3 §13.4, §13.5; Plan 2 §8.11. API cho trang quản trị Config, tính năng bốn cấp, tình trạng hệ thống, lịch sử, xuất/nhập YAML; chuyển xác thực từ bearer vận hành sang JWT + cờ quyền khi `identity`/`gateway` đã có. Chuyển kiểm tra chéo ngưỡng quét ảnh trong `pg-settings.ts` thành ràng buộc khai báo trong registry (góp ý review PR 6).
+
+### T18 — `web` khung (P1)
+Plan 2 (toàn bộ phần web), Next.js theo phiên bản đã kiểm ở P0. Khung app, design system v1 từ T02, màn hình đăng ký/đăng nhập/2FA/phiên/thiết bị/xoá tài khoản. 390px và 1280px, sáng/tối, bàn phím; Playwright Test cho luồng chính.
+
+### T19 — `web` lõi xã hội (P1)
+Plan 2 các màn feed, bài viết, confession, nhóm, hồ sơ, thông báo. 4 trạng thái mỗi màn, câu chữ theo bảng thuật ngữ.
+
+### T1A — `web` quản trị (P1)
+Plan 2 §8.11 và các màn mod, cài đặt dựng từ registry, quản trị hệ thống.
+
+### T20 — `messaging` (P2)
+Plan 3 §5.5. 1-1, nhóm, seq, đã nhận/đã xem gộp ghi, thu hồi, ảnh, yêu cầu tin nhắn từ người lạ, push khi offline.
+
+### T21 — `realtime` (P2)
+Plan 3 §5.6. uWebSockets.js, đăng ký presence theo màn hình, đang gõ, đồng bộ `pts`, vòng đời phiên WebSocket đúng bảng §5.6. Đo RAM chi phí biên mỗi kết nối (≤ 10 KB) bằng script trong repo; bài k6 500 người dùng trên VPS thuê **tạm hoãn**.
+
+### T22 — `web` nhắn tin (P2)
+Plan 2 các màn nhắn tin; test mất mạng/đổi mạng không mất, không trùng tin.
+
+### T30 — Nội dung tạm thời (P3)
+Plan 3 §5.4; Plan 2 §8.6. Story 24 giờ (ảnh/video ngắn, người xem, bạn thân, 4 kiểu chữ), bài tự xoá, ảnh xem một lần. Test tự động: hết hạn là không lấy được qua API/URL; xoá thật trong 2 giờ, trừ bản giữ làm bằng chứng.
+
+### T31 — `web` story (P3)
+Plan 2 §8.6 và màn story, bài tự xoá, ảnh xem một lần.

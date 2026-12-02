@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 20:50 +07:00 · claude · claude/project-thread-xito9a
+- **Task**: Điều phối P0 nửa hai; Codex hết hạn mức giữa bước C.
+- **Đã làm**: Review và commit bước A, B; lưu tạm bước C (`88c476a`). Đưa VPS vào tailnet. Viết hàng đợi task cho Codex P0 → P3 ở `docs/tasks/`.
+- **Kiểm tra**: turbo lint/typecheck/test/build, `test:arch`, kit, `check-stack` đạt trên Windows. Bước C chưa kiểm trên VPS.
+- **Tiếp theo**: Codex chạy `docs/tasks/readme.md` từ T01 khi có hạn mức lại (sau 22:44 ngày 02/12).
+- **Rủi ro**: Sandbox Windows của Codex không ghi được git; xem mục "Chạy Codex" trong `docs/tasks/readme.md`.
+
 ## 2026-12-02 19:40 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: Sửa review UFW bước A và triển khai phát hành, deploy agent, staging cho P0 bước B.
 - **Đã làm**: Dọn luật SSH ALLOW/LIMIT IPv4 và IPv6 sau khi xác minh Tailscale. GHCR build theo đầu vào thay đổi, kiểm chứng artifact và staging bằng digest. Agent xác minh tag ngoài repo, ghi tiến độ schema, giữ khoá chung và quay lui cả lượt nếu rollout/smoke lỗi.
