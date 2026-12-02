@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/identity/t11-phien
+- **Issue**: T11.6–T11.7 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Liệt kê và thu hồi phiên của mình, cấp nguồn khóa công khai và trạng thái thu hồi cho Gateway.
+- **Tiêu chí xong**: Kiểm chủ sở hữu và bên gọi, phân trang, lặp an toàn, outbox nguyên tử, giữ khóa cũ đủ hạn và nạp lại thu hồi sau gián đoạn.
+- **Đã xong**: T11.4–T11.5 ở `8974fa8`. T11.6–T11.7 nằm trong worktree. PostgreSQL 18.4 cục bộ đạt 11 ca phiên, NATS 2.12.4 cục bộ đạt 2 ca xoay khóa và đọc bù.
+- **Còn lại**: Review chéo và chạy Testcontainers trên CI. T10.5 đấu nối verifier, snapshot, consumer bền và dự phòng tra Identity khi trễ. T11.12 đăng ký các handler HTTP, quyền NATS và outbox runtime; nối Origin, hạn cookie, khóa AES dùng chung, lịch dọn và gửi mail chống trùng theo mã họ phiên.
+- **Lệnh tiếp tục**: Sau build, chạy `npx -y pnpm@10.32.1 --filter @ltt/identity --filter @ltt/service-kit test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-03 00:48 +07:00
+
 ## feat/identity/t11-loi
 - **Issue**: T11.1–T11.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
