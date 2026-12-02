@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 21:40 +07:00 · claude · feat/ui/design-system
+- **Task**: T02, token thiết kế và Storybook, làm song song với Codex (Codex ở `ops/`, nhánh khác).
+- **Đã làm**: `packages/design-tokens` sinh `tokens.css`; `apps/web` Next.js 16.4.6, React 19.3.1, Tailwind 4.3.5, Storybook 11.0.1, Phosphor 2.1.10, Radix Slot 1.5.0; bảng tham chiếu và 6 component nền có story.
+- **Kiểm tra**: turbo lint/typecheck/test/build 32/32, `test:arch`, kit đạt; xem bảng tham chiếu ở 375 px chế độ tối bằng trình duyệt.
+- **Tiếp theo**: chủ dự án duyệt ảnh chụp; T18 dựng màn hình P1 trên bộ component này.
+- **Rủi ro**: chưa có ESLint cho TSX; bộ màu thẻ confession là đề xuất.
+
 ## 2026-12-02 18:13 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: Đưa bản sửa lên PR #6 và xử lý lỗi lịch sử từ CI.
 - **Đã làm**: Push `4b81f81`. Bỏ lỗi tràn kiểu khi truy vấn lịch sử trang đầu bằng cách dùng tham số bigint. Thêm kiểm tra trang kế tiếp với cursor.

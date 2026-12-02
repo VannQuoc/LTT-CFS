@@ -23,3 +23,6 @@ CLAUDE.local.md
 # Hệ điều hành, editor
 .DS_Store
 Thumbs.db
+storybook-static/
+next-env.d.ts
+*.tsbuildinfo

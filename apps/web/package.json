@@ -1,0 +1,32 @@
+{
+  "name": "@ltt/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "prettier --check app shared .storybook package.json tsconfig.json",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --pool=threads",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
+  },
+  "dependencies": {
+    "@ltt/design-tokens": "workspace:*",
+    "@phosphor-icons/react": "2.1.10",
+    "@radix-ui/react-slot": "1.5.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/nextjs-vite": "11.0.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "storybook": "11.0.1",
+    "tailwindcss": "4.3.5"
+  }
+}
