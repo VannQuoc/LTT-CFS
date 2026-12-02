@@ -12,3 +12,5 @@ export * from './service-token.js';
 export * from './nats-service-keys.js';
 export * from './access-token.js';
 export * from './session-revocations.js';
+export * from './nats-session-revocations.js';
+export type { FastifyReply, FastifyRequest } from 'fastify';

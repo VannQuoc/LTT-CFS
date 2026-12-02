@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/gateway/t10-xac-thuc
+- **Issue**: T10.5–T10.6 trong `docs/tasks/readme.md`.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Xác thực phiên ở Gateway rồi chuyển tiếp HTTP theo contracts.
+- **Tiêu chí xong**: Kiểm JWKS, thu hồi và tra dự phòng, tuyến khai báo, token đúng đích, IP từ Tunnel và cookie refresh.
+- **Đã xong**: T10.5–T10.6 trong worktree trên nền `a3e7332`. Turbo ngoài web đạt 36/36. Ba ca tích hợp đạt với NATS 2.12.4 cục bộ.
+- **Còn lại**: Review chéo và commit. Chốt phiên đấu nối T10.4, cấu hình đường vào Tunnel và cấp durable riêng mỗi tiến trình đồng thời. T11.12 nối HTTP/outbox Identity rồi kiểm thử staging theo `docs/architecture/gateway-auth.md`.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build typecheck lint test --filter=@ltt/gateway`, rồi `npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-03 01:04 +07:00
+
 ## feat/identity/t11-phien
 - **Issue**: T11.6–T11.7 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex

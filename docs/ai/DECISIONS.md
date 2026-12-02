@@ -136,3 +136,10 @@
 - **Vì sao**: Giảm TTL cấu hình vẫn phải bảo vệ token đã cấp với TTL dài hơn. Cập nhật theo revision bảo toàn các khóa dịch vụ khi nhiều thao tác xoay diễn ra đồng thời.
 - **Đừng đảo ngược khi**: Đấu nối T10.5 và T11.12. Consumer bền phải được cấp trước khi nạp snapshot. Giữ quyền ghi JWKS ở operator và chỉ chuyển khóa riêng bằng Docker secret.
 - **Nguồn**: Plan 3 §4.2, T10.3, T11.7 và D-015.
+
+## D-020 · Mỗi tiến trình Gateway đang chạy có consumer thu hồi riêng
+- **Ngày**: 2026-12-03
+- **Quyết định**: Cấp durable riêng cho mỗi tiến trình Gateway chạy đồng thời, kể cả khi rollout start-first. Gateway chỉ coi luồng đã bắt kịp khi JetStream xác nhận không còn thông điệp chờ gửi hoặc chờ ACK.
+- **Vì sao**: Pull consumer dùng chung sẽ chia sự kiện giữa các bộ nhớ thu hồi. Kiểm hàng chờ cùng nhịp pull giúp giữ được tín hiệu ở cả lúc có tải và lúc stream rảnh.
+- **Đừng đảo ngược khi**: Các tiến trình còn giữ bộ nhớ thu hồi riêng. Mỗi tiến trình phải tiếp tục nhận đủ sự kiện.
+- **Nguồn**: Plan 3 §4.2, D-006, D-019 và `docs/architecture/gateway-auth.md`.

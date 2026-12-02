@@ -14,6 +14,8 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@ltt/service-kit": "workspace:*"
+    "@ltt/contracts": "workspace:*",
+    "@ltt/service-kit": "workspace:*",
+    "zod": "4.6.7"
   }
 }

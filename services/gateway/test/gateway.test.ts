@@ -1,7 +1,7 @@
 import { createLogger, createServiceApp, EnvError } from '@ltt/service-kit';
 import { expect, it } from 'vitest';
 import { createGatewayService } from '../src/app.module.js';
-import { env } from '../src/env.js';
+import { httpEnv as env } from '../src/env.js';
 
 const httpEnv = {
   APP_ENV: 'dev',
@@ -29,7 +29,22 @@ it.each([undefined, ''])('từ chối địa chỉ HTTP %s', (HTTP_HOST) => {
 
 it('trả health và readiness, từ chối API chưa đăng ký', async () => {
   const app = await createServiceApp(
-    createGatewayService(),
+    createGatewayService({
+      async call() {
+        throw new Error('Tuyến lạ không được gọi nội bộ.');
+      },
+      async authenticate() {
+        return undefined;
+      },
+      publicOrigin: 'https://ltt.example',
+      trustedPeers: ['127.0.0.1'],
+      async initialize() {},
+      async isReady() {
+        return true;
+      },
+      async stop() {},
+      async close() {},
+    }),
     createLogger('silent'),
   );
   try {

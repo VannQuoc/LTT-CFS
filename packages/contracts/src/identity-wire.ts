@@ -40,7 +40,10 @@ export const identityAccess = z.strictObject({
   accessToken: z.string().min(1),
   expiresInSeconds: z.int().positive(),
 });
-export const identityInternalAccess = identityAccess.extend({ refreshToken });
+export const identityInternalAccess = identityAccess.extend({
+  refreshToken,
+  refreshExpiresAt: timestamp.optional(),
+});
 
 export const identityEmailRequest = z.strictObject({ email, challengeToken });
 export const identityInternalEmailRequest = identityEmailRequest.extend({
@@ -210,3 +213,34 @@ export const identityRoutes = [
   Extract<InternalRouteDefinition, { path: string }>,
   'target'
 >[];
+
+function gatewayAuthRoute<
+  const Path extends `/api/v1/auth/${string}`,
+  const InternalPath extends (typeof identityRoutes)[number]['path'],
+>(path: Path, internalPath: InternalPath) {
+  const route = identityRoutes.find(
+    (candidate) => candidate.path === internalPath,
+  );
+  if (!route) throw new Error('Tuyến công khai thiếu hợp đồng Identity.');
+  return { path, method: route.method, target: 'identity', route } as const;
+}
+
+export const identityGatewayRoutes = {
+  register: gatewayAuthRoute(
+    '/api/v1/auth/register',
+    '/internal/v1/auth/register',
+  ),
+  login: gatewayAuthRoute('/api/v1/auth/login', '/internal/v1/auth/login'),
+  refresh: gatewayAuthRoute(
+    '/api/v1/auth/refresh',
+    '/internal/v1/auth/refresh',
+  ),
+  sessions: gatewayAuthRoute(
+    '/api/v1/auth/sessions',
+    '/internal/v1/auth/sessions',
+  ),
+  revoke: gatewayAuthRoute(
+    '/api/v1/auth/sessions/:sessionId',
+    '/internal/v1/auth/sessions/:sessionId',
+  ),
+} as const;

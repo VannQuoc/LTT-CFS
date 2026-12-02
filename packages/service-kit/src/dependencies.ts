@@ -7,12 +7,15 @@ import {
 import { Redis } from 'ioredis';
 import { setTimeout as delay } from 'node:timers/promises';
 
-type Options = {
+type NatsOptions = {
   NATS_URL: string;
   NATS_CREDS: string | undefined;
+  STARTUP_TIMEOUT_MS: number;
+};
+
+type Options = NatsOptions & {
   VALKEY_URL: string;
   VALKEY_PASSWORD: string | undefined;
-  STARTUP_TIMEOUT_MS: number;
 };
 
 export function createDependencies(options: Options) {
@@ -26,6 +29,10 @@ export function createDependencies(options: Options) {
   redis.on('error', () => {
     // Readiness handles failures, without logging potentially sensitive connection details.
   });
+  return { redis, nats: createNatsConnector(options) };
+}
+
+export function createNatsConnector(options: NatsOptions) {
   const credentials = options.NATS_CREDS;
   const encoded = credentials
     ? new TextEncoder().encode(credentials)
@@ -36,7 +43,7 @@ export function createDependencies(options: Options) {
     ? nkeyAuthenticator(seed)
     : encoded && credsAuthenticator(encoded);
   const inboxPrefix = seed && `_INBOX.${nkeys.fromSeed(seed).getPublicKey()}`;
-  const nats = (reconnect: boolean) =>
+  return (reconnect: boolean) =>
     connect({
       servers: options.NATS_URL,
       timeout: options.STARTUP_TIMEOUT_MS,
@@ -45,8 +52,6 @@ export function createDependencies(options: Options) {
       ...(authenticator && { authenticator }),
       ...(inboxPrefix && { inboxPrefix }),
     });
-
-  return { redis, nats };
 }
 
 export async function checkDependencies(
