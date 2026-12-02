@@ -1,0 +1,92 @@
+export type InternalRoute =
+  | {
+      readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+      readonly path: `/internal/${string}`;
+    }
+  | { readonly subject: string };
+
+export type InternalRouteDefinition = InternalRoute & {
+  readonly target: string;
+  readonly permission: string;
+  readonly callers: readonly string[];
+};
+
+function routeKey(target: string, route: InternalRoute) {
+  if ('subject' in route) return JSON.stringify([target, route.subject]);
+  return JSON.stringify([target, route.method, route.path]);
+}
+
+export function defineInternalRoutes(
+  definitions: readonly InternalRouteDefinition[],
+) {
+  const byRoute = new Map<string, InternalRouteDefinition>();
+  const patterns = new Set<string>();
+  for (const definition of definitions) {
+    const pattern =
+      'path' in definition
+        ? {
+            ...definition,
+            path: definition.path.replace(
+              /:[^/]+/gu,
+              ':param',
+            ) as typeof definition.path,
+          }
+        : definition;
+    const key = routeKey(definition.target, pattern);
+    if (patterns.has(key)) throw new Error(`Tuyến nội bộ trùng: ${key}`);
+    patterns.add(key);
+    const callers = [...new Set(definition.callers)];
+    if (callers.length !== definition.callers.length)
+      throw new Error(`Bên gọi nội bộ trùng: ${key}`);
+    byRoute.set(
+      routeKey(definition.target, definition),
+      Object.freeze({ ...definition, callers: Object.freeze(callers) }),
+    );
+  }
+  return Object.freeze({
+    routes: Object.freeze([...byRoute.values()]),
+    allows(target: string, route: InternalRoute, caller: string) {
+      return (
+        byRoute.get(routeKey(target, route))?.callers.includes(caller) ?? false
+      );
+    },
+  });
+}
+
+const settingsScopes = [
+  { path: '/internal/v1/settings/platform/:key', permission: 'PLATFORM_ADMIN' },
+  {
+    path: '/internal/v1/settings/school/:scopeId/:key',
+    permission: 'MANAGE_SCHOOL_SETTINGS',
+  },
+  {
+    path: '/internal/v1/settings/group/:scopeId/:key',
+    permission: 'MANAGE_GROUP',
+  },
+] as const;
+
+export const internalRoutes = defineInternalRoutes([
+  {
+    target: 'sample',
+    method: 'PUT',
+    path: '/internal/v1/records/:id',
+    permission: 'PLATFORM_ADMIN',
+    callers: [],
+  },
+  ...settingsScopes.flatMap(({ path, permission }) => [
+    {
+      target: 'settings',
+      method: 'PUT',
+      path,
+      permission,
+      callers: ['gateway'],
+    } as const,
+    {
+      target: 'settings',
+      method: 'GET',
+      path: `${path}/history`,
+      permission,
+      callers: ['gateway'],
+    } as const,
+  ]),
+]);
