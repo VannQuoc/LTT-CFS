@@ -29,3 +29,14 @@
 - **Còn lại**: Xác nhận CI của bản sửa lịch sử, Claude review chéo trên SHA xanh và chủ dự án duyệt/merge. Áp dụng migration `0001` trước khi chạy relay mới trên database đã có migration `0000`.
 - **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit --filter @ltt/sample --filter @ltt/settings test:integration` trên máy có Docker.
 - **Cập nhật**: 2026-12-02 18:13 +07:00
+
+## feat/ui/design-system
+- **Issue**: T02 trong `docs/tasks/readme.md` (P0, hạng mục Thiết kế), chưa có issue riêng.
+- **Agent**: claude
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Token thiết kế theo Plan 2 §3, khung `apps/web` (Next.js 16, Tailwind v4), Storybook với component nền.
+- **Tiêu chí xong**: test tương phản đạt; build Next.js và Storybook đạt; component đủ trạng thái, sáng/tối, 390/1280 px; chủ dự án duyệt ảnh chụp bảng tham chiếu.
+- **Đã xong**: `packages/design-tokens` (12 test, xác nhận mọi cặp màu Plan 2 §3.1 đạt cam kết); `apps/web` với bảng tham chiếu ở `/`, Button, Input, Avatar (ẩn danh không suy ra người đăng), Skeleton, EmptyState, ErrorState và story; font tự host qua next/font lúc build. ESLint cho web bằng typescript-eslint 8.74.0 (chủ dự án duyệt 02/12/2026).
+- **Còn lại**: thêm component Plan 2 §3.9 (Sheet, Dialog, Toast, Tabs… cần Radix, Vaul, Sonner) cùng màn hình P1; test a11y tự động trong Storybook.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/web storybook` và `npx -y pnpm@10.32.1 --filter @ltt/web dev`.
+- **Cập nhật**: 2026-12-02 21:40 +07:00
