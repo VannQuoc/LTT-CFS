@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 15:05 +07:00 · claude · claude/project-thread-c65wjo
+- **Task**: ghi chốt câu T1 (font hiển thị); dọn ACTIVE_TASK sau khi PR #2 merge
+- **Đã làm**: chủ dự án giữ đề xuất: Tròn `ui-rounded`/Nunito, Viết tay Patrick Hand, Nổi bật Fraunces; cập nhật README, Plan 2 §3.2 và §15, ra-soat-v0.5; xoá mục ACTIVE_TASK của nhánh vì PR #2 (kit v1.0) đã merge
+- **Kiểm tra**: `node tools/agent-kit/check.mjs` → Kit đạt
+- **Tiếp theo**: chủ dự án đổi nhánh mặc định của repo sang `main`; chuẩn bị P0
+
 ## 2026-12-02 14:35 +07:00 · claude · claude/project-thread-c65wjo
 - **Task**: thử chéo kit trên máy Windows của chủ dự án; sửa góp ý Codex review PR #2
 - **Đã làm**: lệnh hook và MCP của Codex tìm gốc repo qua `node -e` (lib/bootstrap.mjs, check.mjs kiểm tra); Postgres MCP chỉ nhận role `agent_ro`/`agent_ro_<tên>`; doctor hết cảnh báo DEP0190 trên Node 26; test merge driver ép LF
