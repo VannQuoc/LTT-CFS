@@ -41,6 +41,9 @@ def artifact(commit=None, required=True):
                 f"repos/{REPO}/actions/artifacts/{entry['id']}/zip"], timeout=60)
             with zipfile.ZipFile(io.BytesIO(response)) as archive:
                 metadata = json.loads(archive.read("release-manifest.json"))
+            if not required and "gateway" not in metadata["inputs"]:
+                # Builds before T10.4 have no gateway image to reuse.
+                continue
             data = validate(metadata["manifest"], REGISTRY)
             if data["source_commit"] != build["head_sha"]:
                 raise Refused("Build artifact source does not match the workflow run")

@@ -2,7 +2,7 @@
 
 ## Chuẩn bị manifest
 
-1. Chọn SHA trên `main` có workflow `release-images` xanh. Tải artifact `release-manifest` của lần chạy đó. Job đẩy image `sample`, `settings` và `postgres` lên GHCR và lấy digest từ kết quả push. Migration nằm trong hai image ứng dụng.
+1. Chọn SHA trên `main` có workflow `release-images` xanh. Tải artifact `release-manifest` của lần chạy đó. Job đẩy image `sample`, `settings`, `gateway` và `postgres` lên GHCR và lấy digest từ kết quả push. Migration nằm trong hai image `sample` và `settings`.
 2. Tạo PR thêm `ops/releases/vX.Y.Z.json` với nội dung trường `manifest` của artifact. Đối chiếu `source_schema` với lệnh `status` bên dưới. Bản đầu dùng fingerprint SHA-256 của chuỗi rỗng cho cả hai database. Nếu chọn schema nguồn khác mặc định từ artifact, cập nhật `migrations` theo các database có `source_schema` khác `target_schema`, theo thứ tự sample rồi settings. Staging cần một manifest trên `main` có schema đích trùng nguồn để dựng lại.
 3. Chờ cả `release-manifest` và `release-staging` xanh trên PR. Job đầu xác minh image, commit nguồn và schema đích bằng artifact của `main`. Job sau thử đúng digest trên stack hồ sơ M với secret giả, thử từ chối và quay lui. Bật hai check này trong ruleset bảo vệ `main`; PR không chạm manifest trả check xanh hoặc bỏ qua có điều kiện.
 4. Chủ repo đặt các package `ltt-cfs-sample`, `ltt-cfs-settings`, `ltt-cfs-postgres` thành public và giữ quyền ghi của workflow `release-images`. Staging PR phải kéo được các package này bằng quyền đọc. Giữ digest của bản đang chạy, bản quay lui và các manifest đang chờ phát hành khi dọn GHCR.
