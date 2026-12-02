@@ -26,6 +26,15 @@ export const authFeatures = defineFeatureSection(
       ['identity'],
       { risk: 'high', failClosedValue: false, maxStaleSeconds: 60 },
     ),
+    // Tắt mặc định (docs/tasks/readme.md, T11): bật khi đã có khoá Turnstile thật.
+    'auth.turnstile': toggle(
+      false,
+      'Xác minh Turnstile',
+      'Yêu cầu Turnstile khi đăng ký, đăng nhập vượt ngưỡng, quên mật khẩu hoặc gửi lại OTP.',
+      ['platform'],
+      ['identity', 'web'],
+      { risk: 'high', failClosedValue: false, maxStaleSeconds: 60 },
+    ),
     'auth.mfa.requiredForStaff': toggle(
       true,
       'Xác thực hai bước cho quản trị',
