@@ -146,8 +146,8 @@ load_stack_env() {
     fail 'Each stateful service must have exactly one replica.'
   [[ ${RELEASE_TAG:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     fail 'Specify RELEASE_TAG in bootstrap.env.'
-  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE < "$state_dir/bootstrap-images"
-  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE
+  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE < "$state_dir/bootstrap-images"
+  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE
   for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB; do
     [[ ${!name:-} =~ ^U[A-Z2-7]{55}$ ]] || fail "Invalid public NKey: $name"
   done
@@ -169,7 +169,7 @@ import hashlib, json, sys
 manifest = json.load(sys.stdin)
 if sys.argv[1] != "recover" and set(manifest["source_schema"].values()) != {hashlib.sha256(b"").hexdigest()}:
     raise SystemExit("Initial bootstrap requires an empty source schema")
-print(*(manifest["images"][service] for service in ["postgres", "sample", "settings"]))
+print(*(manifest["images"][service] for service in ["postgres", "sample", "settings", "gateway"]))
 ' "$mode" <<< "$release")
   if [[ -e $state_dir/bootstrap-images ]]; then
     [[ $(<"$state_dir/bootstrap-images") == "$images" ]] ||
@@ -188,13 +188,13 @@ deploy_stack() (
   load_stack_env
   export TUNNEL_REPLICAS=0
   if [[ $1 == infra ]]; then
-    export ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0
+    export ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 GATEWAY_REPLICAS=0
   else
-    export ALLOY_REPLICAS=1 CADDY_REPLICAS=1 SAMPLE_REPLICAS=1 SETTINGS_REPLICAS=1
+    export ALLOY_REPLICAS=1 CADDY_REPLICAS=1 SAMPLE_REPLICAS=1 SETTINGS_REPLICAS=1 GATEWAY_REPLICAS=1
   fi
   deploy_stack_file "$ops/stack/docker-stack.yml"
   wait_healthy postgres nats valkey
-  if [[ $1 == apps ]]; then wait_healthy sample settings caddy alloy; fi
+  if [[ $1 == apps ]]; then wait_healthy sample settings gateway caddy alloy; fi
 )
 
 generate_internal_secrets() {
@@ -247,7 +247,7 @@ migrate_all() (
 )
 
 smoke() {
-  wait_healthy postgres nats valkey sample settings caddy alloy
+  wait_healthy postgres nats valkey sample settings gateway caddy alloy
   bash "$here/settings-cli" history auth.passwordPolicy.minLength >/dev/null
 }
 

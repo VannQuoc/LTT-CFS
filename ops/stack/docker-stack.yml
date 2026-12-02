@@ -41,12 +41,16 @@ x-health: &health
   retries: 3
   start_period: 30s
 
-x-app-env: &app-env
+x-http-env: &http-env
   APP_ENV: "${APP_ENV:?environment required}"
   HTTP_HOST: 0.0.0.0
   HTTP_PORT: '3000'
   LOG_LEVEL: info
   OTLP_TRACES_URL: http://alloy:4318/v1/traces
+  SHUTDOWN_TIMEOUT_MS: '20000'
+
+x-app-env: &app-env
+  <<: *http-env
   DATABASE_URL_FILE: /run/secrets/database_url
   DB_POOL_MAX: "${DB_POOL_MAX:?profile required}"
   DB_POOL_MAX_WAITING: '24'
@@ -59,7 +63,6 @@ x-app-env: &app-env
   OUTBOX_BATCH_SIZE: '50'
   OUTBOX_POLL_MS: '1000'
   STARTUP_TIMEOUT_MS: '5000'
-  SHUTDOWN_TIMEOUT_MS: '20000'
   NODE_OPTIONS: "--max-old-space-size=${APP_NODE_HEAP:?profile required}"
 
 x-service: &service
@@ -190,9 +193,9 @@ services:
   caddy:
     <<: *common
     image: caddy:2.10.2-alpine
-    networks: [edge, app]
+    networks: [edge]
     configs:
-      - source: caddy
+      - source: caddy_api
         target: /etc/caddy/Caddyfile
     healthcheck:
       <<: *health
@@ -307,10 +310,26 @@ services:
           cpus: "${SETTINGS_CPU:?profile required}"
           memory: "${SETTINGS_MEMORY:?profile required}"
 
+  gateway:
+    <<: *service
+    image: "${GATEWAY_IMAGE:?versioned image required}"
+    networks: [edge, app]
+    environment:
+      <<: *http-env
+      NODE_OPTIONS: "--max-old-space-size=${GATEWAY_NODE_HEAP:?profile required}"
+    deploy:
+      <<: *stateless
+      replicas: ${GATEWAY_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${GATEWAY_CPU:?profile required}"
+          memory: "${GATEWAY_MEMORY:?profile required}"
+
 configs:
   nats:
     file: ../nats/server.conf
-  caddy:
+  # Swarm configs are immutable. Use a new name for the API routing config.
+  caddy_api:
     file: ../caddy/caddyfile
   alloy:
     file: ../alloy/${ALLOY_CONFIG:-bootstrap.alloy}
