@@ -1,0 +1,54 @@
+# DECISIONS — quyết định có chủ đích
+
+> Những chỗ code hoặc cấu hình **trông lạ nhưng cố ý**. Đọc tiêu đề trong `handoff-start`; đọc chi tiết trước khi đụng vùng liên quan.
+> Không refactor ngược một mục ở đây chỉ vì "trông lạ". Muốn đổi: chứng minh điều kiện "Đừng đảo ngược khi" không còn đúng và hỏi chủ dự án (skill `owner-question`).
+> Quyết định kiến trúc lớn viết ADR trong `docs/adr/`; mục ở đây chỉ tóm tắt và trỏ tới. Mục mới thêm ở cuối, số tăng dần.
+
+## D-001 · Skill: bản gốc ở .agents/skills, bản sao sinh tự động cho Claude, không symlink
+- **Ngày**: 2026-12-02
+- **Quyết định**: skill dùng chung chỉ viết ở `.agents/skills/`; `.claude/skills/` là bản sao do `tools/agent-kit/skills.mjs sync` sinh ra, có commit, CI báo đỏ nếu lệch.
+- **Vì sao**: Codex đọc `.agents/skills`, Claude Code thì không (issue anthropics/claude-code#31005). Repo cấm symlink (Plan 1 §4.4 mục 4); máy chủ dự án có `core.symlinks=false`, Developer Mode tắt; clone trên cloud cũng phải dùng được ngay.
+- **Đừng đảo ngược khi**: Claude Code chưa đọc `.agents/skills` natively hoặc repo còn phải chạy trên Windows không có symlink.
+- **Nguồn**: docs/plan/reviews/codex-cli-agent-kit.md (D2); Plan 7 §7
+
+## D-002 · MCP khởi động qua tools/agent-kit/mcp-launch.mjs với phiên bản ghim
+- **Ngày**: 2026-12-02
+- **Quyết định**: `.mcp.json` và `.codex/config.toml` gọi `node tools/agent-kit/mcp-launch.mjs <server>` thay vì gọi thẳng `npx`/`uvx`/`serena`.
+- **Vì sao**: trên Windows `npx`/`uvx` là file `.cmd`, phải bọc `cmd /c` còn Linux thì không; một file cấu hình dùng chung cho hai hệ điều hành cần một lệnh chạy được ở cả hai. Script cũng ghim phiên bản và chặn Postgres MCP nối DB ngoài localhost.
+- **Đừng đảo ngược khi**: còn dùng chung một file cấu hình MCP cho Windows và Linux.
+- **Nguồn**: Plan 7 §7; docs/process/mcp.md
+
+## D-003 · Postgres MCP Pro ở chế độ restricted, không dùng server Postgres chính thức
+- **Ngày**: 2026-12-02
+- **Quyết định**: database MCP là `postgres-mcp` (Crystal DBA) với `--access-mode=restricted`, chỉ DB dev cục bộ, role chỉ đọc, tắt sẵn.
+- **Vì sao**: `@modelcontextprotocol/server-postgres` đã archive (05/2025) và chế độ chỉ đọc bị vượt bằng nhiều câu lệnh có `COMMIT;`.
+- **Đừng đảo ngược khi**: chưa có server chính thức được vá và duy trì.
+- **Nguồn**: Plan 7 §7; docs/plan/reviews/codex-cli-agent-kit.md (D6)
+
+## D-004 · Hồ sơ máy chỉ khác tài nguyên, không khác cách cài đặt
+- **Ngày**: 2026-12-02
+- **Quyết định**: hồ sơ M (2 vCPU / 4 GB) và L (4 vCPU / 6 GB) chỉ khác giới hạn tài nguyên, tham số số học và worker nặng nào được cấp chỗ; mọi thành phần chạy ở mọi hồ sơ.
+- **Vì sao**: chủ dự án: "Hạ cấu hình xuống không đồng nghĩa với việc giảm chất lượng code xuống". Hai cách cài đặt cho một việc làm tăng gấp đôi bề mặt lỗi và test.
+- **Đừng đảo ngược khi**: luôn giữ; không thêm nhánh code, cơ chế bảo mật hay quy trình deploy theo hồ sơ máy.
+- **Nguồn**: docs/plan/ra-soat-v0.5.md §12; Plan 1 §4.4
+
+## D-005 · Chống dò mật khẩu đếm trong DB của identity, không trong Valkey
+- **Ngày**: 2026-12-02
+- **Quyết định**: bảng `auth_throttle` trong DB của `identity`, không khoá cứng tài khoản, lỗi thì từ chối.
+- **Vì sao**: Valkey được phép đuổi khoá và có thể khởi động lại, làm mất bộ đếm; khoá cứng cho phép kẻ xấu khoá tài khoản người khác.
+- **Đừng đảo ngược khi**: Valkey vẫn chạy chế độ đuổi khoá hoặc không bền.
+- **Nguồn**: Plan 3 §4.1, §5.13; Plan 4 §5
+
+## D-006 · Deploy luôn start-first; thiếu RAM thì dừng và báo, không tự hạ stop-first
+- **Ngày**: 2026-12-02
+- **Quyết định**: service không giữ dữ liệu cập nhật `start-first`; thiếu RAM hay kết nối DB thì deploy agent dừng và báo. Gián đoạn chỉ khi chủ dự án chạy tay `--stop-first`. Ngoại lệ có chủ đích: `media-worker` và thành phần có dữ liệu dùng `stop-first`.
+- **Vì sao**: tự hạ xuống stop-first là tự chấp nhận downtime mà không ai quyết định.
+- **Đừng đảo ngược khi**: luôn giữ.
+- **Nguồn**: Plan 3 §7.2, §9; ra-soat-v0.5.md §12 (Q3)
+
+## D-007 · Chưa dùng Beads; trạng thái việc ở GitHub Issues, trạng thái phiên ở docs/ai
+- **Ngày**: 2026-12-02
+- **Quyết định**: không cài Beads (`bd`) trong kit v1.0; xét lại ở P1.
+- **Vì sao**: Beads trùng vai với GitHub Issues + Projects (nguồn sự thật cho việc cần làm, Plan 5 §4.2) và `docs/ai/`, thành ba nơi ghi trạng thái; `bd init` tự sửa AGENTS.md và cài hook; thêm kho Dolt phải đồng bộ trên Windows lẫn cloud. Chủ dự án chọn hoãn.
+- **Đừng đảo ngược khi**: chưa chạy từ 3 agent song song trở lên, hoặc GitHub Issues vẫn đủ để điều phối phụ thuộc.
+- **Nguồn**: docs/plan/reviews/codex-cli-agent-kit.md (D6); Plan 7 §7

@@ -1,0 +1,6 @@
+{
+  "skills": {
+    "cross-review": { "disable-model-invocation": true },
+    "parallel-worktree": { "disable-model-invocation": true }
+  }
+}

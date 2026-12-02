@@ -1,0 +1,39 @@
+# Kiểm tra bộ kit cho AI agent (Plan 7): luật skill, bản sao cho Claude, docs/ai, cấu hình MCP, test của script.
+# Chạy trên Linux và Windows vì máy dev của chủ dự án là Windows (Plan 1 §4.4 mục 4).
+name: agent-kit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-kit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: agent-kit (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26'
+      - name: Kiểm tra kit
+        run: node tools/agent-kit/check.mjs
+      - name: Test script của kit
+        run: |
+          git config --global user.email "ci@example.invalid"
+          git config --global user.name "ci"
+          node --test "tools/agent-kit/test/*.test.mjs"

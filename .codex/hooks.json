@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node -e \"let r='.';try{r=require('child_process').execSync('git rev-parse --show-toplevel',{stdio:['ignore','pipe','ignore']}).toString().trim()}catch(e){}process.argv.splice(1,0,r+'/tools/agent-kit/hooks.mjs');import(require('url').pathToFileURL(process.argv[1]).href)\" session-start --agent codex", "timeout": 30 }] }
+    ],
+    "PostCompact": [
+      { "hooks": [{ "type": "command", "command": "node -e \"let r='.';try{r=require('child_process').execSync('git rev-parse --show-toplevel',{stdio:['ignore','pipe','ignore']}).toString().trim()}catch(e){}process.argv.splice(1,0,r+'/tools/agent-kit/hooks.mjs');import(require('url').pathToFileURL(process.argv[1]).href)\" post-compact --agent codex", "timeout": 30 }] }
+    ],
+    "PreCompact": [
+      { "hooks": [{ "type": "command", "command": "node -e \"let r='.';try{r=require('child_process').execSync('git rev-parse --show-toplevel',{stdio:['ignore','pipe','ignore']}).toString().trim()}catch(e){}process.argv.splice(1,0,r+'/tools/agent-kit/hooks.mjs');import(require('url').pathToFileURL(process.argv[1]).href)\" pre-compact --agent codex", "timeout": 30 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node -e \"let r='.';try{r=require('child_process').execSync('git rev-parse --show-toplevel',{stdio:['ignore','pipe','ignore']}).toString().trim()}catch(e){}process.argv.splice(1,0,r+'/tools/agent-kit/hooks.mjs');import(require('url').pathToFileURL(process.argv[1]).href)\" stop --agent codex", "timeout": 30 }] }
+    ]
+  }
+}

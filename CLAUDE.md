@@ -1,0 +1,12 @@
+@AGENTS.md
+
+## Riêng cho Claude Code
+
+Mọi luật dự án nằm trong `AGENTS.md` ở trên; phần này chỉ ghi những gì riêng của Claude Code.
+
+- **Skill:** gọi bằng `/tên` (ví dụ `/handoff-start`). Thư mục `.claude/skills/` là bản sao sinh tự động từ `.agents/skills/`; muốn sửa skill thì sửa bản gốc rồi chạy `node tools/agent-kit/skills.mjs sync`. Skill chỉ dành cho Claude (nếu có) để thẳng trong `.claude/skills/`, không có dòng "agent-kit: bản sinh tự động".
+- **Subagent:** `.claude/agents/reviewer.md` (chỉ đọc, nạp sẵn skill `review-pr`), `.claude/agents/qa.md`. Reviewer chéo model thật sự là Codex (mục 8 của AGENTS.md); subagent `reviewer` chỉ dùng để tự soát trước khi nhờ Codex.
+- **Hook** (`.claude/settings.json`, script `tools/agent-kit/hooks.mjs`): `SessionStart` nạp lời nhắc và mục ACTIVE_TASK của nhánh; `Stop` nhắc chạy `/handoff-end` một lần mỗi phiên nếu đã đổi code mà chưa cập nhật `docs/ai`; `PreCompact` báo trước khi nén ngữ cảnh. Tắt lời nhắc Stop tạm thời: đặt `AGENT_KIT_STOP=off`.
+- **MCP** khai báo ở `.mcp.json`; lần đầu Claude hỏi duyệt từng server. `postgres` tắt sẵn trong `.claude/settings.json` (`disabledMcpjsonServers`); bật bằng `/mcp` khi đã có DB dev cục bộ.
+- **Gọi Codex ngay trong phiên** bằng plugin chính thức `openai/codex-plugin-cc`: `/codex:review --base main` và `/codex:adversarial-review` (chỉ đọc), `/codex:rescue` (giao việc cho Codex, có thể sửa code; chỉ dùng trong worktree riêng). Để **tắt** review gate của plugin (dễ thành vòng lặp và tốn hạn mức). Cài đặt: `docs/process/mcp.md` mục 5.
+- **Không** dùng `codex mcp-server`: lệnh này đã bị gỡ từ Codex 0.154.0.

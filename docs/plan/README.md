@@ -12,11 +12,12 @@
 | 4 | [04-database-ha-tang.md](04-database-ha-tang.md) | Database theo service, phân quyền kiểu Discord, nhóm kiểu VNOJ, sự kiện, presence/đồng bộ, Valkey, media và vòng đời file, cấu hình PostgreSQL, chi phí, ma trận trường hợp biên, lưu giữ và xoá dữ liệu |
 | 5 | [05-roadmap.md](05-roadmap.md) | Giai đoạn và tiêu chí, điều phối AI agent, việc ngay sau khi duyệt |
 | 6 | [06-qa-test-review-ci.md](06-qa-test-review-ci.md) | Tự kiểm tra, review chéo Claude ↔ Codex, chống lách test, CI/CD trong giới hạn GitHub, chiến lược test |
-| 7 | [07-agent-kit.md](07-agent-kit.md) | Bộ rule/skill/docs cho AI agent, đóng gói sau khi plan được duyệt |
+| 7 | [07-agent-kit.md](07-agent-kit.md) | Bộ rule/skill/docs cho AI agent; kit v1.0 đã đóng gói (§7): `AGENTS.md`, `.agents/skills/`, MCP, `docs/ai/`, hook |
 | — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 107 vấn đề tìm thấy và đã sửa (kể cả 40 mục từ lần review toàn bộ bằng Codex CLI, §9), những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ, việc chuyển sang một VPS Linux (§10), hồ sơ máy theo giai đoạn (§11) và phương án cuối cùng để hạ cấu hình không hạ chất lượng (§12) |
 | — | [reviews/codex-cli-v0.5.md](reviews/codex-cli-v0.5.md) | Nguyên văn review của Codex CLI cho bản v0.5 gốc |
 | — | [reviews/codex-cli-toi-uu-cau-hinh.md](reviews/codex-cli-toi-uu-cau-hinh.md) | Nguyên văn review của Codex CLI về cách giảm cấu hình server (hồ sơ máy S / M / L, một phần đã thay ở lượt sau) |
 | — | [reviews/codex-cli-chat-luong-khi-giam-cau-hinh.md](reviews/codex-cli-chat-luong-khi-giam-cau-hinh.md) | Nguyên văn thảo luận lại với Codex CLI: hạ cấu hình mà không hạ chất lượng, phương án cuối cùng |
+| — | [reviews/codex-cli-agent-kit.md](reviews/codex-cli-agent-kit.md) | Nguyên văn Codex CLI phản biện thiết kế AI Agent Kit (Plan 7 §7) |
 
 Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html). Vòng 5 thêm mục **Font hiển thị đặc biệt**: ba vai trò, mỗi vai trò vài phương án để so sánh, có mẫu story với chú thích kiểu viên thuốc như Locket, xem được ở cả sáng và tối.
 

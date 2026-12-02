@@ -1,0 +1,23 @@
+# Phụ thuộc và bản build
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+
+# Bí mật: không bao giờ commit
+.env
+.env.*
+!.env.example
+
+# Cấu hình riêng từng máy của agent
+.claude/settings.local.json
+CLAUDE.local.md
+.claude/skills/.system/
+.serena/project.local.yml
+.serena/cache/
+.serena/memories/
+
+# Hệ điều hành, editor
+.DS_Store
+Thumbs.db
