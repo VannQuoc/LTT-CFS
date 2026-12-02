@@ -27,7 +27,16 @@
 4. **Context7:** tạo khoá rồi đặt biến môi trường người dùng `CONTEXT7_API_KEY` (Windows: `setx CONTEXT7_API_KEY "<khoá>"`, mở lại terminal). Không ghi khoá vào file nào trong repo.
 5. **Codex:** mở `codex` ở gốc repo lần đầu và chọn trust thư mục. Không trust thì Codex bỏ qua `AGENTS.md`, `.codex/config.toml` và hook của dự án. Sau đó duyệt hook một lần bằng `/hooks` (Codex hỏi lại khi file hook đổi).
 6. **Claude Code:** lần đầu mở repo, Claude hỏi duyệt các server trong `.mcp.json`; duyệt `serena`, `context7`, `playwright`.
-   Plugin dự án khai báo trong `.claude/settings.json` (`enabledPlugins`) chỉ bật, không tự tải về; mỗi clone chạy một lần: `claude plugin install frontend-design@claude-plugins-official --scope project` và `claude plugin install caveman@caveman --scope project`, rồi `/reload-plugins`. Skill bên thứ ba chép sẵn trong `.claude/skills/` (nguồn và commit: `.claude/skills/third-party.md`).
+   Plugin dự án khai báo trong `.claude/settings.json` (`enabledPlugins`) chỉ bật, không tự tải về; mỗi clone chạy một lần, ở gốc repo:
+
+   ```
+   claude plugin marketplace add anthropics/claude-plugins-official      # chỉ cần nếu máy chưa từng mở phiên Claude tương tác
+   claude plugin marketplace add "JuliusBrussee/caveman#v5.1.0" --scope project
+   claude plugin install frontend-design@claude-plugins-official --scope project
+   claude plugin install caveman@caveman --scope project
+   ```
+
+   rồi `/reload-plugins` hoặc mở phiên mới. Khai báo `extraKnownMarketplaces` trong file chưa đủ để tải marketplace caveman (đã thử trên máy chủ dự án), nên phải `marketplace add`. Các lệnh trên giữ nguyên `.claude/settings.json` (file đã ở đúng định dạng Claude ghi); nếu `git status` báo file đổi thì đừng commit, chạy `git checkout -- .claude/settings.json`. Tắt plugin chỉ trên máy mình: `claude plugin disable <plugin> --scope local` (ghi vào `.claude/settings.local.json`, không commit). Skill bên thứ ba chép sẵn trong `.claude/skills/` (nguồn và commit: `.claude/skills/third-party.md`).
 7. **Merge driver cho docs/ai** (một lần mỗi clone): `node tools/agent-kit/ai-docs.mjs install-driver`.
 8. Chạy `node tools/agent-kit/doctor.mjs`; mọi dòng `THIẾU` phải hết trước khi giao task thật.
 

@@ -46,6 +46,7 @@ export function parseFrontmatter(text) {
       const parts = [];
       i += 1;
       while (i < lines.length && /^[ ]{2,}\S/.test(lines[i])) {
+        if (/^-(\s|$)/.test(lines[i].trim())) errors.push(`Dòng ${i + 2}: danh sách YAML ("- ...") không được hỗ trợ; viết thành một chuỗi.`);
         parts.push(lines[i].trim());
         i += 1;
       }
