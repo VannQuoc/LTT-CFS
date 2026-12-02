@@ -27,9 +27,9 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T02 | P0 | Token thiết kế + Storybook | — | ✓ PR #7 |
 | T03 | P0 | Deploy thật lên VPS (PR nửa hai đã merge: #8) | T01 | ○ (cần chủ dự án) |
 | T10 | P1 | `gateway` khung + xác thực token dịch vụ | T01 (PR nửa hai đã merge; không chờ T03) | ○ |
-| T10.1 | P1 | Khung chạy độc lập và probe sức khỏe | T01 (chủ dự án cho phép dùng nhánh PR nửa hai) | ✓ (worktree, chờ commit) |
-| T10.2 | P1 | Hợp đồng định tuyến nội bộ và ma trận bên gọi | T10.1 | ○ |
-| T10.3 | P1 | Ký và kiểm tra token dịch vụ, nguồn khóa NATS KV | T10.2 | ○ |
+| T10.1 | P1 | Khung chạy độc lập và probe sức khỏe | T01 | ✓ fcf04bd |
+| T10.2 | P1 | Hợp đồng định tuyến nội bộ và ma trận bên gọi | T10.1 | ✓ adcbab3 |
+| T10.3 | P1 | Ký và kiểm tra token dịch vụ, nguồn khóa NATS KV | T10.2 | ✓ 2523e33 |
 | T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ○ |
 | T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11 (nguồn khóa và phiên) | ○ |
 | T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ○ |
