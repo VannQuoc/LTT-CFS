@@ -30,7 +30,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T10.1 | P1 | Khung chạy độc lập và probe sức khỏe | T01 | ✓ fcf04bd |
 | T10.2 | P1 | Hợp đồng định tuyến nội bộ và ma trận bên gọi | T10.1 | ✓ adcbab3 |
 | T10.3 | P1 | Ký và kiểm tra token dịch vụ, nguồn khóa NATS KV | T10.2 | ✓ 2523e33 |
-| T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ○ |
+| T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ✓ |
 | T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11 (nguồn khóa và phiên) | ○ |
 | T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ○ |
 | T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ○ |

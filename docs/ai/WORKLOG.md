@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 23:54 +07:00 · codex · feat/gateway/t10-ops
+- **Task**: T10.4, image, stack và Caddy cho gateway.
+- **Đã làm**: Thêm gateway vào Swarm, manifest theo digest và luồng rollback. Caddy proxy nguyên đường dẫn `/api/*`, gateway ở overlay `edge` và `app`. Hồ sơ M/L chỉ khác tài nguyên. Chưa commit.
+- **Kiểm tra**: `docker stack config` đạt production/staging × M/L, không publish cổng. Caddy 2.10.2 validate và smoke với gateway thật qua loopback đạt. ShellCheck, Turbo lọc gateway, `contracts:check`, kiến trúc và kit đạt. Deploy unit 11/12 do `ssh-keygen` bị sandbox chặn. Turbo toàn repo dừng ở web build do spawn EPERM.
+- **Tiếp theo**: Commit `feat(ops): triển khai gateway qua Caddy trong Swarm`, mở PR riêng vào `feat/gateway/t10-khung`, chạy CI image và staging trên Linux.
+- **Rủi ro**: Thiếu Docker daemon để build image và chạy Swarm staging. Handoff thủ công vì Node gọi Git lỗi EPERM. Nếu T03 đã chọn manifest P0, chủ dự án cần chốt lại bản bootstrap có digest gateway hoặc luồng chuyển tiếp.
+
 ## 2026-12-02 23:42 +07:00 · codex · feat/gateway/t10-khung
 - **Task**: T10.2 và T10.3, hợp đồng tuyến và token dịch vụ.
 - **Đã làm**: Registry, ma trận sinh tự động, ký/xác minh Ed25519 theo audience và bên gọi, đọc JWKS từ NATS KV và ACL cho `settings`. T10.1 đã ở `34d7996`. Thay đổi mới nằm trong worktree theo yêu cầu.

@@ -1,4 +1,4 @@
-# Ngân sách RAM P0 (MiB)
+# Ngân sách RAM đến T10.4 (MiB)
 
 Dự trù RSS lúc phục vụ và trần cgroup ban đầu theo Plan 1 §4.4, Plan 3 §7.5–7.7 và file profile. Các ô số đo chờ CI/VPS. Trần cập nhật của một bản cloudflared tính riêng cho mỗi task.
 
@@ -12,10 +12,11 @@ Dự trù RSS lúc phục vụ và trần cgroup ban đầu theo Plan 1 §4.4, P
 | Alloy (dự trù pipeline bước C) | 125 | 192 | 170 | 256 |
 | sample | 115 | 160 | 130 | 192 |
 | settings | 115 | 160 | 130 | 192 |
-| **Tổng task thường trực** | **1370** | **1924** | **1815** | **2480** |
+| gateway | 115 | 160 | 130 | 192 |
+| **Tổng task thường trực** | **1485** | **2084** | **1945** | **2672** |
 | Linux + Docker + Tailscale + kernel | 400 | — | 450 | — |
 | Dự phòng một tác vụ vận hành | 300 | — | 480 | — |
-| **Đỉnh P0 dự trù** | **2070** | — | **2745** | — |
+| **Đỉnh dự trù** | **2185** | — | **2875** | — |
 | **Ngưỡng 85% theo hồ sơ** | **3481** | — | **5222** | — |
 
-Các số trên áp dụng cho P0. Plan 1 dự trù hệ thống đầy đủ tại M dùng 3742 MiB ở đỉnh, cao hơn ngưỡng 85% là 261 MiB. Đo `memory.current`, `memory.stat` và `memory.events` từng container ở hồ sơ M khi có tải và một tác vụ vận hành. Ghi số đo, workload và cỡ máy trước khi dùng ngân sách để chốt hồ sơ.
+Các số trên áp dụng cho stack đến T10.4. Trần heap gateway khởi điểm là 104 MiB ở M và 128 MiB ở L, chờ số đo P1. Plan 1 dự trù hệ thống đầy đủ tại M dùng 3742 MiB ở đỉnh, cao hơn ngưỡng 85% là 261 MiB. Đo `memory.current`, `memory.stat` và `memory.events` từng container ở hồ sơ M khi có tải và một tác vụ vận hành. Ghi số đo, workload và cỡ máy trước khi dùng ngân sách để chốt hồ sơ.

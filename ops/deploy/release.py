@@ -13,7 +13,8 @@ import sys
 import time
 
 APPS = ("sample", "settings")
-IMAGES = (*APPS, "postgres")
+ROLLOUT_SERVICES = (*APPS, "gateway")
+IMAGES = (*ROLLOUT_SERVICES, "postgres")
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 DIGEST = r"[0-9a-f]{64}"
 OID = r"[0-9a-f]{40}"
@@ -210,6 +211,8 @@ class Swarm:
         required = limit + memory["MemTotal"] * self.reserve_percent // 100
         if available < required:
             raise Refused(f"{service}: insufficient RAM ({available} available, {required} bytes required)")
+        if service not in APPS:
+            return
         pools = [item.partition("=")[2] for item in task["ContainerSpec"]["Env"]
                  if item.startswith("DB_POOL_MAX=")]
         if len(pools) != 1 or not pools[0].isdigit() or int(pools[0]) < 1:
@@ -385,10 +388,10 @@ class Deployment:
             if version(release["tag"]) <= version(self.state["highest"]):
                 raise Refused("Release version already consumed; use a new signed version")
             self.require_schema(data["source_schema"])
-            for service in APPS:
+            for service in ROLLOUT_SERVICES:
                 if self.swarm.image(service) != self.state["active"]["manifest"]["images"][service]:
                     raise Refused(f"{service}: running digest differs from the active signed release")
-            for service in APPS:
+            for service in ROLLOUT_SERVICES:
                 self.swarm.pull(data["images"][service])
             pending = {"release": release, "phase": "deploy", "migrated": [], "in_flight": None}
             self.state["pending"] = pending
@@ -412,7 +415,7 @@ class Deployment:
                 self.save()
         self.require_schema(data["target_schema"])
         try:
-            for service in APPS:
+            for service in ROLLOUT_SERVICES:
                 self.swarm.update(service, data["images"][service])
         except RolloutFailed as error:
             self.restore_after_failure(release, pending, "rollout failed", error)
@@ -451,7 +454,7 @@ class Deployment:
         images = target["manifest"]["images"]
         if self.swarm.image("postgres") != images["postgres"]:
             raise Refused("PostgreSQL digest differs from the rollback manifest")
-        for service in reversed(APPS):
+        for service in reversed(ROLLOUT_SERVICES):
             if self.swarm.image(service) != images[service]:
                 self.swarm.pull(images[service])
             self.swarm.update(service, images[service])
