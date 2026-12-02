@@ -15,7 +15,8 @@ const doc = (...e) => `${[pre, ...e].join('\n\n')}\n`;
 function setup() {
   const base = entry('2026-12-01 09:00 +07:00', 'claude', 'main');
   const root = tempRepo({
-    '.gitattributes': 'docs/ai/WORKLOG.md merge=ltt-ai-docs\n',
+    // Giống .gitattributes của repo: ép LF để máy Windows (core.autocrlf=true) không đổi xuống dòng khi checkout.
+    '.gitattributes': '* text=auto eol=lf\ndocs/ai/WORKLOG.md merge=ltt-ai-docs\n',
     'docs/ai/WORKLOG.md': doc(base),
   });
   gitIn(root, 'checkout', '-q', '-b', 'feat/a');
