@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock, patch
 import uuid
 
-from release import APPS, Deployment, Refused, Repository, RolloutFailed, Swarm, run, validate
+from release import APPS, IMAGES, Deployment, Refused, Repository, RolloutFailed, Swarm, run, validate
 
 REGISTRY = "ghcr.io/example/repo"
 
@@ -37,7 +37,7 @@ def manifest(digit):
     return {
         "source_commit": "a" * 40,
         "images": {name: f"{REGISTRY}-{name}@sha256:" + (digit if name != "postgres" else "f") * 64
-                   for name in (*APPS, "postgres")},
+                   for name in IMAGES},
         "source_schema": dict.fromkeys(APPS, "1" * 64),
         "target_schema": dict.fromkeys(APPS, "1" * 64),
         "migrations": [],
@@ -49,6 +49,13 @@ def release(tag, digit):
 
 
 class SignedManifestTest(unittest.TestCase):
+    def test_requires_gateway_digest_without_database_schema(self):
+        data = manifest("2")
+        self.assertEqual(validate(data, REGISTRY), data)
+        del data["images"]["gateway"]
+        with self.assertRaisesRegex(Refused, "image inventory"):
+            validate(data, REGISTRY)
+
     def test_signature_and_repository(self):
         with temporary_directory() as path:
             repo = Repository(path, path / "allowed_signers", REGISTRY)
@@ -202,3 +209,12 @@ class CapacityTest(unittest.TestCase):
         with patch("release.Path.read_text", return_value="MemTotal: 1024 kB\nMemAvailable: 500 kB"):
             with self.assertRaisesRegex(Refused, "insufficient PostgreSQL connections"):
                 self.swarm.check_capacity("sample")
+
+    def test_gateway_checks_ram_without_a_database_pool(self):
+        self.swarm.inspect.return_value["Spec"]["TaskTemplate"]["ContainerSpec"]["Env"] = []
+        with patch("release.Path.read_text", return_value="MemTotal: 1024 kB\nMemAvailable: 160 kB"):
+            with self.assertRaisesRegex(Refused, "insufficient RAM"):
+                self.swarm.check_capacity("gateway")
+        with patch("release.Path.read_text", return_value="MemTotal: 1024 kB\nMemAvailable: 500 kB"):
+            self.swarm.check_capacity("gateway")
+        self.swarm.psql.assert_not_called()

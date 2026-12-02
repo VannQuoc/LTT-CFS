@@ -24,10 +24,18 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | ID | Giai đoạn | Việc | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|
 | T01 | P0 | Soát nốt bước C | — | ✓ |
-| T02 | P0 | Token thiết kế + Storybook | — | ○ |
-| T03 | P0 | Deploy thật lên VPS + PR nửa hai | T01 | ○ (cần chủ dự án) |
+| T02 | P0 | Token thiết kế + Storybook | — | ✓ PR #7 |
+| T03 | P0 | Deploy thật lên VPS (PR nửa hai đã merge: #8) | T01 | ○ (cần chủ dự án) |
 | T10 | P1 | `gateway` khung + xác thực token dịch vụ | T01 (PR nửa hai đã merge; không chờ T03) | ○ |
-| T11 | P1 | `identity` lõi | T10 | ○ |
+| T10.1 | P1 | Khung chạy độc lập và probe sức khỏe | T01 | ✓ fcf04bd |
+| T10.2 | P1 | Hợp đồng định tuyến nội bộ và ma trận bên gọi | T10.1 | ✓ adcbab3 |
+| T10.3 | P1 | Ký và kiểm tra token dịch vụ, nguồn khóa NATS KV | T10.2 | ✓ 2523e33 |
+| T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ✓ |
+| T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11 (nguồn khóa và phiên) | ○ |
+| T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ○ |
+| T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ○ |
+| T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ○ |
+| T11 | P1 | `identity` lõi | T10.3 | ○ |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
 | T13 | P1 | `content` + confession + feed | T12 | ○ |
 | T14 | P1 | `media` | T13 | ○ |
@@ -55,7 +63,29 @@ Plan 2 §2 (checklist chống "AI slop"), §3 (thương hiệu: Xanh đồng ph�
 Cần chủ dự án: mở PR nửa hai, merge, ký tag phát hành bằng khoá `ltt_release` (`git tag -s`), gắn public hostname `ltt.vannquoc.xyz` trên Cloudflare khi tunnel Healthy. Agent: chạy `ops/hosts/linux/bootstrap.sh` qua `ssh ltt-vps-ts` (Tailscale `100.64.172.30`; giữ console nhà cung cấp mở, chỉ đóng cổng 22 công khai sau khi SSH qua Tailscale chạy), `verify.sh`, `bootstrap-production` bước 1–10 (bước 5 sao lưu đầu tiên vẫn chạy, chỉ hoãn diễn tập), cài deploy agent, nhận bản theo manifest, smoke test qua Tailscale rồi qua tên miền, xác nhận trace trên Grafana Cloud và cảnh báo Telegram khi tắt thử một service. Ghi kết quả vào runbook và PR.
 
 ### T10 — `gateway` (P1)
-Không chờ deploy thật (T03): bắt đầu từ `main` ngay khi PR nửa hai được merge, T03 chạy song song. Plan 3 §3, §4 (token, phân quyền, cache quyền), §5.13 (rate limit), Plan 1 (định tuyến). Tạo từ mẫu vàng bằng generator. Định tuyến tới service, kiểm tra JWT, rate limit theo khoá config, kiểm tra quyền từ cache. Cập nhật Caddy và stack.
+T03 làm sau khi T10.1–T10.4 merge (PR #9) để bản phát hành đầu tiên có gateway. T10 hoàn tất khi đủ các task con. T11 cung cấp khóa và thông tin thu hồi phiên cho T10.5. T12 cung cấp cache quyền cho T10.8.
+
+#### T10.1 — Khung gateway
+
+- **Bối cảnh** — Tạo tiến trình gateway theo Plan 1 §3 và Plan 3 §2–3, §7.5 từ mẫu vàng.
+- **Phạm vi** — Sinh khung bằng `node tools/generators/new-service.mjs gateway`. Dùng bootstrap và cấu hình HTTP chung. Thư mục sửa gồm `services/gateway/`, lockfile và tài liệu task/bàn giao. Định tuyến, token, rate limit, cache quyền, Caddy và Swarm thuộc các task sau.
+- **Hợp đồng** — Dùng hai probe của `service-kit`. Hợp đồng nghiệp vụ thuộc T10.2 trở đi.
+- **Hành vi** — Khi cấu hình hợp lệ và app đã khởi tạo, hai probe trả 200. Khi cấu hình HTTP thiếu hoặc sai, tiến trình thoát lỗi. Khi gọi đường API chưa đăng ký, trả 404.
+- **Quyền** — Hai probe vận hành mang cờ `PUBLIC`. Khung chưa đăng ký endpoint nghiệp vụ.
+- **Hiệu năng** — Hai probe xử lý tại chỗ, không có I/O tới service khác.
+- **Nghiệm thu** — Test health, readiness, đường API chưa đăng ký và lỗi cấu hình HTTP. Chạy lint, typecheck, test, build, cổng kiến trúc và kiểm tra registry.
+- **Tài liệu** — Plan 1 §3, Plan 3 §2–4, §5.13, §7.5, Plan 4 §4.6 và luật trong `services/sample/agents.md`.
+- **Phụ thuộc** — PR #8 (P0 nửa hai), đã merge.
+
+#### Các phần tiếp theo của T10
+
+- **T10.2** (`sensitive`, contracts) — Khai báo tuyến và bên gọi được phép theo Plan 3 §3–4. Sinh ma trận `docs/architecture/internal-calls.md` từ contracts. Kiểm thử khai báo trùng và quyền gọi từng tuyến.
+- **T10.3** (`sensitive`, service-kit) — Theo Plan 3 §4.2, ký token riêng cho service đích với hạn 60 giây, kiểm chữ ký bằng khóa công khai từ NATS KV và đối chiếu ma trận bên gọi. Test sai audience, sai chữ ký, hết hạn, xoay khóa và cấu hình quyền NATS.
+- **T10.4** (`sensitive`, ops) — Theo Plan 3 §7.5–7.8, dùng image gateway cho hai hồ sơ và chuyển `/api/*` qua Caddy. Render cả hai hồ sơ, kiểm overlay, cổng và probe từ staging.
+- **T10.5** (`sensitive`, JWT) — Theo Plan 3 §4.2, kiểm access token EdDSA theo `kid`, nạp danh sách phiên thu hồi và cập nhật qua JetStream. Kiểm tra token đã thu hồi, xoay khóa và tra identity khi luồng thu hồi trễ.
+- **T10.6** — Chuyển tiếp tuyến đã khai báo bằng client kiểu từ contracts và `undici` theo Plan 1 §3.4, Plan 3 §3. Test từ chối tuyến chưa khai báo, giữ access token gốc khi có người dùng và gửi token dịch vụ đến đúng đích.
+- **T10.7** — Đọc khóa `ratelimit.*`, giới hạn theo IP từ Tunnel và theo người dùng. Kiểm 429 kèm `Retry-After`, nhiều request đồng thời và trần trong process khi Valkey lỗi theo Plan 3 §5.13.
+- **T10.8** (`sensitive`, phân quyền) — Theo Plan 3 §4.3 và Plan 4 §4.6, kiểm sớm quyền và `X-Act-As` từ cache của community. Test khác không gian, thu hồi quyền quản lý, cấm đóng vai ở luồng ẩn danh và kiểm tra lại tại service sở hữu dữ liệu.
 
 ### T11 — `identity` (P1)
 Plan 3 §4.1, §4.2, §5.18; Plan 4 phần identity. Email + mật khẩu (argon2), phiên/thiết bị, refresh token xoay vòng, xoay khoá ký JWT, xác thực hai bước bắt buộc cho admin và mod, quên mật khẩu, xoá tài khoản + nhật ký xoá, tải dữ liệu của tôi. Google, OTP email, Turnstile có code và test, mặc định tắt bằng khoá tính năng. Lệnh `grant-platform-admin` (bước 12 của bootstrap-production).

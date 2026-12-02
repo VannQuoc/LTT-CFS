@@ -13,7 +13,8 @@
     "test:arch": "node tools/test-arch.mjs",
     "test:generator": "node tools/generators/new-service.test.mjs",
     "build": "turbo run build",
-    "contracts:check": "turbo run test --filter=@ltt/contracts",
+    "contracts:check": "turbo run test build --filter=@ltt/contracts && node tools/internal-calls.mjs --check",
+    "contracts:generate": "turbo run build --filter=@ltt/contracts && node tools/internal-calls.mjs",
     "format": "prettier --write package.json pnpm-workspace.yaml turbo.json tsconfig.base.json eslint.config.mjs .prettierrc.json packages"
   },
   "devDependencies": {

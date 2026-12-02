@@ -40,6 +40,7 @@ if (process.argv.includes('--render')) {
     POSTGRES_IMAGE: 'ltt-postgres:0.0.0',
     SAMPLE_IMAGE: 'ltt-sample:0.0.0',
     SETTINGS_IMAGE: 'ltt-settings:0.0.0',
+    GATEWAY_IMAGE: 'ltt-gateway:0.0.0',
     OPERATOR_ID: '01900000-0000-7000-8000-000000000001',
     NATS_ADMIN_PUB: 'example-admin',
     NATS_SAMPLE_PUB: 'example-sample',
@@ -51,6 +52,7 @@ if (process.argv.includes('--render')) {
     [production, profileM],
     [production, profileL],
     [staging, profileM],
+    [staging, profileL],
   ]) {
     const result = spawnSync('docker', ['stack', 'config', '-c', stack], {
       cwd: fileURLToPath(root),

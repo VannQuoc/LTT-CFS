@@ -15,6 +15,28 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 23:54 +07:00 · codex · feat/gateway/t10-ops
+- **Task**: T10.4, image, stack và Caddy cho gateway.
+- **Đã làm**: Thêm gateway vào Swarm, manifest theo digest và luồng rollback. Caddy proxy nguyên đường dẫn `/api/*`, gateway ở overlay `edge` và `app`. Hồ sơ M/L chỉ khác tài nguyên. Chưa commit.
+- **Kiểm tra**: `docker stack config` đạt production/staging × M/L, không publish cổng. Caddy 2.10.2 validate và smoke với gateway thật qua loopback đạt. ShellCheck, Turbo lọc gateway, `contracts:check`, kiến trúc và kit đạt. Deploy unit 11/12 do `ssh-keygen` bị sandbox chặn. Turbo toàn repo dừng ở web build do spawn EPERM.
+- **Tiếp theo**: Commit `feat(ops): triển khai gateway qua Caddy trong Swarm`, mở PR riêng vào `feat/gateway/t10-khung`, chạy CI image và staging trên Linux.
+- **Rủi ro**: Thiếu Docker daemon để build image và chạy Swarm staging. Handoff thủ công vì Node gọi Git lỗi EPERM. Nếu T03 đã chọn manifest P0, chủ dự án cần chốt lại bản bootstrap có digest gateway hoặc luồng chuyển tiếp.
+
+## 2026-12-02 23:42 +07:00 · codex · feat/gateway/t10-khung
+- **Task**: T10.2 và T10.3, hợp đồng tuyến và token dịch vụ.
+- **Đã làm**: Registry, ma trận sinh tự động, ký/xác minh Ed25519 theo audience và bên gọi, đọc JWKS từ NATS KV và ACL cho `settings`. T10.1 đã ở `34d7996`. Thay đổi mới nằm trong worktree theo yêu cầu.
+- **Kiểm tra**: pnpm 10.32.1 Turbo `lint typecheck test build --force` đạt 28/28. `contracts:check`, `test:arch`, kit và smoke xoay khóa, ACL trên NATS 2.12.4 chạy trực tiếp đạt. `test:integration` và `tools/check-nats.mjs` bị chặn bởi Docker trong sandbox.
+- **Quyết định**: D-015 giữ quy tắc `kid` của bootstrap và đọc đúng mục JWKS hiện hành.
+- **Tiếp theo**: Commit T10.2 và T10.3 vào cùng PR T10.1, chạy bộ Docker trên CI Linux.
+- **Rủi ro**: Script handoff gọi Git gặp EPERM, đã bàn giao thủ công. Tra Context7 NATS.js 3.5.0, đối chiếu mã package ghim khi cấu hình direct read.
+
+## 2026-12-02 23:31 +07:00 · codex · feat/gateway/t10-khung
+- **Task**: T10.1, khung gateway và probe sức khỏe.
+- **Đã làm**: Chia T10 theo phụ thuộc. Sinh service bằng `node tools/generators/new-service.mjs gateway`, giữ bootstrap chung và cấu hình HTTP. Chưa commit.
+- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir D:/.pnpm-store` đạt. Turbo `lint typecheck test build` đạt 28/28, gồm 6 test gateway. `contracts:check`, `test:generator`, `node tools/test-arch.mjs`, `node tools/agent-kit/check.mjs`, `node tools/agent-kit/ai-docs.mjs check` và `git diff --check` đạt. Smoke bản build trả 200/200/404, cấu hình cổng sai thoát mã 1.
+- **Tiếp theo**: Commit `feat(gateway): dựng khung HTTP và kiểm tra sức khỏe`, chạy CI Linux, sau đó làm T10.2.
+- **Rủi ro**: Ghi chú PR phải nêu nhánh nền `claude/project-thread-xito9a` tại `8257a985d941aad0ef3140aa75d6ff98b3fc8547` còn chờ merge vào main, chủ dự án đã cho phép làm tiếp. Script handoff lỗi khi Node gọi Git (EPERM), đã bàn giao thủ công. Test tích hợp Docker thuộc CI.
+
 ## 2026-12-02 22:58 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: T01, soát nốt bước C.
 - **Đã làm**: Sửa Alloy staging và kiểm OTLP production với secret giả lập. Sửa cảnh báo timeout backup và WAL chờ, thêm tín hiệu Alloy, deploy và container. Kiểm luồng pgBackRest/B2, cập nhật bootstrap và runbook, giữ các thay đổi chưa commit.
