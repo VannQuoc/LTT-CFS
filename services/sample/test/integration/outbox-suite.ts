@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { recordChangedEvent } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
@@ -18,12 +17,9 @@ import {
 export function outboxIntegration(openDatabase: DatabaseFactory) {
   it('relay phát sau ghi DB và consumer bỏ qua cả event trùng lẫn phiên bản cũ', async () => {
     await using cleanup = new AsyncDisposableStack();
-    const migration = await readFile(
-      new URL('../../src/db/migrations/0000_records.sql', import.meta.url),
-      'utf8',
-    );
+    const migrations = new URL('../../src/db/migrations/', import.meta.url);
     const options = {
-      ...(await p0Fixture(cleanup, serviceName, migration)),
+      ...(await p0Fixture(cleanup, serviceName, migrations)),
       WATCH_RETRY_MS: 100,
       CONSUMER_MAX_DELIVER: 3,
       CONSUMER_RETRY_MS: 100,
@@ -66,6 +62,11 @@ export function outboxIntegration(openDatabase: DatabaseFactory) {
     );
     cleanup.defer(() => app.close());
     expect((await app.server.inject('/health/ready')).statusCode).toBe(200);
+    const invalidEventId = randomUUID();
+    await db.execute(sql`
+      INSERT INTO outbox (event_id, subject, envelope, trace)
+      VALUES (${invalidEventId}, ${recordChangedEvent(serviceName)}, '{}'::jsonb, '{}'::jsonb)
+    `);
     const stagedId = randomUUID();
     await db.transaction(async (tx) => {
       await tx.execute(sql`
@@ -92,6 +93,12 @@ export function outboxIntegration(openDatabase: DatabaseFactory) {
           sql`SELECT label, version FROM record_projection WHERE id = ${stagedId}`,
         ),
       ).toEqual([{ label: 'staged', version: 1 }]);
+      expect(
+        await db.execute(sql`
+          SELECT published_at IS NULL AND retry_after IS NOT NULL AS pending
+          FROM outbox WHERE event_id = ${invalidEventId}
+        `),
+      ).toEqual([{ pending: true }]);
     });
     const id = randomUUID();
     const requestId = randomUUID();

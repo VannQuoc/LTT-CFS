@@ -77,7 +77,6 @@ jobs:
 
   integration:
     name: Tích hợp Testcontainers
-    if: github.event_name == 'push' || !github.event.pull_request.draft
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { sql } from '@ltt/db-kit';
 import type { DatabaseFactory } from '@ltt/db-kit';
 import {
@@ -18,12 +17,9 @@ import { createSettingsService } from '../../src/app.module.js';
 export function settingsIntegration(openDatabase: DatabaseFactory) {
   it('đồng bộ cấu hình trong 2 giây, phát sự kiện và quay lại bằng phiên bản mới', async () => {
     await using cleanup = new AsyncDisposableStack();
-    const migration = await readFile(
-      new URL('../../src/db/migrations/0000_settings.sql', import.meta.url),
-      'utf8',
-    );
+    const migrations = new URL('../../src/db/migrations/', import.meta.url);
     const options = {
-      ...(await p0Fixture(cleanup, 'settings', migration)),
+      ...(await p0Fixture(cleanup, 'settings', migrations)),
       OPERATOR_ID: randomUUID(),
       SETTINGS_RECONCILE_MS: 60_000,
     };
@@ -130,5 +126,30 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
       );
       expect(rows).toEqual([{ kv_synced_version: 3 }]);
     });
+
+    // Each edit works with the defaults, but their combination must never commit.
+    const editThreshold = (key: string, value: number) =>
+      app.server.inject({
+        method: 'PUT',
+        url: `/internal/v1/settings/platform/media.scanner.${key}Threshold`,
+        payload: { action: 'set', value, reason: 'kiểm tra', confirmed: true },
+        headers: { authorization, 'if-match': '"0"' },
+      });
+    const edits = await Promise.all([
+      editThreshold('sensitive', 0.8),
+      editThreshold('restricted', 0.75),
+    ]);
+    expect(edits.map((res) => res.statusCode).sort()).toEqual([200, 400]);
+    expect(edits.find((res) => res.statusCode === 400)?.json()).toEqual({
+      code: 'invalid_value',
+    });
+    for (const table of ['config_values', 'settings_history'] as const) {
+      expect(
+        await db.execute(sql`
+          SELECT count(*)::int AS count FROM ${sql.identifier(table)}
+          WHERE key LIKE 'media.scanner.%Threshold'
+        `),
+      ).toEqual([{ count: 1 }]);
+    }
   }, 180_000);
 }

@@ -20,12 +20,12 @@
 > ```
 
 ## claude/project-thread-xito9a
-- **Issue**: yêu cầu P0 của chủ dự án, chưa có số issue
+- **Issue**: yêu cầu P0 của chủ dự án, chưa có issue riêng. PR #6 đang Draft
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Nối PostgreSQL thật cho P0 sau ba bước ở `d196586`, `41e1b8d`, `0d6b165`.
-- **Tiêu chí xong**: Sample và settings dùng Drizzle/pg, pool theo env và role theo service; CI chạy xác minh outbox, idempotency, bỏ event cũ, đồng bộ settings trong 2 giây và quay lại có lịch sử.
-- **Đã xong**: Adapter, hai suite PostgreSQL 18/NATS và bước CI nằm trong worktree. Fixture tạo hai database/role độc lập và kiểm tra từ chối kết nối chéo. Install, Turbo 24/24 không cache, cổng kiến trúc và kit đạt.
-- **Còn lại**: Claude review và commit, xác minh hai suite trên CI có Docker. Hai suite đã được Vitest tìm thấy, Testcontainers thiếu container runtime trong sandbox. Cấp database, runtime role, role migration và timeout trên cụm triển khai theo Plan 4.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/sample --filter @ltt/settings test:integration` trên máy có Docker.
-- **Cập nhật**: 2026-12-02 17:15 +07:00
+- **Mục tiêu**: Xử lý nhận xét review PR #6 về ràng buộc chéo của `settings`, sự kiện lỗi trong outbox và xác minh tích hợp trước khi Ready.
+- **Tiêu chí xong**: API từ chối cặp ngưỡng sai kể cả khi xóa override, rollback hoặc ghi đồng thời. Relay giữ sự kiện lỗi để thử lại và tiếp tục phát sự kiện hợp lệ. Ba suite Testcontainers xanh trên GitHub.
+- **Đã xong**: PostgreSQL đã có trong commit `5bdf7a7`. Đã sửa hai nhận xét review, thêm migration `0001_outbox_retry.sql` và bật CI tích hợp ngay ở Draft. Turbo 24/24 không cache, kiến trúc, contracts 10/10, generator và kit 32/32 đều đạt.
+- **Còn lại**: Xác nhận CI của bản sửa trên Draft PR. Máy Windows thiếu container runtime cho cả ba suite. Khi CI xanh, chuyển Ready, Claude review chéo trên SHA mới và chủ dự án duyệt/merge. Áp dụng migration `0001` trước khi chạy relay mới trên database đã có migration `0000`.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit --filter @ltt/sample --filter @ltt/settings test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-02 18:06 +07:00

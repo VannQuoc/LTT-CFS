@@ -11,7 +11,7 @@
 ## Giai đoạn hiện tại
 
 - **Bộ plan v0.5 đã duyệt** (PR #1 merge 02/12/2026). Nguồn sự thật: `docs/plan/` (01 kiến trúc, 02 frontend, 03 backend và triển khai, 04 database và hạ tầng, 05 lộ trình và điều phối agent, 06 QA và CI, 07 agent kit, `ra-soat-v0.5.md`).
-- **P0 có monorepo và bốn package nền** (`contracts`, `service-kit`, `db-kit`, `testing`), service mẫu vàng, settings và generator. Cả hai service dùng adapter Drizzle/node-postgres và kết nối bằng `DATABASE_URL` riêng. Workflow PR chạy kiểm tra sản phẩm, agent-kit, CodeQL và tích hợp PostgreSQL 18/NATS bằng Testcontainers khi PR sẵn sàng. Xem `ACTIVE_TASK.md` để biết trạng thái xác minh.
+- **P0 có monorepo và bốn package nền** (`contracts`, `service-kit`, `db-kit`, `testing`), service mẫu vàng, settings và generator. Cả hai service dùng adapter Drizzle/node-postgres và kết nối bằng `DATABASE_URL` riêng. Workflow PR chạy kiểm tra sản phẩm, agent-kit, CodeQL và tích hợp PostgreSQL 18/NATS bằng Testcontainers ngay từ Draft. Xem `ACTIVE_TASK.md` để biết trạng thái xác minh.
 - **Agent kit v1.0** đã có: `AGENTS.md`, `CLAUDE.md`, `.agents/skills/` (9 skill quy trình), MCP, hook, `docs/ai/`, `docs/process/`. Skill chuyên môn thêm cùng các task P0 đầu tiên.
 
 ## Công nghệ đã chốt (chi tiết Plan 1 §4)

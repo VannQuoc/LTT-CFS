@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { settingsChanged, settingsUpdate } from '@ltt/contracts';
+import {
+  scannerThresholds,
+  settingsChanged,
+  settingsRegistry,
+  settingsUpdate,
+} from '@ltt/contracts';
 import type { SettingsWireUpdate } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
@@ -11,6 +16,54 @@ import type { Address, SettingsStore } from '../application/ports.js';
 const tables = { config: sql`config_values`, feature: sql`feature_values` };
 export const buckets = { config: 'cfg', feature: 'feat' } as const;
 type Row = { version: number; value: Value; locked: boolean; deleted: boolean };
+const thresholdKeys = Object.keys(
+  scannerThresholds.shape,
+) as (keyof typeof scannerThresholds.shape)[];
+const thresholdDefaults = Object.fromEntries(
+  thresholdKeys.map((key) => [key, settingsRegistry[key].default]),
+);
+const scannerThresholdLock = 'media.scanner.thresholds';
+
+async function verifyScannerThresholds(
+  tx: DbSession,
+  address: Address,
+  next: Override,
+) {
+  const schools = new Map<string, Record<string, Value>>();
+  const platform: Record<string, Value> = {};
+  const rows = await tx.execute<
+    Pick<Row, 'value'> & { key: string; scopeId: string }
+  >(sql`
+    SELECT key, scope_id AS "scopeId", value FROM config_values
+    WHERE key IN (${sql.join(
+      thresholdKeys.map((key) => sql`${key}`),
+      sql`, `,
+    )})
+      AND NOT deleted
+      ${address.scope === 'school' ? sql`AND scope_id IN ('', ${address.scopeId})` : sql``}
+  `);
+  const school = (id: string) => {
+    const values = schools.get(id) ?? {};
+    schools.set(id, values);
+    return values;
+  };
+  for (const row of rows) {
+    const values = row.scopeId ? school(row.scopeId) : platform;
+    values[row.key] = row.value;
+  }
+  const target = address.scopeId ? school(address.scopeId) : platform;
+  if ('deleted' in next) delete target[address.key];
+  else target[address.key] = next.value;
+
+  const effective = { ...thresholdDefaults, ...platform };
+  const affected = address.scopeId
+    ? schools.values()
+    : [platform, ...schools.values()];
+  for (const values of affected) {
+    if (!scannerThresholds.safeParse({ ...effective, ...values }).success)
+      throw new SettingsFailure(400, 'invalid_value');
+  }
+}
 
 function predicate(address: Address) {
   return sql`key = ${address.key} AND scope_type = ${address.scope} AND scope_id = ${address.scopeId ?? ''}`;
@@ -49,10 +102,14 @@ export class PgSettingsStore implements SettingsStore {
     const table = tables[address.layer];
     const lockedColumn =
       address.layer === 'feature' ? sql`locked` : sql`false AS locked`;
+    const scannerKey =
+      address.layer === 'config' &&
+      thresholdKeys.some((key) => key === address.key);
     return this.#database.transaction(async (tx) => {
-      // Serialize all scopes of a setting, including when the target row does not exist yet.
+      // Both scanner keys share a lock across scopes so concurrent edits cannot invalidate the pair.
+      const lockKey = scannerKey ? scannerThresholdLock : address.key;
       await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${address.key}, 0))`,
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
       );
       const [current] = await tx.execute<Row>(sql`
         SELECT version, value, deleted, ${lockedColumn} FROM ${table} WHERE ${predicate(address)}
@@ -67,6 +124,7 @@ export class PgSettingsStore implements SettingsStore {
         `);
         return row && override(row);
       });
+      if (scannerKey) await verifyScannerThresholds(tx, address, next);
       if (address.scope !== 'platform' && address.layer === 'feature') {
         // Until Community provides a trusted group-to-school mapping, a group cannot
         // override a feature locked for a school.

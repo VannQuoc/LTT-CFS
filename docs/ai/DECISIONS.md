@@ -73,3 +73,10 @@
 - **Vì sao**: Dùng chung adapter cho SQL, giao dịch và thông báo sau commit.
 - **Đừng đảo ngược khi**: Chưa duyệt đổi driver hoặc ngân sách kết nối.
 - **Nguồn**: Yêu cầu P0 ngày 02/12/2026, Plan 4 §12.
+
+## D-011 · Outbox lùi lịch thử lại cho từng sự kiện lỗi
+- **Ngày**: 2026-12-02
+- **Quyết định**: Khi giải mã hoặc phát một dòng thất bại, relay đặt `retry_after` theo khoảng poll đã cấu hình, báo lỗi và tiếp tục các dòng khác. Xác nhận phát thành công mới ghi `published_at`. Hai service áp dụng migration `0001_outbox_retry.sql` trước khi chạy relay mới.
+- **Vì sao**: Một lỗi cố định ở đầu hàng không làm kẹt cả lô. Sự kiện lỗi vẫn nằm trong outbox và vẫn được thử lại sau khi relay khởi động lại.
+- **Đừng đảo ngược khi**: Chưa có cơ chế khác giữ sự kiện lỗi qua lần khởi động lại và để sự kiện hợp lệ tiếp tục được phát.
+- **Nguồn**: Review PR #6, Plan 4 §6, Plan 3 §7.7.

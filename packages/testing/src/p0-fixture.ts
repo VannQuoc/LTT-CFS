@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { DatabaseFactory } from '@ltt/db-kit';
 import { portOf, startNats, startPostgres, startValkey } from './containers.js';
@@ -6,7 +7,7 @@ import { portOf, startNats, startPostgres, startValkey } from './containers.js';
 export async function p0Fixture(
   cleanup: AsyncDisposableStack,
   service: string,
-  migration: string,
+  migrations: URL,
 ) {
   const pg = await startPostgres();
   cleanup.defer(async () => {
@@ -68,7 +69,11 @@ export async function p0Fixture(
 
     const migrationDatabase = admin(service);
     try {
-      await migrationDatabase.execute(sql.raw(migration));
+      const files = await readdir(migrations);
+      for (const name of files.filter((file) => file.endsWith('.sql')).sort()) {
+        const migration = await readFile(new URL(name, migrations), 'utf8');
+        await migrationDatabase.execute(sql.raw(migration));
+      }
       await migrationDatabase.execute(
         sql`GRANT USAGE ON SCHEMA public TO ${runtimeRole}`,
       );

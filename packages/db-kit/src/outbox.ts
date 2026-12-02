@@ -2,6 +2,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import type { DbSession, ServiceDatabase } from './session.js';
 
+type PendingRow = {
+  subject: string;
+  envelope: unknown;
+  trace: unknown;
+  event_id: string;
+};
+
 export type OutboxRecord = {
   subject: string;
   envelope: { event_id: string };
@@ -59,23 +66,33 @@ export async function runOutbox<E>(
       let count = 0;
       try {
         count = await database.transaction(async (session) => {
-          const rows = await session.execute<{
-            subject: string;
-            envelope: unknown;
-            trace: unknown;
-            event_id: string;
-          }>(sql`
+          const rows = await session.execute<PendingRow>(sql`
             SELECT event_id, subject, envelope, trace FROM outbox
-            WHERE published_at IS NULL ORDER BY id LIMIT ${options.batchSize} FOR UPDATE SKIP LOCKED
+            WHERE published_at IS NULL
+              AND (retry_after IS NULL OR retry_after <= now())
+            ORDER BY id LIMIT ${options.batchSize} FOR UPDATE SKIP LOCKED
           `);
           for (const row of rows) {
             if (options.signal.aborted) break;
-            const event = options.decode(row.subject, row.envelope, row.trace);
-            await options.send(event);
+            let event: E;
+            try {
+              event = options.decode(row.subject, row.envelope, row.trace);
+              await options.send(event);
+            } catch {
+              if (options.signal.aborted) break;
+              options.failed();
+              await session.execute(sql`
+                UPDATE outbox
+                SET retry_after = clock_timestamp() + ${options.pollMs}::double precision * interval '1 millisecond'
+                WHERE event_id = ${row.event_id}
+              `);
+              continue;
+            }
             await options.afterPublish?.(session, event);
-            await session.execute(
-              sql`UPDATE outbox SET published_at = now() WHERE event_id = ${row.event_id}`,
-            );
+            await session.execute(sql`
+              UPDATE outbox SET published_at = now(), retry_after = NULL
+              WHERE event_id = ${row.event_id}
+            `);
           }
           return rows.length;
         });
