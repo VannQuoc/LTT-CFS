@@ -64,6 +64,7 @@ export class PasswordAccounts {
       const decision = await this.#gate.check('register', {
         email,
         source: input.source,
+        challengeToken: input.challengeToken,
       });
       if (!decision.ok) return decision;
 
@@ -91,7 +92,10 @@ export class PasswordAccounts {
 
     const request = { email, source: input.source };
     try {
-      const decision = await this.#gate.check('login', request);
+      const decision = await this.#gate.check('login', {
+        ...request,
+        challengeToken: input.challengeToken,
+      });
       if (!decision.ok) return decision;
 
       const credential = await this.#store.find(email);

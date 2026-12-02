@@ -105,7 +105,7 @@ T03 có thể chạy song song. Chủ dự án đã duyệt triển khai T10 tr�
 ### T11 — `identity` (P1)
 Plan 3 §4.1, §4.2, §5.18; Plan 4 phần identity. Email + mật khẩu (argon2), phiên/thiết bị, refresh token xoay vòng, xoay khoá ký JWT, xác thực hai bước bắt buộc cho admin và mod, quên mật khẩu, xoá tài khoản + nhật ký xoá, tải dữ liệu của tôi. Google, OTP email, Turnstile có code và test, mặc định tắt bằng khoá tính năng. Lệnh `grant-platform-admin` (bước 12 của bootstrap-production).
 
-PR T11.1 dùng base `feat/gateway/t10-khung` tại `1aa6322` và cần review vùng `sensitive`.
+PR chung T11.1–T11.3 dùng base `feat/gateway/t10-khung` tại `1aa6322` và cần review vùng `sensitive`.
 
 #### T11.1 — Lõi thông tin xác thực email
 
@@ -122,7 +122,7 @@ PR T11.1 dùng base `feat/gateway/t10-khung` tại `1aa6322` và cần review v�
 
 Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đọc có xác thực kiểm quyền ở Identity và chỉ lấy dữ liệu của chủ tài khoản. Các tuyến trước đăng nhập giới hạn tần suất theo Plan 3 §5.13. T11.2 khai báo hợp đồng trước khi Identity cung cấp và Gateway sử dụng.
 
-- **T11.2** · `packages/contracts/` · Plan 3 §3, §4, §13. Định nghĩa tuyến, quyền gọi, DTO, lỗi, sự kiện `identity.session.revoked.v1` và khóa còn thiếu cho băm, chống dò và token. Kiểm đồng bộ ma trận tuyến, cấu hình và schema sự kiện. Chốt tên khóa ân hạn giữa §4.2 và registry trước khi viết refresh.
+- **T11.2** · `packages/contracts/` · Plan 3 §3, §4, §13. Định nghĩa tuyến, quyền gọi, DTO, lỗi, sự kiện `identity.session.revoked.v1` và khóa còn thiếu cho băm, chống dò và token. Kiểm đồng bộ ma trận tuyến, cấu hình và schema sự kiện. Dùng khóa ân hạn theo D-016.
 - **T11.3** · `services/identity/` · Plan 3 §4.1, §5.13, Plan 4 §14.1, D-005. Ghi bộ đếm nguyên tử theo tài khoản và nguồn đáng tin cậy, dọn theo chỉ mục, áp dụng chờ tăng dần và Turnstile theo cờ. Kiểm nhiều lần sai đồng thời, mất Valkey, lỗi DB, cờ Turnstile và yêu cầu bị chặn trước khi băm.
 - **T11.4** · `services/identity/` · Plan 3 §4.2, Plan 4 §5, §14.1. Khóa theo tài khoản khi mở phiên, đối chiếu phiên bản thông tin xác thực và trạng thái tài khoản trước khi cấp, lưu bản băm refresh token, thu hồi phiên cũ nhất và nối outbox trong cùng giao dịch, ký JWT EdDSA. Kiểm hạn phiên, đổi mật khẩu đồng thời, đăng nhập đồng thời ở trần thiết bị và rollback khi ghi outbox lỗi.
 - **T11.5** · `services/identity/` · Plan 3 §4.2. Khóa dòng phiên khi xoay token, mã hóa token kế nhiệm trong khoảng ân hạn, dọn sau hạn và thu hồi cả họ phiên khi dùng lại quá hạn. Kiểm hai lần refresh đồng thời, mất phản hồi, token sai hoặc hết hạn và cookie/Origin tại biên HTTP.
@@ -137,7 +137,7 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
 - **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
 - **T11.15** · `services/identity/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, hủy, thực thi xóa và nhật ký ngoài bản sao lưu. Kiểm hết thời gian chờ, hủy đúng hạn, retry outbox và áp lại nhật ký sau khôi phục.
 
-**Cần chủ dự án chốt cho T11.2.** Plan 3 §4.2 gọi khóa ân hạn là `auth.refreshReuseSeconds`, còn registry hiện có `auth.session.refreshGraceSeconds`. Đề xuất giữ khóa registry và sửa tên trong plan để giữ tương thích. Nếu chọn tên ở §4.2 thì cần kế hoạch chuyển khóa trước khi T11.5 dùng cấu hình này.
+**Khóa ân hạn cho T11.5.** Dùng `auth.session.refreshGraceSeconds` theo D-016.
 
 ### T12 — `community` + phân quyền (P1)
 Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, role/tag/huy hiệu/ghi đè quyền (gồm `MANAGE_SCHOOL_SETTINGS`), theo dõi/bạn bè/chặn. Bộ test ma trận role × quyền × không gian đạt 100%. Seed bước 11 của bootstrap-production.

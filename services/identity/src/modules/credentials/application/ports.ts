@@ -13,6 +13,7 @@ export interface CredentialStore {
 export type PasswordRequest = Readonly<{
   email: string;
   source: string;
+  challengeToken?: string | undefined;
 }>;
 
 export type PasswordBlock =
