@@ -45,6 +45,10 @@ docs/adr/  docs/architecture/  docs/conventions/   (từ P0, Plan 7 §2)
 | Test tích hợp NATS (cần Docker) | `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` |
 | Test tích hợp PostgreSQL (cần Docker, build trước) | `npx -y pnpm@10.32.1 --filter @ltt/sample --filter @ltt/settings test:integration` |
 | Kiểm tra registry | `npx -y pnpm@10.32.1 contracts:check` |
+| Kiểm tra cổng Swarm và hồ sơ M/L | `node tools/check-stack.mjs` (thêm `--render` khi có Docker CLI) |
+| Thử cấp stream/consumer, KV và quyền NATS (cần Docker) | `node tools/check-nats.mjs` |
+| Build/chạy smoke test native (cần Docker) | `docker build -f ops/images/native-smoke.dockerfile -t ltt-native-smoke:0.0.0 .` rồi `docker run --rm --network none ltt-native-smoke:0.0.0` |
+| Dựng và xác minh VPS Linux, chạy bootstrap, dùng settings-cli | Theo `ops/runbooks/bootstrap.md`, chạy qua console hoặc SSH Tailscale theo từng bước |
 | Sinh service từ mẫu vàng | `node tools/generators/new-service.mjs <tên-service>` |
 | Sinh mẫu env và danh mục sau khi build | `node tools/env-artifacts.mjs` (thêm đối số `tên-service=đường/dẫn/dist/env.js` cho từng service có schema) |
 | Kiểm tra toàn bộ kit (CI chạy lệnh này) | `node tools/agent-kit/check.mjs` |

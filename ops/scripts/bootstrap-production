@@ -1,0 +1,356 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+require_root
+require_tailnet_ssh
+
+admin=${1:?Usage: bootstrap-production ADMIN PUBLIC_KEY_FILE SIGNER_FINGERPRINT [m|l] [DOCKER_DISK_UUID]}
+public_key=${2:?Specify the administrator SSH public key file}
+fingerprint=${3:?Specify the owner-confirmed SHA256 signer fingerprint}
+profile=${4:-m}
+disk_uuid=${5:-}
+[[ $profile == m || $profile == l ]] || fail 'Use profile m or l.'
+[[ $fingerprint =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]] || fail 'Expected an OpenSSH SHA256 signer fingerprint.'
+secure=/etc/ltt
+secrets="$secure/bootstrap-secrets"
+state_dir=/var/lib/ltt
+state="$state_dir/bootstrap-state.json"
+install -d -m 0700 "$state_dir" "$secure"
+exec 9>"$state_dir/operation.lock"
+flock 9
+
+if [[ -e $state ]]; then require_trusted_file "$state"; fi
+step=''
+write_state() {
+  python3 - "$state" "$1" "$2" "$profile" "$fingerprint" <<'PY'
+import datetime
+import json
+from pathlib import Path
+import sys
+
+path, step, status, profile, signer = sys.argv[1:]
+path = Path(path)
+data = json.loads(path.read_text()) if path.exists() else {
+    'profile': profile, 'signer_sha256': signer, 'steps': {}}
+if (data['profile'], data['signer_sha256']) != (profile, signer):
+    raise SystemExit('Bootstrap state belongs to a different profile or signing key.')
+if status == 'check':
+    raise SystemExit(0 if data['steps'].get(step, {}).get('status') == 'done' else 1)
+data['steps'][step] = {'status': status, 'at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
+temporary = path.with_suffix('.tmp')
+temporary.write_text(json.dumps(data, indent=2) + '\n')
+temporary.replace(path)
+PY
+}
+on_exit() {
+  local result=$?
+  if (( result != 0 )) && [[ -n $step ]]; then
+    write_state "$step" failed
+    printf 'Bootstrap stopped at step %s. Fix the prerequisite and rerun.\n' "$step" >&2
+  fi
+}
+trap on_exit EXIT
+
+run_step() {
+  local id=$1 description=$2
+  shift 2
+  if write_state "$id" check; then
+    printf 'Step %s already complete.\n' "$id"
+    return
+  fi
+  step=$id
+  write_state "$step" running
+  printf 'Step %s · %s\n' "$id" "$description"
+  "$@"
+  write_state "$step" 'done'
+  step=''
+}
+
+host_setup() { bash "$ops/hosts/linux/bootstrap.sh" "$admin" "$public_key" "$disk_uuid"; }
+
+signer_setup() {
+  local source="$secure/allowed_signers.input" signer actual
+  [[ -f $secure/allowed_signers ]] && source="$secure/allowed_signers"
+  require_trusted_file "$source"
+  signer=$(awk 'NF != 3 || NR != 1 || $1 !~ /^[a-zA-Z0-9_.@-]+$/ || $2 !~ /^(ssh-|sk-)/ {exit 1}
+    { print $2, $3 } END {if (NR != 1) exit 1}' "$source") ||
+    fail 'Provide one line containing the principal and the OpenSSH public key in allowed_signers.input.'
+  actual=$(ssh-keygen -lf /dev/stdin <<< "$signer" | awk '{print $2}')
+  [[ $actual == "$fingerprint" ]] || fail 'Signer fingerprint differs from the owner-confirmed fingerprint.'
+  if [[ $source != "$secure/allowed_signers" ]]; then install -m 0644 "$source" "$secure/allowed_signers"; fi
+}
+
+secret_exists() { docker secret inspect "$1" >/dev/null 2>&1; }
+
+secret_file() {
+  require_trusted_file "$secrets/$1"
+  (( (8#$(stat -c %a "$secrets/$1") & 0077) == 0 )) || fail "Use mode 0600 for $1."
+  [[ -s $secrets/$1 ]] || fail "Empty bootstrap secret file: $1"
+}
+
+hex_password() {
+  secret_file "$1"
+  grep -Eqx '[0-9a-f]{64}' "$secrets/$1" && [[ $(wc -l < "$secrets/$1") -le 1 ]] ||
+    fail "Expected 64 lowercase hex characters in $1."
+}
+
+database_url() {
+  local name=$1 role=$2
+  hex_password "$name"
+  if ! secret_exists "${name}_url"; then
+    printf 'postgresql://%s:%s@postgres:5432/%s' "${name%_*}_$role" "$(<"$secrets/$name")" "${name%_*}" |
+      docker secret create "${name}_url" - >/dev/null
+  fi
+}
+
+valkey_acl() {
+  local service hash
+  printf 'user default off\n'
+  for service in sample settings; do
+    hash=$(printf '%s' "$(<"$secrets/valkey_$service")" | sha256sum)
+    printf 'user %s on #%s ~%s:* -@all +ping +hello +client|setname +client|setinfo\n' "$service" "${hash%% *}" "$service"
+  done
+}
+
+install_secrets() {
+  local name service
+  hex_password pg_admin
+  for service in sample settings; do
+    hex_password "valkey_$service"
+    database_url "${service}_database" app
+    database_url "${service}_migrate" migrate
+  done
+  if ! secret_exists valkey_acl; then valkey_acl | docker secret create valkey_acl - >/dev/null; fi
+  while IFS= read -r name; do
+    [[ $name =~ ^[a-z0-9_]+$ ]] || fail 'Invalid secret manifest entry.'
+    if ! secret_exists "$name"; then
+      secret_file "$name"
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done < "$ops/secrets.manifest"
+}
+
+load_stack_env() {
+  local name image value
+  require_trusted_file "$secure/bootstrap.env"
+  set -a
+  # shellcheck source=/dev/null
+  source "$ops/env/production.env"
+  # shellcheck source=/dev/null
+  source "$ops/env/profile-$profile.env"
+  set +a
+  for name in POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB OPERATOR_ID; do
+    unset "$name"
+  done
+  while IFS='=' read -r name value || [[ -n $name ]]; do
+    case "$name" in
+      POSTGRES_IMAGE|SAMPLE_IMAGE|SETTINGS_IMAGE|NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|OPERATOR_ID)
+        [[ ! -v $name ]] || fail "Duplicate bootstrap.env key: $name"
+        export "$name=$value"
+        ;;
+      ''|\#*) ;;
+      *) fail 'Unexpected key in bootstrap.env.' ;;
+    esac
+  done < "$secure/bootstrap.env"
+  [[ $APP_ENV == production ]] || fail 'bootstrap-production requires APP_ENV=production.'
+  [[ ${PG_REPLICAS:-} == 1 && ${NATS_REPLICAS:-} == 1 && ${VALKEY_REPLICAS:-} == 1 ]] ||
+    fail 'Each stateful service must have exactly one replica.'
+  for name in POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE; do
+    image=${!name:-}
+    [[ $image =~ ^[^[:space:]]+(:v?[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9._-]*|@sha256:[a-f0-9]{64})$ ]] ||
+      fail "$name must be an owner-selected version tag or release digest."
+  done
+  for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB; do
+    [[ ${!name:-} =~ ^U[A-Z2-7]{55}$ ]] || fail "Invalid public NKey: $name"
+  done
+  [[ $NATS_ADMIN_PUB != "$NATS_SAMPLE_PUB" && $NATS_ADMIN_PUB != "$NATS_SETTINGS_PUB" &&
+     $NATS_SAMPLE_PUB != "$NATS_SETTINGS_PUB" ]] || fail 'Use a distinct NATS NKey for each identity.'
+  [[ ${OPERATOR_ID:-} =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] ||
+    fail 'Specify the P0 operator ID as a UUID.'
+}
+
+deploy_stack() (
+  load_stack_env
+  export TUNNEL_REPLICAS=0
+  if [[ $1 == infra ]]; then
+    export ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0
+  else
+    export ALLOY_REPLICAS=1 CADDY_REPLICAS=1 SAMPLE_REPLICAS=1 SETTINGS_REPLICAS=1
+  fi
+  local rendered
+  rendered=$(mktemp "$state_dir/stack.XXXXXX")
+  trap 'rm -f -- "$rendered"' EXIT
+  docker stack config -c "$ops/stack/docker-stack.yml" > "$rendered"
+  if grep -Eq '^[[:space:]]*ports:' "$rendered"; then fail 'Stack configuration publishes ports.'; fi
+  docker stack deploy --resolve-image never --with-registry-auth -c "$ops/stack/docker-stack.yml" ltt >/dev/null
+  wait_healthy postgres nats valkey
+  if [[ $1 == apps ]]; then wait_healthy sample settings caddy alloy; fi
+)
+
+run_ops_hook() {
+  local hook="$secure/$1"
+  require_trusted_file "$hook"
+  [[ -x $hook ]] || fail "Step C must install the executable hook $hook."
+  # Contract: hook runs under the lock already held by bootstrap.
+  "$hook"
+}
+
+verify_initial_backup() {
+  run_ops_hook backup-bootstrap
+  local container
+  container=$(task_container postgres)
+  [[ -n $container ]] || fail 'No healthy PostgreSQL task after configuring backup.'
+  [[ $(docker exec -u postgres "$container" psql -XAtq -c 'SHOW archive_mode') == on ]] ||
+    fail 'PostgreSQL WAL archiving must be enabled before continuing.'
+  docker exec -u postgres "$container" pgbackrest --stanza=main check >/dev/null 2>&1 ||
+    fail 'pgBackRest could not verify the stanza and WAL archive.'
+}
+
+nats_batch() {
+  docker run --rm -i --network ltt_data --entrypoint /bin/sh natsio/nats-box:0.19.2 \
+    -eu -c 'umask 077; mkdir /tmp/bootstrap; tar -xf - -C /tmp/bootstrap;
+      if [ "$1" = provision ]; then exec sh /tmp/bootstrap/apply.sh; fi
+      if [ "$1" = kv ] && [ "$2" = put ]; then exec </tmp/bootstrap/public-keys.json; fi
+      exec nats --server nats://nats:4222 --nkey /tmp/bootstrap/nats_admin --timeout 5s "$@"' sh "$@"
+}
+
+nats_provision() {
+  secret_file nats_admin
+  tar -cf - -C "$ops/nats" apply.sh streams consumers -C "$secrets" nats_admin |
+    nats_batch provision
+}
+
+publish_public_keys() {
+  local file="$secure/public-keys.json" tmp
+  require_trusted_file "$file"
+  python3 - "$file" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+jwks = json.loads(Path(sys.argv[1]).read_text())
+keys = jwks.get('keys', [])
+allowed = {'kty', 'crv', 'x', 'y', 'n', 'e', 'kid', 'use', 'alg', 'key_ops'}
+if set(jwks) != {'keys'} or len(keys) < 3 or any(
+    not isinstance(key, dict) or set(key) - allowed or
+    not all(key.get(field) for field in ('kty', 'kid')) or
+    key['kty'] not in ('OKP', 'EC', 'RSA') for key in keys
+):
+    raise SystemExit('Expected a public JWKS for JWT, sample and settings.')
+if len({key['kid'] for key in keys}) != len(keys):
+    raise SystemExit('Duplicate public key IDs.')
+PY
+  secret_file nats_admin
+  tmp=$(mktemp -d "$state_dir/jwks.XXXXXX")
+  (
+    trap 'rm -f -- "$tmp/public-keys.json"; rmdir "$tmp"' EXIT
+    install -m 0600 "$file" "$tmp/public-keys.json"
+    tar -cf - -C "$secrets" nats_admin -C "$tmp" public-keys.json |
+      nats_batch kv put keys signing >/dev/null
+  )
+  tar -cf - -C "$secrets" nats_admin | nats_batch kv get keys signing >/dev/null
+}
+
+psql_login() {
+  local container=$1 database=$2 role=$3 password_file=$4
+  printf '127.0.0.1:5432:*:%s:%s\n' "$role" "$(<"$password_file")" |
+    docker exec -i "$container" sh -eu -c '
+    umask 077
+    pass=$(mktemp /dev/shm/pgpass.XXXXXX)
+    trap '\''rm -f "$pass"'\'' EXIT
+    cat > "$pass"
+    PGPASSFILE="$pass" psql -Xq -w -h 127.0.0.1 -d "$1" -U "$2" -c "SELECT 1"
+  ' sh "$database" "$role" >/dev/null 2>&1
+}
+
+provision_databases() {
+  local container service role other password_file
+  container=$(task_container postgres)
+  [[ -n $container ]] || fail 'No healthy PostgreSQL task.'
+  # The maintenance database and owner are available to postgres only.
+  docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
+    'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
+  for service in sample settings; do
+    hex_password "${service}_database"
+    hex_password "${service}_migrate"
+    if ! {
+      printf '\\set db_name %s\n\\set app_role %s_app\n\\set migration_role %s_migrate\n' "$service" "$service" "$service"
+      printf '\\set app_password %s\n\\set migration_password %s\n' \
+        "$(<"$secrets/${service}_database")" "$(<"$secrets/${service}_migrate")"
+      cat "$ops/postgres/provision.sql"
+    } | docker exec -i -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
+      fail "Database/role provisioning failed for $service."
+    fi
+  done
+  for service in sample settings; do
+    other=sample
+    if [[ $service == sample ]]; then other=settings; fi
+    for role in app migrate; do
+      password_file="$secrets/${service}_migrate"
+      if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
+      psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
+      if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
+        fail "Role ${service}_$role can connect to another database."
+      fi
+    done
+  done
+}
+
+migrate_service() (
+  local service=$1 image=$2 job="ltt_bootstrap_migrate_$1" task status
+  # A prior invocation may have been interrupted. Keep its task intact and wait for it.
+  if ! docker service inspect "$job" >/dev/null 2>&1; then
+    docker service create --detach --name "$job" --network ltt_data --restart-condition none \
+      --secret "source=${service}_migrate_url,target=database_url" --with-registry-auth --no-resolve-image \
+      "$image" node migrate.mjs >/dev/null
+  fi
+  local deadline=$((SECONDS + 180))
+  while (( SECONDS < deadline )); do
+    task=$(docker service ps -q --no-trunc "$job" | sed -n '1p')
+    if [[ -n $task ]]; then
+      status=$(docker inspect --type task "$task" --format '{{.Status.State}}')
+      case "$status" in
+        complete) docker service rm "$job" >/dev/null; return ;;
+        failed|rejected|orphaned|shutdown)
+          docker service rm "$job" >/dev/null
+          fail "Migration failed for $service. Check image and database access."
+          ;;
+      esac
+    fi
+    sleep 2
+  done
+  fail "Migration for $service did not finish. The current task remains attached for retry."
+)
+
+migrate_all() (
+  load_stack_env
+  migrate_service sample "$SAMPLE_IMAGE"
+  migrate_service settings "$SETTINGS_IMAGE"
+)
+
+smoke_and_restore() {
+  wait_healthy postgres nats valkey sample settings caddy alloy
+  bash "$here/settings-cli" history auth.passwordPolicy.minLength >/dev/null
+  run_ops_hook restore-drill
+}
+
+run_step 1 'Linux host and Tailscale' host_setup
+bash "$ops/hosts/linux/verify.sh"
+run_step 2 'Trusted release signer' signer_setup
+run_step 3 'Swarm secrets' install_secrets
+run_step 4 'PostgreSQL, NATS and Valkey' deploy_stack infra
+run_step 5 'Initial pgBackRest backup and B2 WAL check' verify_initial_backup
+run_step 6 'JetStream streams, KV and consumer' nats_provision
+run_step 7 'Separate service and migration database roles' provision_databases
+run_step 8 'Application database migrations' migrate_all
+run_step 9 'Publish public signing keys' publish_public_keys
+run_step 10 'Application stack with tunnel disabled' deploy_stack apps
+run_step 13 'Tailscale smoke test and isolated restore drill' smoke_and_restore
+printf '%s\n' 'Production bootstrap checks passed. The tunnel is still disabled.'

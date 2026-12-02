@@ -1,0 +1,102 @@
+name: ops
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ops.yml'
+      - '.dockerignore'
+      - '**/*Dockerfile*'
+      - '**/*.dockerfile'
+      - 'ops/**'
+      - 'packages/**'
+      - 'services/**'
+      - 'tools/check-stack.mjs'
+      - 'tools/check-nats.mjs'
+      - '*.json'
+      - 'pnpm*.yaml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ops.yml'
+      - '.dockerignore'
+      - '**/*Dockerfile*'
+      - '**/*.dockerfile'
+      - 'ops/**'
+      - 'packages/**'
+      - 'services/**'
+      - 'tools/check-stack.mjs'
+      - 'tools/check-nats.mjs'
+      - '*.json'
+      - 'pnpm*.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: node tools/check-stack.mjs --render
+      - name: Bash syntax and ShellCheck
+        run: |
+          files=(ops/hosts/linux/*.sh ops/scripts/*.sh ops/scripts/bootstrap-production ops/scripts/settings-cli ops/nats/apply.sh)
+          for file in "${files[@]}"; do bash -n "$file"; done
+          if command -v shellcheck >/dev/null; then shellcheck -x "${files[@]}"; fi
+      - name: Validate Caddy and Alloy configuration
+        run: |
+          docker run --rm --mount "type=bind,src=$PWD/ops/caddy/caddyfile,dst=/etc/caddy/Caddyfile,readonly" \
+            caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker run --rm --mount "type=bind,src=$PWD/ops/alloy/bootstrap.alloy,dst=/etc/alloy/config.alloy,readonly" \
+            grafana/alloy:v1.12.2 validate /etc/alloy/config.alloy
+      - run: npx -y pnpm@10.32.1 install --frozen-lockfile
+      - run: node tools/check-nats.mjs
+
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: docker build -f ops/images/native-smoke.dockerfile -t ltt-native-smoke:0.0.0 .
+      - run: docker run --rm --network none ltt-native-smoke:0.0.0
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        service: [sample, settings]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Build and import service
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          docker build -f ops/images/service.dockerfile --build-arg "SERVICE=$SERVICE" \
+            --build-arg "REVISION=$GITHUB_SHA" -t "ltt-$SERVICE:0.0.0" .
+          docker run --rm --network none "ltt-$SERVICE:0.0.0" node --input-type=module \
+            -e 'if (!process.getuid()) throw new Error("Expected non-root user"); await import("./dist/main.js")'
+          bytes=$(docker image save "ltt-$SERVICE:0.0.0" | gzip -1 | wc -c)
+          test "$bytes" -le 200000000
+
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: docker build -f ops/images/postgres.dockerfile --build-arg "REVISION=$GITHUB_SHA" -t ltt-postgres:0.0.0 .
+      - run: docker run --rm --network none ltt-postgres:0.0.0 pgbackrest version

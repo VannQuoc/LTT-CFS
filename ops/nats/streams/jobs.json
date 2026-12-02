@@ -1,0 +1,13 @@
+{
+  "name": "JOBS",
+  "subjects": [
+    "job.>"
+  ],
+  "storage": "file",
+  "num_replicas": 1,
+  "max_age": 604800000000000,
+  "max_bytes": 1073741824,
+  "max_msg_size": 65536,
+  "discard": "new",
+  "retention": "workqueue"
+}

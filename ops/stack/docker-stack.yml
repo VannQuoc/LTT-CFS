@@ -1,0 +1,327 @@
+version: '3.9'
+
+x-update: &update
+  order: start-first
+  failure_action: rollback
+  monitor: 30s
+  parallelism: 1
+
+x-restart: &restart
+  condition: on-failure
+  delay: 5s
+  max_attempts: 5
+  window: 60s
+
+x-stateless: &stateless
+  restart_policy: *restart
+  update_config: *update
+  rollback_config: *update
+
+# A database or broker must never share its writable volume with another task.
+x-stateful: &stateful
+  restart_policy: *restart
+  update_config:
+    <<: *update
+    order: stop-first
+  rollback_config:
+    <<: *update
+    order: stop-first
+
+x-common: &common
+  stop_grace_period: 25s
+  logging:
+    driver: local
+    options:
+      max-size: '10m'
+      max-file: '3'
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+
+x-app-env: &app-env
+  APP_ENV: "${APP_ENV:?environment required}"
+  HTTP_HOST: 0.0.0.0
+  HTTP_PORT: '3000'
+  LOG_LEVEL: info
+  DATABASE_URL_FILE: /run/secrets/database_url
+  DB_POOL_MAX: "${DB_POOL_MAX:?profile required}"
+  DB_POOL_MAX_WAITING: '24'
+  DB_POOL_TIMEOUT_MS: '1500'
+  DB_POOL_IDLE_TIMEOUT_MS: '10000'
+  NATS_URL: nats://nats:4222
+  NATS_CREDS_FILE: /run/secrets/nats_creds
+  VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+  OPERATOR_TOKEN_FILE: /run/secrets/operator_token
+  OUTBOX_BATCH_SIZE: '50'
+  OUTBOX_POLL_MS: '1000'
+  STARTUP_TIMEOUT_MS: '5000'
+  SHUTDOWN_TIMEOUT_MS: '20000'
+  NODE_OPTIONS: "--max-old-space-size=${APP_NODE_HEAP:?profile required}"
+
+x-service: &service
+  <<: *common
+  networks: [app, data]
+  read_only: true
+  healthcheck:
+    <<: *health
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>{if(!r.ok)process.exitCode=1})"]
+
+services:
+  postgres:
+    <<: *common
+    image: "${POSTGRES_IMAGE:?versioned image required}"
+    networks: [data, backup-egress]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256'
+    secrets: [pg_admin]
+    volumes:
+      - postgres:/var/lib/postgresql
+      - type: tmpfs
+        target: /dev/shm
+        tmpfs:
+          size: 268435456
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE}
+      - -c
+      - work_mem=${PG_WORK_MEM}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM}
+      - -c
+      - autovacuum_work_mem=${PG_AUTOVACUUM_WORK_MEM}
+      - -c
+      - autovacuum_max_workers=2
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS}
+      - -c
+      - idle_in_transaction_session_timeout=30s
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=250ms
+      - -c
+      - log_parameter_max_length=0
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+    deploy:
+      <<: *stateful
+      replicas: ${PG_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${PG_CPU:?profile required}"
+          memory: "${PG_MEMORY:?profile required}"
+
+  nats:
+    <<: *common
+    image: nats:2.12.4-alpine
+    networks: [data]
+    configs:
+      - source: nats
+        target: /etc/nats/ltt.conf
+    command: ["-c", "/etc/nats/ltt.conf"]
+    volumes: [nats:/data]
+    environment:
+      NATS_MAX_MEMORY: "${NATS_MAX_MEMORY}"
+      NATS_MAX_STORE: "${NATS_MAX_STORE}"
+      NATS_ADMIN_PUB: "${NATS_ADMIN_PUB:?NATS public key required}"
+      NATS_SAMPLE_PUB: "${NATS_SAMPLE_PUB:?NATS public key required}"
+      NATS_SETTINGS_PUB: "${NATS_SETTINGS_PUB:?NATS public key required}"
+      NATS_SAMPLE_INBOX: "_INBOX.${NATS_SAMPLE_PUB}.>"
+      NATS_SETTINGS_INBOX: "_INBOX.${NATS_SETTINGS_PUB}.>"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+    deploy:
+      <<: *stateful
+      replicas: ${NATS_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${NATS_CPU:?profile required}"
+          memory: "${NATS_MEMORY:?profile required}"
+
+  valkey:
+    <<: *common
+    image: valkey/valkey:9.0.3-alpine
+    networks: [data]
+    command: ["valkey-server", "--aclfile", "/run/secrets/valkey_acl", "--maxmemory", "${VALKEY_MAX_MEMORY}", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    secrets: [valkey_acl, valkey_sample]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "printf 'AUTH sample %s\\nPING\\n' \"$$(cat /run/secrets/valkey_sample)\" | valkey-cli --raw | grep -qx PONG"]
+    deploy:
+      <<: *stateful
+      replicas: ${VALKEY_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${VALKEY_CPU:?profile required}"
+          memory: "${VALKEY_MEMORY:?profile required}"
+
+  caddy:
+    <<: *common
+    image: caddy:2.10.2-alpine
+    networks: [edge, app]
+    configs:
+      - source: caddy
+        target: /etc/caddy/Caddyfile
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    deploy:
+      <<: *stateless
+      replicas: ${CADDY_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${CADDY_CPU:?profile required}"
+          memory: "${CADDY_MEMORY:?profile required}"
+
+  cloudflared:
+    <<: *common
+    image: cloudflare/cloudflared:2026.10.7
+    networks: [edge]
+    secrets: [tunnel_token]
+    command: ["tunnel", "--metrics", "127.0.0.1:2000", "run", "--token-file", "/run/secrets/tunnel_token"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+    deploy:
+      <<: *stateless
+      replicas: ${TUNNEL_REPLICAS:-2}
+      resources:
+        limits:
+          cpus: "${TUNNEL_CPU:?profile required}"
+          memory: "${TUNNEL_MEMORY:?profile required}"
+
+  alloy:
+    <<: *common
+    image: grafana/alloy:v1.12.2
+    networks: [app]
+    configs:
+      - source: alloy
+        target: /etc/alloy/config.alloy
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    healthcheck:
+      <<: *health
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345;
+          printf 'GET /-/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          read -r protocol status rest <&3;
+          test "$$status" = 200
+    deploy:
+      <<: *stateless
+      replicas: ${ALLOY_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${ALLOY_CPU:?profile required}"
+          memory: "${ALLOY_MEMORY:?profile required}"
+
+  sample:
+    <<: *service
+    image: "${SAMPLE_IMAGE:?versioned image required}"
+    environment:
+      <<: *app-env
+      VALKEY_URL: redis://sample@valkey:6379
+      CONSUMER_MAX_DELIVER: '5'
+      CONSUMER_RETRY_MS: '1000'
+      WATCH_RETRY_MS: '1000'
+    secrets:
+      - source: sample_database_url
+        target: database_url
+      - source: nats_sample
+        target: nats_creds
+      - source: valkey_sample
+        target: valkey_password
+      - operator_token
+    deploy:
+      <<: *stateless
+      replicas: ${SAMPLE_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${SAMPLE_CPU:?profile required}"
+          memory: "${SAMPLE_MEMORY:?profile required}"
+  settings:
+    <<: *service
+    image: "${SETTINGS_IMAGE:?versioned image required}"
+    environment:
+      <<: *app-env
+      VALKEY_URL: redis://settings@valkey:6379
+      OPERATOR_ID: "${OPERATOR_ID:?operator ID required}"
+      SETTINGS_RECONCILE_MS: '30000'
+    secrets:
+      - source: settings_database_url
+        target: database_url
+      - source: nats_settings
+        target: nats_creds
+      - source: valkey_settings
+        target: valkey_password
+      - operator_token
+    deploy:
+      <<: *stateless
+      replicas: ${SETTINGS_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${SETTINGS_CPU:?profile required}"
+          memory: "${SETTINGS_MEMORY:?profile required}"
+
+configs:
+  nats:
+    file: ../nats/server.conf
+  caddy:
+    file: ../caddy/caddyfile
+  alloy:
+    file: ../alloy/bootstrap.alloy
+secrets:
+  pg_admin:
+    external: true
+  nats_sample:
+    external: true
+  nats_settings:
+    external: true
+  valkey_acl:
+    external: true
+  valkey_sample:
+    external: true
+  valkey_settings:
+    external: true
+  sample_database_url:
+    external: true
+  settings_database_url:
+    external: true
+  operator_token:
+    external: true
+  tunnel_token:
+    external: true
+networks:
+  edge:
+    driver: overlay
+  app:
+    driver: overlay
+  data:
+    driver: overlay
+    internal: true
+    attachable: true
+  # PostgreSQL needs outbound HTTPS when pgBackRest archives WAL to B2.
+  backup-egress:
+    driver: overlay
+volumes:
+  postgres:
+  nats:

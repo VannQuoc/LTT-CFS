@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 19:16 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Triển khai bước A của P0 nửa hai sau khi PR #6 merge.
+- **Đã làm**: Image cho service và PostgreSQL, smoke native, stack/profile/RAM, bootstrap Linux/production, cấp quyền PostgreSQL/NATS, settings-cli và CI. Claude sẽ commit thay đổi trong worktree.
+- **Kiểm tra**: Frozen install, Turbo 24/24, `test:arch`, kit, ShellCheck, render M/L bằng Docker CLI, import hai gói deploy và nghiệm thu ACL JetStream trên NATS Windows đạt. Git Bash lỗi CreateFileMapping. Image Docker, Swarm runtime và Ubuntu VPS chờ kiểm tra.
+- **Quyết định**: PostgreSQL 18.1 tạm theo Plan 3. Chờ chủ dự án chốt 18 hay 19 trước dữ liệu thật. D-012 ghi cơ chế NKey của NATS.
+- **Tiếp theo**: Claude commit/review và chạy workflow `ops`; B ghim digest, C nối hook backup/restore rồi mới nghiệm thu VPS.
+- **Rủi ro**: Lần đổi SSH/UFW đầu tiên và trạng thái Swarm sẵn có trên VPS. Dùng console của nhà cung cấp theo runbook.
+
 ## 2026-12-02 18:13 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: Đưa bản sửa lên PR #6 và xử lý lỗi lịch sử từ CI.
 - **Đã làm**: Push `4b81f81`. Bỏ lỗi tràn kiểu khi truy vấn lịch sử trang đầu bằng cách dùng tham số bigint. Thêm kiểm tra trang kế tiếp với cursor.

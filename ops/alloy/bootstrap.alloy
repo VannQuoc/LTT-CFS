@@ -1,0 +1,4 @@
+// Step C supplies receivers, filters and exporters.
+logging {
+  level = "info"
+}
