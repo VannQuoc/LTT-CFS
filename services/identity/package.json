@@ -14,6 +14,7 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
+    "@ltt/contracts": "workspace:*",
     "@ltt/db-kit": "workspace:*",
     "argon2": "0.44.0"
   },

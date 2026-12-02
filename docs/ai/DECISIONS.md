@@ -122,3 +122,10 @@
 - **Vì sao**: Một nguồn dò nhiều email vẫn bị hạn chế. Người dùng đến từ nguồn khác có thể hoàn thành Turnstile nếu email của họ đang bị dò.
 - **Đừng đảo ngược khi**: Thêm đăng nhập qua Gateway hoặc thay đổi ngưỡng. IP phải do Gateway xác định từ kết nối đáng tin cậy.
 - **Nguồn**: Plan 3 §4.1, §5.13, Plan 4 §5, §14.1 và D-005.
+
+## D-018 · Chốt hạn replay tại lần xoay refresh
+- **Ngày**: 2026-12-03
+- **Quyết định**: Lấy `auth.session.refreshGraceSeconds` khi xoay và lưu `grace_until` tối đa đến hạn phiên. Mã hóa token kế nhiệm bằng AES-256-GCM gắn với mã phiên. Job dọn xóa bản mã khi đến hạn và giữ bản băm trước đó để phát hiện dùng lại. Cùng giao dịch thu hồi ghi yêu cầu gửi cảnh báo theo mã họ phiên.
+- **Vì sao**: Lần thử lại và job dọn dùng cùng mốc. Đổi cấu hình áp dụng cho lượt xoay mới; việc gửi cảnh báo có thể thử lại độc lập.
+- **Đừng đảo ngược khi**: Mở rộng chạy nhiều replica. Các replica cần dùng cùng khóa AES trong cửa sổ ân hạn, và cổng gửi mail cần chống trùng theo mã họ phiên.
+- **Nguồn**: Plan 3 §4.2, Plan 4 §5–6 và D-016.

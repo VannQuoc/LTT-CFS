@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/identity/t11-phien
+- **Issue**: T11.4–T11.5 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Mở phiên, ký access token EdDSA, xoay refresh token và xử lý dùng lại.
+- **Tiêu chí xong**: Khóa tài khoản và dòng phiên, kiểm trần thiết bị, rollback outbox, áp dụng ân hạn D-016 và bảo vệ cookie/Origin.
+- **Đã xong**: T11.4–T11.5 trong worktree trên `d3ee590`. Turbo backend đạt 36/36; 8 bài tích hợp phiên đạt trên PostgreSQL 18.4 cục bộ.
+- **Còn lại**: Review chéo và tách commit T11.4/T11.5 trước khi mở PR riêng. Chạy Testcontainers trên CI. T11.7/T10.5 dùng JWT `access+jwt`, `sid` và `kid`. T11.12 nối Origin tin cậy, hạn cookie qua cầu nối HTTP nội bộ, khóa AES dùng chung giữa các replica, lịch dọn và cổng gửi mail với khóa chống trùng là mã họ phiên.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/identity test:integration` sau build và trên máy có Docker.
+- **Cập nhật**: 2026-12-03 00:36 +07:00
+
 ## feat/identity/t11-loi
 - **Issue**: T11.1–T11.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
