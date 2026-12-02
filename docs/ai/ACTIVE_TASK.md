@@ -22,10 +22,10 @@
 ## claude/project-thread-xito9a
 - **Issue**: yêu cầu P0 của chủ dự án, chưa có số issue
 - **Agent**: codex
-- **Trạng thái**: bị chặn
-- **Mục tiêu**: P0 nửa 1, bước 2/3, mẫu vàng, API settings, transport NATS KV và generator.
-- **Tiêu chí xong**: bootstrap chạy với driver PostgreSQL đã duyệt, test NATS/PostgreSQL/Valkey đạt, đổi khoá tới client trong 2 giây và quay lại tạo version mới, generator sinh service có typecheck/test đạt.
-- **Đã xong**: bước 1 ở `d196586`. Worktree có transport NATS KV `cfg`/`feat`, giá trị an toàn theo registry, bootstrap và trace, mã API settings và mẫu vàng nhận `DatabaseFactory`, migration SQL, kịch bản test tích hợp và generator. Frozen install, Turbo 24/24, kiểm tra kit, sinh mẫu env và test generator đạt. Git từ chối tạo `index.lock`.
-- **Còn lại**: chủ dự án duyệt PostgreSQL driver. Nối `DatabaseFactory` cho hai điểm vào, gắn `outboxIntegration` và `settingsIntegration` vào test runner, rồi chạy test tích hợp trên máy có Docker. Test NATS đã khởi chạy nhưng Testcontainers không tìm thấy runtime trong sandbox.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` trên máy có Docker.
-- **Cập nhật**: 2026-12-02 16:59 +07:00
+- **Trạng thái**: đang làm
+- **Mục tiêu**: P0 nửa 1, bước 3/3, cổng kiến trúc và CI PR.
+- **Tiêu chí xong**: cổng kiến trúc chặn import sai lớp, phụ thuộc chéo service, đọc env sai chỗ và tắt/chạy riêng test. Workflow chạy cổng sản phẩm và agent-kit, CodeQL JS/TS và tích hợp NATS. Bước PostgreSQL chờ duyệt driver.
+- **Đã xong**: bước 1 và 2 ở `d196586`, `41e1b8d`. Bước 3 nằm trong worktree để Claude commit. Frozen install, Turbo 24/24 với cache tắt, kiến trúc, contracts, generator, kiểm tra kit và phân tích YAML đạt.
+- **Còn lại**: Claude review và commit, xác minh CI trên GitHub và chủ dự án đối chiếu thiết lập repo theo runbook. NATS cần Docker, bộ test kit đầy đủ cần quyền chạy tiến trình con. Sau khi chủ dự án duyệt driver PostgreSQL, nối hai điểm vào với `DatabaseFactory`, đăng ký `outboxIntegration` và `settingsIntegration` rồi bật bước PostgreSQL trong CI.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-02 17:07 +07:00

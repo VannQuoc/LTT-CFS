@@ -10,6 +10,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:arch": "node tools/test-arch.mjs",
     "test:generator": "node tools/generators/new-service.test.mjs",
     "build": "turbo run build",
     "contracts:check": "turbo run test --filter=@ltt/contracts",

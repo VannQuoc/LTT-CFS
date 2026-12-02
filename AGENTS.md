@@ -41,6 +41,8 @@ docs/adr/  docs/architecture/  docs/conventions/   (từ P0, Plan 7 §2)
 | Chạy pnpm đúng bản trong package.json | `npx -y pnpm@10.32.1 --version` |
 | Cài phụ thuộc theo lockfile | `npx -y pnpm@10.32.1 install --frozen-lockfile` |
 | Lint, kiểm tra kiểu, unit test, build các package | `npx -y pnpm@10.32.1 turbo run lint typecheck test build` |
+| Kiểm tra kiến trúc và test bị tắt hoặc chạy riêng | `npx -y pnpm@10.32.1 test:arch` |
+| Test tích hợp NATS (cần Docker) | `npx -y pnpm@10.32.1 turbo run build && npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` |
 | Kiểm tra registry | `npx -y pnpm@10.32.1 contracts:check` |
 | Sinh service từ mẫu vàng | `node tools/generators/new-service.mjs <tên-service>` |
 | Sinh mẫu env và danh mục sau khi build | `node tools/env-artifacts.mjs` (thêm đối số `tên-service=đường/dẫn/dist/env.js` cho từng service có schema) |
@@ -51,7 +53,7 @@ docs/adr/  docs/architecture/  docs/conventions/   (từ P0, Plan 7 §2)
 | Kiểm tra định dạng `docs/ai` | `node tools/agent-kit/ai-docs.mjs check` |
 | Gộp tự động `docs/ai` khi rebase/merge xung đột | `node tools/agent-kit/ai-docs.mjs resolve` |
 
-Theo Plan 6 §3, dùng bộ lọc `--filter="...[origin/main]"` cho các lệnh Turbo khi chỉ kiểm tra package bị ảnh hưởng. Test kiến trúc và kiểm tra tương thích DTO/sự kiện kèm sinh client sẽ có khi triển khai các phần đó.
+Theo Plan 6 §3, dùng bộ lọc `--filter="...[origin/main]"` cho các lệnh Turbo khi chỉ kiểm tra package bị ảnh hưởng. Hai suite tích hợp PostgreSQL chờ adapter PostgreSQL được duyệt và đăng ký. Kiểm tra tương thích DTO/sự kiện và sinh client sẽ bổ sung khi có hợp đồng tương ứng.
 
 ## 5. Quy tắc bất biến
 
