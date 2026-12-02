@@ -11,7 +11,7 @@
 ## Giai đoạn hiện tại
 
 - **Bộ plan v0.5 đã duyệt** (PR #1 merge 02/12/2026). Nguồn sự thật: `docs/plan/` (01 kiến trúc, 02 frontend, 03 backend và triển khai, 04 database và hạ tầng, 05 lộ trình và điều phối agent, 06 QA và CI, 07 agent kit, `ra-soat-v0.5.md`).
-- **Chưa có code sản phẩm.** Việc tiếp theo là P0 (`docs/plan/05-roadmap.md` §3 và §6): ADR-0001…0014, khung monorepo, service mẫu vàng, generator, CI.
+- **P0 có monorepo và bốn package nền** (`contracts`, `service-kit`, `db-kit`, `testing`). Service mẫu vàng, generator, service `settings`, CI sản phẩm và test kiến trúc thuộc các bước tiếp theo.
 - **Agent kit v1.0** đã có: `AGENTS.md`, `CLAUDE.md`, `.agents/skills/` (9 skill quy trình), MCP, hook, `docs/ai/`, `docs/process/`. Skill chuyên môn thêm cùng các task P0 đầu tiên.
 
 ## Công nghệ đã chốt (chi tiết Plan 1 §4)
@@ -26,6 +26,8 @@
 - Máy chủ dự án: Windows, repo ở `D:\Code\LTT-CFS`; có Codex CLI 0.173.0, Claude Code 2.1.333, Node 26.4, uv 0.13.12 và Serena 2.1.0 (02/12/2026). Không có symlink (`core.symlinks=false`). Claude đăng nhập bằng tài khoản Claude, không dùng API bên thứ ba.
 - Claude còn chạy trên cloud (Linux, clone mới mỗi phiên): trạng thái phải nằm trong repo hoặc issue, không nằm trong trí nhớ agent.
 - Kiểm tra máy: `node tools/agent-kit/doctor.mjs`.
+- Trên Node 26, cài Corepack nếu máy chưa có rồi chạy `corepack enable pnpm`. Workspace ghim pnpm trong `package.json`.
+- Kiểm tra workspace: `pnpm install --frozen-lockfile`, `pnpm turbo run lint typecheck test build`, `pnpm contracts:check`.
 
 ## Tìm gì ở đâu
 

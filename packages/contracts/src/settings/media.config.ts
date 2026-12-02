@@ -1,0 +1,127 @@
+import { z } from 'zod';
+import { config, defineConfigSection } from './registry.js';
+
+export const mediaConfig = defineConfigSection('media', 'Ảnh và media', {
+  'media.upload.maxImageMB': config(
+    z.int().min(1).max(25),
+    10,
+    'Dung lượng tối đa mỗi ảnh',
+    'Ảnh lớn hơn bị từ chối khi xin phiếu upload. Ứng dụng vẫn nén ảnh trước khi gửi.',
+    ['media', 'web'],
+    { unit: 'MB' },
+  ),
+  'media.upload.maxImageEdgePx': config(
+    z.int().min(1).max(1600),
+    1600,
+    'Cạnh dài ảnh',
+    'Cạnh dài tối đa của ảnh sau xử lý.',
+    ['media'],
+    { unit: 'px' },
+  ),
+  'media.upload.maxVideoSeconds': config(
+    z.int().min(1).max(15),
+    15,
+    'Độ dài video',
+    'Giới hạn độ dài video tải lên.',
+    ['media'],
+    { unit: 'giây' },
+  ),
+  'media.scanner.sensitiveThreshold': config(
+    z.number().min(0).max(0.99).nullable(),
+    null,
+    'Ngưỡng cảnh báo ảnh',
+    'Chốt sau khi đo trên bộ ảnh thử ở P1.',
+    ['media'],
+    { scopes: ['platform', 'school'], risk: 'high' },
+  ),
+  'media.scanner.restrictedThreshold': config(
+    z.number().min(0.5).max(0.99),
+    0.85,
+    'Ngưỡng ẩn ảnh chờ duyệt',
+    'Điểm từ ngưỡng này đưa ảnh vào hàng chờ kiểm duyệt.',
+    ['media'],
+    { scopes: ['platform', 'school'], risk: 'high' },
+  ),
+  'media.signedUrlMinutes': config(
+    z.int().min(1).max(60),
+    60,
+    'Hạn URL ký',
+    'Hạn tối đa của URL xem media riêng tư.',
+    ['media'],
+    { unit: 'phút', risk: 'high' },
+  ),
+  'media.upload.orphanHours': config(
+    z.int().min(1).max(24),
+    24,
+    'Hạn file mồ côi',
+    'Dọn tệp tải lên chưa được gắn vào nội dung.',
+    ['media'],
+    { unit: 'giờ' },
+  ),
+  'media.worker.maxImageMegapixels': config(
+    z.int().min(1).max(40),
+    40,
+    'Giới hạn ảnh đầu vào',
+    'Giới hạn số pixel trước khi giải mã ảnh.',
+    ['media'],
+    { unit: 'MP' },
+  ),
+  'media.worker.maxVideoHeight': config(
+    z.int().min(1).max(1080),
+    1080,
+    'Chiều cao video đầu vào',
+    'Giới hạn chiều cao khung hình video.',
+    ['media'],
+    { unit: 'px' },
+  ),
+  'media.worker.maxVideoFps': config(
+    z.int().min(1).max(60),
+    60,
+    'Tốc độ khung hình',
+    'Giới hạn khung hình mỗi giây trước khi chuyển mã.',
+    ['media'],
+    { unit: 'fps' },
+  ),
+  'media.worker.imageTimeoutSeconds': config(
+    z.int().min(1).max(20),
+    20,
+    'Hạn xử lý ảnh',
+    'Huỷ tác vụ xử lý ảnh khi quá hạn.',
+    ['media'],
+    { unit: 'giây' },
+  ),
+  'media.worker.videoTimeoutSeconds': config(
+    z.int().min(1).max(90),
+    90,
+    'Hạn xử lý video',
+    'Huỷ tác vụ chuyển mã khi quá hạn.',
+    ['media'],
+    { unit: 'giây' },
+  ),
+  'media.worker.scanTimeoutSeconds': config(
+    z.int().min(1).max(10),
+    10,
+    'Hạn quét ảnh',
+    'Huỷ tác vụ quét ảnh khi quá hạn.',
+    ['media'],
+    { unit: 'giây' },
+  ),
+});
+
+export const scannerThresholds = z
+  .object({
+    'media.scanner.sensitiveThreshold':
+      mediaConfig.entries['media.scanner.sensitiveThreshold'].schema,
+    'media.scanner.restrictedThreshold':
+      mediaConfig.entries['media.scanner.restrictedThreshold'].schema,
+  })
+  .refine(
+    (values) =>
+      values['media.scanner.sensitiveThreshold'] === null ||
+      values['media.scanner.restrictedThreshold'] >
+        values['media.scanner.sensitiveThreshold'],
+    {
+      message: 'Ngưỡng ẩn ảnh phải lớn hơn ngưỡng cảnh báo.',
+      path: ['media.scanner.restrictedThreshold'],
+    },
+  );

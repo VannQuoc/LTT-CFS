@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 16:32 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: P0 nửa 1, bước 1/3, monorepo và các package nền.
+- **Đã làm**: pnpm qua Corepack cục bộ, Turbo, lockfile, registry Zod, tải env và sinh catalog, logger Pino, SettingsClient với transport giả, khung Drizzle và test. Toàn bộ thay đổi đang trong worktree, Git bị từ chối tạo `index.lock` ở metadata dùng chung.
+- **Kiểm tra**: frozen install đạt, Turbo 16/16 tác vụ và 33/33 test, `contracts:check` 10/10, `node tools/agent-kit/check.mjs` đạt. Bộ test kit và script handoff gặp `spawn EPERM` trên Windows. Chạy kit với `--test-isolation=none` đạt 22/32, 10 test cần tiến trình con vẫn lỗi. Đã bàn giao thủ công theo mẫu skill.
+- **Tiếp theo**: chạy `node --test "tools/agent-kit/test/*.test.mjs"` và commit trong phiên có quyền phù hợp. Bước 2 chọn driver PostgreSQL, nối NATS KV và xây service mẫu.
+- **Rủi ro**: transport phải bảo toàn mốc snapshot/watch, tombstone và phiên bản khi kết nối lại. Chờ chốt các mặc định plan chưa ghi và ngưỡng quét P1. `contracts:check` hiện kiểm tra registry, đối chiếu DTO/sự kiện và sinh client cần có hợp đồng đầu tiên.
+
 ## 2026-12-02 16:09 +07:00 · claude · claude/project-thread-c65wjo
 - **Task**: thêm skill frontend và caveman cho Claude; chạy thử một vòng quy trình kit (PR #5)
 - **Đã làm**: chép 3 skill Vercel kèm LICENSE; bật frontend-design và caveman v5.1.0 (D-008), `CAVEMAN_DEFAULT_MODE=caveman`, telemetry tắt; `.claude/settings.json` để đúng định dạng Claude ghi nên lệnh cài không làm đổi file; hướng dẫn `marketplace add` trước khi cài; frontmatter nhận chuỗi nhiều dòng, từ chối danh sách; chép entry bàn giao của Codex (15:04) từ máy chủ dự án vào WORKLOG
