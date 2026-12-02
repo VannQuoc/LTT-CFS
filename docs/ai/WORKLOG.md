@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 22:58 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: T01, soát nốt bước C.
+- **Đã làm**: Sửa Alloy staging và kiểm OTLP production với secret giả lập. Sửa cảnh báo timeout backup và WAL chờ, thêm tín hiệu Alloy, deploy và container. Kiểm luồng pgBackRest/B2, cập nhật bootstrap và runbook, giữ các thay đổi chưa commit.
+- **Kiểm tra**: Frozen install từ cache, Turbo 24/24 không cache, `test:arch`, `contracts:check`, `check-stack`, Docker CLI render M/L và staging M, ShellCheck, Alloy 1.12.2 validate cả hai cấu hình, fixture OTLP/header/sự kiện Docker, định dạng và kit đều đạt. Python deploy 9/10 vì `ssh-keygen`; test kit và script handoff lỗi tiến trình con trong sandbox.
+- **Quyết định**: D-014 ghi riêng smoke test và diễn tập khôi phục ban đầu. Bước 5 vẫn chạy backup đầu tiên.
+- **Tiếp theo**: Review và commit T01. Chạy CI Linux, sau đó nghiệm thu Grafana Cloud, Telegram và B2 ở T03.
+- **Rủi ro**: Máy thiếu Docker daemon/Linux để xác nhận runtime pgBackRest, sinh bí mật và Swarm. Diễn tập tạm hoãn theo chủ dự án.
+
 ## 2026-12-02 20:50 +07:00 · claude · claude/project-thread-xito9a
 - **Task**: Điều phối P0 nửa hai; Codex hết hạn mức giữa bước C.
 - **Đã làm**: Review và commit bước A, B; lưu tạm bước C (`88c476a`). Đưa VPS vào tailnet. Viết hàng đợi task cho Codex P0 → P3 ở `docs/tasks/`.

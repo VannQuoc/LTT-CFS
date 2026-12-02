@@ -5,7 +5,7 @@
 Alloy nhận OTLP gRPC/HTTP trên overlay ứng dụng. Cổng nhận và giao diện kiểm tra không publish ra host. Docker dùng driver `local`. Alloy lấy log bằng API Docker, do đó quyền truy cập socket Docker tương đương quyền quản trị máy. Chỉ dùng image đã ghim và cấu hình được review. Log SQL PostgreSQL và log Alloy được xem tại VPS. Alloy gửi các log P0 đã chọn, metrics và trace qua OTLP/TLS tới Grafana Cloud. Trace lấy toàn bộ ca lỗi hoặc chậm hơn 800 ms và 10% ca thường trong giới hạn bộ đệm 2.000 trace. Nếu bộ đệm đầy, một trace có thể bị loại trước khi phân loại. [Grafana Alloy](https://grafana.com/docs/alloy/latest/reference/components/otelcol/otelcol.processor.tail_sampling/)
 
 1. Kiểm tra `systemctl status ltt-observability.timer`, tệp `/var/lib/ltt/observability/operations.prom` và `docker service ps ltt_alloy`. Timer đọc RAM host và RAM từng service từ cgroup v2, dung lượng ổ root và ổ dữ liệu Docker, số task khoẻ và trạng thái WAL từ PostgreSQL. Tệp metrics tự thay thế sau mỗi lần đo thành công.
-2. Trong Grafana Explore, xem `ltt_host_memory_ratio`, `ltt_swarm_memory_bytes`, `ltt_host_disk_ratio`, `ltt_wal_pending`, `ltt_wal_last_success_timestamp_seconds` và `ltt_backup_failure`. Lọc bằng `ltt_environment` và `instance` khi có nhiều VPS. Chọn Loki để xem log service theo `service_name` và tìm `trace_id` trong bản ghi.
+2. Trong Grafana Explore, xem `ltt_host_memory_ratio`, `ltt_swarm_memory_bytes`, `ltt_host_disk_ratio`, `ltt_wal_pending`, `ltt_wal_oldest_pending_timestamp_seconds`, `ltt_wal_last_success_timestamp_seconds` và `ltt_backup_failure`. Lọc bằng `ltt_environment` và `instance` khi có nhiều VPS. Với Loki, tìm `service_name` và `trace_id` trong structured metadata hoặc bản ghi.
 3. Qua SSH Tailscale, chạy `sudo bash ops/scripts/p0-smoke.sh`. Xác minh trên Tempo các span HTTP, outbox publish và consumer JetStream có cùng trace ID. Với tỷ lệ 10%, lặp probe nếu trace thường bị lọc. Gateway công khai và các đường đi liên service đầy đủ thuộc P1.
 4. Trên VPS diễn tập, scale `ltt_sample` về 0 và giữ tới khi nhận cảnh báo. Scale lại 1 và xác minh nhận thông báo phục hồi. Đối với cảnh báo máy chết, dùng Better Stack hoặc UptimeRobot giám sát `https://ltt.vannquoc.xyz/healthz` từ bên ngoài và gửi thông báo về Telegram/email.
 
@@ -25,7 +25,7 @@ Alloy nhận OTLP gRPC/HTTP trên overlay ứng dụng. Cổng nhận và giao d
    unset grafana_token
    ```
 
-4. Kiểm tra nhóm rule chạy mỗi phút và trạng thái Normal sau khi có dữ liệu production. Rule mất telemetry sẽ phát cảnh báo nếu cài trước khi Alloy lên. Dùng runbook khôi phục để nghiệm thu cảnh báo WAL thật.
+4. Kiểm tra nhóm rule chạy mỗi phút và trạng thái Normal sau khi có dữ liệu production. Rule Alloy kiểm số tín hiệu bị từ chối hoặc lỗi gửi. Rule mất telemetry vẫn báo được nếu cả Alloy hay VPS ngừng gửi. Rule WAL trì hoãn đo từ marker `.ready` lâu nhất. Rule deploy kiểm trạng thái lỗi của `ltt-deploy.service`. Rule container báo OOM hoặc từ ba lần thoát lỗi trong năm phút, dựa trên lịch sử 256 sự kiện gần nhất của Docker. [Chỉ số nội bộ Alloy](https://grafana.com/docs/grafana-cloud/send-data/alloy/set-up/deploy/) · [Docker events](https://docs.docker.com/reference/cli/docker/system/events/)
 
 ## Hạn mức ở 70%
 

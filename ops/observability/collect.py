@@ -1,6 +1,7 @@
 """Expose bounded-cardinality host, cgroup, Swarm and WAL metrics to Alloy."""
 import json
 import os
+from collections import Counter
 from pathlib import Path
 import subprocess
 import time
@@ -51,13 +52,19 @@ def wal(cid):
                COALESCE(EXTRACT(epoch FROM a.last_archived_time)::bigint,0),
                COALESCE(EXTRACT(epoch FROM a.last_failed_time)::bigint,0),
                COALESCE((SELECT sum(size) FROM pg_ls_waldir()),0),
-               (SELECT count(*) FROM pg_ls_dir('pg_wal/archive_status') AS f(name)
-                WHERE right(name,6) = '.ready')
+               pending.count,
+               COALESCE(EXTRACT(epoch FROM pending.oldest)::bigint,0)
         FROM pg_stat_archiver a
+        CROSS JOIN (
+            SELECT count(*) AS count, min(modification) AS oldest
+            FROM pg_ls_archive_statusdir()
+            WHERE right(name,6) = '.ready'
+        ) pending
     """
     values = docker("exec", "-u", "postgres", cid, "psql", "-XAtq", "-w", "-c", sql).split("|")
     for name, value in zip(("failed_total", "last_success_timestamp_seconds",
-                            "last_failure_timestamp_seconds", "bytes", "pending"), values, strict=True):
+                            "last_failure_timestamp_seconds", "bytes", "pending",
+                            "oldest_pending_timestamp_seconds"), values, strict=True):
         # Export cumulative failures as a gauge to retain _total across OTLP translation.
         yield f"ltt_wal_{name} {int(value)}"
 
@@ -81,11 +88,39 @@ def swarm():
             yield from wal(healthy[0]["id"])
 
 
+def container_incidents(now):
+    rows = docker(
+        "events", "--since", str(now - 300), "--until", str(now),
+        "--filter", "type=container", "--filter", "event=oom", "--filter", "event=die",
+        "--filter", "label=com.docker.swarm.service.name", "--format", "{{json .}}",
+    )
+    counts = Counter()
+    for row in rows.splitlines():
+        event = json.loads(row)
+        attributes = event["Actor"]["Attributes"]
+        name = attributes.get("com.docker.swarm.service.name", "")
+        if name.startswith("ltt_") and (service := name[4:]) in SERVICES:
+            if event["Action"] == "oom":
+                counts[service, "oom"] += 1
+            elif attributes.get("exitCode", "0") not in ("0", "143"):
+                counts[service, "failed_exit"] += 1
+    for service in SERVICES:
+        for kind in ("oom", "failed_exit"):
+            yield f'ltt_swarm_container_incidents{{service="{service}",kind="{kind}"}} {counts[service, kind]}'
+
+
 def main():
+    now = int(time.time())
     rows = list(memory_and_disk())
     rows.extend(swarm())
-    rows.append(f"ltt_probe_timestamp_seconds {int(time.time())}")
+    rows.extend(container_incidents(now))
+    rows.append(f"ltt_probe_timestamp_seconds {now}")
     rows.append(f"ltt_backup_lock_timeout {int((METRICS / 'backup-lock-failed').exists())}")
+    deploy_failed = subprocess.run(
+        ["systemctl", "--quiet", "is-failed", "ltt-deploy.service"],
+        timeout=8, check=False,
+    ).returncode == 0
+    rows.append(f"ltt_deploy_unit_failed {int(deploy_failed)}")
     temporary = METRICS / ".operations.tmp"
     temporary.write_text("\n".join(rows) + "\n")
     temporary.replace(METRICS / "operations.prom")

@@ -46,7 +46,7 @@ import binascii
 from pathlib import Path
 import sys
 
-encoded = Path(sys.argv[1]).read_bytes().strip()
+encoded = Path(sys.argv[1]).read_bytes().strip().removeprefix(b'Basic ')
 try:
     instance, separator, token = base64.b64decode(encoded, validate=True).partition(b':')
 except binascii.Error:

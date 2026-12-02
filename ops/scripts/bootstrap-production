@@ -18,13 +18,17 @@ source "$here/backup-functions.sh"
 require_root
 require_tailnet_ssh
 
-admin=${1:?Usage: bootstrap-production ADMIN PUBLIC_KEY_FILE SIGNER_FINGERPRINT [m|l] [DOCKER_DISK_UUID] [fresh|recover|drill]}
+admin=${1:?Usage: bootstrap-production ADMIN PUBLIC_KEY_FILE SIGNER_FINGERPRINT [m|l] [DOCKER_DISK_UUID] [fresh|recover|drill] [--restore-drill]}
 public_key=${2:?Specify the administrator SSH public key file}
 fingerprint=${3:?Specify the owner-confirmed SHA256 signer fingerprint}
 profile=${4:-m}
 disk_uuid=${5:-}
 mode=${6:-fresh}
+restore_option=${7:-}
 [[ $mode == fresh || $mode == recover || $mode == drill ]] || fail 'Invalid bootstrap mode.'
+[[ -z $restore_option || ( $restore_option == --restore-drill && $mode != recover ) ]] ||
+  fail 'Use --restore-drill only for a fresh or drill bootstrap.'
+(( $# <= 7 )) || fail 'Unexpected bootstrap argument.'
 [[ $profile == m || $profile == l ]] || fail 'Use profile m or l.'
 [[ $fingerprint =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]] || fail 'Expected an OpenSSH SHA256 signer fingerprint.'
 secure=/etc/ltt
@@ -195,6 +199,7 @@ deploy_stack() (
 
 generate_internal_secrets() {
   install -d -m 0700 -o root -g root "$secrets"
+  if [[ $mode == recover ]]; then secret_file backup_cipher_pass; fi
   local keys
   keys=$(python3 -B "$here/bootstrap-keys.py" "$secrets" "$secure/public-keys.json") ||
     fail 'Internal secret generation failed.'
@@ -241,14 +246,16 @@ migrate_all() (
   runuser -u deploy -- python3 "$ops/deploy/release.py" bootstrap-schema "$RELEASE_TAG"
 )
 
-smoke_and_restore() {
+smoke() {
   wait_healthy postgres nats valkey sample settings caddy alloy
   bash "$here/settings-cli" history auth.passwordPolicy.minLength >/dev/null
-  if [[ $mode != recover ]]; then
-    bash "$here/backup.sh" bootstrap
-    (load_stack_env; bash "$here/restore-drill" bootstrap)
-  fi
 }
+
+initial_restore_drill() (
+  bash "$here/backup.sh" bootstrap
+  load_stack_env
+  bash "$here/restore-drill" bootstrap
+)
 
 run_step 1 'Linux host and Tailscale' host_setup
 bash "$ops/hosts/linux/verify.sh"
@@ -272,6 +279,9 @@ fi
 run_step 9 'Publish public signing keys' publish_public_keys "$secure/public-keys.json"
 run_step 10 'Application stack with tunnel disabled' deploy_stack apps
 seed_release
-run_step 13 'Tailscale smoke test and isolated restore drill' smoke_and_restore
+run_step 13 'Tailscale smoke test' smoke
+if [[ $restore_option == --restore-drill ]]; then
+  run_step 13-restore 'Isolated restore drill' initial_restore_drill
+fi
 systemctl enable --now ltt-observability.timer ltt-backup-full.timer ltt-backup-diff.timer
 printf '%s\n' 'P0 bootstrap checks passed. The tunnel is still disabled.'

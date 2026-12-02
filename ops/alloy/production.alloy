@@ -126,8 +126,13 @@ prometheus.exporter.unix "operations" {
   }
 }
 
+prometheus.exporter.self "alloy" {}
+
 prometheus.scrape "operations" {
-  targets = prometheus.exporter.unix.operations.targets
+  targets = array.concat(
+    prometheus.exporter.unix.operations.targets,
+    prometheus.exporter.self.alloy.targets,
+  )
   job_name = "ltt-p0"
   scrape_interval = "30s"
   forward_to = [prometheus.relabel.operations.receiver]
@@ -137,7 +142,7 @@ prometheus.relabel "operations" {
   forward_to = [otelcol.receiver.prometheus.operations.receiver]
   rule {
     source_labels = ["__name__"]
-    regex = "ltt_.+"
+    regex = "ltt_.+|otelcol_(receiver_refused|exporter_enqueue_failed|exporter_send_failed)_(log_records|metric_points|spans)(_total)?|otelcol_processor_tail_sampling_sampling_trace_dropped_too_early(_total)?"
     action = "keep"
   }
   rule {

@@ -14,13 +14,11 @@ Dùng Ubuntu Server 24.04 hoặc 26.04 trên VPS KVM x86-64. Chuẩn bị consol
 Nhập các file dưới `/etc/ltt/` từ trình quản lý mật khẩu. Thư mục `bootstrap-secrets/` thuộc root, mode 0700, mỗi file bí mật mode 0600. Sử dụng đúng cùng dữ liệu khi chạy lại. Xử lý xoay secret theo phiên bản trong bước B.
 
 - `allowed_signers.input` gồm một dòng `principal keytype base64`. Lấy fingerprint SHA256 ở thiết bị tin cậy để đối chiếu lúc chạy.
-- `bootstrap.env` chứa `RELEASE_TAG`, `NATS_ADMIN_PUB`, `NATS_SAMPLE_PUB`, `NATS_SETTINGS_PUB`, `OPERATOR_ID`. Dùng định dạng `KEY=value` và UUID cho operator. Bootstrap lấy digest từ tag SSH đã xác minh. Cài user deploy và repo chỉ đọc trước khi chạy. [Runbook phát hành](release.md)
-- **Cần hỏi** chủ dự án chốt PostgreSQL 18 hay 19 trước khi nạp dữ liệu thật theo Plan 5 P0. Image bước A dùng PostgreSQL 18.1 với PostGIS và pgBackRest.
-- `public-keys.json` là JWKS công khai với `kid` riêng cho khoá JWT và khoá ký của mỗi service.
-- `pg_admin`, `sample_database`, `sample_migrate`, `settings_database`, `settings_migrate`, `valkey_sample`, `valkey_settings` mỗi file chứa một mật khẩu độc lập dạng 64 ký tự hex thường. Bootstrap sinh URL DB và ACL Valkey từ chúng.
-- `nats_admin`, `nats_sample`, `nats_settings` là ba NKey seed người dùng riêng, khớp các NKey công khai trong `bootstrap.env`. Chỉ admin được quản trị JetStream. Service dùng NKey qua `NATS_CREDS_FILE` và có inbox riêng.
-- `operator_token` dùng cho CLI P0, tối thiểu 32 ký tự. `tunnel_token` lấy từ Cloudflare Tunnel của tên miền thử nghiệm, origin `http://caddy:8080`. Caddy phục vụ `/healthz` và để các API nội bộ trên mạng ứng dụng.
-- `jwt_signing_key`, `sample_signing_key`, `settings_signing_key` là khoá riêng khớp JWKS. `r2_access_key_id` và `r2_secret_access_key` cấp cho bucket media. `b2_key_id` và `b2_application_key` cấp cho bucket backup. `backup_cipher_pass` mã hoá bản sao lưu. `repo_cipher_pass` dành cho quy trình khôi phục của bước C.
+- `bootstrap.env` chứa `RELEASE_TAG` và `OPERATOR_ID` theo định dạng `KEY=value`, với UUID cho operator. Bootstrap lấy digest từ tag SSH đã xác minh. Cài user deploy và repo chỉ đọc trước khi chạy. [Runbook phát hành](release.md)
+- PostgreSQL dùng major 18. Image của manifest gồm PostgreSQL, PostGIS và pgBackRest.
+- Nạp `tunnel_token`, `b2_key_id`, `b2_application_key`, `grafana_otlp_auth` và `telegram_bot_token` vào `bootstrap-secrets/`. Grafana dùng chuỗi `base64(instance_id:access_policy_token)`, có thể kèm tiền tố `Basic `. Quyền token gồm ghi metrics, logs và traces. `r2_access_key_id` và `r2_secret_access_key` có thể thiếu ở P0.
+- Cloudflare Tunnel dùng origin `http://caddy:8080`. Caddy phục vụ `/healthz` và giữ các API nội bộ trên mạng ứng dụng. Cấu hình bucket, endpoint B2 và Grafana nằm trong `ops/env/production.env`.
+- Bootstrap tự sinh các mật khẩu DB và Valkey, token vận hành P0, seed NATS riêng, khoá ký Ed25519 và JWKS công khai, `backup_cipher_pass` và `repo_cipher_pass`. File nội bộ đã có được tái sử dụng và không in giá trị. Nếu dùng `bootstrap.env` cũ có các dòng `NATS_*_PUB`, các khoá công khai phải khớp seed. Lưu hai khoá mã hoá ngoại tuyến theo runbook khôi phục.
 
 Từ phiên SSH qua Tailscale, chạy:
 
@@ -28,13 +26,11 @@ Từ phiên SSH qua Tailscale, chạy:
 sudo --preserve-env=SSH_CONNECTION bash ops/scripts/bootstrap-production ADMIN PUBLIC_KEY_FILE SHA256:FINGERPRINT m
 ```
 
-Truyền UUID ổ dữ liệu làm đối số cuối nếu dùng ổ riêng. Script giữ khoá `/var/lib/ltt/operation.lock` và ghi trạng thái từng bước trong `/var/lib/ltt/bootstrap-state.json`. Các service chạy ở bước 4 giới hạn ở PostgreSQL, NATS và Valkey. Bước 8 chạy migration trong image service bằng role PostgreSQL riêng. Sau bước 10, agent ghi bản phát hành đã ký khi app khoẻ với Tunnel tắt. Bước 13 gọi API settings từ phiên SSH qua Tailscale và xác nhận diễn tập khôi phục.
+Truyền UUID ổ dữ liệu làm đối số thứ năm nếu dùng ổ riêng. Script giữ khoá `/var/lib/ltt/operation.lock` và ghi trạng thái từng bước trong `/var/lib/ltt/bootstrap-state.json`. Bước 4 chỉ chạy PostgreSQL, NATS và Valkey. Bước 5 tạo stanza `main`, sao lưu full đầu tiên và chạy `ltt-pgbackrest check` để xác nhận WAL lên B2. Bước 8 chạy migration trong image service bằng role PostgreSQL riêng. Sau bước 10, agent ghi bản phát hành đã ký khi app khoẻ với Tunnel tắt. Bước 13 gọi API settings từ phiên SSH qua Tailscale, sau đó bootstrap bật timer sao lưu và quan sát.
 
-### Điểm nối bước C
+### Diễn tập ban đầu đang tạm hoãn
 
-- `/etc/ltt/backup-bootstrap` cần thiết ở bước 5. Hook cấu hình WAL/pgBackRest, tạo stanza `main`, sao lưu full đầu tiên và kiểm tra WAL đã lên B2 trước khi trả mã 0. Bootstrap kiểm tra lại `archive_mode` và `pgbackrest --stanza=main check` trong container PostgreSQL.
-- `/etc/ltt/restore-drill` cần thiết ở bước 13. Hook phục hồi trong môi trường cô lập, ghi bằng chứng và chỉ trả mã 0 khi smoke test khôi phục đạt.
-- Hook phải thuộc root, có quyền thực thi và được gọi dưới khoá vận hành do bootstrap giữ. Tại bước A, thiếu hook sẽ dừng ở đúng bước. Việc bật Tunnel thuộc bước 14.
+Khi chủ dự án tiếp tục diễn tập, dùng đối số thứ bảy `--restore-drill` sau `m '' fresh` (hoặc thay `''` bằng UUID ổ dữ liệu). Chỉ dùng trên bootstrap ban đầu với dữ liệu tổng hợp. Script ghi bước `13-restore` riêng để có thể chạy sau smoke test. Xem [runbook khôi phục](recovery.md).
 
 ## Gọi settings trong P0
 

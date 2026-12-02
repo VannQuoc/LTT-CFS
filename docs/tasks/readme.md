@@ -23,7 +23,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 
 | ID | Giai đoạn | Việc | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|
-| T01 | P0 | Soát nốt bước C | — | ○ |
+| T01 | P0 | Soát nốt bước C | — | ✓ |
 | T02 | P0 | Token thiết kế + Storybook | — | ○ |
 | T03 | P0 | Deploy thật lên VPS + PR nửa hai | T01 | ○ (cần chủ dự án) |
 | T10 | P1 | `gateway` khung + xác thực token dịch vụ | T01 (PR nửa hai đã merge; không chờ T03) | ○ |

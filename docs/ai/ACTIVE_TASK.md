@@ -21,11 +21,11 @@
 
 ## claude/project-thread-xito9a
 - **Issue**: P0 nửa hai (yêu cầu trực tiếp của chủ dự án), chưa có issue riêng. Commit: A `c7a87ab`, B `342cfc1`, C dở dang `88c476a`.
-- **Agent**: claude
+- **Agent**: codex
 - **Trạng thái**: đang làm
 - **Mục tiêu**: Hoàn tất P0 nửa hai: image, stack, dựng VPS, phát hành có chữ ký, deploy agent, staging, quan sát, sao lưu, token thiết kế; deploy thật lên VPS.
 - **Tiêu chí xong**: PR nửa hai CI xanh; stack P0 (sample, settings, PostgreSQL 18, NATS, Valkey, Caddy, cloudflared, Alloy) chạy trên VPS qua deploy agent; smoke test qua `ltt.vannquoc.xyz`; trace và cảnh báo về Grafana Cloud và Telegram.
-- **Đã xong**: Bước A, B, C (dở) đã commit. VPS vào tailnet (`100.64.172.30`, alias `ltt-vps-ts`). Chủ dự án đã nạp `tunnel_token`, `b2_key_id`, `b2_application_key`, `grafana_otlp_auth`, `telegram_bot_token` vào `/etc/ltt/bootstrap-secrets/`. PostgreSQL chốt 18.
-- **Còn lại**: Hàng đợi `docs/tasks/readme.md`: T01 (soát nốt bước C), T02 (token thiết kế + Storybook), T03 (deploy thật). Theo chủ dự án (02/12/2026): **tạm hoãn diễn tập sao lưu và thuê VPS theo giờ**, giữ code và runbook; làm tiếp P1 → P3 theo hàng đợi.
-- **Lệnh tiếp tục**: đọc `docs/tasks/readme.md`, chạy task đầu tiên chưa xong.
-- **Cập nhật**: 2026-12-02 20:50 +07:00
+- **Đã xong**: Bước A, B và bản dở C đã commit. Thay đổi T01 trong worktree chưa commit. Alloy 1.12.2 validate cả hai cấu hình, fixture OTLP và các kiểm tra cục bộ đạt theo WORKLOG. VPS đã vào tailnet (`100.64.172.30`, alias `ltt-vps-ts`), đã có năm bí mật ngoài. PostgreSQL chốt 18.
+- **Còn lại**: Review và commit T01, chạy CI Linux. T02 đang ở nhánh khác. T03 xác nhận OTLP Grafana Cloud, Telegram và backup thật lên B2 trong lúc triển khai. Diễn tập và thuê VPS theo giờ đang tạm hoãn.
+- **Lệnh tiếp tục**: `git diff --check`, review thay đổi T01 và chạy workflow `ops`; sau đó theo T03 trong `docs/tasks/readme.md`.
+- **Cập nhật**: 2026-12-02 22:58 +07:00

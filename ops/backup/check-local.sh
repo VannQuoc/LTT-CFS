@@ -26,7 +26,7 @@ done
 (( attempt < 60 ))
 run psql -Xq -v ON_ERROR_STOP=1 -c 'CREATE TABLE restore_probe (value integer NOT NULL)'
 backrest stanza-create
-backrest --type=full backup
+backrest --type=full --start-fast backup
 run psql -Xq -v ON_ERROR_STOP=1 -c 'INSERT INTO restore_probe VALUES (42)'
 backrest check
 run mkdir -m 0700 /tmp/restored

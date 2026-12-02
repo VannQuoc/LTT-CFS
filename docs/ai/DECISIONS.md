@@ -94,3 +94,10 @@
 - **Vì sao**: Khoá tin cậy ngoài repo và digest cố định giữ nguyên bản đã duyệt khi tag registry bị đẩy đè. Fingerprint nhận diện cả thay đổi mới lẫn lịch sử migration bị sửa.
 - **Đừng đảo ngược khi**: Luồng rolling chỉ cập nhật ứng dụng. Digest PostgreSQL đi qua khung bảo trì vì task dùng volume ghi độc quyền.
 - **Nguồn**: Plan 3 §7.4, §9 và Plan 6 §6.3.
+
+## D-014 · Bootstrap ghi riêng smoke test và diễn tập khôi phục ban đầu
+- **Ngày**: 2026-12-02
+- **Quyết định**: Bootstrap mặc định chạy sao lưu full đầu tiên và kiểm WAL lên B2 ở bước 5, chạy smoke test ở bước 13. Khi diễn tập được tiếp tục, đối số `--restore-drill` mở bước `13-restore` với trạng thái riêng.
+- **Vì sao**: Cần triển khai và xác minh sao lưu lần đầu trong thời gian chủ dự án tạm hoãn diễn tập, đồng thời giữ khả năng chạy diễn tập riêng sau smoke test.
+- **Đừng đảo ngược khi**: Quyết định tạm hoãn còn hiệu lực. Chỉ chạy diễn tập ban đầu với dữ liệu tổng hợp.
+- **Nguồn**: Plan 3 §7.10, §11 và quyết định tạm hoãn ngày 02/12 trong `docs/tasks/readme.md`.

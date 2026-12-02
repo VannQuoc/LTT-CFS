@@ -6,11 +6,6 @@ otelcol.receiver.otlp "services" {
   http {
     endpoint = "0.0.0.0:4318"
   }
-  output {
-    traces = [otelcol.exporter.debug.staging.input]
-  }
-}
-
-otelcol.exporter.debug "staging" {
-  verbosity = "basic"
+  // Keep the service endpoint available in staging without exporting data.
+  output {}
 }
