@@ -8,13 +8,14 @@
 |---|------|----------|
 | 1 | [01-tong-quan-kien-truc.md](01-tong-quan-kien-truc.md) | Mục tiêu, kiến trúc microservices, danh sách service, giao tiếp, cấu hình ba lớp (tóm tắt), chọn công nghệ, máy chủ, nguyên tắc mở rộng tính năng, an toàn, rủi ro, ADR |
 | 2 | [02-frontend-ui-ux.md](02-frontend-ui-ux.md) | Định hướng thẩm mỹ, quy tắc chống "AI slop", design system (màu, font, font hiển thị đặc biệt), ảnh nhạy cảm, Next.js, SEO, danh sách màn hình kể cả quản trị, bảo mật phía client, quy trình duyệt thiết kế |
-| 3 | [03-backend-va-trien-khai.md](03-backend-va-trien-khai.md) | Cấu trúc service, API, đăng nhập và xác thực hai bước, thiết kế tính năng lõi (nội dung tạm, nội dung nhạy cảm, kiểm duyệt, dữ liệu cá nhân), hiệu năng, hạ tầng một VPS Linux (staging thu gọn bật khi cần), CI/CD, giám sát, sao lưu, bảo trì, **cấu hình ba lớp** (§13) |
+| 3 | [03-backend-va-trien-khai.md](03-backend-va-trien-khai.md) | Cấu trúc service, API, đăng nhập và xác thực hai bước, thiết kế tính năng lõi (nội dung tạm, nội dung nhạy cảm, kiểm duyệt, dữ liệu cá nhân), hiệu năng, hạ tầng một VPS Linux theo hồ sơ máy, CI/CD, giám sát, sao lưu, bảo trì, **cấu hình ba lớp** (§13) |
 | 4 | [04-database-ha-tang.md](04-database-ha-tang.md) | Database theo service, phân quyền kiểu Discord, nhóm kiểu VNOJ, sự kiện, presence/đồng bộ, Valkey, media và vòng đời file, cấu hình PostgreSQL, chi phí, ma trận trường hợp biên, lưu giữ và xoá dữ liệu |
 | 5 | [05-roadmap.md](05-roadmap.md) | Giai đoạn và tiêu chí, điều phối AI agent, việc ngay sau khi duyệt |
 | 6 | [06-qa-test-review-ci.md](06-qa-test-review-ci.md) | Tự kiểm tra, review chéo Claude ↔ Codex, chống lách test, CI/CD trong giới hạn GitHub, chiến lược test |
 | 7 | [07-agent-kit.md](07-agent-kit.md) | Bộ rule/skill/docs cho AI agent, đóng gói sau khi plan được duyệt |
-| — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 107 vấn đề tìm thấy và đã sửa (kể cả 40 mục từ lần review toàn bộ bằng Codex CLI, §9), những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ, và việc chuyển sang một VPS Linux (§10) |
+| — | [ra-soat-v0.5.md](ra-soat-v0.5.md) | **Báo cáo rà soát vòng 5**: 107 vấn đề tìm thấy và đã sửa (kể cả 40 mục từ lần review toàn bộ bằng Codex CLI, §9), những gì đã kiểm tra với nguồn ngoài, những gì còn để ngỏ, việc chuyển sang một VPS Linux (§10) và hồ sơ máy theo giai đoạn (§11) |
 | — | [reviews/codex-cli-v0.5.md](reviews/codex-cli-v0.5.md) | Nguyên văn review của Codex CLI cho bản v0.5 gốc |
+| — | [reviews/codex-cli-toi-uu-cau-hinh.md](reviews/codex-cli-toi-uu-cau-hinh.md) | Nguyên văn review của Codex CLI về cách giảm cấu hình server (hồ sơ máy S / M / L) |
 
 Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/explorations/brand-explorer.html](../design/explorations/brand-explorer.html). Vòng 5 thêm mục **Font hiển thị đặc biệt**: ba vai trò, mỗi vai trò vài phương án để so sánh, có mẫu story với chú thích kiểu viên thuốc như Locket, xem được ở cả sáng và tối.
 
@@ -25,7 +26,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | T1 | Chọn font cho từng vai trò font hiển thị (mục "Font hiển thị đặc biệt" trong bản xem nhanh). Vai trò nào thấy không cần thì bỏ. | **Tròn**: `ui-rounded` (hiện SF Pro Rounded trên máy Apple), máy khác dùng Nunito. **Viết tay**: Patrick Hand. **Nổi bật**: Fraunces. |
 | T2 | ~~Có nâng repo lên GitHub Pro không?~~ **Không cần nữa** (02/12/2026). | Repo đang để public, nên runner của GitHub, ruleset bảo vệ `main`, CodeQL và secret scanning đều miễn phí (Plan 3 §9). Chỉ quay lại câu này nếu anh muốn chuyển repo sang private. |
 | T3 | Duyệt v0.5 để chuyển sang ghi ADR và đóng gói agent kit (Plan 7)? Còn chỗ nào muốn đổi không, kể cả các điểm Claude tự quyết trong [ra-soat-v0.5.md](ra-soat-v0.5.md) §7: giữ ảnh xem một lần thêm 24 giờ sau khi xem để người nhận báo cáo được; **vào trường bằng link mời hoặc mod trường duyệt** (trường chọn lúc đăng ký chỉ để gợi ý, Plan 4 §3); tính năng tuỳ chọn đăng confession sau khoảng ngẫu nhiên, mặc định tắt (Plan 3 §5.3)? | Duyệt được sau khi anh xem bản đã sửa theo review của Codex CLI; T1, T4 trả lời cùng lúc hoặc trước khi bắt đầu P0 đều được. |
-| T4 | VPS Linux production thuê **6 GB hay 8 GB**? Tính lại theo review của Codex CLI: tổng ước tính ~4,5 GB, máy 6 GB chỉ còn ~0,6 GB tới ngưỡng 85% cho đỉnh của PostgreSQL, sao lưu, migration và deploy (Plan 1 §4.4). | **8 GB**, thường chỉ chênh ít tiền mỗi tháng. Nay càng nên chọn 8 GB vì staging thu gọn (~1,5 GB) chạy trên cùng máy: máy 6 GB không đủ chỗ, staging phải chạy trên VPS thuê theo giờ. Chọn 6 GB vẫn được, nhưng phải chạy giới hạn RAM thấp hơn và chỉ giữ nếu kiểm thử tải ở P1 đạt. |
+| T4 | Thuê VPS cấu hình nào? Theo review tối ưu của Codex CLI, plan nay chạy theo **hồ sơ máy theo giai đoạn** (Plan 1 §4.4): S = 2 vCPU / 2 GB (thử kín, chủ yếu bài chữ), M = 2 vCPU / 4 GB (toàn trường, có chat và ảnh nhẹ), L = 4 vCPU / 6 GB (bật quét ảnh và video). | **2 vCPU / 4 GB (hồ sơ M)**: đủ cho năm đầu khi tính năng nặng còn tắt. Máy 2 GB chỉ dư ~85 MB tới ngưỡng 85% nên dễ OOM; 8 GB thì chưa cần. |
 
 ## Quyết định vòng 5 (trả lời S1–S5, ngày 02/12/2026)
 
@@ -39,6 +40,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | S5 | Cấu hình chia ba phần: biến môi trường; config cho mọi tham số vận hành, chia mục, có giao diện cho admin; tính năng có giao diện cho mod và cài đặt của người dùng | **Cấu hình ba lớp**: env (chỉ bí mật và thứ cần trước khi service chạy) / config 13 mục có trang quản trị, lịch sử, quay lại / tính năng ở bốn cấp hệ thống → trường → nhóm → người dùng, cấp trên khoá được cấp dưới; service `settings` (Plan 3 §13, Plan 1 §3.6, Plan 2 §8.3, §8.4, §8.10, §8.11, Plan 4 §2, §5, §14.9) |
 | Rà soát | Soát kỹ Plan 1–7 lần cuối trước khi duyệt | 107 vấn đề (39 cao, 46 trung bình, 22 thấp), đã sửa hết: [ra-soat-v0.5.md](ra-soat-v0.5.md) |
 | Codex CLI | Gọi trực tiếp Codex CLI để review toàn bộ | Chạy trên máy anh, chế độ chỉ đọc: 40 mục, cả 40 đều đúng và đã sửa ([ra-soat-v0.5.md](ra-soat-v0.5.md) §9, [nguyên văn](reviews/codex-cli-v0.5.md)) |
+| Giảm cấu hình | Tính năng nặng đang tắt nên chưa cần máy lớn; hỏi Codex cách tối ưu để giảm cấu hình | Codex đề xuất hồ sơ máy S / M / L; Claude áp dụng: service của tính năng đang tắt không chạy, PostgreSQL, Valkey, NATS, log theo hồ sơ, staging tạm trên runner GitHub, sửa vài chỗ tính sai (hàng đợi WebSocket, trần staging, công thức RAM PostgreSQL) ([ra-soat-v0.5.md](ra-soat-v0.5.md) §11, [nguyên văn](reviews/codex-cli-toi-uu-cau-hinh.md)) |
 
 ## Thay đổi v0.4 → v0.5
 
@@ -47,7 +49,7 @@ Bản xem nhanh màu và font (mở sẵn lựa chọn đã chốt): [../design/
 | Cấu hình | Biến môi trường, công tắc nằm rải rác ở từng service | **Ba lớp** (env / config / tính năng bốn cấp), registry trong `contracts`, service `settings` + NATS KV, trang quản trị, `client-config` cho web (Plan 3 §13) |
 | Font | Lexend + font hệ thống | Thêm **font hiển thị đặc biệt** ba vai trò, tải khi cần, người dùng tắt được (Plan 2 §3.2) |
 | Ảnh khoả thân | Luôn ẩn chờ mod | Tính năng bật tắt, mặc định bật (Plan 3 §5.16) |
-| Máy chủ | VPS Linux cho production, VPS Windows cho staging và dự phòng nguội | **Một VPS Linux** (production + staging thu gọn bật khi cần); máy thay thế thuê theo giờ; VPS Windows tuỳ chọn (Plan 1 §4.4, Plan 3 §7) |
+| Máy chủ | VPS Linux cho production, VPS Windows cho staging và dự phòng nguội | **Một VPS Linux** chạy theo hồ sơ máy S / M / L, thuê ban đầu 2 vCPU / 4 GB; staging tạm trên runner của GitHub; máy thay thế thuê theo giờ; VPS Windows tuỳ chọn (Plan 1 §4.4, Plan 3 §7) |
 | CI/CD | Runner trên máy production, duyệt bằng GitHub Environment, CodeQL | Deploy kiểu kéo, mỗi bản phát hành qua staging trước, **production chỉ nhận tag có chữ ký của anh**; mọi job trên runner của GitHub (repo public); thiết lập an toàn cho repo public; công cụ quét miễn phí cộng CodeQL và secret scanning (Plan 3 §9, Plan 6 §6) |
 | Tài khoản | Mật khẩu, OTP email | Quên mật khẩu, Turnstile, **xác thực hai bước cho admin và mod**, xoay khoá JWT, cookie và CSRF cụ thể, WebSocket không đặt token trên URL (Plan 3 §4, §5.6) |
 | Media | Story ở bucket công khai, vòng đời 2 ngày cho mọi file tạm | Bucket theo phạm vi người xem; tiền tố có vòng đời khớp với hạn của từng loại nội dung tạm; xoá cache khi gỡ ảnh công khai (Plan 4 §9.3, Plan 3 §5.4, §5.11) |

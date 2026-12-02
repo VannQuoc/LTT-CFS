@@ -147,7 +147,7 @@ Những phần dưới đây đã đọc lại theo từng luồng và không th
 | Model và ngưỡng của bộ quét ảnh nhạy cảm | P1, đo trên một bộ ảnh thử (Plan 3 §5.16) | Claude đề xuất kèm số đo; anh duyệt |
 | Con số tải mục tiêu cho kiểm thử tải | Sau lần kiểm thử tải đầu tiên (Plan 3 §8, Plan 6 §7.2) | Claude |
 | Tên miền `lttcfs.xyz` | Nên mua sớm, ít nhất một tháng trước khi mở cho người dùng, để email không vào thư rác (Plan 3 §4.1) | Anh |
-| VPS production 6 GB hay 8 GB | Câu T4 ở README; chốt khi thuê máy ở P0, và xem lại bằng số đo ở P1 (Plan 1 §4.4) | Anh |
+| Cấu hình VPS thuê ban đầu (hồ sơ máy S / M / L) | Câu T4 ở README; Claude đề xuất 2 vCPU / 4 GB (hồ sơ M), xem lại bằng số đo ở P1 (Plan 1 §4.4, §11 dưới đây) | Anh |
 | Có giữ VPS Windows không | Không còn ảnh hưởng tới plan (§10). Nếu anh giữ, Claude kiểm tra ảo hoá lồng; không có thì nên huỷ (Plan 3 §7.4) | Anh |
 | Repo giữ public hay chuyển private | Plan viết cho repo public (miễn phí Actions, ruleset, CodeQL). Chuyển private vẫn an toàn nhờ tag có chữ ký, chỉ cần áp phần "nếu chuyển private" ở Plan 3 §9 và Plan 6 §6.4 | Anh |
 | Cách cấp tư cách thành viên trường ở P1 (link mời hoặc mod trường duyệt, K19) | Đề xuất của Claude ở bản này; anh có thể chọn cách khác, ví dụ tin trường tự khai trong giai đoạn thử nghiệm kín | Anh |
@@ -269,3 +269,45 @@ Những gì đơn giản đi: không còn kiểm tra ảo hoá lồng, không c�
 - **Repo public**: mọi file trong repo ai cũng đọc được; plan vốn không đặt bí mật trong repo và an toàn production nằm ở tag có chữ ký, nên chấp nhận được. Nếu chuyển private thì áp phần "nếu chuyển private" ở Plan 3 §9, Plan 6 §6.4.
 
 Nguồn đã kiểm tra: tài liệu GitHub về tính phí Actions (repo public dùng runner chuẩn miễn phí; gói Free cho repo private có hạn mức tính bằng tiền) và thông báo về thay đổi giá Actions năm 2026 (khoản phí cho runner tự host đã hoãn; runner trên repo public vẫn miễn phí).
+
+## 11. Hồ sơ máy theo giai đoạn (02/12/2026, sau review tối ưu cấu hình của Codex CLI)
+
+Anh nhận xét các tính năng nặng (quét ảnh, video…) đang tạm tắt nên chưa cần máy 4 vCPU / 8 GB, và nhờ hỏi Codex cách tối ưu để giảm cấu hình. Codex CLI chạy trên máy anh, chế độ chỉ đọc, trên commit `fab5859`; nguyên văn ở [reviews/codex-cli-toi-uu-cau-hinh.md](reviews/codex-cli-toi-uu-cau-hinh.md). Codex đề xuất ba mức (2 GB thử kín, 4 GB toàn trường, 6 GB khi bật quét ảnh và video) và khuyên thuê 2 vCPU / 4 GB nếu cần nhận ảnh ngay từ đầu.
+
+### 11.1. Chỗ plan tính sai, đã sửa
+
+| # | Mức | Vấn đề | Đã sửa thế nào | Ở đâu |
+|---|---|---|---|---|
+| H1 | Cao | Bảng RAM ~4,5 GB trộn mức sử dụng, cấu hình và giới hạn cứng, tính đủ 9 service và `media-worker` 768 MB từ ngày đầu, trong khi P1 chỉ có 7 service nghiệp vụ và chưa cần `realtime`. | Bảng ngân sách theo ba hồ sơ, tính mức dự trù khi phục vụ tải cộng dự phòng cho một tác vụ vận hành. | Plan 1 §4.4 |
+| H2 | Cao | Hàng đợi gửi WebSocket 1 MB mỗi kết nối: 500 client chậm có thể giữ tới 500 MB. | 64 KB mỗi kết nối cộng trần 32 MB cho cả tiến trình, đóng client chậm nhất trước. | Plan 3 §5.6, §13.3 |
+| H3 | Trung bình | Trần staging "~1,5 GB" không khớp: riêng giới hạn RAM của các service staging đã cộng ra 1,8 GB, chưa tính DB và broker. | Staging mặc định chuyển sang runner GitHub; staging trên máy (chỉ hồ sơ L) có giới hạn mới và CI cộng `limits.memory` để kiểm tra tổng ≤ 1,5 GB. | Plan 3 §7.4 |
+| H4 | Trung bình | Công thức RAM PostgreSQL lúc đỉnh tính mỗi phiên một `work_mem`; thực tế một phiên có thể vừa sort vừa hash (`× hash_mem_multiplier`), nên đỉnh cao hơn. | Công thức mới, cấu hình theo hồ sơ (`shared_buffers` 128/256/384 MB…), theo dõi `temp_bytes`. | Plan 4 §12 |
+| H5 | Trung bình | Worker 768 MB có thể thấp cho ảnh hợp lệ nặng nhất (bộ đệm RGBA của ảnh 40 MP đã ~153 MB). | Giới hạn ảnh theo hồ sơ (12 MP ở M, 40 MP chỉ ở L 8 GB), worker đầy đủ 1.152 MB ở L. | Plan 3 §5.11, §7.5 |
+| H6 | Trung bình | Băm Argon2id ~64 MB mỗi lượt, không giới hạn số lượt cùng lúc: một đợt đăng nhập dồn có thể ăn vài trăm MB. | Tối đa 2 lượt mỗi tiến trình `identity`, hàng đợi ngắn, đầy thì 503; không hạ tham số băm. | Plan 3 §4.1 |
+
+### 11.2. Tối ưu đã áp dụng
+
+- **Hồ sơ máy S / M / L** (`ops/env/profile-*.env`): service của tính năng đang tắt không chạy; tính năng ngoài hồ sơ bị khoá ở cấp hệ thống. Thuê ban đầu hồ sơ M (Plan 1 §4.4).
+- **Worker ảnh nhẹ** ở hồ sơ M (không nạp ONNX và ffmpeg, ảnh ≤ 12 MP, chỉ WebP) vẫn làm đủ kiểm tra file và xoá EXIF/GPS; hồ sơ S khoá upload ảnh (Plan 3 §5.11).
+- **PostgreSQL và pool kết nối theo hồ sơ** (pool tổng 11 / 26 / 34) (Plan 4 §12).
+- **Valkey không chạy ở hồ sơ S**, 64 MB ở M; mọi chỗ dùng Valkey đi qua adapter (Plan 3 §7.7).
+- **NATS**: trần cho từng stream, `max_ack_pending` nhỏ; presence tối đa 50 người mỗi kết nối (Plan 3 §7.7, Plan 4 §7.2).
+- **Quan sát gọn**: hồ sơ S dùng bộ gửi log nhẹ thay Alloy; trace lấy mẫu đầu request 1–5% thay cho tail sampling (Plan 3 §10).
+- **Web tĩnh ở hồ sơ S** (chưa chạy tiến trình Next.js) (Plan 2 §5).
+- **Một `cloudflared`** (Plan 3 §7.7); `pgBackRest process-max=1` (Plan 3 §11).
+- **Sao lưu đầy đủ, migration và deploy dùng chung một khoá** để không chạy chồng nhau trên máy nhỏ (Plan 3 §9, §11).
+- **Staging tạm trên runner GitHub** (job `release-staging` chặn PR phát hành, workflow hằng đêm), thay cho stack staging trên máy vừa chốt ở §10. Runner chuẩn cho repo public có 4 vCPU / 16 GB, mạnh hơn máy production và miễn phí. Stack staging trên máy chỉ còn là tuỳ chọn ở hồ sơ L (Plan 1 §4.4, Plan 3 §7.4, §9, Plan 6 §6.1).
+
+### 11.3. Không áp dụng, hoặc để sau
+
+- **Gộp nhiều service vào một process**: chính Codex cũng không cần nó cho bảng 2 GB; làm yếu khả năng deploy riêng và cách ly lỗi, đi ngược yêu cầu microservices của anh. Không áp dụng.
+- **Đổi Docker Swarm sang Compose**: tiết kiệm ước tính chỉ 10–50 MB, mất cập nhật lần lượt và rollback có sẵn. Giữ Swarm.
+- **Viết lại service bằng Go hoặc Rust, hoặc đổi runtime**: chỉ làm khi số đo chỉ ra điểm nghẽn cụ thể (đã có ở Plan 1 §4.1, Plan 3 §8 bước 7).
+- **zram**: để sau, chỉ thử nếu số đo cho thấy cần; swap không được tính vào ngưỡng RAM.
+
+### 11.4. Đánh đổi cần nhớ
+
+- Cả ba hồ sơ chỉ dư ~85–97 MiB tới ngưỡng 85% sau phần dự phòng, nên ba điều kiện ở Plan 1 §4.4 là bắt buộc: không chạy chồng việc nặng, deploy kiểm tra RAM và `stop-first` khi thiếu, kiểm thử tải trên VPS cùng gói trước khi mở toàn trường. Nếu yêu cầu "API không downtime" phải giữ tuyệt đối khi thiếu RAM, phải hoãn deploy hoặc nâng máy.
+- Staging trên runner GitHub không giống hệt máy thật (không có tunnel, CDN thật, cùng cỡ RAM); những thứ đó kiểm tra trên VPS thuê theo giờ trước mỗi lần mở rộng giai đoạn.
+- Mọi con số là ngân sách thiết kế, chưa phải số đo của ứng dụng; số đo ở P0–P1 thay thế.
+
