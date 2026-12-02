@@ -102,6 +102,9 @@ jobs:
             -e 'if (!process.getuid()) throw new Error("Expected non-root user"); await import("./dist/main.js")'
           bytes=$(docker image save "ltt-$SERVICE:0.0.0" | gzip -1 | wc -c)
           test "$bytes" -le 200000000
+          # Cùng lệnh quét với release-ci.py để PR đỏ trước khi release-images trên main đỏ.
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image \
+            --image-src docker --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "ltt-$SERVICE:0.0.0"
 
   postgres:
     runs-on: ubuntu-latest
@@ -113,3 +116,7 @@ jobs:
       - run: docker build -f ops/images/postgres.dockerfile --build-arg "REVISION=$GITHUB_SHA" -t ltt-postgres:0.0.0 .
       - run: docker run --rm --network none ltt-postgres:0.0.0 pgbackrest version
       - run: bash ops/backup/check-local.sh ltt-postgres:0.0.0
+      - name: Scan image like release-ci.py
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image \
+            --image-src docker --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ltt-postgres:0.0.0
