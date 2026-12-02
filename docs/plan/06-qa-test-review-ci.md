@@ -23,9 +23,9 @@
 | | Claude Code | Codex |
 |---|---|---|
 | Đọc hướng dẫn | `CLAUDE.md` (theo cấp thư mục) — file này **import `AGENTS.md`** rồi thêm phần riêng của Claude | `AGENTS.md` (theo cấp thư mục, file gần nhất được ưu tiên) |
-| Skill | `.claude/skills/<tên>/SKILL.md` | Cùng định dạng SKILL.md; đường dẫn cho Codex sẽ được xác minh theo tài liệu Codex lúc đóng gói kit |
-| Subagent | `.claude/agents/` (reviewer, test-writer, migration-reviewer, ui-reviewer) | Cấu hình tương đương trong `.codex/` |
-| Hook cưỡng chế | `.claude/settings.json`: sau khi sửa file → format + lint file đó; trước khi kết thúc → typecheck + test phần bị ảnh hưởng | Lệnh kiểm tra khai báo trong `AGENTS.md`; CI là chốt chặn cuối |
+| Skill | `.claude/skills/<tên>/SKILL.md`, bản sao sinh tự động từ `.agents/skills/` | `.agents/skills/<tên>/SKILL.md` (bản gốc), gọi `$tên` |
+| Subagent | `.claude/agents/` (reviewer, qa; từ P0 thêm test-writer, migration-reviewer, ui-reviewer) | Vai `[agents.*]` trong `.codex/config.toml`, file vai ở `.codex/agents/` |
+| Hook cưỡng chế | `.claude/settings.json`: kit v1.0 có hook nhắc bàn giao (`tools/agent-kit/hooks.mjs`); từ P0 thêm: sau khi sửa file → format + lint file đó; trước khi kết thúc → typecheck + test phần bị ảnh hưởng | `.codex/hooks.json` dùng cùng script (cần trust và duyệt `/hooks`); lệnh kiểm tra khai báo trong `AGENTS.md`; CI là chốt chặn cuối |
 | Review trên GitHub | Claude Code GitHub Action | Codex code review trên GitHub |
 
 **Một nguồn sự thật**: nội dung quy tắc nằm ở `AGENTS.md` và `docs/`; `CLAUDE.md` chỉ import và bổ sung, tránh hai bộ quy tắc lệch nhau.

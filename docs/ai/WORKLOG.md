@@ -1,0 +1,31 @@
+# WORKLOG — nhật ký phiên làm việc
+
+> Mỗi phiên một entry, **mới nhất ở trên cùng**, tối đa 30 entry (cũ hơn thì `node tools/agent-kit/ai-docs.mjs archive` dời sang `docs/ai/worklog/YYYY-MM.md`).
+> Ghi trạng thái thật, ngắn: đã chạy lệnh gì, kết quả gì, còn gì. Không kể lể quá trình. `handoff-end` chèn entry; `ai-docs.mjs check` kiểm tra định dạng.
+>
+> Mẫu (giờ Việt Nam; agent là claude, codex hoặc người):
+>
+> ```
+> ## 2026-12-02 14:30 +07:00 · codex · feat/content/42-tao-bai-viet
+> - **Task**: #42 tạo bài viết (một dòng)
+> - **Đã làm**: những thay đổi chính, SHA nếu đã commit
+> - **Kiểm tra**: lệnh đã chạy → kết quả; bước bỏ qua và lý do
+> - **Quyết định**: (nếu có) quyết định mới và nơi ghi (DECISIONS D-0xx, ADR)
+> - **Tiếp theo**: việc kế tiếp và lệnh để bắt đầu
+> - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
+> ```
+
+## 2026-12-02 14:01 +07:00 · claude · claude/project-thread-c65wjo
+- **Task**: hoàn thiện AI Agent Kit, mở PR
+- **Đã làm**: 9 skill, docs/process, test cho script; hook Stop bỏ qua file đã bẩn sẵn trước phiên (so dấu vân tay nội dung); cập nhật Plan 7 §7, Plan 6 §2
+- **Kiểm tra**: `node tools/agent-kit/check.mjs` → Kit đạt; `node --test "tools/agent-kit/test/*.test.mjs"` → 28/28; `claude -p` lồng nhau: SessionStart nạp ngữ cảnh, Stop chặn một lần rồi cho dừng; Serena 2.1.0 và Playwright MCP 0.0.86 bắt tay initialize; Postgres từ chối URI không phải localhost. Chưa thử trên Windows
+- **Tiếp theo**: CI ubuntu + windows; thử chéo trên máy chủ dự án qua `node tools/agent-kit/doctor.mjs`
+- **Rủi ro**: hook của Codex và PostCompact chưa thử thật; Codex cần chủ dự án trust thư mục trước
+
+## 2026-12-02 13:50 +07:00 · claude · claude/project-thread-c65wjo
+- **Task**: đóng gói AI Agent Kit (Plan 7) cho Claude Code và Codex
+- **Đã làm**: đối chiếu yêu cầu của chủ dự án với tài liệu hiện hành; Codex 0.172.0 phản biện thiết kế D1–D12 trên máy chủ dự án (docs/plan/reviews/codex-cli-agent-kit.md); viết tools/agent-kit, cấu hình MCP, hook, vai, AGENTS.md, CLAUDE.md, docs/ai
+- **Kiểm tra**: chưa chạy check (đang viết skill)
+- **Quyết định**: D-001, D-002, D-003 trong DECISIONS.md; Beads hoãn tới P1 (D-007, chủ dự án chọn)
+- **Tiếp theo**: viết 9 skill và docs/process, test cho script, cập nhật Plan 7, mở PR
+- **Rủi ro**: hook của Codex và định dạng PostCompact chưa thử trên Windows

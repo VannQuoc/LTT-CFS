@@ -1,0 +1,11 @@
+# Repo dùng được trên cả Windows lẫn Linux (Plan 1 §4.4 mục 4): ép xuống dòng LF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+
+# Bộ nhớ dự án: gộp theo mục khi merge/rebase cục bộ (đăng ký driver: node tools/agent-kit/ai-docs.mjs install-driver).
+docs/ai/WORKLOG.md merge=ltt-ai-docs
+docs/ai/ACTIVE_TASK.md merge=ltt-ai-docs
+docs/ai/DECISIONS.md merge=ltt-ai-docs

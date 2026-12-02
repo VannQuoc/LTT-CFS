@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "serena": {
+      "command": "node",
+      "args": ["tools/agent-kit/mcp-launch.mjs", "serena", "--client", "claude"]
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "headers": {
+        "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY:-}"
+      }
+    },
+    "playwright": {
+      "command": "node",
+      "args": ["tools/agent-kit/mcp-launch.mjs", "playwright", "--client", "claude"]
+    },
+    "postgres": {
+      "command": "node",
+      "args": ["tools/agent-kit/mcp-launch.mjs", "postgres", "--client", "claude"],
+      "env": {
+        "LTT_AGENT_DATABASE_URI": "${LTT_AGENT_DATABASE_URI:-}"
+      }
+    }
+  }
+}
