@@ -1,4 +1,4 @@
-FROM node:26.4.0-bookworm-slim AS build
+FROM node:26.4.0-trixie-slim AS build
 WORKDIR /workspace
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json tsconfig.base.json ./
 COPY packages/ packages/
@@ -11,7 +11,7 @@ RUN case "$SERVICE" in sample|settings) ;; *) exit 1 ;; esac \
     && rm -rf /out/src /out/test \
     && cp -r "services/$SERVICE/src/db/migrations" /out/migrations
 
-FROM node:26.4.0-bookworm-slim AS runtime
+FROM node:26.4.0-trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends tini \
     && rm -rf /var/lib/apt/lists/*
 ARG REVISION
