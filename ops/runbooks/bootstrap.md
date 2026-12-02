@@ -14,7 +14,7 @@ Dùng Ubuntu Server 24.04 hoặc 26.04 trên VPS KVM x86-64. Chuẩn bị consol
 Nhập các file dưới `/etc/ltt/` từ trình quản lý mật khẩu. Thư mục `bootstrap-secrets/` thuộc root, mode 0700, mỗi file bí mật mode 0600. Sử dụng đúng cùng dữ liệu khi chạy lại. Xử lý xoay secret theo phiên bản trong bước B.
 
 - `allowed_signers.input` gồm một dòng `principal keytype base64`. Lấy fingerprint SHA256 ở thiết bị tin cậy để đối chiếu lúc chạy.
-- `bootstrap.env` chứa `POSTGRES_IMAGE`, `SAMPLE_IMAGE`, `SETTINGS_IMAGE`, `NATS_ADMIN_PUB`, `NATS_SAMPLE_PUB`, `NATS_SETTINGS_PUB`, `OPERATOR_ID`. Dùng định dạng `KEY=value` và UUID cho operator. Image phát hành và kiểm tra chữ ký thuộc bước B. Các job image của bước A build trên GitHub và kiểm tra kích cỡ bản nén.
+- `bootstrap.env` chứa `RELEASE_TAG`, `NATS_ADMIN_PUB`, `NATS_SAMPLE_PUB`, `NATS_SETTINGS_PUB`, `OPERATOR_ID`. Dùng định dạng `KEY=value` và UUID cho operator. Bootstrap lấy digest từ tag SSH đã xác minh. Cài user deploy và repo chỉ đọc trước khi chạy. [Runbook phát hành](release.md)
 - **Cần hỏi** chủ dự án chốt PostgreSQL 18 hay 19 trước khi nạp dữ liệu thật theo Plan 5 P0. Image bước A dùng PostgreSQL 18.1 với PostGIS và pgBackRest.
 - `public-keys.json` là JWKS công khai với `kid` riêng cho khoá JWT và khoá ký của mỗi service.
 - `pg_admin`, `sample_database`, `sample_migrate`, `settings_database`, `settings_migrate`, `valkey_sample`, `valkey_settings` mỗi file chứa một mật khẩu độc lập dạng 64 ký tự hex thường. Bootstrap sinh URL DB và ACL Valkey từ chúng.
@@ -28,7 +28,7 @@ Từ phiên SSH qua Tailscale, chạy:
 sudo --preserve-env=SSH_CONNECTION bash ops/scripts/bootstrap-production ADMIN PUBLIC_KEY_FILE SHA256:FINGERPRINT m
 ```
 
-Truyền UUID ổ dữ liệu làm đối số cuối nếu dùng ổ riêng. Script giữ khoá `/var/lib/ltt/operation.lock` và ghi trạng thái từng bước trong `/var/lib/ltt/bootstrap-state.json`. Các service chạy ở bước 4 giới hạn ở PostgreSQL, NATS và Valkey. Bước 8 chạy migration trong image service bằng role PostgreSQL riêng. Bước 10 chờ app khoẻ với Tunnel tắt. Bước 13 gọi API settings từ phiên SSH qua Tailscale và xác nhận diễn tập khôi phục.
+Truyền UUID ổ dữ liệu làm đối số cuối nếu dùng ổ riêng. Script giữ khoá `/var/lib/ltt/operation.lock` và ghi trạng thái từng bước trong `/var/lib/ltt/bootstrap-state.json`. Các service chạy ở bước 4 giới hạn ở PostgreSQL, NATS và Valkey. Bước 8 chạy migration trong image service bằng role PostgreSQL riêng. Sau bước 10, agent ghi bản phát hành đã ký khi app khoẻ với Tunnel tắt. Bước 13 gọi API settings từ phiên SSH qua Tailscale và xác nhận diễn tập khôi phục.
 
 ### Điểm nối bước C
 

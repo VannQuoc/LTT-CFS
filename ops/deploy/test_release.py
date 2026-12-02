@@ -1,0 +1,204 @@
+import copy
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import tempfile
+import shutil
+import stat
+import unittest
+from unittest.mock import Mock, patch
+import uuid
+
+from release import APPS, Deployment, Refused, Repository, RolloutFailed, Swarm, run, validate
+
+REGISTRY = "ghcr.io/example/repo"
+
+
+@contextmanager
+def temporary_directory():
+    # Python 3.12 on Windows creates mode-0700 directories with a restricted
+    # ACL. An ordinary directory inherits the permissions of the test root.
+    path = Path(os.environ.get("LTT_TEST_TEMP", tempfile.gettempdir())) / f"ltt-test-{uuid.uuid4()}"
+    path.mkdir()
+    try:
+        yield path
+    finally:
+        def remove_readonly(func, filename, error):
+            if os.name != "nt" or not isinstance(error, PermissionError):
+                raise error
+            os.chmod(filename, stat.S_IWRITE)
+            func(filename)
+
+        shutil.rmtree(path, onexc=remove_readonly)
+
+
+def manifest(digit):
+    return {
+        "source_commit": "a" * 40,
+        "images": {name: f"{REGISTRY}-{name}@sha256:" + (digit if name != "postgres" else "f") * 64
+                   for name in (*APPS, "postgres")},
+        "source_schema": dict.fromkeys(APPS, "1" * 64),
+        "target_schema": dict.fromkeys(APPS, "1" * 64),
+        "migrations": [],
+    }
+
+
+def release(tag, digit):
+    return {"tag": tag, "oid": digit * 40, "manifest": manifest(digit)}
+
+
+class SignedManifestTest(unittest.TestCase):
+    def test_signature_and_repository(self):
+        with temporary_directory() as path:
+            repo = Repository(path, path / "allowed_signers", REGISTRY)
+            repo.git("init", "-b", "main")
+            repo.git("config", "user.name", "LTT")
+            repo.git("config", "user.email", "test@example.invalid")
+            repo.git("commit", "--allow-empty", "-m", "source")
+            source = repo.git("rev-parse", "HEAD")
+            key = path / "signing"
+            run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key))
+            repo.git("config", "gpg.format", "ssh")
+            repo.git("config", "user.signingkey", str(key))
+            repo.signers.write_text("test@example.invalid " + key.with_suffix(".pub").read_text())
+            manifests = path / "ops/releases"
+            manifests.mkdir(parents=True)
+            data = dict(manifest("2"), source_commit=source)
+            for tag in ("v0.0.1", "v0.0.2"):
+                (manifests / f"{tag}.json").write_text(json.dumps(data))
+            repo.git("add", "ops/releases")
+            repo.git("commit", "-m", "manifests")
+            repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+            repo.git("tag", "-a", "-m", "unsigned", "v0.0.1")
+            repo.git("tag", "-s", "-m", "signed", "v0.0.2")
+            unsigned = repo.git("rev-parse", "v0.0.1")
+            signed = repo.git("rev-parse", "v0.0.2")
+            with self.assertRaisesRegex(Refused, "signature"):
+                repo.verified("v0.0.1", unsigned)
+            self.assertEqual(repo.verified("v0.0.2", signed)["manifest"], data)
+            with self.assertRaisesRegex(Refused, "signed tag name"):
+                repo.verified("v0.0.1", signed)
+            repo.signers.write_text("")
+            with self.assertRaisesRegex(Refused, "untrusted"):
+                repo.verified("v0.0.2", signed)
+
+    def test_rejects_mutable_tag_and_foreign_digest(self):
+        for image in ("ghcr.io/example/repo-sample:latest", "ghcr.io/other/sample@sha256:" + "f" * 64):
+            with self.subTest(image=image):
+                data = manifest("2")
+                data["images"]["sample"] = image
+                with self.assertRaisesRegex(Refused, "Unapproved"):
+                    validate(data, REGISTRY)
+
+
+class DeploymentTest(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(temporary_directory())
+        self.state = folder / "state.json"
+        self.old = release("v1.0.0", "2")
+        self.new = release("v1.0.1", "3")
+        self.swarm = Mock(spec=Swarm)
+        self.images = copy.deepcopy(self.old["manifest"]["images"])
+        self.swarm.image.side_effect = self.images.__getitem__
+        self.swarm.schema.return_value = "1" * 64
+        self.swarm.update.side_effect = self.images.__setitem__
+        self.deploy = Deployment(self.state, self.swarm)
+        self.deploy.seed(self.old)
+        self.swarm.reset_mock()
+
+    def test_schema_mismatch_precedes_pull_and_mutation(self):
+        self.swarm.schema.return_value = "0" * 64
+        with self.assertRaisesRegex(Refused, "schema mismatch"):
+            self.deploy.apply(self.new)
+        self.swarm.pull.assert_not_called()
+        self.swarm.migrate.assert_not_called()
+        self.swarm.update.assert_not_called()
+
+    def test_unknown_digest_fails_before_first_service(self):
+        self.swarm.pull.side_effect = Refused("Unable to pull approved digest")
+        with self.assertRaisesRegex(Refused, "Unable to pull"):
+            self.deploy.apply(self.new)
+        self.swarm.update.assert_not_called()
+        self.assertNotIn("pending", Deployment(self.state, self.swarm).state)
+
+    def test_capacity_failure_keeps_partial_release_for_retry(self):
+        def update(name, image):
+            if name == "settings":
+                raise Refused("insufficient RAM")
+            self.images[name] = image
+        self.swarm.update.side_effect = update
+        with self.assertRaisesRegex(Refused, "insufficient RAM"):
+            self.deploy.apply(self.new)
+        self.assertEqual(self.images["sample"], self.new["manifest"]["images"]["sample"])
+        self.assertEqual(self.images["settings"], self.old["manifest"]["images"]["settings"])
+        self.swarm.update.side_effect = self.images.__setitem__
+        deploy = Deployment(self.state, self.swarm)
+        deploy.apply(self.new)
+        self.assertEqual(deploy.state["active"], self.new)
+
+    def test_smoke_failure_restores_all_old_digests_and_consumes_tag(self):
+        self.swarm.smoke.side_effect = [Refused("probe failed"), None]
+        with self.assertRaisesRegex(Refused, "previous release was restored"):
+            self.deploy.apply(self.new)
+        self.assertEqual(self.images, self.old["manifest"]["images"])
+        self.assertEqual(self.deploy.state["active"], self.old)
+        self.assertNotIn("pending", Deployment(self.state, self.swarm).state)
+        with self.assertRaisesRegex(Refused, "already consumed"):
+            self.deploy.apply(self.new)
+
+    def test_late_readiness_failure_restores_earlier_service(self):
+        def update(name, image):
+            if name == "settings" and image == self.new["manifest"]["images"][name]:
+                raise RolloutFailed("readiness failed")
+            self.images[name] = image
+
+        self.swarm.update.side_effect = update
+        with self.assertRaisesRegex(Refused, "rollout failed and previous release was restored"):
+            self.deploy.apply(self.new)
+        self.assertEqual(self.images, self.old["manifest"]["images"])
+
+    def test_retry_uses_migration_journal_and_no_apps_start_until_all_complete(self):
+        schemas = dict.fromkeys(APPS, "1" * 64)
+        self.swarm.schema.side_effect = schemas.__getitem__
+        self.new["manifest"]["target_schema"] = dict.fromkeys(APPS, "4" * 64)
+        self.new["manifest"]["migrations"] = list(APPS)
+
+        def migrate(service, image, source, target):
+            if service == "settings":
+                raise Refused("migration interrupted")
+            self.assertEqual((source, target), ("1" * 64, "4" * 64))
+            schemas[service] = target
+
+        self.swarm.migrate.side_effect = migrate
+        with self.assertRaisesRegex(Refused, "interrupted"):
+            self.deploy.apply(self.new)
+        self.swarm.update.assert_not_called()
+        # Simulate a crash after commit and before recording the final result.
+        schemas["settings"] = "4" * 64
+        self.swarm.migrate.reset_mock()
+        Deployment(self.state, self.swarm).apply(self.new)
+        self.swarm.migrate.assert_not_called()
+        self.assertEqual(self.images, self.new["manifest"]["images"])
+
+
+class CapacityTest(unittest.TestCase):
+    def setUp(self):
+        self.swarm = Swarm(15, 1)
+        self.swarm.inspect = Mock(return_value={"Spec": {
+            "UpdateConfig": {"Order": "start-first"},
+            "TaskTemplate": {"Resources": {"Limits": {"MemoryBytes": 100 * 1024}},
+                             "ContainerSpec": {"Env": ["DB_POOL_MAX=4"]}},
+        }})
+        self.swarm.psql = Mock(return_value="3")
+
+    def test_low_ram_rejects_before_query(self):
+        with patch("release.Path.read_text", return_value="MemTotal: 1024 kB\nMemAvailable: 160 kB"):
+            with self.assertRaisesRegex(Refused, "insufficient RAM"):
+                self.swarm.check_capacity("sample")
+        self.swarm.psql.assert_not_called()
+
+    def test_low_connection_budget_rejects_start_first(self):
+        with patch("release.Path.read_text", return_value="MemTotal: 1024 kB\nMemAvailable: 500 kB"):
+            with self.assertRaisesRegex(Refused, "insufficient PostgreSQL connections"):
+                self.swarm.check_capacity("sample")

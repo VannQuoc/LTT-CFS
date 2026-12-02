@@ -48,7 +48,9 @@ docs/adr/  docs/architecture/  docs/conventions/   (từ P0, Plan 7 §2)
 | Kiểm tra cổng Swarm và hồ sơ M/L | `node tools/check-stack.mjs` (thêm `--render` khi có Docker CLI) |
 | Thử cấp stream/consumer, KV và quyền NATS (cần Docker) | `node tools/check-nats.mjs` |
 | Build/chạy smoke test native (cần Docker) | `docker build -f ops/images/native-smoke.dockerfile -t ltt-native-smoke:0.0.0 .` rồi `docker run --rm --network none ltt-native-smoke:0.0.0` |
+| Kiểm tra deploy agent (Python 3.12+) | `python -B -m unittest discover -s ops/deploy` và `bash ops/deploy/test-lock.sh` (Linux) |
 | Dựng và xác minh VPS Linux, chạy bootstrap, dùng settings-cli | Theo `ops/runbooks/bootstrap.md`, chạy qua console hoặc SSH Tailscale theo từng bước |
+| Xem trạng thái hoặc quay lui bản phát hành trên VPS | `sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh status` hoặc `rollback`. Xem `ops/runbooks/release.md` |
 | Sinh service từ mẫu vàng | `node tools/generators/new-service.mjs <tên-service>` |
 | Sinh mẫu env và danh mục sau khi build | `node tools/env-artifacts.mjs` (thêm đối số `tên-service=đường/dẫn/dist/env.js` cho từng service có schema) |
 | Kiểm tra toàn bộ kit (CI chạy lệnh này) | `node tools/agent-kit/check.mjs` |

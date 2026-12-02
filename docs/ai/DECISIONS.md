@@ -87,3 +87,10 @@
 - **Vì sao**: Hạn chế quyền publish theo service và cách ly phản hồi request/reply trong cùng account. Client vẫn hỗ trợ file JWT credentials đã có.
 - **Đừng đảo ngược khi**: Chưa có mô hình credential khác giữ được quyền theo từng service và cách ly inbox.
 - **Nguồn**: Plan 3 §7.7, Plan 4 §6, kiểm tra `tools/check-nats.mjs`.
+
+## D-013 · Manifest tách bản build khỏi duyệt phát hành và ghi fingerprint schema
+- **Ngày**: 2026-12-02
+- **Quyết định**: Artifact của main ghi digest từ kết quả push. PR đối chiếu các digest rồi staging với schema nguồn. VPS chỉ đọc manifest từ tag SSH đã xác minh. Mỗi fingerprint gồm SHA-256 của danh sách tên và checksum migration theo thứ tự trong từng DB. Agent ghi tiến độ để tiếp tục migration và giữ digest cũ cho quay lui ứng dụng.
+- **Vì sao**: Khoá tin cậy ngoài repo và digest cố định giữ nguyên bản đã duyệt khi tag registry bị đẩy đè. Fingerprint nhận diện cả thay đổi mới lẫn lịch sử migration bị sửa.
+- **Đừng đảo ngược khi**: Luồng rolling chỉ cập nhật ứng dụng. Digest PostgreSQL đi qua khung bảo trì vì task dùng volume ghi độc quyền.
+- **Nguồn**: Plan 3 §7.4, §9 và Plan 6 §6.3.

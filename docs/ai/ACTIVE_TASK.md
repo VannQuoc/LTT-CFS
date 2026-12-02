@@ -20,12 +20,12 @@
 > ```
 
 ## claude/project-thread-xito9a
-- **Issue**: yêu cầu P0 nửa hai, bước A, chưa có issue riêng. PR #6 đã merge tại `1d9225d`.
+- **Issue**: yêu cầu P0 nửa hai, bước B và sửa review bước A, chưa có issue riêng. Bước A ở `c7a87ab`.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Dựng image, stack Swarm, hồ sơ M/L, bootstrap Linux/production và cổng CI cho bước A.
-- **Tiêu chí xong**: Stack không publish cổng, SSH công cộng chỉ đóng sau khi xác minh phiên Tailscale, bootstrap ghi trạng thái và dùng quyền DB/NATS riêng, ADR native chờ kết quả CI.
-- **Đã xong**: Triển khai trong worktree, chờ Claude commit. Frozen install, Turbo 24/24, test kiến trúc, kit, ShellCheck, render hai profile bằng Docker CLI, import hai gói pnpm deploy và thử JetStream/NKey với NATS Windows đều đạt.
-- **Còn lại**: Claude commit/review, chạy workflow `ops` và ghi kết quả native. Cần hỏi chủ dự án chốt PostgreSQL 18/19 trước dữ liệu thật. Bước B cung cấp release đã xác minh, bước C cung cấp hook backup và restore để qua các bước 5 và 13.
-- **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `node tools/check-nats.mjs` trên runner có Docker. Xem `ops/runbooks/bootstrap.md` cho VPS.
-- **Cập nhật**: 2026-12-02 19:16 +07:00
+- **Mục tiêu**: Đóng luật SSH công cộng dạng LIMIT và phát hành P0 theo manifest ký SSH, có Swarm staging và quay lui theo digest.
+- **Tiêu chí xong**: Chữ ký hợp lệ, đúng schema và digest, RAM/DB đủ trước khi cập nhật từng app. Tác vụ dùng chung khoá, smoke lỗi quay lui. Staging thật từ chối tag không ký, digest bị ghi đè và schema lệch.
+- **Đã xong**: Thay đổi trong worktree, chưa commit. Frozen install, Turbo 24/24 chạy lại không cache, test kiến trúc, ShellCheck, render M/L/staging M và 9 ca Python trên Windows đạt.
+- **Còn lại**: Chạy `ops`, `release-images` trên main và `release-staging` trên GitHub. Xác nhận GHCR public, ruleset, ký SSH, flock và UFW qua Tailscale/VPS. Chốt PostgreSQL 18/19 trước dữ liệu thật. Bước C cần hook backup/restore cho bước 5 và 13 của bootstrap.
+- **Lệnh tiếp tục**: `python3 -B -m unittest discover -s ops/deploy` và `bash ops/deploy/test-lock.sh` trên Linux. Xem `ops/runbooks/release.md` để dựng PR và nghiệm thu.
+- **Cập nhật**: 2026-12-02 19:40 +07:00

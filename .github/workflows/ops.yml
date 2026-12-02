@@ -48,15 +48,24 @@ jobs:
       - run: node tools/check-stack.mjs --render
       - name: Bash syntax and ShellCheck
         run: |
-          files=(ops/hosts/linux/*.sh ops/scripts/*.sh ops/scripts/bootstrap-production ops/scripts/settings-cli ops/nats/apply.sh)
+          files=(ops/hosts/linux/*.sh ops/scripts/*.sh ops/scripts/bootstrap-production ops/scripts/settings-cli ops/nats/apply.sh ops/deploy/*.sh)
           for file in "${files[@]}"; do bash -n "$file"; done
-          if command -v shellcheck >/dev/null; then shellcheck -x "${files[@]}"; fi
+          shellcheck -x "${files[@]}"
+      - name: Deploy agent rejection and rollback tests
+        run: |
+          python3 -B -m unittest discover -s ops/deploy
+          bash ops/deploy/test-lock.sh
       - name: Validate Caddy and Alloy configuration
         run: |
           docker run --rm --mount "type=bind,src=$PWD/ops/caddy/caddyfile,dst=/etc/caddy/Caddyfile,readonly" \
             caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           docker run --rm --mount "type=bind,src=$PWD/ops/alloy/bootstrap.alloy,dst=/etc/alloy/config.alloy,readonly" \
             grafana/alloy:v1.12.2 validate /etc/alloy/config.alloy
+      - name: Lint Dockerfiles
+        run: |
+          for file in ops/images/*.dockerfile; do
+            docker run --rm -i hadolint/hadolint:v2.14.0 hadolint --failure-threshold error - < "$file"
+          done
       - run: npx -y pnpm@10.32.1 install --frozen-lockfile
       - run: node tools/check-nats.mjs
 

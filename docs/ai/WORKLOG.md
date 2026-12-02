@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-02 19:40 +07:00 · codex · claude/project-thread-xito9a
+- **Task**: Sửa review UFW bước A và triển khai phát hành, deploy agent, staging cho P0 bước B.
+- **Đã làm**: Dọn luật SSH ALLOW/LIMIT IPv4 và IPv6 sau khi xác minh Tailscale. GHCR build theo đầu vào thay đổi, kiểm chứng artifact và staging bằng digest. Agent xác minh tag ngoài repo, ghi tiến độ schema, giữ khoá chung và quay lui cả lượt nếu rollout/smoke lỗi.
+- **Kiểm tra**: Frozen install, Turbo 24/24 không cache, `test:arch`, kit, ShellCheck, YAML và render production M/L cùng staging M đạt. 9 ca Python đạt. Windows chặn OpenSSH tạo khóa trong sandbox và Git Bash không khởi động được. Máy thiếu daemon Docker.
+- **Quyết định**: D-013 ghi vòng đời manifest và fingerprint của schema. Chuyển digest PostgreSQL theo khung bảo trì.
+- **Tiếp theo**: Claude commit/review. Chạy workflow trên runner Linux và thử UFW qua Tailscale; thiết lập GHCR/ruleset, thử tag thật và đo RAM VPS, rồi nối hai hook bước C.
+- **Rủi ro**: Cần xác minh cả rollout và quay lui `start-first` dưới tải trên VPS M.
+
 ## 2026-12-02 19:16 +07:00 · codex · claude/project-thread-xito9a
 - **Task**: Triển khai bước A của P0 nửa hai sau khi PR #6 merge.
 - **Đã làm**: Image cho service và PostgreSQL, smoke native, stack/profile/RAM, bootstrap Linux/production, cấp quyền PostgreSQL/NATS, settings-cli và CI. Claude sẽ commit thay đổi trong worktree.

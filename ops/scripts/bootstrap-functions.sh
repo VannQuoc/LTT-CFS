@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# The caller sets ops and secrets to the stack and secret directories.
+# shellcheck disable=SC2154
+
+secret_exists() { docker secret inspect "$1" >/dev/null 2>&1; }
+
+secret_file() {
+  require_trusted_file "$secrets/$1"
+  (( (8#$(stat -c %a "$secrets/$1") & 0077) == 0 )) || fail "Use mode 0600 for $1."
+  [[ -s $secrets/$1 ]] || fail "Empty bootstrap secret file: $1"
+}
+
+hex_password() {
+  secret_file "$1"
+  grep -Eqx '[0-9a-f]{64}' "$secrets/$1" && [[ $(wc -l < "$secrets/$1") -le 1 ]] ||
+    fail "Expected 64 lowercase hex characters in $1."
+}
+
+database_url() {
+  local name=$1 role=$2
+  hex_password "$name"
+  if ! secret_exists "${name}_url"; then
+    printf 'postgresql://%s:%s@postgres:5432/%s' "${name%_*}_$role" "$(<"$secrets/$name")" "${name%_*}" |
+      docker secret create "${name}_url" - >/dev/null
+  fi
+}
+
+valkey_acl() {
+  local service hash
+  printf 'user default off\n'
+  for service in sample settings; do
+    hash=$(printf '%s' "$(<"$secrets/valkey_$service")" | sha256sum)
+    printf 'user %s on #%s ~%s:* -@all +ping +hello +client|setname +client|setinfo\n' "$service" "${hash%% *}" "$service"
+  done
+}
+
+install_secrets() {
+  local name service
+  hex_password pg_admin
+  for service in sample settings; do
+    hex_password "valkey_$service"
+    database_url "${service}_database" app
+    database_url "${service}_migrate" migrate
+  done
+  if ! secret_exists valkey_acl; then valkey_acl | docker secret create valkey_acl - >/dev/null; fi
+  while IFS= read -r name; do
+    [[ $name =~ ^[a-z0-9_]+$ ]] || fail 'Invalid secret manifest entry.'
+    if ! secret_exists "$name"; then
+      secret_file "$name"
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done < "$ops/secrets.manifest"
+}
+
+nats_batch() {
+  docker run --rm -i --network ltt_data --entrypoint /bin/sh natsio/nats-box:0.19.2 \
+    -eu -c 'umask 077; mkdir /tmp/bootstrap; tar -xf - -C /tmp/bootstrap;
+      if [ "$1" = provision ]; then exec sh /tmp/bootstrap/apply.sh; fi
+      if [ "$1" = kv ] && [ "$2" = put ]; then exec </tmp/bootstrap/public-keys.json; fi
+      exec nats --server nats://nats:4222 --nkey /tmp/bootstrap/nats_admin --timeout 5s "$@"' sh "$@"
+}
+
+nats_provision() {
+  secret_file nats_admin
+  tar -cf - -C "$ops/nats" apply.sh streams consumers -C "$secrets" nats_admin |
+    nats_batch provision
+}
+
+psql_login() {
+  local container=$1 database=$2 role=$3 password_file=$4
+  printf '127.0.0.1:5432:*:%s:%s\n' "$role" "$(<"$password_file")" |
+    docker exec -i "$container" sh -eu -c '
+    umask 077
+    pass=$(mktemp /dev/shm/pgpass.XXXXXX)
+    trap '\''rm -f "$pass"'\'' EXIT
+    cat > "$pass"
+    PGPASSFILE="$pass" psql -Xq -w -h 127.0.0.1 -d "$1" -U "$2" -c "SELECT 1"
+  ' sh "$database" "$role" >/dev/null 2>&1
+}
+
+provision_databases() {
+  local container service role other password_file
+  container=$(task_container postgres)
+  [[ -n $container ]] || fail 'No healthy PostgreSQL task.'
+  # The maintenance database and owner are available to postgres only.
+  docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
+    'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
+  for service in sample settings; do
+    hex_password "${service}_database"
+    hex_password "${service}_migrate"
+    if ! {
+      printf '\\set db_name %s\n\\set app_role %s_app\n\\set migration_role %s_migrate\n' "$service" "$service" "$service"
+      printf '\\set app_password %s\n\\set migration_password %s\n' \
+        "$(<"$secrets/${service}_database")" "$(<"$secrets/${service}_migrate")"
+      cat "$ops/postgres/provision.sql"
+    } | docker exec -i -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
+      fail "Database/role provisioning failed for $service."
+    fi
+  done
+  for service in sample settings; do
+    other=sample
+    if [[ $service == sample ]]; then other=settings; fi
+    for role in app migrate; do
+      password_file="$secrets/${service}_migrate"
+      if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
+      psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
+      if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
+        fail "Role ${service}_$role can connect to another database."
+      fi
+    done
+  done
+}

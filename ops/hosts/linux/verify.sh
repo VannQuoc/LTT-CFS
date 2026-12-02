@@ -28,7 +28,16 @@ LC_ALL=C ufw status verbose | grep -Fq 'Default: deny (incoming), allow (outgoin
   fail 'UFW must be active with deny inbound and routed.'
 ufw_rules=$(LC_ALL=C ufw status)
 grep -Eq '^22/tcp on tailscale0[[:space:]]+ALLOW' <<< "$ufw_rules" || fail 'Missing Tailscale SSH allow rule.'
-if awk '/ALLOW|LIMIT/ && !/on tailscale0/ {found=1} END {exit !found}' <<< "$ufw_rules"; then
+if awk '
+  {
+    sub(/[[:space:]]+#.*$/, "")
+    if (match($0, /[[:space:]]+(ALLOW|LIMIT)([[:space:]]+(IN|OUT|FWD))?[[:space:]]+/)) {
+      target=substr($0, 1, RSTART - 1)
+      action=substr($0, RSTART, RLENGTH)
+      if (target !~ / on tailscale0( \(v6\))?$/ || action ~ / (OUT|FWD) /) found=1
+    }
+  }
+  END {exit !found}' <<< "$ufw_rules"; then
   fail 'Remove UFW allow or limit rules outside tailscale0.'
 fi
 while IFS= read -r service; do

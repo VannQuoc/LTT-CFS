@@ -1,0 +1,69 @@
+# Phát hành và quay lui P0
+
+## Chuẩn bị manifest
+
+1. Chọn SHA trên `main` có workflow `release-images` xanh. Tải artifact `release-manifest` của lần chạy đó. Job đẩy image `sample`, `settings` và `postgres` lên GHCR và lấy digest từ kết quả push. Migration nằm trong hai image ứng dụng.
+2. Tạo PR thêm `ops/releases/vX.Y.Z.json` với nội dung trường `manifest` của artifact. Đối chiếu `source_schema` với lệnh `status` bên dưới. Bản đầu dùng fingerprint SHA-256 của chuỗi rỗng cho cả hai database. Nếu chọn schema nguồn khác mặc định từ artifact, cập nhật `migrations` theo các database có `source_schema` khác `target_schema`, theo thứ tự sample rồi settings. Staging cần một manifest trên `main` có schema đích trùng nguồn để dựng lại.
+3. Chờ cả `release-manifest` và `release-staging` xanh trên PR. Job đầu xác minh image, commit nguồn và schema đích bằng artifact của `main`. Job sau thử đúng digest trên stack hồ sơ M với secret giả, thử từ chối và quay lui. Bật hai check này trong ruleset bảo vệ `main`; PR không chạm manifest trả check xanh hoặc bỏ qua có điều kiện.
+4. Chủ repo đặt các package `ltt-cfs-sample`, `ltt-cfs-settings`, `ltt-cfs-postgres` thành public và giữ quyền ghi của workflow `release-images`. Staging PR phải kéo được các package này bằng quyền đọc. Giữ digest của bản đang chạy, bản quay lui và các manifest đang chờ phát hành khi dọn GHCR.
+
+## Ký phát hành
+
+Anh merge PR rồi ký **commit merge trên main** bằng khoá SSH dùng riêng cho phát hành. Giữ khoá riêng trên thiết bị của anh và dùng passphrase hoặc khoá phần cứng. So fingerprint công khai với khoá đã đặt trên VPS.
+
+```sh
+git fetch origin main
+git config gpg.format ssh
+git config user.signingkey /path/to/signing-key
+git show <merge-sha>:ops/releases/vX.Y.Z.json
+git tag -s vX.Y.Z <merge-sha> -m "Phát hành vX.Y.Z"
+git -c gpg.ssh.allowedSignersFile=/path/to/allowed_signers verify-tag vX.Y.Z
+git push origin refs/tags/vX.Y.Z
+```
+
+Không dùng lại số phiên bản đã đẩy. Chữ ký phủ commit chứa manifest và là thao tác duyệt production. Khoá công khai kiểm tra production nằm tại `/etc/ltt/allowed_signers`. Đổi khoá từ phiên quản trị Tailscale sau khi đối chiếu fingerprint ngoài GitHub. Định dạng `principal keytype base64`, file thuộc root mode 0644, thư mục thuộc root và chỉ admin được ghi.
+
+## Cài agent qua Tailscale
+
+Sau khi chạy bootstrap host và xác minh Docker, cài từ checkout tin cậy vào `/opt/ltt/ops` thuộc root. Giữ checkout của agent cố định khi job lấy tag. Thay script hoặc systemd unit là thao tác bảo trì do quản trị viên thực hiện.
+
+```sh
+sudo useradd --system --user-group --home-dir /var/lib/ltt/release --shell /usr/sbin/nologin deploy
+sudo usermod -aG docker deploy
+sudo install -d -m 0710 -o root -g deploy /etc/ltt /var/lib/ltt
+sudo install -d -m 0700 -o deploy -g deploy /var/lib/ltt/release
+sudo touch /var/lib/ltt/operation.lock
+sudo chown root:deploy /var/lib/ltt/operation.lock
+sudo chmod 0660 /var/lib/ltt/operation.lock
+sudo -H -u deploy git init --bare /var/lib/ltt/release/repo.git
+sudo -H -u deploy git -C /var/lib/ltt/release/repo.git remote add origin https://github.com/VannQuoc/LTT-CFS.git
+sudo install -d -m 0755 /opt/ltt/ops/deploy
+sudo install -m 0644 ops/deploy/deploy.sh ops/deploy/release.py /opt/ltt/ops/deploy/
+sudo install -m 0644 ops/deploy/ltt-deploy.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+Nếu repo hoặc package private, dùng Git deploy key chỉ đọc và GHCR credential chỉ đọc cho user `deploy`. Bootstrap chạy Docker bằng root nên cần credential kéo image của root khi package private. Nhập token qua stdin và lưu tại VPS. Quyền Docker của user `deploy` cấp toàn quyền lên Docker daemon của máy, chỉ dùng tài khoản hệ thống này cho agent.
+
+Đặt `RELEASE_TAG=vX.Y.Z` trong `bootstrap.env` rồi chạy [bootstrap production](bootstrap.md). Bootstrap xác minh chữ ký, lấy digest, khởi tạo schema từ manifest và seed release state sau khi stack khỏe. Sau khi hoàn tất nghiệm thu bootstrap, bật timer.
+
+```sh
+sudo systemctl enable --now ltt-deploy.timer
+sudo journalctl -u ltt-deploy.service -n 80 --no-pager
+sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh status
+```
+
+Agent kiểm tra tag mới mỗi phút. Agent dùng lock `/var/lib/ltt/operation.lock` với bootstrap, backup và migration chạy tay. Công cụ backup/migration cũng phải dùng `flock` chờ trên cùng inode. Giữ file khoá ở nguyên chỗ khi tác vụ chạy. Có thể đặt `LTT_DEPLOY_RESERVE_PERCENT` và `LTT_DEPLOY_WAIT_SECONDS` trong `/etc/ltt/deploy.env` do root sở hữu. Để gửi Telegram/email, cài hook tùy chọn `/etc/ltt/deploy-notify` thuộc root, có quyền thực thi cho deploy. Hook nhận `ok` hoặc `error` làm đối số và thông báo trên stdin, chạy tối đa 15 giây. Journal lưu trạng thái kể cả khi hook lỗi.
+
+## Dừng và quay lui
+
+- Thiếu RAM hoặc kết nối DB: agent dừng trước service đang xét. Service đã lên bản mới tiếp tục phục vụ. Xem số đo trong journal, xử lý tài nguyên rồi chạy lại service systemd hoặc đợi timer.
+- Schema lệch: đọc `status`, lấy schema nguồn thực tế và đưa manifest mới qua staging trước khi ký. Migration đang dở được ghi theo từng DB. Lần chạy sau xác minh lại rồi tiếp tục.
+- Rollout hoặc smoke thất bại: agent quay lui các service ứng dụng về digest của manifest trước, tuần tự `start-first`. Schema mở rộng được giữ. Nếu quay lui đang bị chặn do tài nguyên, timer tiếp tục quay lui tại lần chạy sau.
+- Quay lui chủ động từ phiên Tailscale dùng lệnh dưới đây. Khoá cũng chờ khi agent hoặc backup đang chạy. Số phiên bản đã dùng vẫn được ghi nhớ, bản sửa phải có tag mới.
+- Thay digest PostgreSQL hoặc cấu hình stack vì bảo trì cần một rehearsal riêng. PostgreSQL dùng volume ghi độc quyền và lịch bảo trì theo Plan 3 §9, §12. Luồng rolling hiện dừng trước thay đổi digest PostgreSQL.
+
+```sh
+sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh rollback
+sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh status
+```

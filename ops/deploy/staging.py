@@ -1,0 +1,103 @@
+"""Create isolated SSH-signed fixtures and check applied Swarm resources."""
+
+import copy
+import json
+from decimal import Decimal
+from pathlib import Path
+import sys
+
+from release import APPS, EMPTY, IMAGES, Refused, Swarm, run
+
+
+def fixtures(selection, work):
+    candidate = selection["candidate"]
+    baseline = copy.deepcopy(selection["previous"] or candidate)
+    baseline["source_schema"] = dict.fromkeys(APPS, EMPTY)
+    baseline["migrations"] = list(APPS)
+    if not selection["previous"] or baseline["images"]["sample"] == candidate["images"]["sample"]:
+        # If the real baseline and candidate are identical, rehearse a real
+        # start-first/update/rollback using the runnable variant from GHCR.
+        baseline["images"]["sample"] = selection["probe_image"]
+    wrong_schema = copy.deepcopy(candidate)
+    wrong_schema["source_schema"]["sample"] = "0" * 64
+    wrong_schema["migrations"] = [name for name in APPS
+                                 if wrong_schema["source_schema"][name] != wrong_schema["target_schema"][name]]
+    wrong_digest = copy.deepcopy(candidate)
+    wrong_digest["images"]["sample"] = selection["probe_alias"]
+    rolling = copy.deepcopy(candidate)
+    if not selection["previous"]:
+        # Rehearse initial migration against the exact first release. Once
+        # initialized, the roll-forward probe starts at that same schema.
+        rolling["source_schema"] = candidate["target_schema"]
+        rolling["migrations"] = []
+
+    repo = work / "origin"
+    repo.mkdir()
+    git = lambda *args: run("git", "-C", str(repo), *args)
+    git("init", "-b", "main")
+    git("config", "user.name", "LTT staging")
+    git("config", "user.email", "staging@example.invalid")
+    key = work / "signing"
+    run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key))
+    (work / "allowed_signers").write_text("staging@example.invalid " + key.with_suffix(".pub").read_text())
+    git("config", "gpg.format", "ssh")
+    git("config", "user.signingkey", str(key))
+    git("commit", "--allow-empty", "-m", "Staging fixture source")
+    source = git("rev-parse", "HEAD")
+    manifests = repo / "ops/releases"
+    manifests.mkdir(parents=True)
+    for n, data, signed in [(1, baseline, True), (2, wrong_schema, True),
+                            (3, candidate, False), (4, wrong_digest, True),
+                            (5, rolling, True), (6, candidate, True)]:
+        tag = f"v0.0.{n}"
+        item = dict(data, source_commit=source)
+        (manifests / f"{tag}.json").write_text(json.dumps(item))
+        git("add", "ops/releases")
+        git("commit", "-m", f"Staging fixture {tag}")
+        git("tag", "-s" if signed else "-a", "-m", tag, tag)
+    run("git", "clone", "--bare", str(repo), str(work / "repo.git"))
+
+
+def check(manifest, profile):
+    swarm = Swarm(15, 180)
+    settings = dict(line.split("=", 1) for line in profile.read_text().splitlines() if line)
+    services = {"postgres": "PG", "nats": "NATS", "valkey": "VALKEY", "caddy": "CADDY",
+                "cloudflared": "TUNNEL", "alloy": "ALLOY", "sample": "SAMPLE", "settings": "SETTINGS"}
+    for service, prefix in services.items():
+        info = swarm.inspect(service)
+        spec = info["Spec"]
+        task = spec["TaskTemplate"]
+        resources = task["Resources"]["Limits"]
+        memory = settings[f"{prefix}_MEMORY"]
+        assert memory.endswith("M")
+        assert resources["MemoryBytes"] == int(memory[:-1]) * 1024 * 1024, service
+        assert resources["NanoCPUs"] == int(Decimal(settings[f"{prefix}_CPU"]) * 10**9), service
+        order = "stop-first" if service in ("postgres", "nats", "valkey") else "start-first"
+        assert spec["UpdateConfig"]["Order"] == order and spec["UpdateConfig"]["Parallelism"] == 1, service
+        assert task["ContainerSpec"]["Healthcheck"]["Test"], service
+        assert not info.get("Endpoint", {}).get("Ports"), service
+        assert spec["Mode"]["Replicated"]["Replicas"] == (0 if service == "cloudflared" else 1), service
+        if service in IMAGES:
+            swarm.ready(service, manifest["images"][service])
+        if service in APPS:
+            assert "APP_ENV=staging" in task["ContainerSpec"]["Env"], service
+        if service != "cloudflared":
+            containers = swarm.containers(service)
+            assert len(containers) == 1, service
+            limit = resources["MemoryBytes"]
+            pid = run("docker", "inspect", "--format", "{{.State.Pid}}", containers[0])
+            path = next(line[3:] for line in Path(f"/proc/{pid}/cgroup").read_text().splitlines()
+                        if line.startswith("0::"))
+            peak = int((Path("/sys/fs/cgroup") / path.lstrip("/") / "memory.peak").read_text())
+            print(f"{service}: cgroup memory.peak {peak}/{limit} bytes", flush=True)
+            if peak >= limit:
+                raise Refused(f"{service} reached its cgroup memory budget")
+
+
+if __name__ == "__main__":
+    action, path, other = sys.argv[1:]
+    value = json.loads(Path(path).read_text())
+    if action == "fixtures":
+        fixtures(value, Path(other))
+    else:
+        check(value["candidate"], Path(other))

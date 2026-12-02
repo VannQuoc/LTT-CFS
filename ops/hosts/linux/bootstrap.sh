@@ -121,12 +121,15 @@ ufw default deny routed
 ufw default allow outgoing
 ufw allow in on tailscale0 to any port 22 proto tcp
 ufw --force enable
-# Remove the two common installation rules after Tailscale SSH is verified.
-for rule in 22/tcp 22 OpenSSH; do
-  if LC_ALL=C ufw status | grep -E "^$rule +(\(v6\) +)?ALLOW IN +Anywhere" >/dev/null; then
-    ufw --force delete allow "$rule" >/dev/null
-  fi
-done
+# Delete by descending rule number so IPv4 and IPv6 entries are both removed.
+require_tailnet_ssh
+ssh_rules=$(LC_ALL=C ufw status numbered | awk '
+  /^\[[[:space:]]*[0-9]+\][[:space:]]+(22(\/tcp)?|OpenSSH)[[:space:]]+(\(v6\)[[:space:]]+)?(ALLOW|LIMIT)([[:space:]]+IN)?[[:space:]]+Anywhere([[:space:]]+\(v6\))?([[:space:]]+#.*)?[[:space:]]*$/ {
+    sub(/^\[[[:space:]]*/, ""); sub(/\].*$/, ""); print
+  }' | sort -nr)
+while IFS= read -r rule; do
+  [[ -z $rule ]] || ufw --force delete "$rule" >/dev/null
+done <<< "$ssh_rules"
 
 cat > /etc/apt/apt.conf.d/52-ltt-security <<'EOF'
 APT::Periodic::Update-Package-Lists "1";

@@ -13,7 +13,8 @@
 - **Bộ plan v0.5 đã duyệt** (PR #1 merge 02/12/2026). Nguồn sự thật: `docs/plan/` (01 kiến trúc, 02 frontend, 03 backend và triển khai, 04 database và hạ tầng, 05 lộ trình và điều phối agent, 06 QA và CI, 07 agent kit, `ra-soat-v0.5.md`).
 - **P0 có monorepo và bốn package nền** (`contracts`, `service-kit`, `db-kit`, `testing`), service mẫu vàng, settings và generator. Cả hai service dùng adapter Drizzle/node-postgres và kết nối bằng `DATABASE_URL` riêng. Workflow PR chạy kiểm tra sản phẩm, agent-kit, CodeQL và tích hợp PostgreSQL 18/NATS bằng Testcontainers ngay từ Draft. Xem `ACTIVE_TASK.md` để biết trạng thái xác minh.
 - **Agent kit v1.0** đã có: `AGENTS.md`, `CLAUDE.md`, `.agents/skills/` (9 skill quy trình), MCP, hook, `docs/ai/`, `docs/process/`. Skill chuyên môn thêm cùng các task P0 đầu tiên.
-- **P0 nửa hai, bước A** thêm image dùng chung, stack Swarm, hai hồ sơ tài nguyên, cấp quyền PostgreSQL/NATS và các script dựng VPS. Xem `ops/runbooks/bootstrap.md`. Workflow `ops` kiểm tra image, runtime native, cấu hình và quyền NATS trên GitHub. Bước B cung cấp bản phát hành đã xác minh, bước C cung cấp hai hook sao lưu và diễn tập.
+- **P0 nửa hai, bước A** thêm image dùng chung, stack Swarm, hai hồ sơ tài nguyên, cấp quyền PostgreSQL/NATS và các script dựng VPS. Xem `ops/runbooks/bootstrap.md`. Workflow `ops` kiểm tra image, runtime native, cấu hình và quyền NATS trên GitHub. Bước C cung cấp hai hook sao lưu và diễn tập.
+- **P0 nửa hai, bước B** thêm `release-images`, cổng `release-manifest` và `release-staging`, agent kéo tag SSH đã ký tại VPS và khoá dùng chung với backup/migration. Xem `ops/runbooks/release.md` và trạng thái nghiệm thu trong `ACTIVE_TASK.md`.
 
 ## Công nghệ đã chốt (chi tiết Plan 1 §4)
 
@@ -40,6 +41,7 @@
 | Tự kiểm tra, mẫu PR, checklist review, CI | `docs/plan/06-qa-test-review-ci.md` |
 | Thiết lập bảo mật repo public | `ops/runbooks/github-settings.md` |
 | Dựng VPS, bootstrap, settings-cli và đầu vào production | `ops/runbooks/bootstrap.md` |
+| Phát hành image, ký tag, cài deploy agent và quay lui | `ops/runbooks/release.md` |
 | Cài MCP, xử lý lỗi MCP | `docs/process/mcp.md` |
 | Quyết định có chủ đích, đừng đảo ngược | `docs/ai/DECISIONS.md`, `docs/adr/` (từ P0) |
 | Nhận xét của Codex về plan và kit | `docs/plan/reviews/` |
