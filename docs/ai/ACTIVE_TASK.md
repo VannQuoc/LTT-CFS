@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/gateway/t10-khung
+- **Issue**: T10.1 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Dựng khung gateway từ mẫu vàng.
+- **Tiêu chí xong**: Gateway khởi động bằng cấu hình HTTP, trả health và readiness, từ chối đường API chưa đăng ký.
+- **Đã xong**: Khung gateway sinh từ mẫu vàng, dùng bootstrap chung và chỉ khai báo env cần thiết. Sáu test gateway và smoke HTTP đạt. Thay đổi còn trong worktree.
+- **Còn lại**: Commit T10.1, mở draft PR với nhánh nền `claude/project-thread-xito9a` tại `8257a98` theo phê duyệt của chủ dự án, chạy CI Linux. Sau đó chuẩn bị T10.2 theo bảng task.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/gateway`
+- **Cập nhật**: 2026-12-02 23:31 +07:00
+
 ## claude/project-thread-xito9a
 - **Issue**: P0 nửa hai (yêu cầu trực tiếp của chủ dự án), chưa có issue riêng. Commit: A `c7a87ab`, B `342cfc1`, C dở dang `88c476a`.
 - **Agent**: codex
