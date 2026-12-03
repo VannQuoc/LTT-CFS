@@ -5,9 +5,11 @@ FROM postgres:18.1-bookworm
 # cho docker-entrypoint.sh và ltt-restore. Shim nằm ở /usr/local/sbin (đứng trước
 # /usr/local/bin trong PATH) và bản gốc bị xoá: ghi đè cùng đường dẫn thì Trivy vẫn
 # thấy binary cũ ở lớp dưới, vì lớp trên không phải chương trình Go để thay thế nó.
+# ca-certificates chỉ là gói "recommends" của pgbackrest: thiếu nó thì pgBackRest không
+# xác minh được chứng chỉ TLS của B2 (lỗi [095] khi sao lưu lần đầu trên VPS).
 RUN apt-get update \
     && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends pgbackrest postgresql-18-postgis-3 \
+    && apt-get install -y --no-install-recommends ca-certificates pgbackrest postgresql-18-postgis-3 \
     && rm -rf /var/lib/apt/lists/* \
     && printf '%s\n' '#!/bin/sh' 'set -eu' 'user="${1%%:*}"' 'shift' \
         'exec setpriv --reuid="$(id -u "$user")" --regid="$(id -g "$user")" --init-groups -- "$@"' \
@@ -16,7 +18,8 @@ RUN apt-get update \
     && rm /usr/local/bin/gosu \
     && test "$(command -v gosu)" = /usr/local/sbin/gosu \
     && gosu postgres true \
-    && test "$(gosu postgres id -un)" = postgres
+    && test "$(gosu postgres id -un)" = postgres \
+    && test -s /etc/ssl/certs/ca-certificates.crt
 COPY ops/images/pgbackrest.conf /etc/pgbackrest/ltt.conf
 COPY --chmod=0755 ops/images/ltt-pgbackrest ops/images/ltt-restore /usr/local/bin/
 ARG REVISION
