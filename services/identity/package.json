@@ -16,7 +16,9 @@
   "dependencies": {
     "@ltt/contracts": "workspace:*",
     "@ltt/db-kit": "workspace:*",
-    "argon2": "0.44.0"
+    "@ltt/service-kit": "workspace:*",
+    "argon2": "0.44.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@ltt/testing": "workspace:*"

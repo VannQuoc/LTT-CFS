@@ -42,6 +42,56 @@ export const identityAccess = z.strictObject({
 });
 export const identityInternalAccess = identityAccess.extend({ refreshToken });
 
+const googleBinding = z.string().regex(/^[a-zA-Z0-9_-]{43}$/u);
+const totp = z.string().regex(/^\d{6,8}$/u);
+export const identityGoogleStart = z.strictObject({ source });
+export const identityGoogleCallback = z.strictObject({
+  state: googleBinding,
+  browser: googleBinding,
+  code: z.string().min(1).max(2048),
+  device,
+});
+// Gateway sets browser in a Secure, HttpOnly, SameSite=Lax cookie before redirect.
+export const identityGoogleAuthorization = z.strictObject({
+  url: z.url(),
+  browser: googleBinding,
+  ttlSeconds: z.int().positive(),
+});
+export const identityGoogleSession = identityInternalAccess.extend({
+  refreshExpiresAt: timestamp,
+});
+export const identityTotpEnrollment = z.strictObject({
+  secret: z.string(),
+  periodSeconds: z.int().positive(),
+  digits: z.int().positive(),
+});
+export const identityTotpConfirmation = z.strictObject({ code: totp });
+// Gateway derives this from authoritative staff membership, outside the public body.
+export const identityInternalTotpStart = z.strictObject({
+  hasScopedStaffPermission: z.boolean(),
+});
+export const identityInternalTotpConfirmation = identityTotpConfirmation.extend(
+  identityInternalTotpStart.shape,
+);
+export const identityRecoveryCodes = z.strictObject({
+  recoveryCodes: z.array(z.string()),
+});
+export const identityMfaProof = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('totp'), code: totp }),
+  z.strictObject({
+    kind: z.literal('recovery'),
+    code: z.string().regex(/^[a-zA-Z0-9_-]{22}$/u),
+  }),
+]);
+// These values are supplied by the authorized Gateway after checking the target action and scope.
+export const identityStaffAssuranceRequest = z.strictObject({
+  hasScopedStaffPermission: z.boolean(),
+  sensitive: z.boolean(),
+});
+export const identityStaffAssurance = z.strictObject({
+  assurance: z.enum(['ordinary', 'reauth_required', 'staff']),
+});
+
 export const identityEmailRequest = z.strictObject({ email, challengeToken });
 export const identityInternalEmailRequest = identityEmailRequest.extend({
   source,
@@ -84,6 +134,12 @@ export const identityProblems = {
   'identity.invalid_session': 401,
   'identity.invalid_code': 400,
   'identity.invalid_reset_token': 400,
+  'identity.invalid_google_callback': 400,
+  'identity.google_disabled': 403,
+  'identity.google_school_disabled': 403,
+  'identity.ownership_required': 409,
+  'identity.provider_conflict': 409,
+  'identity.mfa_enrollment_denied': 403,
   'identity.registration_disabled': 403,
   'identity.challenge_required': 403,
   'identity.session_not_found': 404,
@@ -99,6 +155,7 @@ export const identityProblem = z
   .strictObject({
     type: z.string().min(1),
     title: z.string().min(1),
+    detail: z.string().min(1).optional(),
     status: z.int(),
     code: z.enum(identityProblemCodes),
   })
@@ -211,6 +268,54 @@ export const identityRoutes = [
     path: '/internal/v1/auth/revocations/:sessionId',
     permission: 'SYSTEM',
     callers: ['gateway', 'realtime'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/google/start',
+    permission: 'PUBLIC',
+    callers: ['gateway'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/google/callback',
+    permission: 'PUBLIC',
+    callers: ['gateway'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/google/link/start',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/google/link/callback',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/mfa/totp/start',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/mfa/totp/confirm',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/mfa/verify',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
+  },
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/mfa/staff-assurance',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
   },
 ] as const satisfies readonly Omit<
   Extract<InternalRouteDefinition, { path: string }>,
