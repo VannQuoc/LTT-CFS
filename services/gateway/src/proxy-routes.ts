@@ -1,0 +1,286 @@
+import { BlockList, isIP } from 'node:net';
+import {
+  identityAccess,
+  identityGatewayRoutes,
+  identityInternalAccess,
+  identityInternalLogin,
+  identityInternalRefresh,
+  identityInternalRegistration,
+  identityLogin,
+  identityProblem,
+  identityRegistration,
+  identityRequestAccepted,
+  identityRetryAfterHeaders,
+  identitySessionList,
+  identitySessionParams,
+  identitySessionQuery,
+} from '@ltt/contracts';
+import type {
+  FastifyReply,
+  FastifyRequest,
+  ServiceDefinition,
+} from '@ltt/service-kit';
+import type { createGatewayAuthentication } from './authentication.js';
+import type { createInternalHttp } from './internal-http.js';
+import { retryAfterSeconds } from './rate-limit.js';
+import type { createGatewayRateLimit } from './rate-limit.js';
+
+export type GatewayProxy = {
+  call: ReturnType<typeof createInternalHttp>;
+  authenticate: ReturnType<typeof createGatewayAuthentication>['authenticate'];
+  rateLimit: ReturnType<typeof createGatewayRateLimit>;
+  publicOrigin: string;
+  trustedPeers: readonly string[];
+};
+
+function header(request: FastifyRequest, name: string) {
+  const values = request.raw.headersDistinct?.[name];
+  if (values) return values.length === 1 ? values[0] : undefined;
+  const value = request.headers[name];
+  return typeof value === 'string' ? value : undefined;
+}
+
+function problem(
+  reply: FastifyReply,
+  status: number,
+  code: string,
+  title: string,
+) {
+  return reply
+    .code(status)
+    .type('application/problem+json')
+    .send({ type: 'about:blank', title, status, code });
+}
+
+function invalidRequest(reply: FastifyReply) {
+  return problem(
+    reply,
+    400,
+    'identity.invalid_request',
+    'Yêu cầu không hợp lệ',
+  );
+}
+
+function invalidSession(reply: FastifyReply) {
+  return problem(reply, 401, 'identity.invalid_session', 'Phiên không hợp lệ');
+}
+
+function rateLimited(reply: FastifyReply, waitUs: number) {
+  return problem(
+    reply.header('retry-after', retryAfterSeconds(waitUs)),
+    429,
+    'identity.rate_limited',
+    'Quá nhiều yêu cầu',
+  );
+}
+
+function quotaIp(ip: string | undefined) {
+  if (!ip || ip.includes('%')) return 'unknown';
+  const version = isIP(ip);
+  if (version === 4) return ip;
+  if (version !== 6) return 'unknown';
+  const normalized = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+  const mapped = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/u.exec(normalized);
+  if (!mapped) return normalized;
+  const [, first = '', second = ''] = mapped;
+  const high = Number.parseInt(first, 16);
+  const low = Number.parseInt(second, 16);
+  return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+}
+
+const refreshCookieName = '__Secure-rt';
+const refreshTokenFormat = /^[A-Za-z0-9_-]{43}$/u;
+
+function readRefreshToken(cookie: string | undefined) {
+  const entries = (cookie ?? '')
+    .split(';')
+    .map((item) => item.trim())
+    .filter((item) => item.split('=', 1)[0] === refreshCookieName);
+  if (entries.length !== 1) return;
+  const token = entries[0]?.slice(refreshCookieName.length + 1);
+  if (token && refreshTokenFormat.test(token)) return token;
+}
+
+function sendAccess(reply: FastifyReply, body: unknown) {
+  const { refreshToken, refreshExpiresAt, ...access } =
+    identityInternalAccess.parse(body);
+  if (!refreshTokenFormat.test(refreshToken))
+    throw new Error('Refresh token từ Identity không hợp lệ.');
+  const expires = refreshExpiresAt
+    ? `; Expires=${new Date(refreshExpiresAt).toUTCString()}`
+    : '';
+  return reply
+    .header(
+      'set-cookie',
+      `${refreshCookieName}=${refreshToken}; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth${expires}`,
+    )
+    .send(identityAccess.parse(access));
+}
+
+export function registerProxyRoutes(
+  server: Parameters<ServiceDefinition['routes']>[0],
+  { call, authenticate, rateLimit, publicOrigin, trustedPeers }: GatewayProxy,
+) {
+  const peers = new BlockList();
+  for (const ip of trustedPeers)
+    peers.addAddress(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
+
+  function trustedSource(request: FastifyRequest) {
+    const peer = request.raw.socket.remoteAddress;
+    if (!peer || !peers.check(peer, isIP(peer) === 6 ? 'ipv6' : 'ipv4')) return;
+    const source = header(request, 'cf-connecting-ip');
+    if (source && isIP(source) && !source.includes('%')) return source;
+  }
+
+  function clientIp(request: FastifyRequest) {
+    return quotaIp(trustedSource(request) ?? request.raw.socket.remoteAddress);
+  }
+
+  const { register, login, refresh, sessions, revoke } = identityGatewayRoutes;
+
+  function expose(
+    definition: (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes],
+    handler: (
+      request: FastifyRequest,
+      reply: FastifyReply,
+      send: (options?: Parameters<typeof call>[2]) => Promise<Response>,
+    ) => Promise<unknown>,
+  ) {
+    const permission = definition.route.permission;
+    const accessRequired =
+      permission !== 'PUBLIC' && permission !== 'REFRESH_SESSION';
+    server.route({
+      method: definition.method,
+      url: definition.path,
+      exposeHeadRoute: false,
+      config: { permission },
+      async onRequest(request, reply) {
+        void reply.header('cache-control', 'no-store');
+        const wait = rateLimit.beforeAuth(clientIp(request));
+        if (wait > 0) return rateLimited(reply, wait);
+      },
+      async handler(request, reply) {
+        try {
+          const authorization = header(request, 'authorization');
+          const token = accessRequired
+            ? /^Bearer ([^\s,]+)$/iu.exec(authorization ?? '')?.[1]
+            : undefined;
+          const sensitive =
+            definition.method !== 'GET' || permission !== 'OWN_SESSION';
+          const principal = token
+            ? await authenticate(token, sensitive)
+            : undefined;
+          const wait = await rateLimit.afterAuth(
+            clientIp(request),
+            principal?.userId,
+          );
+          if (wait > 0) return rateLimited(reply, wait);
+          if (accessRequired && !principal) return invalidSession(reply);
+          return await handler(request, reply, async (options) => {
+            const idempotencyKey = header(request, 'idempotency-key');
+            const response = await call(definition.target, definition.route, {
+              ...options,
+              requestId: request.id,
+              ...(idempotencyKey && { idempotencyKey }),
+              ...(accessRequired && authorization && { authorization }),
+            });
+            if (!response.ok) {
+              const body = identityProblem.parse(await response.json());
+              if (response.status !== body.status)
+                throw new Error('Status Identity không khớp hợp đồng.');
+              if (
+                body.code === 'identity.rate_limited' ||
+                body.code === 'identity.hash_busy'
+              ) {
+                const retry = identityRetryAfterHeaders.parse({
+                  'retry-after': response.headers.get('retry-after'),
+                });
+                void reply.header('retry-after', retry['retry-after']);
+              }
+              void reply
+                .code(body.status)
+                .type('application/problem+json')
+                .send(body);
+            }
+            return response;
+          });
+        } catch {
+          return problem(
+            reply,
+            503,
+            'identity.unavailable',
+            'Dịch vụ tạm thời không khả dụng',
+          );
+        }
+      },
+    });
+  }
+
+  function withSource(request: FastifyRequest, reply: FastifyReply) {
+    const source = trustedSource(request);
+    if (!source) invalidRequest(reply);
+    return source;
+  }
+
+  expose(register, async (request, reply, send) => {
+    const body = identityRegistration.safeParse(request.body);
+    if (!body.success) return invalidRequest(reply);
+    const source = withSource(request, reply);
+    if (!source) return reply;
+    const response = await send({
+      body: identityInternalRegistration.parse({ ...body.data, source }),
+    });
+    if (!response.ok) return reply;
+    if (response.status !== 202) {
+      await response.body?.cancel();
+      throw new Error('Status đăng ký không hợp lệ.');
+    }
+    return reply
+      .code(202)
+      .send(identityRequestAccepted.parse(await response.json()));
+  });
+
+  expose(login, async (request, reply, send) => {
+    const body = identityLogin.safeParse(request.body);
+    if (!body.success) return invalidRequest(reply);
+    const source = withSource(request, reply);
+    if (!source) return reply;
+    const response = await send({
+      body: identityInternalLogin.parse({ ...body.data, source }),
+    });
+    return response.ok ? sendAccess(reply, await response.json()) : reply;
+  });
+
+  expose(refresh, async (request, reply, send) => {
+    if (header(request, 'origin') !== publicOrigin)
+      return invalidSession(reply);
+    const refreshToken = readRefreshToken(header(request, 'cookie'));
+    if (!refreshToken) return invalidSession(reply);
+    const response = await send({
+      body: identityInternalRefresh.parse({ refreshToken }),
+    });
+    return response.ok ? sendAccess(reply, await response.json()) : reply;
+  });
+
+  expose(sessions, async (request, reply, send) => {
+    const query = identitySessionQuery.safeParse(request.query);
+    if (!query.success) return invalidRequest(reply);
+    const { cursor } = query.data;
+    const response = await send(cursor === undefined ? {} : { cursor });
+    return response.ok
+      ? reply.send(identitySessionList.parse(await response.json()))
+      : reply;
+  });
+
+  expose(revoke, async (request, reply, send) => {
+    const params = identitySessionParams.safeParse(request.params);
+    if (!params.success) return invalidRequest(reply);
+    const response = await send(params.data);
+    if (!response.ok) return reply;
+    if (response.status !== 204) {
+      await response.body?.cancel();
+      throw new Error('Status thu hồi không hợp lệ.');
+    }
+    return reply.code(204).send();
+  });
+}

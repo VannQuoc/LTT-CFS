@@ -40,3 +40,14 @@
 - **Còn lại**: Commit, mở PR riêng với base `feat/gateway/t10-khung` tại `1aa6322`, chạy CI Linux và xác nhận thứ tự với T03 nếu đã chọn manifest P0.
 - **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `python3 -B -m unittest discover -s ops/deploy` trên CI Linux, sau đó workflow `release-staging`.
 - **Cập nhật**: 2026-12-02 23:54 +07:00
+
+## feat/gateway/t10-xac-thuc
+- **Issue**: T10.7 trong `docs/tasks/readme.md`.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Giới hạn tần suất theo IP và người dùng tại Gateway.
+- **Tiêu chí xong**: Valkey tính lượt nguyên tử, trần cục bộ luôn bật, khóa registry và phản hồi 429 kèm `Retry-After`.
+- **Đã xong**: T10.5–T10.6 ở `11f1262`. Mã và test T10.7 nằm trong worktree. Turbo toàn repo đạt 40/40 và Gateway đạt 15 test.
+- **Còn lại**: Chạy tích hợp Valkey trên Docker, review chéo và commit. Đấu nối staging T10.4 cùng T11.12 theo `docs/architecture/gateway-auth.md`.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-03 10:19 +07:00

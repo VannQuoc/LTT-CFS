@@ -31,6 +31,22 @@
 - **Tiếp theo**: Claude review và commit. T11.12 nối đăng ký và Gateway, cờ theo trường, lịch gửi/dọn, mail thật và che log của trang reset.
 - **Rủi ro**: Testcontainers thiếu runtime. Serena bị chặn khi tra symbol. Hai script handoff lỗi `spawnSync git EPERM`, đã đối chiếu và ghi bàn giao thủ công.
 
+## 2026-12-03 10:19 +07:00 · codex · feat/gateway/t10-xac-thuc
+- **Task**: T10.7 trên nền `11f1262`.
+- **Đã làm**: GCRA theo IP và người dùng trong một lệnh Valkey, trần cục bộ IP/người dùng/tổng, config registry và 429 kèm `Retry-After`. Thêm test Gateway và tích hợp Valkey vào CI, sinh lại tài liệu env. Thay đổi nằm trong worktree.
+- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile`, `turbo run lint typecheck test build` (40/40, Gateway 15 test), `test:arch` và `contracts:check` đạt. `node tools/agent-kit/check.mjs` đạt. `--filter @ltt/gateway test:integration` dừng vì máy thiếu Docker. Context7 đã tra ioredis 6.1.0. Serena bị chặn khi tra symbol nên đọc tệp trực tiếp.
+- **Quyết định**: D-024 ghi thứ tự chạy trần cục bộ và cách tính lượt chung trong Valkey.
+- **Tiếp theo**: Chạy test tích hợp Valkey trên CI, review chéo. Commit dự kiến `feat(gateway): giới hạn tần suất theo IP và người dùng`. Đấu nối T10.4 cùng T11.12.
+- **Rủi ro**: Xác nhận ngưỡng mặc định trên mạng trường có NAT dùng chung khi chạy staging.
+
+## 2026-12-03 01:04 +07:00 · codex · feat/gateway/t10-xac-thuc
+- **Task**: T10.5–T10.6 trên nền T11.4–T11.7 ở `a3e7332`.
+- **Đã làm**: Kiểm access token EdDSA theo kid, nạp snapshot và consumer thu hồi, tra Identity khi trễ. Proxy theo contracts, ký token theo đích, giữ bearer và đặt cookie refresh ở biên. Thay đổi nằm trong worktree.
+- **Kiểm tra**: Turbo `build typecheck lint test --filter='!@ltt/web'` đạt 36/36. Ba ca tích hợp qua Vitest với NATS 2.12.4 cục bộ đạt. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Cài frozen đầy đủ dừng vì pnpm yêu cầu TTY để thay thư mục phụ thuộc, kiểm `--lockfile-only --frozen-lockfile` đạt. Không có Docker. Script bàn giao gọi Git gặp `EPERM`, đã cập nhật thủ công. Context7 đã tra Node 26.4, NATS.js 3.5.0 và Zod 4.6.7.
+- **Quyết định**: D-023 ghi yêu cầu mỗi tiến trình Gateway dùng durable riêng.
+- **Tiếp theo**: Review chéo, commit dự kiến `feat(gateway): xác thực phiên và chuyển tiếp theo hợp đồng`. Chốt phần đấu nối T10.4 và chạy staging sau khi có HTTP/outbox Identity ở T11.12.
+- **Rủi ro**: Cấu hình staging cần xác minh biên Tunnel/Caddy và tên durable khi cập nhật start-first.
+
 ## 2026-12-03 00:48 +07:00 · codex · feat/identity/t11-phien
 - **Task**: T11.6–T11.7, thiết bị và nguồn xác thực phiên cho Gateway.
 - **Đã làm**: Liệt kê phiên theo chủ sở hữu, thu hồi nguyên tử với outbox và xử lý gọi lặp. Thêm snapshot, tra cứu trực tiếp, JWKS EdDSA theo revision và bộ nhớ thu hồi nhận được sự kiện phát lại. Thay đổi ở worktree trên `8974fa8`.
