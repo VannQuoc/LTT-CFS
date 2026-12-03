@@ -55,17 +55,17 @@ expect_refusal() {
 expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
 expect_refusal 'Unapproved image repository or digest' verify v0.0.4
 agent verify v0.0.1 > "$work/baseline.json"
-read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE < <(python3 -c '
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE < <(python3 -c '
 import json, sys
 data = json.load(open(sys.argv[1]))["images"]
-print(data["postgres"], data["sample"], data["settings"])
+print(data["postgres"], data["sample"], data["settings"], data["gateway"])
 ' "$work/baseline.json")
-export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE
 
 install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
 install_secrets
-ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 \
+ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 GATEWAY_REPLICAS=0 \
   deploy_stack_file "$ops/stack/docker-stack.yml"
 wait_healthy postgres nats valkey
 nats_provision
@@ -76,7 +76,7 @@ else
   agent bootstrap-schema v0.0.1
 fi
 deploy_stack_file "$ops/stack/docker-stack.yml"
-wait_healthy postgres nats valkey alloy caddy sample settings
+wait_healthy postgres nats valkey alloy caddy sample settings gateway
 agent seed v0.0.1
 
 # Exercise the current P0 write path through PostgreSQL, outbox and JetStream.
@@ -124,6 +124,30 @@ docker run -d --name ltt-staging-availability --network ltt_data "$SAMPLE_IMAGE"
     }
   ' >/dev/null
 agent deploy v0.0.5
+# The gateway has probes only at this stage. Its JSON 404 proves that Caddy
+# forwarded the API path intact, while non-API routes stay at Caddy.
+docker exec "$(task_container gateway)" node --input-type=module -e '
+  import assert from "node:assert/strict";
+  const get = (url) => fetch(url, {signal: AbortSignal.timeout(5000)});
+  const gateway = "http://gateway:3000";
+  const caddy = "http://caddy:8080";
+  for (const probe of ["live", "ready"]) {
+    const response = await get(gateway + "/health/" + probe);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {ok: true});
+  }
+  const path = "/api/v1/staging-probe";
+  const direct = await get(gateway + path);
+  const proxied = await get(caddy + path);
+  assert.equal(direct.status, 404);
+  assert.equal(proxied.status, 404);
+  assert.deepEqual(await proxied.json(), await direct.json());
+  for (const path of ["/health/ready", "/internal/v1/staging-probe"]) {
+    const response = await get(caddy + path);
+    assert.equal(response.status, 404);
+    assert.equal(await response.text(), "");
+  }
+'
 docker run --rm --network ltt_data --mount "type=bind,src=$here/staging-k6.js,dst=/staging-k6.js,readonly" \
   grafana/k6:1.4.2 run /staging-k6.js
 python3 -B "$here/staging.py" check "$selection" "$ops/env/profile-m.env"
@@ -134,3 +158,4 @@ if [[ $(docker inspect -f '{{.State.Running}}' ltt-staging-availability) != true
 fi
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_sample)" = "$SAMPLE_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_settings)" = "$SETTINGS_IMAGE"
+test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_gateway)" = "$GATEWAY_IMAGE"

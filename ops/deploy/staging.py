@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 import sys
 
-from release import APPS, EMPTY, IMAGES, Refused, Swarm, run
+from release import APPS, EMPTY, IMAGES, ROLLOUT_SERVICES, Refused, Swarm, run
 
 
 def fixtures(selection, work):
@@ -62,7 +62,9 @@ def check(manifest, profile):
     swarm = Swarm(15, 180)
     settings = dict(line.split("=", 1) for line in profile.read_text().splitlines() if line)
     services = {"postgres": "PG", "nats": "NATS", "valkey": "VALKEY", "caddy": "CADDY",
-                "cloudflared": "TUNNEL", "alloy": "ALLOY", "sample": "SAMPLE", "settings": "SETTINGS"}
+                "cloudflared": "TUNNEL", "alloy": "ALLOY", "sample": "SAMPLE",
+                "settings": "SETTINGS", "gateway": "GATEWAY"}
+    edge_networks = {"caddy": {"ltt_edge"}, "gateway": {"ltt_edge", "ltt_app"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]
@@ -79,11 +81,14 @@ def check(manifest, profile):
         assert spec["Mode"]["Replicated"]["Replicas"] == (0 if service == "cloudflared" else 1), service
         if service in IMAGES:
             swarm.ready(service, manifest["images"][service])
-        if service in APPS:
+        if service in ROLLOUT_SERVICES:
             assert "APP_ENV=staging" in task["ContainerSpec"]["Env"], service
         if service != "cloudflared":
             containers = swarm.containers(service)
             assert len(containers) == 1, service
+            if service in edge_networks:
+                networks = run("docker", "inspect", "--format", "{{json .NetworkSettings.Networks}}", containers[0])
+                assert set(json.loads(networks)) == edge_networks[service], service
             limit = resources["MemoryBytes"]
             pid = run("docker", "inspect", "--format", "{{.State.Pid}}", containers[0])
             path = next(line[3:] for line in Path(f"/proc/{pid}/cgroup").read_text().splitlines()
