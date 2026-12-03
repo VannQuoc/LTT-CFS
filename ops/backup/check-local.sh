@@ -2,6 +2,7 @@
 set -euo pipefail
 image=${1:?Provide the P0 PostgreSQL image.}
 name="ltt-pgbackrest-check-$$"
+# shellcheck disable=SC2329 # được gọi qua trap EXIT bên dưới
 cleanup() {
   status=$?
   if (( status != 0 )); then
