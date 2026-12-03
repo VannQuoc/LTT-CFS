@@ -47,7 +47,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.9 | P1 | Đăng nhập và liên kết Google | T11.4 | ✓ tại worktree `feat/identity/t11-google-2fa`, chờ review |
 | T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ✓ tại worktree `feat/identity/t11-xac-minh`, chờ commit |
 | T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ✓ TOTP tại worktree `feat/identity/t11-google-2fa`, chờ review |
-| T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ |
+| T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ (đã đấu nối, chờ review và staging) |
 | T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ○ |
 | T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
 | T11.15 | P1 | Yêu cầu, hủy và thực thi xóa tài khoản; nhật ký xóa | T11.6, T11.12 | ○ |
@@ -133,6 +133,7 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
 - **T11.10** · `services/identity/` · Plan 3 §4.1, Plan 6 §4.3. Link một lần và phản hồi yêu cầu đồng nhất. Kiểm hết hạn, hai yêu cầu dùng cùng link và thu hồi mọi phiên sau khi đổi thành công.
 - **T11.11** · `services/identity/` · Plan 3 §4.1. TOTP, mã khôi phục và thời điểm xác thực lại theo phiên. Kiểm người chưa bật chỉ có quyền thường, mã dùng một lần và xác thực lại hết hạn. Passkey để hạng mục sau nếu duyệt SimpleWebAuthn.
 - **T11.12** · `services/identity/` và các thay đổi đấu nối hạ tầng theo PR riêng · Plan 3 §4.1–4.2, §5.13, §7. Đấu nối qua token dịch vụ, khóa cấu hình/tính năng và xác thực Origin với cookie. Kiểm log đầu cuối, kiểm rate limit, probe, luồng qua Gateway và cờ mặc định môi trường triển khai.
+  - Runtime, proxy đăng ký/đăng nhập/refresh/OTP/reset, probe, migration, image, Swarm M/L và smoke staging đã có trong worktree. Đã kiểm auth cục bộ qua Gateway với PostgreSQL và NATS. Cần chạy staging Docker, chốt callback Google với policy trường và xác nhận trạng thái seed VPS trước khi ký bản phát hành.
 - **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
 - **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
 - **T11.15** · `services/identity/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, hủy, thực thi xóa và nhật ký ngoài bản sao lưu. Kiểm hết thời gian chờ, hủy đúng hạn, retry outbox và áp lại nhật ký sau khôi phục.

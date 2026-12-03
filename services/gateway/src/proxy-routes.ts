@@ -3,10 +3,16 @@ import {
   identityAccess,
   identityGatewayRoutes,
   identityInternalAccess,
+  identityEmailRequest,
+  identityInternalEmailRequest,
+  identityInternalOtpConfirmation,
+  identityInternalPasswordReset,
   identityInternalLogin,
   identityInternalRefresh,
   identityInternalRegistration,
   identityLogin,
+  identityOtpConfirmation,
+  identityPasswordReset,
   identityProblem,
   identityRegistration,
   identityRequestAccepted,
@@ -122,8 +128,12 @@ export function registerProxyRoutes(
   { call, authenticate, rateLimit, publicOrigin, trustedPeers }: GatewayProxy,
 ) {
   const peers = new BlockList();
-  for (const ip of trustedPeers)
-    peers.addAddress(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
+  for (const peer of trustedPeers) {
+    const [ip = '', prefix] = peer.split('/');
+    const type = isIP(ip) === 6 ? 'ipv6' : 'ipv4';
+    if (prefix === undefined) peers.addAddress(ip, type);
+    else peers.addSubnet(ip, Number(prefix), type);
+  }
 
   function trustedSource(request: FastifyRequest) {
     const peer = request.raw.socket.remoteAddress;
@@ -261,6 +271,54 @@ export function registerProxyRoutes(
     });
     return response.ok ? sendAccess(reply, await response.json()) : reply;
   });
+
+  const recoveryRoutes = [
+    [
+      identityGatewayRoutes.resendOtp,
+      identityEmailRequest,
+      identityInternalEmailRequest,
+      202,
+    ],
+    [
+      identityGatewayRoutes.requestPasswordReset,
+      identityEmailRequest,
+      identityInternalEmailRequest,
+      202,
+    ],
+    [
+      identityGatewayRoutes.verifyEmail,
+      identityOtpConfirmation,
+      identityInternalOtpConfirmation,
+      204,
+    ],
+    [
+      identityGatewayRoutes.confirmPasswordReset,
+      identityPasswordReset,
+      identityInternalPasswordReset,
+      204,
+    ],
+  ] as const;
+  for (const [route, publicBody, internalBody, status] of recoveryRoutes) {
+    expose(route, async (request, reply, send) => {
+      void reply.header('referrer-policy', 'no-referrer');
+      const body = publicBody.safeParse(request.body);
+      if (!body.success) return invalidRequest(reply);
+      const source = withSource(request, reply);
+      if (!source) return reply;
+      const response = await send({
+        body: internalBody.parse({ ...body.data, source }),
+      });
+      if (!response.ok) return reply;
+      if (response.status !== status) {
+        await response.body?.cancel();
+        throw new Error('Unexpected Identity response status');
+      }
+      if (status === 204) return reply.code(204).send();
+      return reply
+        .code(202)
+        .send(identityRequestAccepted.parse(await response.json()));
+    });
+  }
 
   expose(sessions, async (request, reply, send) => {
     const query = identitySessionQuery.safeParse(request.query);

@@ -1,4 +1,4 @@
-"""Generate bootstrap credentials and emit only the three public NKeys."""
+"""Generate bootstrap credentials and emit only the public NKeys."""
 import base64
 import binascii
 import hashlib
@@ -13,7 +13,7 @@ import tempfile
 directory = Path(sys.argv[1])
 public_file = Path(sys.argv[2])
 os.umask(0o077)
-roles = ("admin", "sample", "settings")
+roles = ("admin", "sample", "settings", "gateway", "identity")
 ed25519_private_prefix = bytes.fromhex("302e020100300506032b657004220420")
 ed25519_public_prefix = bytes.fromhex("302a300506032b6570032100")
 
@@ -82,11 +82,13 @@ def jwk(role):
 
 def main():
     passwords = ["pg_admin", "operator_token", "backup_cipher_pass", "repo_cipher_pass"]
-    passwords += [f"{service}_{kind}" for service in roles[1:] for kind in ("database", "migrate")]
-    passwords += ["valkey_sample", "valkey_settings"]
+    passwords += [f"{service}_{kind}" for service in ("sample", "settings", "identity") for kind in ("database", "migrate")]
+    passwords += ["valkey_sample", "valkey_settings", "valkey_gateway"]
     for name in passwords:
         save(directory / name, secrets.token_hex(32).encode())
-    keys = {"keys": [jwk(role) for role in ("jwt", *roles[1:])]}
+    for name in ("auth_hash", "refresh_encryption", "mfa_encryption"):
+        save(directory / f"identity_{name}_key", secrets.token_urlsafe(32).encode())
+    keys = {"keys": [jwk(role) for role in ("jwt", "sample", "settings", "gateway")]}
     jwks = save(public_file, (json.dumps(keys) + "\n").encode())
     if json.loads(jwks) != keys:
         raise ValueError("Existing JWKS does not match bootstrap signing keys")

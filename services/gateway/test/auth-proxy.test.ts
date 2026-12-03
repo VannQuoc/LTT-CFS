@@ -9,7 +9,7 @@ import {
   SettingsClient,
 } from '@ltt/service-kit';
 import type { SettingsEvent } from '@ltt/service-kit';
-import { settingsRegistry } from '@ltt/contracts';
+import { identityGatewayRoutes, settingsRegistry } from '@ltt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createGatewayService } from '../src/app.module.js';
 import { createGatewayAuthentication } from '../src/authentication.js';
@@ -133,6 +133,46 @@ async function fixture(
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('chuyển tiếp xác minh OTP và reset qua token Identity và IP tin cậy', async () => {
+    const { app, fetcher, verifyService } = await fixture();
+    try {
+      fetcher.mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        const definition = [
+          identityGatewayRoutes.resendOtp,
+          identityGatewayRoutes.requestPasswordReset,
+        ].find(({ route }) => route.path === path);
+        if (!definition) throw new Error('Unexpected Identity route');
+        expect(
+          await verifyService(
+            request.headers.get('x-service-token') ?? '',
+            definition.route,
+          ),
+        ).toBe('gateway');
+        expect(await request.json()).toEqual({
+          email: credentials.email,
+          source: '192.0.2.9',
+        });
+        return Response.json({ accepted: true }, { status: 202 });
+      });
+      for (const path of ['/email/resend', '/password-reset']) {
+        const response = await app.server.inject({
+          method: 'POST',
+          url: '/api/v1/auth' + path,
+          remoteAddress: peer,
+          headers: { 'cf-connecting-ip': '192.0.2.9' },
+          payload: { email: credentials.email },
+        });
+        expect(response.statusCode).toBe(202);
+        expect(response.headers['referrer-policy']).toBe('no-referrer');
+      }
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('giữ trần IP khi Valkey lỗi và trả 429 kèm Retry-After cho request đồng thời', async () => {
     let now = 0;
     const distributed = vi.fn(async () => {

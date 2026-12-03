@@ -6,6 +6,14 @@ export const authConfig = defineConfigSection(
   'auth',
   'Tài khoản và đăng nhập',
   {
+    'auth.maintenance.mailPollSeconds': config(
+      z.int().min(1).max(60),
+      2,
+      'Chu kỳ gửi thư xác thực',
+      'Số giây giữa hai lượt xử lý thư chờ.',
+      ['identity'],
+      { unit: 'giây' },
+    ),
     'auth.google.flowSeconds': config(
       z.int().min(1).max(900),
       300,

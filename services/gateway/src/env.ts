@@ -44,7 +44,9 @@ export const env = defineEnv({
     schema: z
       .string()
       .transform((value) => value.split(',').map((ip) => ip.trim()))
-      .pipe(z.array(z.union([z.ipv4(), z.ipv6()])).min(1)),
+      .pipe(
+        z.array(z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])).min(1),
+      ),
     required: true,
     secret: false,
     description:

@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-APPS = ("sample", "settings")
+APPS = ("sample", "settings", "identity")
 ROLLOUT_SERVICES = (*APPS, "gateway", "web")
 IMAGES = (*ROLLOUT_SERVICES, "postgres")
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
@@ -288,8 +288,17 @@ class Swarm:
             print(f"Updating {service} to {image}", flush=True)
         try:
             if changed:
+                extra = []
+                if service == "gateway":
+                    env = self.inspect(service)["Spec"]["TaskTemplate"]["ContainerSpec"]["Env"]
+                    prefix = "REVOCATION_DURABLE=gateway-revocations-"
+                    slots = [value.removeprefix(prefix) for value in env if value.startswith(prefix)]
+                    if slots not in (["a"], ["b"]):
+                        raise Refused("gateway: missing or invalid revocation consumer slot")
+                    next_slot = "b" if slots == ["a"] else "a"
+                    extra = ["--env-add", prefix + next_slot]
                 run("docker", "service", "update", "--detach=false", "--update-order", "start-first",
-                    "--no-resolve-image", "--with-registry-auth", "--image", image,
+                    "--no-resolve-image", "--with-registry-auth", "--image", image, *extra,
                     f"ltt_{service}", capture=False, timeout=self.wait_seconds)
             self.ready(service, image)
         except (Refused, subprocess.TimeoutExpired) as error:

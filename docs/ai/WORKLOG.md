@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 11:37 +07:00 · codex · feat/identity/t11-dau-noi
+- **Task**: T11.12, chạy auth qua Caddy, Gateway và Identity.
+- **Đã làm**: Runtime và probe, migration trước khi chạy task bằng release agent, job nền qua config, nguồn IP qua overlay riêng, secrets và ACL, image M/L, release và smoke CI. Tra Context7 cho CIDR của Zod 4.6.7. Các thay đổi nằm trong worktree trên `b0e3ee0`.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 40/40, `test:arch`, `contracts:check`, stack M/L, Caddy validate, ShellCheck, kit và ai-docs đạt. Python deploy đạt 12/13, ca SSH ký tag gặp lỗi `ssh-keygen` trong sandbox. Luồng đăng ký, login, refresh, thiết bị và thu hồi qua Caddy cục bộ đạt với PostgreSQL 18.4 và NATS 2.12.4. JetStream xác nhận ACK sự kiện thu hồi.
+- **Quyết định**: D-026 cấp hai durable và đổi slot cho Gateway khi đổi digest.
+- **Tiếp theo**: Claude review, chạy ops CI và release-staging, xác nhận có cần nâng topology từ VPS đã seed. Chốt callback Google, nguồn trường và adapter mail thật trước khi bật.
+- **Rủi ro**: Máy thiếu Docker daemon. Serena bị chặn truy vấn symbol và hai script handoff gặp `spawnSync git EPERM`, đã đọc và ghi thủ công.
+
 ## 2026-12-03 11:16 +07:00 · codex · feat/identity/t11-google-2fa
 - **Task**: T11.9 và T11.11, Google OIDC, liên kết tài khoản và MFA cho staff.
 - **Đã làm**: Thêm state dùng một lần, kiểm ID token RS256 bằng service-kit, PKCE, cờ trường, TOTP AES-256-GCM, mã khôi phục băm, xác thực lại theo phiên và tám tuyến nội bộ. Tái dùng Zod 4.6.7 và service-kit đã có trong workspace. Thay đổi chưa commit trên `fbee743`.

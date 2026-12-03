@@ -1,0 +1,351 @@
+import { createPublicKey } from 'node:crypto';
+import { identitySessionRevoked } from '@ltt/contracts';
+import type { SettingKey } from '@ltt/contracts';
+import { runOutbox, sql } from '@ltt/db-kit';
+import type { ServiceDatabase } from '@ltt/db-kit';
+import {
+  accessTokenPublicJwk,
+  createAccessTokenVerifier,
+  createEventPublisher,
+  createNatsConnector,
+  createServiceTokenVerifier,
+  decodeOutboxEvent,
+  NatsSettingsTransport,
+  openNatsServiceTokenKeys,
+  SettingsClient,
+  waitBetweenRuns,
+} from '@ltt/service-kit';
+import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
+import { readAuthEnv } from './env.js';
+import type { env } from './env.js';
+import { registerIdentityRoutes } from './http/routes.js';
+import { PasswordAbuseGate } from './modules/credentials/application/password-abuse-gate.js';
+import { PasswordAccounts } from './modules/credentials/application/password-accounts.js';
+import { createPasswordAuthHandlers } from './modules/credentials/http/password-auth.js';
+import { createCredentialRecoveryHandlers } from './modules/credentials/http/credential-recovery.js';
+import { Argon2Passwords } from './modules/credentials/infrastructure/argon2-passwords.js';
+import { createCredentialMailLog } from './modules/credentials/infrastructure/credential-mail-log.js';
+import { createCredentialRecovery } from './modules/credentials/infrastructure/credential-recovery.js';
+import { PgAuthThrottle } from './modules/credentials/infrastructure/pg-auth-throttle.js';
+import { PgCredentials } from './modules/credentials/infrastructure/pg-credentials.js';
+import { Turnstile } from './modules/credentials/infrastructure/turnstile.js';
+import { createGoogleHandlers } from './modules/google/http/google.js';
+import { createGoogle } from './modules/google/infrastructure/google.js';
+import { createMfaHandlers } from './modules/mfa/http/mfa.js';
+import { createMfa } from './modules/mfa/infrastructure/mfa.js';
+import { Sessions } from './modules/sessions/application/sessions.js';
+import { SessionDevices } from './modules/sessions/application/session-devices.js';
+import { SessionRevocations } from './modules/sessions/application/session-revocations.js';
+import { createSessionDeviceHandlers } from './modules/sessions/http/session-devices.js';
+import { createSessionRevocationHandlers } from './modules/sessions/http/session-revocations.js';
+import { createAccessSigner } from './modules/sessions/infrastructure/access-token.js';
+import { PgSessions } from './modules/sessions/infrastructure/pg-sessions.js';
+import { PgSessionRevocations } from './modules/sessions/infrastructure/pg-session-revocations.js';
+import { createRefreshCipher } from './modules/sessions/infrastructure/refresh-cipher.js';
+import { refreshTokens } from './modules/sessions/infrastructure/refresh-tokens.js';
+
+export function createIdentityService(
+  options: ReturnType<typeof env.read>,
+  db: ServiceDatabase,
+  logger: ReturnType<typeof createLogger>,
+): ServiceDefinition {
+  const open = createNatsConnector(options);
+  const settings = new SettingsClient(
+    new NatsSettingsTransport(() => open(false), options.STARTUP_TIMEOUT_MS),
+    { reader: 'identity', appEnv: options.APP_ENV },
+  );
+  const setting = <K extends SettingKey>(key: K) => settings.get(key);
+  const { google: googleEnv, mfaKey } = readAuthEnv(options);
+  const controller = new AbortController();
+  const { signal } = controller;
+  const workers: Promise<void>[] = [];
+  const initialMail = new Set<Promise<unknown>>();
+  const failed = () => logger.log('error', 'service.backgroundFailed');
+  let workerStopped = false;
+  const track = (worker: Promise<void>) => {
+    workers.push(
+      worker.catch(() => {
+        workerStopped = true;
+        failed();
+      }),
+    );
+  };
+  let nats: Awaited<ReturnType<typeof open>> | undefined;
+  let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
+  const findKey = async (kid: string) => {
+    if (!keyFor) throw new Error('JWKS unavailable');
+    return keyFor(kid);
+  };
+  const verifyService = createServiceTokenVerifier('identity', findKey);
+  const issuer = 'identity';
+  const audience = 'ltt';
+  const kid = accessTokenPublicJwk(
+    createPublicKey(options.ACCESS_SIGNING_KEY),
+  ).kid;
+  const verifyAccess = createAccessTokenVerifier({
+    keyFor: findKey,
+    issuer,
+    audience,
+  });
+  const sessionStore = new PgSessions(db);
+  const sessions = new Sessions(
+    sessionStore,
+    createAccessSigner({
+      privateKeyPem: options.ACCESS_SIGNING_KEY,
+      kid,
+      issuer,
+      audience,
+    }),
+    refreshTokens,
+    createRefreshCipher(options.REFRESH_ENCRYPTION_KEY),
+  );
+  const sessionPolicy = () => ({
+    maxDevices: setting('auth.session.maxDevices'),
+    ttlDays: setting('auth.session.ttlDays'),
+    accessTtlSeconds: setting('auth.session.accessTtlSeconds'),
+  });
+  const passwordPolicy = () => ({
+    minLength: setting('auth.passwordPolicy.minLength'),
+    maxBytes: setting('auth.passwordPolicy.maxBytes'),
+  });
+  const throttle = new PgAuthThrottle(db, options.AUTH_HASH_KEY);
+  const challenges = options.TURNSTILE_SECRET
+    ? new Turnstile({
+        secret: options.TURNSTILE_SECRET,
+        hostname: new URL(options.PUBLIC_ORIGIN).hostname,
+        timeoutMs: () => setting('auth.turnstile.timeoutMs'),
+      })
+    : { verify: () => Promise.resolve(false) };
+  const gate = new PasswordAbuseGate(throttle, challenges, () => ({
+    accountChallengeFailures: setting('auth.throttle.accountChallengeFailures'),
+    sourceChallengeFailures: setting('auth.throttle.sourceChallengeFailures'),
+    windowSeconds: setting('auth.throttle.windowSeconds'),
+    maxDelaySeconds: setting('auth.throttle.maxDelaySeconds'),
+    registrationEnabled: setting('auth.registration'),
+    turnstileEnabled: setting('auth.turnstile'),
+  }));
+  const mail = createCredentialMailLog((event) => logger.log('info', event));
+  const passwordHasher = new Argon2Passwords(() => ({
+    maxConcurrent: setting('auth.hash.maxConcurrent'),
+    maxQueued: setting('auth.hash.maxQueued'),
+    retryAfterSeconds: setting('auth.hash.retryAfterSeconds'),
+  }));
+  const accounts = new PasswordAccounts(
+    new PgCredentials(db),
+    passwordHasher,
+    gate,
+  );
+  const recovery = createCredentialRecovery({
+    db,
+    mail,
+    passwords: passwordHasher,
+    challenges,
+    secret: options.AUTH_HASH_KEY,
+    setting,
+    emailOtpEnabled: () => Promise.resolve(setting('auth.emailOtp')),
+  });
+  const google =
+    googleEnv &&
+    createGoogle({
+      db,
+      env: googleEnv,
+      limitSecret: options.AUTH_HASH_KEY,
+      sessions,
+      setting,
+      async schools(userId) {
+        // Existing accounts need the authoritative school policy before OIDC can continue.
+        if (userId) throw new Error('Google school policy unavailable');
+        return [];
+      },
+    });
+  const mfa = createMfa({
+    db,
+    key: mfaKey,
+    limitSecret: options.AUTH_HASH_KEY,
+    setting,
+  });
+  const passwords = createPasswordAuthHandlers({
+    accounts,
+    sessions,
+    verifyService,
+    passwordPolicy,
+    sessionPolicy,
+    refreshPolicy: () => ({
+      accessTtlSeconds: setting('auth.session.accessTtlSeconds'),
+      'auth.session.refreshGraceSeconds': setting(
+        'auth.session.refreshGraceSeconds',
+      ),
+    }),
+    initialOtp(input) {
+      if (initialMail.size >= setting('auth.throttle.cleanupBatchSize')) {
+        failed();
+        return;
+      }
+      const task = recovery.emailVerification
+        .sendInitial(input)
+        .catch(failed)
+        .finally(() => initialMail.delete(task));
+      initialMail.add(task);
+    },
+  });
+  const credentialRoutes = createCredentialRecoveryHandlers({
+    ...recovery,
+    verifyService,
+  });
+  const pageSize = () => setting('auth.session.pageSize');
+  const devices = createSessionDeviceHandlers({
+    devices: new SessionDevices(sessionStore),
+    verifyService,
+    verifyAccess,
+    pageSize,
+  });
+  const revocations = createSessionRevocationHandlers({
+    revocations: new SessionRevocations(new PgSessionRevocations(db)),
+    verifyService,
+    pageSize,
+  });
+  const googleRoutes = createGoogleHandlers({
+    google: google?.google,
+    verifyService,
+    verifyAccess,
+  });
+  const mfaRoutes = createMfaHandlers({
+    mfa,
+    verifyService,
+    verifyAccess: async (token) => {
+      const actor = await verifyAccess(token);
+      if (!actor) return;
+      const active = await sessionStore.listDevices(actor, undefined, 1);
+      if (active) return actor;
+    },
+  });
+
+  async function repeat(interval: () => number, work: () => Promise<void>) {
+    while (!signal.aborted) {
+      try {
+        await work();
+      } catch {
+        failed();
+      }
+      await waitBetweenRuns(interval() * 1000, signal);
+    }
+  }
+
+  return {
+    routes(server) {
+      registerIdentityRoutes(server, {
+        '/internal/v1/auth/register': passwords.register,
+        '/internal/v1/auth/login': passwords.login,
+        '/internal/v1/auth/refresh': passwords.refresh,
+        '/internal/v1/auth/email/verify': credentialRoutes.verifyEmail,
+        '/internal/v1/auth/email/resend': credentialRoutes.resendOtp,
+        '/internal/v1/auth/password-reset':
+          credentialRoutes.requestPasswordReset,
+        '/internal/v1/auth/password-reset/confirm':
+          credentialRoutes.confirmPasswordReset,
+        '/internal/v1/auth/sessions': devices.list,
+        '/internal/v1/auth/sessions/:sessionId': (
+          _request,
+          token,
+          access,
+          id,
+        ) => devices.revoke(id, token, access),
+        '/internal/v1/auth/revocations': revocations.list,
+        '/internal/v1/auth/revocations/:sessionId': (
+          _request,
+          token,
+          _access,
+          id,
+        ) => revocations.lookup(id, token),
+        '/internal/v1/auth/google/start': googleRoutes.start,
+        '/internal/v1/auth/google/callback': googleRoutes.callback,
+        '/internal/v1/auth/google/link/start': googleRoutes.linkStart,
+        '/internal/v1/auth/google/link/callback': googleRoutes.linkCallback,
+        '/internal/v1/auth/mfa/totp/start': mfaRoutes.start,
+        '/internal/v1/auth/mfa/totp/confirm': mfaRoutes.confirm,
+        '/internal/v1/auth/mfa/verify': mfaRoutes.verify,
+        '/internal/v1/auth/mfa/staff-assurance': mfaRoutes.assurance,
+      });
+    },
+    async initialize() {
+      // The release migrator applies the manifest schema before starting app tasks.
+      await db.execute(sql`SELECT id FROM sessions LIMIT 0`);
+      nats = await open(true);
+      keyFor = await openNatsServiceTokenKeys(nats);
+      if (!(await keyFor(kid)))
+        throw new Error('Access signing key absent from JWKS');
+      await settings.start();
+      const send = createEventPublisher(nats, options.STARTUP_TIMEOUT_MS);
+      track(
+        runOutbox(db, {
+          signal,
+          batchSize: options.OUTBOX_BATCH_SIZE,
+          pollMs: options.OUTBOX_POLL_MS,
+          decode: decodeOutboxEvent,
+          async send(event) {
+            if (event.subject !== identitySessionRevoked)
+              throw new Error('Unknown Identity event');
+            await send(event);
+          },
+          failed,
+        }),
+      );
+      track(
+        repeat(
+          () => setting('auth.throttle.cleanupIntervalSeconds'),
+          async () => {
+            const batch = setting('auth.throttle.cleanupBatchSize');
+            await throttle.pruneExpired(
+              setting('auth.throttle.windowSeconds'),
+              batch,
+            );
+            await sessionStore.pruneRefreshTokens(batch);
+            await recovery.pruneExpired();
+            await google?.pruneExpired();
+          },
+        ),
+      );
+      track(
+        repeat(
+          () => setting('auth.maintenance.mailPollSeconds'),
+          async () => {
+            await recovery.passwordReset.deliverNext();
+            await recovery.deliverChangedAlert();
+            await sessionStore.deliverReuseAlert(
+              async ({ familyId, userId }) => {
+                const [row] = await db.execute<{ email: string }>(
+                  sql`SELECT email FROM users WHERE id = ${userId}`,
+                );
+                if (row)
+                  await mail.send({
+                    kind: 'session_reuse',
+                    email: row.email,
+                    deliveryId: familyId,
+                  });
+              },
+              setting('auth.passwordReset.alertRetrySeconds'),
+            );
+          },
+        ),
+      );
+    },
+    async isReady() {
+      if (!settings.ready || !nats || nats.isClosed() || workerStopped)
+        return false;
+      await db.execute(sql`SELECT 1`);
+      return true;
+    },
+    async stop() {
+      controller.abort();
+      await Promise.all([...workers, ...initialMail]);
+      settings.stop();
+    },
+    async close() {
+      try {
+        await nats?.close();
+      } finally {
+        await db.close();
+      }
+    },
+  };
+}

@@ -34,8 +34,10 @@ set -a
 source "$ops/env/staging.env"
 # shellcheck source=ops/env/profile-m.env
 source "$ops/env/profile-m.env"
-# shellcheck source=/dev/null
-source "$secrets/public.env"
+export OPERATOR_ID=01900000-0000-7000-8000-000000000001
+keys=$(python3 -B "$ops/scripts/bootstrap-keys.py" "$secrets" "$work/public-keys.json")
+read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB <<< "${keys//$'\n'/ }"
+export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB
 set +a
 
 python3 -B "$here/staging.py" fixtures "$selection" "$work"
@@ -55,20 +57,21 @@ expect_refusal() {
 expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
 expect_refusal 'Unapproved image repository or digest' verify v0.0.4
 agent verify v0.0.1 > "$work/baseline.json"
-read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE WEB_IMAGE < <(python3 -c '
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE < <(python3 -c '
 import json, sys
 data = json.load(open(sys.argv[1]))["images"]
-print(*(data[name] for name in ("postgres", "sample", "settings", "gateway", "web")))
+print(*(data[name] for name in ("postgres", "sample", "settings", "identity", "gateway", "web")))
 ' "$work/baseline.json")
-export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE WEB_IMAGE
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE
 
 install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
 install_secrets
-ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 GATEWAY_REPLICAS=0 WEB_REPLICAS=0 \
+ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 IDENTITY_REPLICAS=0 GATEWAY_REPLICAS=0 WEB_REPLICAS=0 \
   deploy_stack_file "$ops/stack/docker-stack.yml"
 wait_healthy postgres nats valkey
 nats_provision
+publish_public_keys "$work/public-keys.json"
 provision_databases
 if python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["previous"] is not None)' "$selection"; then
   agent bootstrap-schema v0.0.6
@@ -76,7 +79,7 @@ else
   agent bootstrap-schema v0.0.1
 fi
 deploy_stack_file "$ops/stack/docker-stack.yml"
-wait_healthy postgres nats valkey alloy caddy sample settings gateway web
+wait_healthy postgres nats valkey alloy caddy sample settings identity gateway web
 agent seed v0.0.1
 
 # Exercise the current P0 write path through PostgreSQL, outbox and JetStream.
@@ -124,25 +127,26 @@ docker run -d --name ltt-staging-availability --network ltt_data "$SAMPLE_IMAGE"
     }
   ' >/dev/null
 agent deploy v0.0.5
-# The gateway has probes only at this stage. Its JSON 404 proves that Caddy
-# forwarded the API path intact. Caddy serves its own health and proxies web.
+docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_gateway |
+  grep -Fx 'REVOCATION_DURABLE=gateway-revocations-b' >/dev/null
+# Caddy separates edge web traffic from the authenticated Tunnel path.
 docker exec "$(task_container gateway)" node --input-type=module -e '
   import assert from "node:assert/strict";
+  for (const host of ["gateway", "identity"]) {
+    for (const probe of ["live", "ready"]) {
+      const response = await fetch("http://" + host + ":3000/health/" + probe, {signal: AbortSignal.timeout(5000)});
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {ok: true});
+    }
+  }
+'
+docker exec "$(task_container web)" node --input-type=module -e '
+  import assert from "node:assert/strict";
   const get = (url) => fetch(url, {signal: AbortSignal.timeout(5000)});
-  const gateway = "http://gateway:3000";
   const caddy = "http://caddy:8080";
   const web = "http://web:3000";
-  for (const probe of ["live", "ready"]) {
-    const response = await get(gateway + "/health/" + probe);
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {ok: true});
-  }
-  const path = "/api/v1/staging-probe";
-  const direct = await get(gateway + path);
-  const proxied = await get(caddy + path);
-  assert.equal(direct.status, 404);
-  assert.equal(proxied.status, 404);
-  assert.deepEqual(await proxied.json(), await direct.json());
+  const denied = await fetch(caddy + "/api/v1/auth/login", {method: "POST", headers: {"cf-connecting-ip": "192.0.2.7"}});
+  assert.equal(denied.status, 403);
   const health = await get(caddy + "/healthz");
   assert.equal(health.status, 200);
   assert.equal(await health.text(), "");
@@ -160,15 +164,23 @@ docker exec "$(task_container gateway)" node --input-type=module -e '
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get("content-type"), (await get(web + internal)).headers.get("content-type"));
 '
+auth_smoke() {
+  docker run --rm -i --network ltt_tunnel "$IDENTITY_IMAGE" node --input-type=module - < "$here/staging-auth.mjs"
+}
+auth_smoke
 docker run --rm --network ltt_data --mount "type=bind,src=$here/staging-k6.js,dst=/staging-k6.js,readonly" \
   grafana/k6:1.4.2 run /staging-k6.js
 python3 -B "$here/staging.py" check "$selection" "$ops/env/profile-m.env"
 agent rollback
+docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_gateway |
+  grep -Fx 'REVOCATION_DURABLE=gateway-revocations-a' >/dev/null
+auth_smoke
 if [[ $(docker inspect -f '{{.State.Running}}' ltt-staging-availability) != true ]]; then
   docker logs ltt-staging-availability
   fail 'An application stopped serving during rollout or rollback.'
 fi
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_sample)" = "$SAMPLE_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_settings)" = "$SETTINGS_IMAGE"
+test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_identity)" = "$IDENTITY_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_gateway)" = "$GATEWAY_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_web)" = "$WEB_IMAGE"

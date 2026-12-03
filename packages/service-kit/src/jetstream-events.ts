@@ -1,6 +1,8 @@
 import { eventEnvelope } from '@ltt/contracts';
 import type { EventEnvelope } from '@ltt/contracts';
 import { headers } from '@nats-io/transport-node';
+import type { NatsConnection } from '@nats-io/transport-node';
+import { jetstream } from '@nats-io/jetstream';
 import type { Consumer, JetStreamClient } from '@nats-io/jetstream';
 import { SpanKind } from '@opentelemetry/api';
 import { z } from 'zod';
@@ -54,6 +56,14 @@ export async function publishEvent(js: JetStreamClient, event: OutboxEvent) {
       });
     },
   );
+}
+
+export function createEventPublisher(
+  connection: NatsConnection,
+  timeout: number,
+) {
+  const js = jetstream(connection, { timeout });
+  return (event: OutboxEvent) => publishEvent(js, event);
 }
 
 export async function runConsumer(

@@ -5,7 +5,7 @@ export const authFeatures = defineFeatureSection(
   'Tài khoản và đăng nhập',
   {
     'auth.google': toggle(
-      true,
+      false,
       'Đăng nhập Google',
       'Cho đăng nhập bằng tài khoản Google.',
       ['platform', 'school'],

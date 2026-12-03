@@ -118,7 +118,7 @@ try {
   const config = readFileSync(join(folder, 'server.conf'), 'utf8');
   // Verify the same server policy and JetStream limits as profile M.
   const env = ['-e', 'NATS_MAX_MEMORY=48MB', '-e', 'NATS_MAX_STORE=4GB'];
-  for (const role of ['admin', 'sample', 'settings']) {
+  for (const role of ['admin', 'sample', 'settings', 'gateway', 'identity']) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();
     writeFileSync(seedFile(role), pair.getSeed(), { mode: 0o600 });

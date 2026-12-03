@@ -171,3 +171,10 @@
 - **Vì sao**: Giới hạn tải xác thực khi Valkey chậm hoặc đuổi khóa. Tính cả hai khóa trong cùng lệnh để một yêu cầu bị chặn bởi người dùng không tiêu hạn mức phân tán của IP.
 - **Đừng đảo ngược khi**: Còn dùng Valkey làm bộ đếm chia sẻ. Giữ giới hạn số khóa cục bộ và tách thời hạn chờ Valkey khỏi HTTP upstream.
 - **Nguồn**: Plan 3 §5.13, T10.7 và `docs/architecture/gateway-auth.md`.
+
+## D-026 · Hai slot thu hồi phiên cho Gateway trong Swarm
+- **Ngày**: 2026-12-03
+- **Quyết định**: Cấp sẵn `gateway-revocations-a` và `gateway-revocations-b` trong JetStream. Với một replica Gateway thường trực, agent đổi slot cùng digest khi rollout hoặc rollback start-first.
+- **Vì sao**: Task cũ và task mới cần đọc đủ cùng một luồng thu hồi. Hai consumer cấp trước giữ quyền NATS giới hạn vào đúng subject INFO, NEXT và ACK.
+- **Đừng đảo ngược khi**: Còn dùng bộ nhớ thu hồi riêng theo tiến trình. Số replica lớn hơn một hoặc rollout cấu hình ngoài release agent cần cấp slot theo số task có thể cùng chạy.
+- **Nguồn**: D-006, D-023, `ops/deploy/release.py`, `ops/nats/server.conf`.

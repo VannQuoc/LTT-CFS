@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/identity/t11-dau-noi
+- **Issue**: T11.12 trong `docs/tasks/readme.md`.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Chạy auth trên domain qua Caddy, Gateway và Identity.
+- **Tiêu chí xong**: Runtime, probe, migration, tác vụ nền, stack M/L, release, CI và test qua Gateway.
+- **Đã xong**: Runtime và probe Identity, Gateway auth, job mail/dọn bảng, ACL, secrets, image, release và staging ở worktree trên `b0e3ee0`. Turbo 40/40. Luồng cục bộ qua Gateway, PostgreSQL và NATS thật đạt.
+- **Còn lại**: Claude review, chạy ops CI và release-staging có Docker. Xác nhận VPS đã seed manifest cũ chưa. Callback Google và nguồn cờ theo trường cần chốt trước khi bật nhà cung cấp.
+- **Lệnh tiếp tục**: `node tools/check-stack.mjs --render`, `node tools/check-nats.mjs` và `python -B -m unittest discover -s ops/deploy` trên Linux có Docker, rồi workflow `release-staging`.
+- **Cập nhật**: 2026-12-03 11:37 +07:00
+
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
