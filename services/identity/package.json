@@ -1,0 +1,23 @@
+{
+  "name": "@ltt/identity",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --pool=threads --exclude 'test/integration/**'",
+    "test:integration": "vitest run --pool=threads test/integration",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ltt/db-kit": "workspace:*",
+    "argon2": "0.44.0"
+  },
+  "devDependencies": {
+    "@ltt/testing": "workspace:*"
+  }
+}

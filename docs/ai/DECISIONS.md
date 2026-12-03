@@ -108,3 +108,17 @@
 - **Vì sao**: Gắn khóa với bên gọi để khóa của service khác không thể ký thay. Đọc bản hiện hành để việc gỡ khóa có hiệu lực ở lần xác minh tiếp theo. Quyền direct get giới hạn đến đúng mục JWKS.
 - **Đừng đảo ngược khi**: Bootstrap còn phát JWKS theo quy tắc này. Nếu tối ưu đường đọc, cần giữ hiệu lực xoay và gỡ khóa.
 - **Nguồn**: Plan 3 §4.2, §7.7 và `ops/scripts/bootstrap-keys.py`.
+
+## D-016 · Giữ khóa ân hạn refresh trong registry
+- **Ngày**: 2026-12-03
+- **Quyết định**: Giữ `auth.session.refreshGraceSeconds` cho T11.5. Plan 3 §4.2 gọi cùng tham số là `auth.refreshReuseSeconds`.
+- **Vì sao**: Giữ tương thích với registry đã phát hành và dữ liệu cấu hình theo tên khóa hiện có.
+- **Đừng đảo ngược khi**: Registry vẫn dùng khóa này. Việc đổi tên cần kế hoạch tương thích và chủ dự án duyệt.
+- **Nguồn**: Quyết định chủ dự án ngày 03/12/2026, Plan 3 §4.2 và `packages/contracts/src/settings/auth.config.ts`.
+
+## D-017 · Turnstile theo email và thời gian chờ theo IP
+- **Ngày**: 2026-12-03
+- **Quyết định**: Bộ đếm theo email và IP dùng HMAC với khóa riêng của Identity. Cả hai bộ đếm có thể yêu cầu Turnstile, còn thời gian chờ tăng dần áp dụng theo IP.
+- **Vì sao**: Một nguồn dò nhiều email vẫn bị hạn chế. Người dùng đến từ nguồn khác có thể hoàn thành Turnstile nếu email của họ đang bị dò.
+- **Đừng đảo ngược khi**: Thêm đăng nhập qua Gateway hoặc thay đổi ngưỡng. IP phải do Gateway xác định từ kết nối đáng tin cậy.
+- **Nguồn**: Plan 3 §4.1, §5.13, Plan 4 §5, §14.1 và D-005.

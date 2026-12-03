@@ -1,3 +1,5 @@
+import { identityRoutes } from './identity-wire.js';
+
 export type InternalRoute =
   | {
       readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -89,4 +91,5 @@ export const internalRoutes = defineInternalRoutes([
       callers: ['gateway'],
     } as const,
   ]),
+  ...identityRoutes.map((route) => ({ ...route, target: 'identity' })),
 ]);
