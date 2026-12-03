@@ -236,7 +236,7 @@ Vì sao chọn Linux:
 | Loại ảo hoá của VPS | **KVM** (hoặc VMware, Xen, Hyper-V: loại ảo hoá đầy đủ). **Không thuê loại OpenVZ/LXC**: đó là VPS dạng container, dùng chung nhân với máy chủ của nhà cung cấp, Docker thường không chạy được hoặc thiếu tính năng. **Không cần bật ảo hoá lồng**. Kiểm tra khi nhận máy: lệnh `systemd-detect-virt` phải in ra `kvm` (hoặc `vmware`, `xen`, `microsoft`) |
 | Hệ điều hành | Ubuntu Server **26.04 LTS**, hoặc 24.04 LTS nếu nhà cung cấp chưa có. Cả hai nằm trong danh sách Docker hỗ trợ chính thức |
 | CPU / RAM | **2 vCPU / 4 GB** để bắt đầu (hồ sơ M: P0, thử kín, toàn trường nếu bài nghiệm thu đạt); 4 vCPU / 6 GB (hồ sơ L) nếu bài nghiệm thu trên 4 GB không đạt; bật quét ảnh và video thì lập kế hoạch 8 GB. Nên chọn nhà cung cấp nâng gói tại chỗ được và cho thuê cùng gói theo giờ. CPU đời mới, không bị chia quá mức. Bảng hồ sơ và ngân sách RAM bên dưới |
-| Ổ đĩa | SSD hoặc NVMe, ≥ 80 GB |
+| Ổ đĩa | SSD hoặc NVMe. Hồ sơ M tối thiểu 35 GB (đủ cho giai đoạn đầu, khi mới chạy máy dùng khoảng 15–20 GB), nên có 80 GB khi dữ liệu lớn dần; hồ sơ L tối thiểu 75 GB. Ngưỡng là khoá HOST_MIN_DISK_GB trong file hồ sơ, cảnh báo khi đĩa đầy 80% (chủ dự án duyệt 03/12/2026) |
 | Mạng | 1 IPv4; băng thông không giới hạn hoặc ≥ 2 TB/tháng; đặt ở Việt Nam (hoặc Singapore) cho độ trễ thấp |
 | Nên có | Snapshot do nhà cung cấp làm, console khẩn cấp (VNC) khi lỡ khoá SSH, tường lửa ở tầng nhà cung cấp |
 

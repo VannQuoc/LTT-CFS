@@ -21,7 +21,13 @@ case "$(systemd-detect-virt)" in
 esac
 [[ $(nproc) -ge 2 ]] || fail 'The VPS requires at least two CPUs.'
 [[ $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) -ge 3800000 ]] || fail 'The VPS requires at least 4 GB RAM.'
-[[ $(df -B1 --output=size / | tail -n 1) -ge 75000000000 ]] || fail 'The root filesystem should be on an SSD of at least 80 GB.'
+# Ngưỡng đĩa là tham số của hồ sơ máy (ops/env/profile-*.env), không để cứng ở đây.
+profile=${LTT_PROFILE:-m}
+[[ $profile == m || $profile == l ]] || fail 'Set LTT_PROFILE to m or l.'
+min_disk_gb=$(sed -n 's/^HOST_MIN_DISK_GB=\([0-9][0-9]*\)$/\1/p' "$here/../../env/profile-$profile.env")
+[[ -n $min_disk_gb ]] || fail "HOST_MIN_DISK_GB is missing from profile-$profile.env."
+[[ $(df -B1G --output=size / | tail -n 1 | tr -d ' ') -ge $min_disk_gb ]] ||
+  fail "The root filesystem must be an SSD of at least $min_disk_gb GB for profile $profile."
 export DEBIAN_FRONTEND=noninteractive
 
 if ! id "$admin" >/dev/null 2>&1; then
