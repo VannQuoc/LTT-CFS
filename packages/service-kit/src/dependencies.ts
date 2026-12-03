@@ -39,13 +39,16 @@ export function createValkeyClient(
     | 'autoResendUnfulfilledCommands'
   >,
 ) {
-  const redis = new Redis(options.VALKEY_URL, {
+  // ioredis 6 lấy mật khẩu rỗng từ URL có username (redis://sample@valkey) và
+  // ưu tiên nó hơn tuỳ chọn `password`, nên mật khẩu phải nằm ngay trong URL.
+  const url = new URL(options.VALKEY_URL);
+  if (options.VALKEY_PASSWORD) url.password = options.VALKEY_PASSWORD;
+  const redis = new Redis(url.toString(), {
     lazyConnect: true,
     enableOfflineQueue: false,
     connectTimeout: options.STARTUP_TIMEOUT_MS,
     commandTimeout: options.STARTUP_TIMEOUT_MS,
     ...commands,
-    ...(options.VALKEY_PASSWORD && { password: options.VALKEY_PASSWORD }),
   });
   redis.on('error', () => {
     // Readiness handles failures, without logging potentially sensitive connection details.

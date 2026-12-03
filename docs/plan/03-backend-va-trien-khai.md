@@ -360,7 +360,7 @@ Không có staging trên máy production: staging là Swarm một node dựng t�
 
 ### 7.2. Yêu cầu VPS Linux
 
-Bảng yêu cầu đầy đủ ở Plan 1 §4.4. Tóm tắt: VPS loại **KVM** (không thuê OpenVZ/LXC), **không cần bật ảo hoá lồng**; Ubuntu Server 26.04 LTS hoặc 24.04 LTS; **2 vCPU / 4 GB** để bắt đầu (hồ sơ M), 4 vCPU / 6 GB (hồ sơ L) nếu bài nghiệm thu toàn trường trên 4 GB không đạt, lập kế hoạch 8 GB khi bật quét ảnh và video; SSD/NVMe ≥ 80 GB; 1 IPv4; đặt ở Việt Nam hoặc Singapore. Kiểm tra ngay khi nhận máy:
+Bảng yêu cầu đầy đủ ở Plan 1 §4.4. Tóm tắt: VPS loại **KVM** (không thuê OpenVZ/LXC), **không cần bật ảo hoá lồng**; Ubuntu Server 26.04 LTS hoặc 24.04 LTS; **2 vCPU / 4 GB** để bắt đầu (hồ sơ M), 4 vCPU / 6 GB (hồ sơ L) nếu bài nghiệm thu toàn trường trên 4 GB không đạt, lập kế hoạch 8 GB khi bật quét ảnh và video; SSD/NVMe tối thiểu 35 GB ở hồ sơ M (nên 80 GB khi dữ liệu lớn), 75 GB ở hồ sơ L (khoá HOST_MIN_DISK_GB); 1 IPv4; đặt ở Việt Nam hoặc Singapore. Kiểm tra ngay khi nhận máy:
 
 ```
 systemd-detect-virt      # phải ra kvm (hoặc vmware, xen, microsoft); ra openvz/lxc thì trả máy
