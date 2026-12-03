@@ -40,8 +40,10 @@ export default async function RootLayout({
     >
       <body>
         <AppearanceProvider initial={initial}>
-          <div className="launch-splash" aria-hidden="true">
-            <Wordmark />
+          <div className="launch-splash-timing" aria-hidden="true">
+            <div className="launch-splash">
+              <Wordmark />
+            </div>
           </div>
           {children}
         </AppearanceProvider>

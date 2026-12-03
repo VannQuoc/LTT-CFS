@@ -74,38 +74,40 @@
   text-underline-offset: 4px;
 }
 
-/* Splash chạy ngay cùng HTML và không che thao tác trên trang. */
+/* Viên splash chỉ có hộp khi hiệu ứng trên phần tử bao đang chạy. */
+.launch-splash-timing {
+  position: fixed;
+  z-index: 20;
+  inset-block-end: max(var(--space-24), env(safe-area-inset-bottom));
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .launch-splash {
-  display: none;
+  display: var(--launch-splash-display, none);
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .launch-splash {
-    display: flex;
-    position: fixed;
-    z-index: 20;
-    inset-block-end: max(var(--space-24), env(safe-area-inset-bottom));
-    inset-inline-start: 50%;
-    padding: var(--space-8) var(--space-16);
-    transform: translateX(-50%);
-    pointer-events: none;
-    visibility: hidden;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg-elevated);
-    animation: launch-splash calc(var(--duration-base) * 2) both;
+  .launch-splash-timing {
+    animation: launch-splash calc(var(--duration-base) * 2);
+    animation-fill-mode: none;
   }
 }
 
 @keyframes launch-splash {
   0%,
   75% {
-    visibility: visible;
+    --launch-splash-display: flex;
     opacity: 1;
   }
   100% {
+    --launch-splash-display: flex;
     opacity: 0;
-    visibility: hidden;
   }
 }
 

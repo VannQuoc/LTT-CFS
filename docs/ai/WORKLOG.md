@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 16:20 +07:00 · codex · feat/web/t19-redesign
+- **Task**: Sửa viên splash còn nằm ở đáy màn hình sau khi khởi động.
+- **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
+- **Kiểm tra**: Turbo lint/typecheck/test 11/11, 49 test web. Chromium trên next dev + fixtures kiểm 375/1280 px, giảm chuyển động, JavaScript tắt/trễ, và điều hướng đáy.
+- **Tiếp theo**: Claude review và commit bản sửa trên `4463e04`.
+
 ## 2026-12-03 16:14 +07:00 · codex · feat/web/t19-redesign
 - **Task**: Giao diện tuỳ chỉnh theo tài khoản trong lát cắt T18/T19.
 - **Đã làm**: Trang `/settings/appearance` cho khách và thành viên, sáu preset AA, font tiêu đề, cỡ chữ, xem trước và khôi phục mặc định. Nối GET/PUT, đồng bộ tab, hoàn tác khi lưu lỗi. Sửa nút liên kết Radix Slot làm trang chủ và trang lỗi hỏng khi render.
@@ -232,9 +238,3 @@
 - **Đã làm**: chủ dự án giữ đề xuất: Tròn `ui-rounded`/Nunito, Viết tay Patrick Hand, Nổi bật Fraunces; cập nhật README, Plan 2 §3.2 và §15, ra-soat-v0.5; xoá mục ACTIVE_TASK của nhánh vì PR #2 (kit v1.0) đã merge
 - **Kiểm tra**: `node tools/agent-kit/check.mjs` → Kit đạt
 - **Tiếp theo**: chủ dự án đổi nhánh mặc định của repo sang `main`; chuẩn bị P0
-
-## 2026-12-02 15:04 +07:00 · codex · claude/project-thread-c65wjo
-- **Task**: sửa lỗi bắt tay MCP Serena trên Windows
-- **Đã làm**: cài uv 0.13.12 và Serena 2.1.0 vào PATH người dùng, đổi tên `~/.serena/news_read.pkl` để giữ bản sao cache không tương thích
-- **Kiểm tra**: qua `mcp-launch.mjs`, `initialize` và `tools/list` đạt ở cả hai context, có `serena_repl`. `doctor.mjs` xác nhận uv, Serena và Codex trust. `node tools/agent-kit/check.mjs` đạt, `node --test "tools/agent-kit/test/*.test.mjs"` đạt 28/28
-- **Tiếp theo**: mở lại Codex để nạp PATH mới, rồi kiểm tra các MCP và hook còn lại trên Windows
