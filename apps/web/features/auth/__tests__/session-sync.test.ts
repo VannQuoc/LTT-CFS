@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAuthClient } from '../api/auth-client';
 import type { Access, AuthResult } from '../api/auth-client';
 import { failureMessage } from '../model/messages';
-import { clearSession, getSession, setSession } from '../model/session';
+import {
+  clearSession,
+  createSessionStore,
+  getSession,
+  setSession,
+  tokenSubject,
+} from '../model/session';
 import { createSessionSync, refreshMarginMs } from '../model/session-sync';
 
 const access: Access = { accessToken: 'tok-moi', expiresInSeconds: 600 };
@@ -88,20 +94,24 @@ describe('đồng bộ phiên giữa các tab', () => {
   });
 
   it('tab chờ khoá không refresh lại khi tab trước vừa làm mới xong', async () => {
+    // Mỗi tab một kho riêng: tab B chỉ biết token mới qua kênh, như trình duyệt thật.
     const Channel = bus();
     const locks = fakeLocks();
+    const storeB = createSessionStore();
     const refreshA = succeed();
     const refreshB = succeed();
     const tabA = createSessionSync({
       refresh: refreshA,
       locks,
       channel: new Channel(),
+      store: createSessionStore(),
       now: () => 10,
     });
     const tabB = createSessionSync({
       refresh: refreshB,
       locks,
       channel: new Channel(),
+      store: storeB,
       now: () => 10,
     });
 
@@ -109,6 +119,41 @@ describe('đồng bộ phiên giữa các tab', () => {
     expect(locks.names).toEqual(['ltt-auth-refresh', 'ltt-auth-refresh']);
     expect(refreshA).toHaveBeenCalledTimes(1);
     expect(refreshB).not.toHaveBeenCalled();
+    expect(storeB.get()?.accessToken).toBe('tok-moi');
+  });
+
+  it('không có kênh thì tab chờ khoá vẫn tự refresh', async () => {
+    const locks = fakeLocks();
+    const refreshB = succeed();
+    const tabA = createSessionSync({
+      refresh: succeed(),
+      locks,
+      store: createSessionStore(),
+      now: () => 10,
+    });
+    const tabB = createSessionSync({
+      refresh: refreshB,
+      locks,
+      store: createSessionStore(),
+      now: () => 10,
+    });
+    await Promise.all([tabA.refresh(), tabB.refresh()]);
+    expect(refreshB).toHaveBeenCalledTimes(1);
+  });
+
+  it('bỏ kết quả refresh đã cũ khi tab khác vừa đăng nhập', async () => {
+    const store = createSessionStore();
+    let finish: (value: AuthResult<Access>) => void = () => undefined;
+    const sync = createSessionSync({
+      refresh: () => new Promise((resolve) => (finish = resolve)),
+      store,
+      now: () => 0,
+    });
+    const pending = sync.refresh();
+    store.set('tok-tai-khoan-moi', 600, 0);
+    finish({ ok: false, failure: { code: 'identity.invalid_session' } });
+    await expect(pending).resolves.toBe('signed-in');
+    expect(store.get()?.accessToken).toBe('tok-tai-khoan-moi');
   });
 
   it('token còn ít hơn khoảng đệm thì vẫn làm mới', async () => {
@@ -207,8 +252,39 @@ describe('client phiên và thiết bị', () => {
     expect(result).toEqual({ ok: true, value: page });
     expect(request).toHaveBeenCalledWith(
       '/api/v1/auth/sessions?cursor=c1',
-      expect.objectContaining({ headers: { authorization: 'Bearer tok' } }),
+      expect.objectContaining({
+        credentials: 'omit',
+        headers: { authorization: 'Bearer tok' },
+      }),
     );
+  });
+
+  it('chỉ đăng nhập và refresh mới kèm cookie', async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json(access));
+    const client = createAuthClient(request);
+    await client.login(
+      { email: 'ban@example.com', password: 'mat-khau' },
+      'Chrome trên Windows',
+    );
+    await client.register({
+      email: 'ban@example.com',
+      password: 'mat-khau-dai',
+      displayName: 'Bạn',
+      birthDate: '2009-05-01',
+      schoolName: 'THPT Lý Tự Trọng',
+      phone: undefined,
+    });
+    expect(request.mock.calls[0]?.[1]?.credentials).toBe('same-origin');
+    expect(request.mock.calls[1]?.[1]?.credentials).toBe('omit');
+  });
+
+  it('đọc chủ thể của access token để nhận ra đổi tài khoản', () => {
+    const payload = btoa(JSON.stringify({ sub: 'user-1' }))
+      .replace(/\+/gu, '-')
+      .replace(/\//gu, '_')
+      .replace(/=+$/u, '');
+    expect(tokenSubject(`h.${payload}.s`)).toBe('user-1');
+    expect(tokenSubject('khong-phai-jwt')).toBe('');
   });
 
   it('đăng xuất từ xa bằng DELETE và đọc lỗi phiên không còn', async () => {

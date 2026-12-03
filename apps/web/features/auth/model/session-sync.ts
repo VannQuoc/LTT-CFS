@@ -1,5 +1,6 @@
 import type { Access, AuthResult } from '../api/auth-client';
-import { clearSession, getSession, setSession } from './session';
+import { sessionStore } from './session';
+import type { SessionStore } from './session';
 
 /**
  * Làm mới access token khi nhiều tab cùng mở (Plan 2 §12): chỉ một tab gọi refresh
@@ -36,6 +37,8 @@ export type SessionSyncDeps = {
   refresh: () => Promise<AuthResult<Access>>;
   locks?: Locks;
   channel?: Channel;
+  /** Kho phiên của tab; test truyền kho riêng cho từng tab giả. */
+  store?: SessionStore;
   now?: () => number;
 };
 
@@ -51,8 +54,10 @@ export function createSessionSync({
   refresh,
   locks,
   channel,
+  store = sessionStore,
   now = Date.now,
 }: SessionSyncDeps) {
+  const { get: getSession, set: setSession, clear: clearSession } = store;
   let inFlight: Promise<RefreshOutcome> | undefined;
 
   channel?.addEventListener('message', (event: MessageEvent) => {
@@ -75,6 +80,11 @@ export function createSessionSync({
       return 'signed-in';
     }
     const result = await refresh();
+    // Trong lúc chờ, tab khác có thể đã đăng nhập hoặc đăng xuất: kết quả này đã cũ,
+    // không được ghi đè hay xoá phiên mới.
+    if (getSession() !== existing) {
+      return getSession() ? 'signed-in' : 'signed-out';
+    }
     if (result.ok) {
       publish(result.value);
       return 'signed-in';

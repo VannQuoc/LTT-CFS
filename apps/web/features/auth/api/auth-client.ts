@@ -39,10 +39,12 @@ export type Access = z.infer<typeof identityAccess>;
 export type SessionPage = z.infer<typeof identitySessionList>;
 
 export function createAuthClient(request: Fetch = fetch) {
+  // Mặc định không gửi cookie: chỉ đăng nhập (nhận cookie) và refresh (gửi cookie)
+  // cần tới refresh cookie (Plan 3 §4.2).
   async function send(path: string, init: RequestInit) {
     try {
       return await request(`${authBasePath}${path}`, {
-        credentials: 'same-origin',
+        credentials: 'omit',
         cache: 'no-store',
         ...init,
       });
@@ -51,8 +53,9 @@ export function createAuthClient(request: Fetch = fetch) {
     }
   }
 
-  function post(path: string, body: unknown) {
+  function post(path: string, body: unknown, credentials?: RequestCredentials) {
     return send(path, {
+      ...(credentials && { credentials }),
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -92,13 +95,22 @@ export function createAuthClient(request: Fetch = fetch) {
       challengeToken?: string,
     ): Promise<AuthResult<Access>> {
       return parseAccess(
-        await post('/login', { ...form, device, challengeToken }),
+        await post(
+          '/login',
+          { ...form, device, challengeToken },
+          'same-origin',
+        ),
       );
     },
 
     /** Làm mới bằng cookie `__Secure-rt`; trình duyệt tự gửi, JS không đọc được cookie. */
     async refresh(): Promise<AuthResult<Access>> {
-      return parseAccess(await send('/refresh', { method: 'POST' }));
+      return parseAccess(
+        await send('/refresh', {
+          method: 'POST',
+          credentials: 'same-origin',
+        }),
+      );
     },
 
     async listSessions(

@@ -29,9 +29,13 @@ export function sessionSync(): SessionSync {
 
 export type SessionStatus = 'checking' | RefreshOutcome;
 
+/** Thử lại khi mất mạng hoặc máy chủ bận: 5 s, 10 s, 20 s… tối đa 60 s. */
+const retryBaseMs = 5_000;
+const retryMaxMs = 60_000;
+
 /**
  * Giữ phiên cho phần app: tải lại trang thì lấy access token mới bằng refresh cookie,
- * và làm mới trước khi token hết hạn.
+ * làm mới trước khi token hết hạn, và thử lại khi lần làm mới gặp lỗi tạm thời.
  */
 export function useSessionKeeper(): SessionStatus {
   const session = useSession();
@@ -41,27 +45,41 @@ export function useSessionKeeper(): SessionStatus {
 
   useEffect(() => {
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
     const run = () =>
       void sessionSync()
         .refresh()
         .then((outcome) => {
-          if (!cancelled) setStatus(outcome);
+          if (cancelled) return;
+          setStatus(outcome);
+          if (outcome === 'offline') {
+            timer = setTimeout(
+              run,
+              Math.min(retryMaxMs, retryBaseMs * 2 ** attempt++),
+            );
+          }
         });
 
-    if (!session) {
+    if (session) {
+      setStatus('signed-in');
+      timer = setTimeout(
+        run,
+        Math.max(0, session.expiresAt - Date.now() - refreshMarginMs),
+      );
+    } else {
       run();
-      return () => {
-        cancelled = true;
-      };
     }
-    setStatus('signed-in');
-    const delay = Math.max(0, session.expiresAt - Date.now() - refreshMarginMs);
-    const timer = setTimeout(run, delay);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
   }, [session]);
 
+  // Token còn trong bộ nhớ nhưng lần làm mới vừa lỗi tạm thời: vẫn cho dùng tới khi
+  // hết hạn; quá hạn thì báo mất kết nối thay vì gửi token hết hạn.
+  if (session && status === 'offline') {
+    return session.expiresAt > Date.now() ? 'signed-in' : 'offline';
+  }
   return session ? 'signed-in' : status;
 }

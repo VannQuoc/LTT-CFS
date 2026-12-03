@@ -60,6 +60,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ |
 | T18.1 | P1 | Màn đăng ký, đăng nhập (form theo hợp đồng identity, chưa nối gateway) | T11.2 | ✓ |
 | T18.2 | P1 | Giữ phiên bằng refresh cookie (Web Locks, BroadcastChannel), màn thiết bị đang đăng nhập | T11.6, T18.1 | ✓ |
+| T18.4 | P1 | Hiện thử thách Turnstile trong form đăng ký, đăng nhập khi gặp `identity.challenge_required` (khoá `auth.turnstile`, mặc định tắt) | T18.1 | ○ |
 | T19 | P1 | `web` feed, bài viết, confession, nhóm, hồ sơ, thông báo | T13, T18 | ○ |
 | T1A | P1 | `web` mod, cài đặt (dựng từ registry), quản trị hệ thống | T16, T17, T19 | ○ |
 | T20 | P2 | `messaging` | P1 xong | ○ |

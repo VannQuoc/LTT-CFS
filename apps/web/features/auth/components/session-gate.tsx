@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Button, ErrorState, Skeleton } from '@/shared/ui';
+import { tokenSubject, useSession } from '../model/session';
 import { useSessionKeeper } from '../model/session-runtime';
 
 /**
@@ -12,13 +13,21 @@ import { useSessionKeeper } from '../model/session-runtime';
  */
 export function SessionGate({ children }: { children: ReactNode }) {
   const status = useSessionKeeper();
+  const session = useSession();
   const router = useRouter();
 
   useEffect(() => {
     if (status === 'signed-out') router.replace('/dang-nhap');
   }, [status, router]);
 
-  if (status === 'signed-in') return children;
+  if (status === 'signed-in') {
+    // Đổi tài khoản ở tab khác thì dựng lại toàn bộ phần app, không giữ dữ liệu cũ.
+    return (
+      <Fragment key={session ? tokenSubject(session.accessToken) : ''}>
+        {children}
+      </Fragment>
+    );
+  }
   if (status === 'offline') {
     return (
       <ErrorState

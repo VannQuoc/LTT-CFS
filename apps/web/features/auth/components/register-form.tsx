@@ -19,6 +19,7 @@ const client = createAuthClient();
 export function RegisterForm() {
   const [notice, setNotice] = useState<string>();
   const [accepted, setAccepted] = useState(false);
+  const [closed, setClosed] = useState(false);
   const {
     register,
     handleSubmit,
@@ -31,11 +32,28 @@ export function RegisterForm() {
     setNotice(undefined);
     const result = await client.register(values);
     if (!result.ok) {
+      if (result.failure.code === 'identity.registration_disabled') {
+        setClosed(true);
+        return;
+      }
       setNotice(failureMessage(result.failure));
       return;
     }
     setAccepted(true);
   });
+
+  if (closed) {
+    return (
+      <div className="flex flex-col gap-4">
+        <FormNotice tone="error">
+          {failureMessage({ code: 'identity.registration_disabled' })}
+        </FormNotice>
+        <Button asChild variant="secondary" className="w-full">
+          <Link href="/dang-nhap">Đã có tài khoản? Đăng nhập</Link>
+        </Button>
+      </div>
+    );
+  }
 
   if (accepted) {
     // Câu này đúng cho cả email mới lẫn email đã có tài khoản (chống dò tài khoản).
