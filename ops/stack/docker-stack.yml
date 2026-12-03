@@ -75,6 +75,10 @@ services:
   postgres:
     <<: *common
     image: "${POSTGRES_IMAGE:?versioned image required}"
+    # archive-async của pgBackRest tách một tiến trình nền; tiến trình mồ côi được gán cho
+    # PID 1. Không có init thì PID 1 là postmaster, nó coi tiến trình lạ thoát mã khác 0 là
+    # sự cố và khởi động lại toàn bộ server (vòng lặp "recovery mode" khi bật archive_mode).
+    init: true
     networks: [data, backup-egress]
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin
