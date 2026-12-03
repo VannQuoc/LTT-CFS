@@ -4,7 +4,7 @@ Dùng Ubuntu Server 24.04 hoặc 26.04 trên VPS KVM x86-64. Chuẩn bị consol
 
 ## Dựng máy và kiểm tra SSH
 
-1. Qua console, chạy `sudo bash ops/hosts/linux/bootstrap.sh ADMIN PUBLIC_KEY_FILE`. Nếu đã chuẩn bị ổ ext4 riêng, truyền UUID làm đối số cuối. Với máy có dữ liệu Docker, lên lịch di chuyển dữ liệu trước khi đổi ổ.
+1. Qua console, chạy `sudo bash ops/hosts/linux/bootstrap.sh ADMIN PUBLIC_KEY_FILE`. Nếu đã chuẩn bị ổ ext4 riêng, truyền UUID làm đối số cuối. Với máy có dữ liệu Docker, lên lịch di chuyển dữ liệu trước khi đổi ổ. Script kiểm tra dung lượng ổ gốc theo khoá HOST_MIN_DISK_GB của hồ sơ máy (M: 35 GB, L: 75 GB); máy hồ sơ L chạy với LTT_PROFILE=l (ví dụ sudo LTT_PROFILE=l bash ...).
 2. Dùng `sudo passwd ADMIN` từ console để tài khoản mới dùng được sudo. Đăng nhập máy vào tailnet bằng `sudo tailscale up`. Cấp quyền kết nối từ thiết bị quản trị tới TCP 22 theo ACL tailnet.
 3. Mở phiên SSH mới bằng khoá của ADMIN tới IP Tailscale của VPS và giữ console mở. Từ phiên mới, chạy `sudo --preserve-env=SSH_CONNECTION bash ops/hosts/linux/bootstrap.sh ADMIN PUBLIC_KEY_FILE` với cùng UUID nếu có. Sau khi xác nhận, chạy `sudo --preserve-env=SSH_CONNECTION bash ops/hosts/linux/verify.sh`.
 4. Kiểm tra từ một máy ngoài tailnet rằng TCP 22 không truy cập được. Giữ tường lửa của nhà cung cấp giới hạn inbound theo Plan 3 §7.3. Nếu VPS đã vào một Swarm dùng địa chỉ public hoặc có UFW rule tuỳ chỉnh, xử lý ở console trước khi tiếp tục.
