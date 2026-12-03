@@ -63,8 +63,8 @@ def check(manifest, profile):
     settings = dict(line.split("=", 1) for line in profile.read_text().splitlines() if line)
     services = {"postgres": "PG", "nats": "NATS", "valkey": "VALKEY", "caddy": "CADDY",
                 "cloudflared": "TUNNEL", "alloy": "ALLOY", "sample": "SAMPLE",
-                "settings": "SETTINGS", "gateway": "GATEWAY"}
-    edge_networks = {"caddy": {"ltt_edge"}, "gateway": {"ltt_edge", "ltt_app"}}
+                "settings": "SETTINGS", "gateway": "GATEWAY", "web": "WEB"}
+    edge_networks = {"caddy": {"ltt_edge"}, "gateway": {"ltt_edge", "ltt_app"}, "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]

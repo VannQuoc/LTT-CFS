@@ -7,7 +7,7 @@ import subprocess
 import time
 
 METRICS = Path("/var/lib/ltt/observability")
-SERVICES = ("postgres", "nats", "valkey", "sample", "settings", "gateway", "caddy", "alloy", "cloudflared")
+SERVICES = ("postgres", "nats", "valkey", "sample", "settings", "gateway", "web", "caddy", "alloy", "cloudflared")
 
 
 def docker(*args):
