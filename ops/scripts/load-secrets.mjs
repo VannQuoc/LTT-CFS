@@ -114,10 +114,6 @@ if (values.length === 0) {
   process.exit(0);
 }
 
-const sudoPassword = await readHidden(
-  `Mật khẩu sudo của user trên ${host} (Enter trống nếu không cần): `,
-);
-
 // Script chạy trên VPS bằng root. Bỏ mọi dòng trước BEGIN: nếu sudo không hỏi mật
 // khẩu thì dòng mật khẩu rơi vào đây và bị bỏ, không ghi ra đâu.
 const remote = [
@@ -156,7 +152,14 @@ function runSsh(command, input) {
   });
 }
 
-// Thử mật khẩu sudo trước, chỉ gửi mật khẩu. Sai thì dừng, chưa gửi bí mật nào.
+// User deploy thường có sudo không mật khẩu: thử trước, chỉ hỏi mật khẩu khi cần.
+console.log(`Đang kết nối ${host}...`);
+let sudoPassword = '';
+if ((await runSsh('sudo -n true 2>/dev/null', '')) !== 0) {
+  sudoPassword = await readHidden(`Mật khẩu sudo của user trên ${host}: `);
+}
+
+// Thử quyền root trước, chỉ gửi mật khẩu. Lỗi thì dừng, chưa gửi bí mật nào.
 const probe = Buffer.from('cat >/dev/null; true', 'utf8').toString('base64');
 if ((await runSsh(asRoot(probe), `${sudoPassword}\n`)) !== 0) {
   console.error(
