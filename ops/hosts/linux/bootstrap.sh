@@ -176,7 +176,7 @@ fi
 [[ $(stat -c %s "$swapfile") == 2147483648 ]] || fail '/swapfile exists with a size other than 2 GiB.'
 [[ $(blkid -p -s TYPE -o value "$swapfile") == swap ]] || fail '/swapfile exists without a swap signature.'
 chmod 0600 "$swapfile"
-swapon --noheadings --raw --output NAME | grep -Fxq "$swapfile" || swapon "$swapfile"
+swapon --show=NAME --noheadings --raw | grep -Fxq "$swapfile" || swapon "$swapfile"
 awk '$1 == "/swapfile" && $3 == "swap" {found=1} END {exit !found}' /etc/fstab ||
   printf '/swapfile none swap sw 0 0\n' >> /etc/fstab
 cat > /etc/sysctl.d/90-ltt.conf <<'EOF'

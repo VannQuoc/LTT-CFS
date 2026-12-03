@@ -49,6 +49,6 @@ if docker ps --format '{{.Ports}}' | grep -- '->' >/dev/null; then
 fi
 [[ $(timedatectl show -p Timezone --value) == UTC ]] || fail 'Host timezone must be UTC.'
 chronyc waitsync 10 0 0 1 >/dev/null || fail 'Chrony has not synchronized.'
-swapon --noheadings --raw --output NAME | grep -Fxq /swapfile || fail 'The 2 GiB swap file must be active.'
+swapon --show=NAME --noheadings --raw | grep -Fxq /swapfile || fail 'The 2 GiB swap file must be active.'
 [[ $(sysctl -n vm.swappiness) == 10 ]] || fail 'Expected vm.swappiness=10.'
 printf '%s\n' 'Linux host verified.'
