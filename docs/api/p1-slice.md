@@ -71,3 +71,5 @@ type Appearance = {
 ```
 
 Server kiểm `accent` và `font` theo danh sách id cho phép (khoá config), sai thì trả `400`. Dữ liệu này không nhạy cảm.
+
+Hai khoá là `display.appearance.allowedAccents` và `display.appearance.allowedFonts`. Danh sách khởi điểm gồm màu `uniform-blue` và bốn font `lexend`, `nunito`, `patrick-hand`, `fraunces`. `PUT` thay toàn bộ lựa chọn giao diện. Khi một preset bị rút khỏi danh sách cho phép, `GET` vẫn trả giá trị đã lưu và `PUT` kiểm theo danh sách hiện tại.

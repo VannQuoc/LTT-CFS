@@ -15,7 +15,7 @@ import type {
   SessionPolicy,
 } from '../domain/session.js';
 
-function activeActor({ userId, sessionId }: SessionActor) {
+export function activeActor({ userId, sessionId }: SessionActor) {
   return sql`
     EXISTS (
       SELECT 1 FROM sessions AS actor JOIN users ON users.id = actor.user_id

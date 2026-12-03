@@ -10,6 +10,7 @@ import {
 } from '@ltt/service-kit';
 import type { SettingsEvent } from '@ltt/service-kit';
 import {
+  defaultAppearance,
   identityGatewayRoutes,
   p1Routes,
   settingsRegistry,
@@ -140,6 +141,57 @@ async function fixture(
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('chuyển tiếp GET và PUT giao diện qua phiên của chính người dùng', async () => {
+    const { app, fetcher, issue, verifyService } = await fixture();
+    const { authorization } = issue();
+    const url = '/api/identity/me/preferences';
+    let persisted: unknown = { appearance: defaultAppearance };
+    try {
+      fetcher.mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        const route =
+          request.method === 'GET'
+            ? p1Routes.preferences
+            : p1Routes.updatePreferences;
+        expect(new URL(request.url).pathname).toBe(route.path);
+        expect(request.headers.get('authorization')).toBe(authorization);
+        expect(
+          await verifyService(
+            request.headers.get('x-service-token') ?? '',
+            route,
+          ),
+        ).toBe('gateway');
+        if (request.method === 'PUT') persisted = await request.json();
+        return Response.json(persisted);
+      });
+      expect((await app.server.inject({ url })).statusCode).toBe(401);
+      const headers = { authorization };
+      const before = await app.server.inject({ url, headers });
+      expect(before.statusCode).toBe(200);
+      expect(before.json()).toEqual({ appearance: defaultAppearance });
+      const payload = { appearance: { ...defaultAppearance, mode: 'dark' } };
+      const injected = await app.server.inject({
+        method: 'PUT',
+        url,
+        headers,
+        payload: { ...payload, userId: 'other' },
+      });
+      expect(injected.statusCode).toBe(400);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      const updated = await app.server.inject({
+        method: 'PUT',
+        url,
+        headers,
+        payload,
+      });
+      expect(updated.statusCode).toBe(200);
+      expect(updated.json()).toEqual(payload);
+      expect(updated.headers['cache-control']).toBe('no-store');
+    } finally {
+      await app.close();
+    }
+  });
+
   it('kiểm quyền và MFA hiện tại trước khi chuyển tiếp mọi thao tác quản trị', async () => {
     const { app, fetcher, issue } = await fixture();
     const headers = {

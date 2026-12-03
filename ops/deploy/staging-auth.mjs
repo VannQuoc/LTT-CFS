@@ -69,6 +69,27 @@ if (process.argv.includes('p1')) {
   const me = await request('/api/identity/me', { method: 'GET', headers });
   assert.equal(me.status, 200);
   assert.equal((await me.json()).systemAdmin, false);
+  const prefsPath = '/api/identity/me/preferences';
+  const defaults = await request(prefsPath, { method: 'GET', headers });
+  assert.equal(defaults.status, 200);
+  const preference = await defaults.json();
+  assert.deepEqual(preference.appearance, {
+    mode: 'light',
+    accent: 'uniform-blue',
+    font: 'lexend',
+    textSize: 'md',
+  });
+  preference.appearance.mode = 'dark';
+  const updated = await request(prefsPath, {
+    method: 'PUT',
+    headers,
+    body: preference,
+  });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(await updated.json(), preference);
+  const saved = await request(prefsPath, { method: 'GET', headers });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), preference);
   const post = await request('/api/content/posts', {
     body: { body: ' Bài staging ', anonymous: true },
     headers,

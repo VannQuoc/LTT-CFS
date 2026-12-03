@@ -7,6 +7,7 @@ import {
   adminUserPage,
   adminUserParams,
   adminUserQuery,
+  appearancePreferences,
   feedPage,
   feedQuery,
   identityMe,
@@ -56,6 +57,29 @@ function upstreamRoute(path: string, route: Upstream) {
 }
 
 export function registerP1Proxies(expose: ExposeRoute) {
+  expose(
+    upstreamRoute(p1Paths.preferences, p1Routes.preferences),
+    async (_request, reply, send) => {
+      const response = await send();
+      return response.ok
+        ? reply.send(appearancePreferences.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+  expose(
+    upstreamRoute(p1Paths.preferences, p1Routes.updatePreferences),
+    async (request, reply, send) => {
+      const input = appearancePreferences.safeParse(request.body);
+      if (!input.success) return invalid(reply);
+      const response = await send({ body: input.data });
+      return response.ok
+        ? reply.send(appearancePreferences.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+
   expose(
     upstreamRoute(p1Paths.feed, p1Routes.feed),
     async (request, reply, send) => {

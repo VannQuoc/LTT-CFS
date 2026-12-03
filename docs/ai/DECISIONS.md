@@ -199,3 +199,10 @@
 - **Vì sao**: VPS v0.1.1 đã có release state và topology đang chạy. Bước chuẩn bị chỉ cần thêm tài nguyên của Content và cập nhật ACL NATS.
 - **Đừng đảo ngược khi**: Còn hỗ trợ nâng từ manifest trước Content hoặc quay lui về v0.1.1.
 - **Nguồn**: `ops/runbooks/content.md` và `ops/deploy/release.py`.
+
+## D-029 · Lưu lựa chọn giao diện P1 trong Identity
+- **Ngày**: 2026-12-03
+- **Quyết định**: Lát cắt này lưu riêng giao diện trong `users.appearance_preferences` của Identity và dùng registry hệ thống để kiểm danh sách màu, font khi ghi. Đọc trả giá trị đã lưu kể cả khi danh sách hiện tại thay đổi.
+- **Vì sao**: Endpoint theo tài khoản có thể đọc và ghi trong cùng ranh giới với phiên. Việc thay đổi danh sách preset không sửa ngầm lựa chọn đã lưu.
+- **Đừng đảo ngược khi**: Web đang dựa vào hai tuyến preferences của lát cắt. Nếu chuyển sang luồng cài đặt người dùng tổng quát của Plan 3 §13.5, cần chuyển dữ liệu và giữ hợp đồng công khai.
+- **Nguồn**: Yêu cầu của chủ dự án và `docs/api/p1-slice.md`.

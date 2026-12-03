@@ -23,12 +23,12 @@
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Bảng tin, bài đăng và API quản trị triển khai được lên VPS đã bootstrap.
-- **Tiêu chí xong**: API theo hợp đồng P1, bảo vệ ẩn danh, quyền quản trị có xác thực lại và đường triển khai trên M/L.
-- **Đã xong**: Content, Gateway, quyền quản trị và nâng topology có trong worktree trên `8ec013a`. Kiểm 43/44 bước Turbo, 8/8 ca PostgreSQL cục bộ, kiến trúc, contracts và stack tĩnh.
-- **Còn lại**: Claude review và commit. Chạy CI Linux cho image, Swarm, Bash/ShellCheck, chữ ký SSH và staging. Sau khi duyệt và ký, chủ dự án nâng VPS theo `ops/runbooks/content.md`. Hai script handoff gặp `spawnSync git EPERM`; build web và test chữ ký cũng bị sandbox Windows chặn.
+- **Mục tiêu**: Bảng tin, bài đăng, API quản trị và tuỳ chọn giao diện theo tài khoản trên VPS đã bootstrap.
+- **Tiêu chí xong**: API theo hợp đồng P1, bảo vệ ẩn danh, quyền quản trị có xác thực lại, preferences thuộc chủ tài khoản và đường triển khai trên M/L.
+- **Đã xong**: Backend feed và quản trị ở `d0b563a`. GET/PUT preferences, danh sách preset và migration `0007` nằm trong worktree. Turbo 44/44, PostgreSQL 18.4 cục bộ 9/9, Python deploy 14/14, kiến trúc, contracts và stack tĩnh đạt.
+- **Còn lại**: Claude review và commit preferences. CI chạy image, Swarm và staging với Docker. Sau khi duyệt và ký, chủ dự án nâng VPS theo `ops/runbooks/content.md`.
 - **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build` và `node tools/check-stack.mjs --render` trên CI Linux.
-- **Cập nhật**: 2026-12-03 15:56 +07:00
+- **Cập nhật**: 2026-12-03 16:04 +07:00
 
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.

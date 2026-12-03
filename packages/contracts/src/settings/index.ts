@@ -3,6 +3,7 @@ import { createRegistry } from './registry.js';
 import { authConfig } from './auth.config.js';
 import { campusConfig } from './campus.config.js';
 import { contentConfig } from './content.config.js';
+import { displayConfig } from './display.config.js';
 import { emailConfig } from './email.config.js';
 import { feedConfig } from './feed.config.js';
 import { mediaConfig } from './media.config.js';
@@ -30,6 +31,7 @@ export const configSections = [
   authConfig,
   campusConfig,
   contentConfig,
+  displayConfig,
   emailConfig,
   feedConfig,
   mediaConfig,

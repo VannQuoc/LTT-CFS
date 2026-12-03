@@ -104,7 +104,7 @@ export const p1Problem = z
 
 function internal<
   const Target extends 'identity' | 'content',
-  const Method extends 'GET' | 'POST' | 'DELETE',
+  const Method extends 'GET' | 'PUT' | 'POST' | 'DELETE',
   const Path extends `/internal/${string}`,
   const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN',
 >(target: Target, method: Method, path: Path, permission: Permission) {
@@ -151,6 +151,18 @@ export const p1Routes = {
     'SYSTEM_ADMIN',
   ),
   me: internal('identity', 'GET', '/internal/v1/identity/me', 'OWN_SESSION'),
+  preferences: internal(
+    'identity',
+    'GET',
+    '/internal/v1/identity/me/preferences',
+    'OWN_SESSION',
+  ),
+  updatePreferences: internal(
+    'identity',
+    'PUT',
+    '/internal/v1/identity/me/preferences',
+    'OWN_SESSION',
+  ),
   adminAccess: internal(
     'identity',
     'GET',
@@ -186,6 +198,7 @@ export const p1Paths = {
   restore: '/api/admin/posts/:id/restore',
   stats: '/api/admin/stats',
   me: '/api/identity/me',
+  preferences: '/api/identity/me/preferences',
   users: '/api/admin/users',
   revokeSessions: '/api/admin/users/:id/revoke-sessions',
 } as const;

@@ -38,7 +38,7 @@ export function registerIdentityRoutes(
           ? rawTarget.slice(rawTarget.indexOf('?'))
           : '';
         const body =
-          method === 'POST' && request.body !== undefined
+          (method === 'POST' || method === 'PUT') && request.body !== undefined
             ? JSON.stringify(request.body)
             : undefined;
         const input = new Request('http://identity' + path + query, {

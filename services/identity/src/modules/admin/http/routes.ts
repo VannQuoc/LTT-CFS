@@ -5,10 +5,8 @@ import {
   adminUserQuery,
   identityAdminAccess,
   identityMe,
-  p1Failure,
   p1Routes,
 } from '@ltt/contracts';
-import type { P1ProblemCode } from '@ltt/contracts';
 import { z } from 'zod';
 import type { Mfa } from '../../mfa/application/mfa.js';
 import type { SessionActor } from '../../sessions/domain/session.js';
@@ -16,20 +14,10 @@ import {
   authorizedCaller,
   identityEmpty,
   identityJson,
+  p1FailureResponse as failure,
 } from '../../sessions/http/internal-auth.js';
 import type { VerifyService } from '../../sessions/http/internal-auth.js';
 import type { PgDirectory } from '../infrastructure/pg-directory.js';
-
-function failure(code: P1ProblemCode) {
-  const body = p1Failure(code);
-  return Response.json(body, {
-    status: body.status,
-    headers: {
-      'cache-control': 'no-store',
-      'content-type': 'application/problem+json',
-    },
-  });
-}
 
 export function createDirectoryHandlers({
   directory,
