@@ -4,6 +4,9 @@
 !pnpm-workspace.yaml
 !turbo.json
 !tsconfig.base.json
+!apps/
+!apps/web/
+!apps/web/**
 !packages/
 !packages/**
 !services/
@@ -13,4 +16,7 @@
 !ops/images/**
 **/node_modules
 **/dist
+**/.next
+**/.turbo
+**/*.tsbuildinfo
 **/.env*

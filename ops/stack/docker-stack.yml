@@ -195,7 +195,7 @@ services:
     image: caddy:2.10.2-alpine
     networks: [edge]
     configs:
-      - source: caddy_api
+      - source: caddy_web
         target: /etc/caddy/Caddyfile
     healthcheck:
       <<: *health
@@ -325,11 +325,29 @@ services:
           cpus: "${GATEWAY_CPU:?profile required}"
           memory: "${GATEWAY_MEMORY:?profile required}"
 
+  web:
+    <<: *common
+    image: "${WEB_IMAGE:?versioned image required}"
+    networks: [edge]
+    environment:
+      APP_ENV: "${APP_ENV:?environment required}"
+      NODE_OPTIONS: "--max-old-space-size=${WEB_NODE_HEAP:?profile required}"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>{if(!r.ok)process.exitCode=1})"]
+    deploy:
+      <<: *stateless
+      replicas: ${WEB_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${WEB_CPU:?profile required}"
+          memory: "${WEB_MEMORY:?profile required}"
+
 configs:
   nats:
     file: ../nats/server.conf
-  # Swarm configs are immutable. Use a new name for the API routing config.
-  caddy_api:
+  # Swarm configs are immutable. Use a new name for the web routing config.
+  caddy_web:
     file: ../caddy/caddyfile
   alloy:
     file: ../alloy/${ALLOY_CONFIG:-bootstrap.alloy}

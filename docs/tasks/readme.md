@@ -160,6 +160,8 @@ Plan 3 §13.4, §13.5; Plan 2 §8.11. API cho trang quản trị Config, tính n
 ### T18 — `web` khung (P1)
 Plan 2 (toàn bộ phần web), Next.js theo phiên bản đã kiểm ở P0. Khung app, design system v1 từ T02, màn hình đăng ký/đăng nhập/2FA/phiên/thiết bị/xoá tài khoản. 390px và 1280px, sáng/tối, bàn phím; Playwright Test cho luồng chính.
 
+- **T18.3** ✓ — Đóng gói Next.js standalone, triển khai `web` trên mạng edge sau Caddy ở cả hồ sơ M/L. Đưa digest web vào phát hành và rollback, chạy smoke và Trivy trong CI (Plan 2 §10–§14, Plan 3 §7 và §9).
+
 ### T19 — `web` lõi xã hội (P1)
 Plan 2 các màn feed, bài viết, confession, nhóm, hồ sơ, thông báo. 4 trạng thái mỗi màn, câu chữ theo bảng thuật ngữ.
 

@@ -17,7 +17,7 @@ Nhập các file dưới `/etc/ltt/` từ trình quản lý mật khẩu. Thư m
 - `bootstrap.env` chứa `RELEASE_TAG` và `OPERATOR_ID` theo định dạng `KEY=value`, với UUID cho operator. Bootstrap lấy digest từ tag SSH đã xác minh. Cài user deploy và repo chỉ đọc trước khi chạy. [Runbook phát hành](release.md)
 - PostgreSQL dùng major 18. Image của manifest gồm PostgreSQL, PostGIS và pgBackRest.
 - Nạp `tunnel_token`, `b2_key_id`, `b2_application_key`, `grafana_otlp_auth` và `telegram_bot_token` vào `bootstrap-secrets/`. Grafana dùng chuỗi `base64(instance_id:access_policy_token)`, có thể kèm tiền tố `Basic `. Quyền token gồm ghi metrics, logs và traces. `r2_access_key_id` và `r2_secret_access_key` có thể thiếu ở P0.
-- Cloudflare Tunnel dùng origin `http://caddy:8080`. Caddy phục vụ `/healthz` và chuyển `/api/*` tới gateway qua overlay `edge`. Probe gateway gọi trực tiếp trong overlay, API nội bộ vẫn ở mạng ứng dụng. Cấu hình bucket, endpoint B2 và Grafana nằm trong `ops/env/production.env`.
+- Cloudflare Tunnel dùng origin `http://caddy:8080`. Caddy phục vụ `/healthz`, chuyển `/api/*` tới gateway và các đường còn lại tới web qua overlay `edge`. Probe gateway gọi trực tiếp trong overlay, API nội bộ vẫn ở mạng ứng dụng. Cấu hình bucket, endpoint B2 và Grafana nằm trong `ops/env/production.env`.
 - Bootstrap tự sinh các mật khẩu DB và Valkey, token vận hành P0, seed NATS riêng, khoá ký Ed25519 và JWKS công khai, `backup_cipher_pass` và `repo_cipher_pass`. File nội bộ đã có được tái sử dụng và không in giá trị. Nếu dùng `bootstrap.env` cũ có các dòng `NATS_*_PUB`, các khoá công khai phải khớp seed. Lưu hai khoá mã hoá ngoại tuyến theo runbook khôi phục.
 
 Từ phiên SSH qua Tailscale, chạy:
