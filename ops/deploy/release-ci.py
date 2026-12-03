@@ -41,8 +41,8 @@ def artifact(commit=None, required=True):
                 f"repos/{REPO}/actions/artifacts/{entry['id']}/zip"], timeout=60)
             with zipfile.ZipFile(io.BytesIO(response)) as archive:
                 metadata = json.loads(archive.read("release-manifest.json"))
-            if not required and "gateway" not in metadata["inputs"]:
-                # Builds before T10.4 have no gateway image to reuse.
+            if not required and set(metadata["inputs"]) != set(IMAGES):
+                # Older artifacts predate one or more images in the current stack.
                 continue
             data = validate(metadata["manifest"], REGISTRY)
             if data["source_commit"] != build["head_sha"]:
@@ -92,13 +92,17 @@ def publish(output):
     images = {}
     for service in IMAGES:
         is_db = service == "postgres"
-        dockerfile = f"ops/images/{'postgres' if is_db else 'service'}.dockerfile"
+        is_backend = service in (*APPS, "gateway")
+        dockerfile = f"ops/images/{'service' if is_backend else service}.dockerfile"
         paths = [dockerfile, ".dockerignore"]
         if is_db:
             paths += ["ops/images/ltt-pgbackrest", "ops/images/pgbackrest.conf", "ops/images/ltt-restore"]
-        else:
+        elif is_backend:
             paths += ["ops/images/migrate.mjs", "packages", f"services/{service}",
                       "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
+        else:
+            paths += ["apps/web", "packages", "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml",
+                      "tsconfig.base.json"]
         fingerprint = git("ls-tree", commit, "--", *paths)
         fingerprints[service] = fingerprint
         if previous and previous["inputs"][service] == fingerprint:
@@ -109,7 +113,7 @@ def publish(output):
             continue
         name = f"{REGISTRY}-{service}"
         tag = f"{name}:{commit}"
-        args = [] if is_db else ["--build-arg", f"SERVICE={service}"]
+        args = ["--build-arg", f"SERVICE={service}"] if is_backend else []
         subprocess.run(["docker", "build", "-f", dockerfile, "--build-arg", f"REVISION={commit}",
                         "--label", f"org.opencontainers.image.source=https://github.com/{REPO}",
                         *args, "-t", tag, "."], check=True, timeout=900)
