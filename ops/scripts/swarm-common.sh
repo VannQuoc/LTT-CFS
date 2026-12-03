@@ -6,12 +6,28 @@ task_container() {
     --filter health=healthy --format '{{.ID}}' | sed -n '1p'
 }
 
+# In trạng thái task và log gần nhất ra stderr để lỗi trên CI hoặc VPS tự giải thích.
+# Log service không chứa bí mật (Plan 3 §13.1), nên in ra được.
+dump_service() {
+  local name="ltt_$1"
+  {
+    echo "--- docker service ps $name ---"
+    docker service ps --no-trunc --format '{{.Name}} {{.CurrentState}} {{.Error}}' "$name" || true
+    echo "--- docker service logs --tail 60 $name ---"
+    docker service logs --no-task-ids --tail 60 "$name" 2>&1 || true
+    echo "--- end $name ---"
+  } >&2
+}
+
 wait_healthy() {
   local service cid
   local deadline=$((SECONDS + 180))
   for service in "$@"; do
     until cid=$(task_container "$service") && [[ -n $cid ]]; do
-      (( SECONDS < deadline )) || fail "Service $service is not healthy. Inspect its Swarm task status."
+      if (( SECONDS >= deadline )); then
+        dump_service "$service"
+        fail "Service $service is not healthy. Inspect its Swarm task status."
+      fi
       sleep 2
     done
   done
