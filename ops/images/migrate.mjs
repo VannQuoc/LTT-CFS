@@ -22,7 +22,7 @@ try {
     idleTimeoutMs: 1_000,
   });
   const role = await database.execute(sql`SELECT current_user AS name`);
-  const service = /^(sample|settings|identity)_migrate$/.exec(role[0]?.name)?.[1];
+  const service = /^(sample|settings|identity|content)_migrate$/.exec(role[0]?.name)?.[1];
   if (!service) throw new Error('Migration role required');
 
   const files = (await readdir(directory))

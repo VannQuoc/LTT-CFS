@@ -6,6 +6,7 @@ import { Argon2Passwords } from '../src/modules/credentials/infrastructure/argon
 const credentials = {
   email: '  Demo@Example.test ',
   password: 'mật-khẩu-dùng-thử',
+  displayName: 'Tên hiển thị',
   source: 'test-source',
 };
 const policy = { minLength: 8, maxBytes: 512 };
@@ -51,6 +52,7 @@ it('chuẩn hóa email, chỉ lưu bản băm Argon2id và xác minh mật khẩ
   expect(store.create).toHaveBeenCalledWith(
     'demo@example.test',
     expect.stringMatching(/^\$argon2id\$v=19\$m=65536,/),
+    'Tên hiển thị',
   );
   await expect(accounts.verifyLogin(credentials, policy)).resolves.toEqual({
     ok: true,

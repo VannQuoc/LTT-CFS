@@ -7,7 +7,7 @@ export const contentConfig = defineConfigSection(
   {
     'content.post.maxLength': config(
       z.int().min(1),
-      5000,
+      2000,
       'Độ dài bài viết',
       'Số ký tự tối đa mỗi bài viết.',
       ['content'],

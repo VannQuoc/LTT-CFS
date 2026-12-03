@@ -4,7 +4,11 @@ export type VerifiedCredential = {
 };
 
 export interface CredentialStore {
-  create(email: string, passwordHash: string): Promise<string | undefined>;
+  create(
+    email: string,
+    passwordHash: string,
+    displayName?: string,
+  ): Promise<string | undefined>;
   find(
     email: string,
   ): Promise<(VerifiedCredential & { passwordHash: string }) | undefined>;

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock, patch
 import uuid
 
-from release import APPS, IMAGES, Deployment, Refused, Repository, RolloutFailed, Swarm, run, validate
+from release import APPS, EMPTY, IMAGES, Deployment, Refused, Repository, RolloutFailed, Swarm, run, validate
 
 REGISTRY = "ghcr.io/example/repo"
 
@@ -190,6 +190,35 @@ class DeploymentTest(unittest.TestCase):
         Deployment(self.state, self.swarm).apply(self.new)
         self.swarm.migrate.assert_not_called()
         self.assertEqual(self.images, self.new["manifest"]["images"])
+
+    def test_legacy_signed_baseline_can_add_content_and_rollback_with_schema_intact(self):
+        baseline = self.old["manifest"]
+        del baseline["images"]["content"]
+        del baseline["source_schema"]["content"]
+        del baseline["target_schema"]["content"]
+        self.assertEqual(validate(baseline, REGISTRY), baseline)
+        self.deploy.state["active"] = self.old
+        self.deploy.save()
+        candidate = self.new["manifest"]
+        candidate["source_schema"]["content"] = EMPTY
+        candidate["migrations"] = ["content"]
+        actual = dict(candidate["source_schema"])
+        self.images["content"] = candidate["images"]["content"]
+        self.swarm.schema.side_effect = actual.__getitem__
+        self.swarm.replicas.return_value = 0
+
+        def migrate(service, image, source, target):
+            self.assertEqual((service, image, source), ("content", self.images["content"], EMPTY))
+            actual[service] = target
+
+        self.swarm.migrate.side_effect = migrate
+        self.deploy.apply(self.new)
+        self.swarm.update.assert_any_call("content", candidate["images"]["content"])
+        self.deploy.rollback(manual=True)
+        self.swarm.stop_content.assert_called_once()
+        self.assertEqual(actual["content"], candidate["target_schema"]["content"])
+        self.assertEqual(self.deploy.state["active"], self.old)
+        self.assertEqual(self.deploy.state["highest"], self.new["tag"])
 
 
 class CapacityTest(unittest.TestCase):

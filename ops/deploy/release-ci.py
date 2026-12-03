@@ -120,7 +120,9 @@ def publish(output):
         scan(tag)
         images[service] = f"{name}@{push(tag)}"
 
-    source = old["target_schema"] if old else dict.fromkeys(APPS, EMPTY)
+    source = dict.fromkeys(APPS, EMPTY)
+    if old:
+        source.update(old["target_schema"])
     candidate = manifest(commit, images, source)
 
     # A unique, disposable alias is deliberately overwritten in GHCR. Its two
@@ -168,7 +170,9 @@ def select(event, output):
     else:
         metadata = artifact(git("rev-parse", "HEAD"))
         candidate = metadata["manifest"]
-    previous = next((data for _, data in history if data["target_schema"] == candidate["source_schema"]), None)
+    previous = next((data for _, data in history
+                     if (dict.fromkeys(candidate["source_schema"], EMPTY) | data["target_schema"])
+                     == candidate["source_schema"]), None)
     if previous is None and candidate["source_schema"] != dict.fromkeys(APPS, EMPTY):
         raise Refused("No baseline release matches candidate source_schema")
     if previous is None and history and event == "pull_request":

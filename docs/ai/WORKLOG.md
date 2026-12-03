@@ -15,6 +15,22 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 16:04 +07:00 · codex · feat/content/t13-feed-admin
+- **Task**: GET/PUT tuỳ chọn giao diện theo tài khoản ở lát cắt P1.
+- **Đã làm**: Lưu JSONB qua migration `0007`, kiểm quyền theo phiên, xác thực Zod và preset theo hai khoá registry, cập nhật ma trận bên gọi và thêm smoke qua Caddy.
+- **Kiểm tra**: pnpm frozen, Turbo 44/44, kiến trúc, contracts, stack tĩnh, Python deploy 14/14 và PostgreSQL 18.4 cục bộ 9/9. Fixture PostgreSQL thay Testcontainers.
+- **Quyết định**: D-029 lưu riêng lựa chọn giao diện P1 trong Identity và kiểm danh sách cho phép khi ghi.
+- **Tiếp theo**: Claude review và commit từ worktree trên `d0b563a`. CI chạy tích hợp Docker và staging.
+- **Rủi ro**: Máy chưa có Docker để chạy stack render và staging.
+
+## 2026-12-03 15:56 +07:00 · codex · feat/content/t13-feed-admin
+- **Task**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
+- **Đã làm**: Feed theo con trỏ, đăng/xoá bài, kiểm ẩn danh, thống kê và API quản trị. Đấu nối TOTP, CLI cấp/thu quyền, image, Swarm M/L và đường nâng từ v0.1.1. Worktree trên `8ec013a`, chờ Claude review và commit. Đã tra Context7 cho Zod 4.6.7.
+- **Kiểm tra**: pnpm frozen, `test:arch`, `contracts:check`, kiểm stack tĩnh, kit và ai-docs đạt. Turbo đạt 43/44, build web bị `spawn EPERM`. PostgreSQL 18.4 cục bộ đạt 8/8 với fixture thay Testcontainers. Python deploy đạt 13/14, ca chữ ký gặp lỗi `ssh-keygen` trên sandbox.
+- **Quyết định**: D-027 kiểm quyền và MFA hiện tại qua Identity. D-028 chuẩn bị Content ở 0 replica và giữ schema khi rollback.
+- **Tiếp theo**: Claude review, CI Linux chạy tích hợp và staging với Docker. Chủ dự án chạy `ops/runbooks/content.md` sau khi ký bản phát hành.
+- **Rủi ro**: Chưa triển khai VPS. Serena bị chặn khi tra symbol, hai script handoff lỗi `spawnSync git EPERM`, Bash của Git for Windows lỗi tạo mapping. Dùng đọc và ghi bàn giao trực tiếp.
+
 ## 2026-12-03 15:30 +07:00 · claude · docs/ai/production-live
 - **Task**: đưa production lên VPS với miền lttcfs.xyz (T03).
 - **Đã làm**: sửa các lỗi lộ ra khi bootstrap thật qua PR #21–#29. Mật khẩu Valkey với ioredis 6, ngưỡng đĩa theo hồ sơ (M 35 GB), cờ `swapon`, CA cho pgBackRest, `init: true` cho PostgreSQL (tiến trình archive-async mồ côi làm sập postmaster), `task_container` chọn đúng task, thử lại `stanza-create` khi gặp lỗi khoá [050]. Phát hành lại thành `v0.1.1`. Chủ dự án chạy bootstrap, scale `ltt_cloudflared=2`, bật `ltt-deploy.timer`.
@@ -222,17 +238,3 @@
 - **Đã làm**: cài uv 0.13.12 và Serena 2.1.0 vào PATH người dùng, đổi tên `~/.serena/news_read.pkl` để giữ bản sao cache không tương thích
 - **Kiểm tra**: qua `mcp-launch.mjs`, `initialize` và `tools/list` đạt ở cả hai context, có `serena_repl`. `doctor.mjs` xác nhận uv, Serena và Codex trust. `node tools/agent-kit/check.mjs` đạt, `node --test "tools/agent-kit/test/*.test.mjs"` đạt 28/28
 - **Tiếp theo**: mở lại Codex để nạp PATH mới, rồi kiểm tra các MCP và hook còn lại trên Windows
-
-## 2026-12-02 14:35 +07:00 · claude · claude/project-thread-c65wjo
-- **Task**: thử chéo kit trên máy Windows của chủ dự án; sửa góp ý Codex review PR #2
-- **Đã làm**: lệnh hook và MCP của Codex tìm gốc repo qua `node -e` (lib/bootstrap.mjs, check.mjs kiểm tra); Postgres MCP chỉ nhận role `agent_ro`/`agent_ro_<tên>`; doctor hết cảnh báo DEP0190 trên Node 26; test merge driver ép LF
-- **Kiểm tra**: Windows: doctor, check, 28/28 test đạt; `codex exec` ở gốc thấy AGENTS.md, skill, hook, Context7, Playwright; ở `docs/` hook và Playwright hỏng (đã tái hiện lỗi MODULE_NOT_FOUND); đoạn bootstrap chạy được ở cmd, PowerShell 5.1, Git Bash; Claude nạp 9 skill, hook SessionStart thành công. Linux: check đạt, 30/30 test
-- **Tiếp theo**: CI của PR #2; trả lời 2 góp ý của Codex trên PR; chủ dự án cài uv, Serena, đặt CONTEXT7_API_KEY
-- **Rủi ro**: Codex không in lỗi của hook nên shell chạy hook trên Windows chưa xác định; bootstrap không phụ thuộc shell nên không ảnh hưởng
-
-## 2026-12-02 14:01 +07:00 · claude · claude/project-thread-c65wjo
-- **Task**: hoàn thiện AI Agent Kit, mở PR
-- **Đã làm**: 9 skill, docs/process, test cho script; hook Stop bỏ qua file đã bẩn sẵn trước phiên (so dấu vân tay nội dung); cập nhật Plan 7 §7, Plan 6 §2
-- **Kiểm tra**: `node tools/agent-kit/check.mjs` → Kit đạt; `node --test "tools/agent-kit/test/*.test.mjs"` → 28/28; `claude -p` lồng nhau: SessionStart nạp ngữ cảnh, Stop chặn một lần rồi cho dừng; Serena 2.1.0 và Playwright MCP 0.0.86 bắt tay initialize; Postgres từ chối URI không phải localhost. Chưa thử trên Windows
-- **Tiếp theo**: CI ubuntu + windows; thử chéo trên máy chủ dự án qua `node tools/agent-kit/doctor.mjs`
-- **Rủi ro**: hook của Codex và PostCompact chưa thử thật; Codex cần chủ dự án trust thư mục trước

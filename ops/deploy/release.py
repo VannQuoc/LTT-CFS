@@ -12,9 +12,11 @@ import subprocess
 import sys
 import time
 
-APPS = ("sample", "settings", "identity")
+LEGACY_APPS = ("sample", "settings", "identity")
+APPS = (*LEGACY_APPS, "content")
 ROLLOUT_SERVICES = (*APPS, "gateway", "web")
 IMAGES = (*ROLLOUT_SERVICES, "postgres")
+LEGACY_IMAGES = tuple(name for name in IMAGES if name != "content")
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 DIGEST = r"[0-9a-f]{64}"
 OID = r"[0-9a-f]{40}"
@@ -60,8 +62,8 @@ def migration_schema(directory):
     return schema_hash("\n".join(rows))
 
 
-def schema_map(data):
-    if not isinstance(data, dict) or set(data) != set(APPS) or any(
+def schema_map(data, apps):
+    if not isinstance(data, dict) or set(data) != set(apps) or any(
         not isinstance(value, str) or not re.fullmatch(DIGEST, value)
         for value in data.values()
     ):
@@ -76,16 +78,17 @@ def validate(data, registry):
     if not isinstance(data["source_commit"], str) or not re.fullmatch(OID, data["source_commit"]):
         raise Refused("Invalid source commit")
     images = data["images"]
-    if not isinstance(images, dict) or set(images) != set(IMAGES):
+    if not isinstance(images, dict) or set(images) not in (set(IMAGES), set(LEGACY_IMAGES)):
         raise Refused("Invalid release image inventory")
-    for service in IMAGES:
+    apps = APPS if "content" in images else LEGACY_APPS
+    for service in images:
         prefix = re.escape(f"{registry}-{service}@sha256:")
         if not isinstance(images[service], str) or not re.fullmatch(prefix + DIGEST, images[service]):
             raise Refused(f"Unapproved image repository or digest for {service}")
     source, target = data["source_schema"], data["target_schema"]
-    schema_map(source)
-    schema_map(target)
-    if data["migrations"] != [name for name in APPS if source[name] != target[name]]:
+    schema_map(source, apps)
+    schema_map(target, apps)
+    if data["migrations"] != [name for name in apps if source[name] != target[name]]:
         raise Refused("Migration list must match source and target schemas")
     return data
 
@@ -283,12 +286,13 @@ class Swarm:
 
     def update(self, service, image):
         changed = self.image(service) != image
-        if changed:
+        activate = service == "content" and self.replicas(service) == 0
+        if changed or activate:
             self.check_capacity(service)
             print(f"Updating {service} to {image}", flush=True)
         try:
-            if changed:
-                extra = []
+            if changed or activate:
+                extra = ["--replicas", "1"] if activate else []
                 if service == "gateway":
                     env = self.inspect(service)["Spec"]["TaskTemplate"]["ContainerSpec"]["Env"]
                     prefix = "REVOCATION_DURABLE=gateway-revocations-"
@@ -304,8 +308,16 @@ class Swarm:
         except (Refused, subprocess.TimeoutExpired) as error:
             raise RolloutFailed(f"{service}: update or readiness check failed") from error
 
+    def replicas(self, service):
+        return self.inspect(service)["Spec"]["Mode"]["Replicated"]["Replicas"]
+
+    def stop_content(self):
+        if self.replicas("content"):
+            run("docker", "service", "scale", "--detach=false", "ltt_content=0",
+                capture=False, timeout=self.wait_seconds)
+
     def smoke(self, images):
-        for service in IMAGES:
+        for service in images:
             self.ready(service, images[service])
         self.ready("nats", self.image("nats"))
         self.ready("valkey", self.image("valkey"))
@@ -352,8 +364,8 @@ class Deployment:
         data = release["manifest"]
         if any(value != EMPTY for value in data["source_schema"].values()):
             raise Refused("Bootstrap migration requires empty source schemas")
-        actual = {service: self.swarm.schema(service) for service in APPS}
-        for service in APPS:
+        actual = {service: self.swarm.schema(service) for service in data["target_schema"]}
+        for service in actual:
             if actual[service] not in (EMPTY, data["target_schema"][service]):
                 raise Refused(f"{service}: schema mismatch during initial bootstrap")
         for service in data["migrations"]:
@@ -375,7 +387,7 @@ class Deployment:
         self.save()
 
     def require_schema(self, expected, in_flight=None, target=None):
-        for service in APPS:
+        for service in expected:
             actual = self.swarm.schema(service)
             if actual != expected[service] and not (service == in_flight and actual == target[service]):
                 raise Refused(f"{service}: schema mismatch ({actual}, expected {expected[service]})")
@@ -384,7 +396,12 @@ class Deployment:
         if "active" not in self.state:
             raise Refused("First install requires a verified bootstrap and seed")
         data = release["manifest"]
-        postgres = self.state["active"]["manifest"]["images"]["postgres"]
+        active_images = self.state["active"]["manifest"]["images"]
+        postgres = active_images["postgres"]
+        images = data["images"]
+        if "content" in active_images and "content" not in images:
+            raise Refused("A forward release cannot remove Content")
+        rollout = [service for service in ROLLOUT_SERVICES if service in images]
         if data["images"]["postgres"] != postgres or self.swarm.image("postgres") != postgres:
             raise Refused("PostgreSQL digest change requires a maintenance window")
         if self.state.get("pending"):
@@ -398,10 +415,14 @@ class Deployment:
             if version(release["tag"]) <= version(self.state["highest"]):
                 raise Refused("Release version already consumed; use a new signed version")
             self.require_schema(data["source_schema"])
-            for service in ROLLOUT_SERVICES:
-                if self.swarm.image(service) != self.state["active"]["manifest"]["images"][service]:
+            for service in rollout:
+                if service not in active_images:
+                    if self.swarm.replicas(service) != 0:
+                        raise Refused(f"{service}: new topology must be provisioned with zero replicas")
+                    continue
+                if self.swarm.image(service) != active_images[service]:
                     raise Refused(f"{service}: running digest differs from the active signed release")
-            for service in ROLLOUT_SERVICES:
+            for service in rollout:
                 self.swarm.pull(data["images"][service])
             pending = {"release": release, "phase": "deploy", "migrated": [], "in_flight": None}
             self.state["pending"] = pending
@@ -425,7 +446,7 @@ class Deployment:
                 self.save()
         self.require_schema(data["target_schema"])
         try:
-            for service in ROLLOUT_SERVICES:
+            for service in rollout:
                 self.swarm.update(service, data["images"][service])
         except RolloutFailed as error:
             self.restore_after_failure(release, pending, "rollout failed", error)
@@ -465,6 +486,10 @@ class Deployment:
         if self.swarm.image("postgres") != images["postgres"]:
             raise Refused("PostgreSQL digest differs from the rollback manifest")
         for service in reversed(ROLLOUT_SERVICES):
+            if service not in images:
+                if service in pending["release"]["manifest"]["images"]:
+                    self.swarm.stop_content()
+                continue
             if self.swarm.image(service) != images[service]:
                 self.swarm.pull(images[service])
             self.swarm.update(service, images[service])
@@ -501,10 +526,13 @@ def main():
     repo = Repository(args.repo, args.signers.absolute(), args.registry)
     deployment = Deployment(args.state, Swarm(args.reserve_percent, args.wait_seconds))
     if args.action == "status":
+        apps = list(LEGACY_APPS)
+        if "ltt_content" in run("docker", "service", "ls", "--format", "{{.Name}}").splitlines():
+            apps.append("content")
         print(json.dumps({
             "active": deployment.state.get("active", {}).get("tag"),
             "pending": deployment.state.get("pending"),
-            "source_schema": {name: deployment.swarm.schema(name) for name in APPS},
+            "source_schema": {name: deployment.swarm.schema(name) for name in apps},
         }, indent=2))
         return
     if args.action == "rollback":

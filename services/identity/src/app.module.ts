@@ -1,5 +1,5 @@
 import { createPublicKey } from 'node:crypto';
-import { identitySessionRevoked } from '@ltt/contracts';
+import { identitySessionRevoked, p1Routes } from '@ltt/contracts';
 import type { SettingKey } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -19,6 +19,10 @@ import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { readAuthEnv } from './env.js';
 import type { env } from './env.js';
 import { registerIdentityRoutes } from './http/routes.js';
+import { createDirectoryHandlers } from './modules/admin/http/routes.js';
+import { PgDirectory } from './modules/admin/infrastructure/pg-directory.js';
+import { createPreferencesHandler } from './modules/preferences/http/routes.js';
+import { PgPreferences } from './modules/preferences/infrastructure/pg-preferences.js';
 import { PasswordAbuseGate } from './modules/credentials/application/password-abuse-gate.js';
 import { PasswordAccounts } from './modules/credentials/application/password-accounts.js';
 import { createPasswordAuthHandlers } from './modules/credentials/http/password-auth.js';
@@ -219,6 +223,22 @@ export function createIdentityService(
       if (active) return actor;
     },
   });
+  const directoryRoutes = createDirectoryHandlers({
+    directory: new PgDirectory(db),
+    mfa,
+    verifyAccess,
+    verifyService,
+    pageSize,
+  });
+  const preferences = createPreferencesHandler({
+    preferences: new PgPreferences(db),
+    verifyAccess,
+    verifyService,
+    allowed: () => ({
+      accents: setting('display.appearance.allowedAccents'),
+      fonts: setting('display.appearance.allowedFonts'),
+    }),
+  });
 
   async function repeat(interval: () => number, work: () => Promise<void>) {
     while (!signal.aborted) {
@@ -234,6 +254,8 @@ export function createIdentityService(
   return {
     routes(server) {
       registerIdentityRoutes(server, {
+        ...directoryRoutes,
+        [p1Routes.preferences.path]: preferences,
         '/internal/v1/auth/register': passwords.register,
         '/internal/v1/auth/login': passwords.login,
         '/internal/v1/auth/refresh': passwords.refresh,

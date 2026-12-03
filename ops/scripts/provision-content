@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+# shellcheck source=ops/scripts/stack-deploy.sh
+source "$here/stack-deploy.sh"
+require_root
+require_tailnet_ssh
+
+tag=${1:-}
+profile=${2:-}
+[[ $# -eq 2 && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $profile =~ ^[ml]$ ]] ||
+  fail 'Dùng: provision-content vX.Y.Z m|l'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+# Gọi trực tiếp trình xác minh vì thao tác này đã giữ khoá triển khai.
+manifest=$(runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag")
+CONTENT_IMAGE=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["images"]["content"])' <<< "$manifest")
+export CONTENT_IMAGE
+
+if docker service inspect ltt_content >/dev/null 2>&1; then
+  wait_healthy nats
+  printf '%s\n' 'Topology Content đã được chuẩn bị.'
+  exit 0
+fi
+
+secrets=/etc/ltt/bootstrap-secrets
+key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --content-only)
+[[ $key =~ ^U[A-Z2-7]{55}$ ]] || fail 'NKey Content không hợp lệ.'
+install_content_secrets
+provision_database content
+verify_database_access content
+
+# Đổi config và NKey trong cùng một lần cập nhật. NATS có một task dùng volume riêng.
+current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/nats/ltt.conf"}}{{.ConfigName}}{{end}}{{end}}' ltt_nats)
+if [[ $current == ltt_nats_auth ]]; then
+  if ! docker config inspect ltt_nats_auth_p1 >/dev/null 2>&1; then
+    docker config create ltt_nats_auth_p1 "$ops/nats/server.conf" >/dev/null
+  fi
+  docker service update --detach=false --config-rm "$current" \
+    --config-add source=ltt_nats_auth_p1,target=/etc/nats/ltt.conf \
+    --env-add "NATS_CONTENT_PUB=$key" --env-add "NATS_CONTENT_INBOX=_INBOX.$key.>" ltt_nats >/dev/null
+elif [[ $current != ltt_nats_auth_p1 ]]; then
+  fail 'Config NATS trên máy khác bản đã biết.'
+fi
+wait_healthy nats
+
+set -a
+# shellcheck source=ops/env/production.env
+source "$ops/env/production.env"
+# shellcheck source=/dev/null
+source "$ops/env/profile-$profile.env"
+set +a
+CONTENT_REPLICAS=0 deploy_stack_file "$ops/stack/content.yml"
+printf '%s\n' 'Đã chuẩn bị Content ở 0 replica. Deploy agent sẽ chạy migration rồi bật Content.'

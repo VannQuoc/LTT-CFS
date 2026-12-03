@@ -64,6 +64,26 @@ async function verify(endpoint) {
           /permission/i,
         );
         assert.deepEqual((await keys.get('signing')).json(), { keys: [] });
+        const content = await dial('content');
+        try {
+          const kv = new Kvm(content);
+          const configuration = await kv.open('cfg');
+          await configuration.status();
+          const signing = await kv.open('keys', { allow_direct: true });
+          assert.deepEqual((await signing.get('signing')).json(), { keys: [] });
+          await assert.rejects(signing.get('other'), /permission/i);
+          for (const subject of [
+            '$KV.cfg.probe',
+            'evt.identity.session.revoked.v1',
+          ]) {
+            await assert.rejects(
+              content.request(subject, 'write', { timeout: 2000 }),
+              /permission/i,
+            );
+          }
+        } finally {
+          await content.close();
+        }
       } finally {
         await admin.close();
       }
@@ -118,7 +138,14 @@ try {
   const config = readFileSync(join(folder, 'server.conf'), 'utf8');
   // Verify the same server policy and JetStream limits as profile M.
   const env = ['-e', 'NATS_MAX_MEMORY=48MB', '-e', 'NATS_MAX_STORE=4GB'];
-  for (const role of ['admin', 'sample', 'settings', 'gateway', 'identity']) {
+  for (const role of [
+    'admin',
+    'sample',
+    'settings',
+    'gateway',
+    'identity',
+    'content',
+  ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();
     writeFileSync(seedFile(role), pair.getSeed(), { mode: 0o600 });

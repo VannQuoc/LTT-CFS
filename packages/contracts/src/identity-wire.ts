@@ -370,4 +370,16 @@ export const identityGatewayRoutes = {
     '/api/v1/auth/password-reset/confirm',
     '/internal/v1/auth/password-reset/confirm',
   ),
+  mfaStart: gatewayAuthRoute(
+    '/api/v1/auth/mfa/totp/start',
+    '/internal/v1/auth/mfa/totp/start',
+  ),
+  mfaConfirm: gatewayAuthRoute(
+    '/api/v1/auth/mfa/totp/confirm',
+    '/internal/v1/auth/mfa/totp/confirm',
+  ),
+  mfaVerify: gatewayAuthRoute(
+    '/api/v1/auth/mfa/verify',
+    '/internal/v1/auth/mfa/verify',
+  ),
 } as const;
