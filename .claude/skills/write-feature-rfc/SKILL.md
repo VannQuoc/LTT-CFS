@@ -11,7 +11,7 @@ Feature RFC là bước bắt buộc trước khi chia issue cho một tính nă
 ## Các bước
 
 1. Đọc plan liên quan (Plan 1 nguyên tắc mở rộng tính năng, Plan 3, Plan 4), ADR, `docs/ai/DECISIONS.md`. Tính năng đã có trong plan thì chỉ cần chia issue (skill `write-task-spec`).
-2. Viết RFC theo `references/rfc-template.md`, lưu ở `docs/rfc/NNNN-<tên-ngắn>.md` (từ P0; trước đó để trong issue nhãn `rfc`).
+2. Viết RFC theo `references/rfc-template.md`, lưu ở `docs/rfc/NNNN-<short-english-name>.md` (từ P0; trước đó để trong issue nhãn `rfc`).
 3. Quyết định **module mới hay service mới** theo bảng trong mẫu. Mặc định là module trong service sở hữu dữ liệu; service mới chỉ khi có lý do ghi rõ (dữ liệu riêng, nhịp mở rộng riêng, ranh giới bảo mật).
 4. Phần dữ liệu, sự kiện, quyền phải cụ thể tới tên bảng, tên sự kiện `<service>.<thực thể>.<hành động>.v<n>`, cờ quyền.
 5. Liệt kê trường hợp biên và cách test; liệt kê khoá config, công tắc tính năng mới (không hardcode tham số vận hành, Plan 3 §13).

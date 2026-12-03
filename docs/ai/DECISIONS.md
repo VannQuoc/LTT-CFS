@@ -172,6 +172,13 @@
 - **Đừng đảo ngược khi**: Còn dùng Valkey làm bộ đếm chia sẻ. Giữ giới hạn số khóa cục bộ và tách thời hạn chờ Valkey khỏi HTTP upstream.
 - **Nguồn**: Plan 3 §5.13, T10.7 và `docs/architecture/gateway-auth.md`.
 
+## D-025 · Định danh kỹ thuật dùng tiếng Anh, chữ hiển thị dùng tiếng Việt
+- **Ngày**: 2026-12-03
+- **Quyết định**: Đường dẫn trang web, đường API, tên file và thư mục, định danh trong code, khoá config, khoá tính năng, tên sự kiện, mã lỗi và tên nhánh mới dùng tiếng Anh. Chữ người dùng nhìn thấy, comment, tài liệu và mô tả commit vẫn viết tiếng Việt. Các trang T18 đổi từ `/dang-nhap`, `/dang-ky`, `/cai-dat/thiet-bi` sang `/login`, `/register`, `/settings/devices`.
+- **Vì sao**: Chủ dự án yêu cầu ngày 2026-12-03. Slug tiếng Việt không dấu khó đọc, dễ lệch cách viết và khó bảo trì. Plan 2 cũng đã dùng đường dẫn tiếng Anh (`/feed`, `/messages`).
+- **Đừng đảo ngược khi**: Muốn có URL tiếng Việt cho SEO. Khi đó thêm bản đổi hướng hoặc bí danh ở tầng web, không đổi tên định danh gốc.
+- **Nguồn**: Yêu cầu của chủ dự án trong thread dự án, Plan 2.
+
 ## D-026 · Hai slot thu hồi phiên cho Gateway trong Swarm
 - **Ngày**: 2026-12-03
 - **Quyết định**: Cấp sẵn `gateway-revocations-a` và `gateway-revocations-b` trong JetStream. Với một replica Gateway thường trực, agent đổi slot cùng digest khi rollout hoặc rollback start-first.

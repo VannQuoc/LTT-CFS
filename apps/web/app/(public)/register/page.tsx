@@ -13,7 +13,7 @@ export default function RegisterPage() {
         <>
           Đã có tài khoản?{' '}
           <Link
-            href="/dang-nhap"
+            href="/login"
             className="font-medium text-accent-ink underline-offset-4 hover:underline"
           >
             Đăng nhập

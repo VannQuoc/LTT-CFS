@@ -17,7 +17,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (status === 'signed-out') router.replace('/dang-nhap');
+    if (status === 'signed-out') router.replace('/login');
   }, [status, router]);
 
   if (status === 'signed-in') {
