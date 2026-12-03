@@ -79,6 +79,16 @@ else
   agent bootstrap-schema v0.0.1
 fi
 deploy_stack_file "$ops/stack/docker-stack.yml"
+# TẠM THỜI: chạy initialize() của sample ngoài bootstrap để thấy lỗi thật, rồi gỡ.
+if ! (wait_healthy sample); then
+  docker config create debug_sample "$here/debug-sample.mjs" >/dev/null
+  docker service update --detach --config-add source=debug_sample,target=/app/debug.mjs,mode=0444 \
+    --args 'node debug.mjs' ltt_sample >/dev/null
+  sleep 40
+  docker service logs --no-task-ids --tail 40 ltt_sample 2>&1 | grep -F DEBUG || true
+  docker service ps --no-trunc ltt_sample | head -5
+  fail 'sample debug run finished'
+fi
 wait_healthy postgres nats valkey alloy caddy sample settings identity gateway web
 agent seed v0.0.1
 
