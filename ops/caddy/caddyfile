@@ -8,11 +8,20 @@ http://:8080 {
 	request_body {
 		max_size 1MB
 	}
-	handle /api/* {
+	@tunnelApi {
+		path /api/*
+		remote_ip 10.213.19.0/24
+	}
+	handle @tunnelApi {
 		reverse_proxy gateway:3000
 	}
+	handle /api/* {
+		respond 403
+	}
+	handle /healthz {
+		respond 200
+	}
 	handle {
-		respond /healthz 200
-		respond 404
+		reverse_proxy web:3000
 	}
 }

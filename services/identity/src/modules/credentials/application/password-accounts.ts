@@ -47,7 +47,8 @@ export class PasswordAccounts {
     policy: PasswordPolicy,
   ): Promise<
     | { ok: true; userId: string }
-    | { ok: false; code: 'invalid_registration' | 'email_taken' }
+    | { ok: false; code: 'invalid_registration' }
+    | { ok: false; code: 'email_taken' }
     | PasswordBlock
     | Unavailable
   > {

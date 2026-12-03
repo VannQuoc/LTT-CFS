@@ -1,5 +1,6 @@
 import { bootstrap } from '@ltt/service-kit';
 import { createGatewayService, serviceName } from './app.module.js';
+import { createAuthRuntime } from './auth-runtime.js';
 import { env } from './env.js';
 
 if (import.meta.main)
@@ -12,6 +13,11 @@ if (import.meta.main)
       logLevel: options.LOG_LEVEL,
       traceUrl: options.OTLP_TRACES_URL,
       drainMs: options.SHUTDOWN_TIMEOUT_MS,
-      create: createGatewayService,
+      create: (logger) =>
+        createGatewayService({
+          ...createAuthRuntime(options, logger),
+          publicOrigin: options.PUBLIC_ORIGIN,
+          trustedPeers: options.TRUSTED_TUNNEL_PEERS,
+        }),
     };
   });

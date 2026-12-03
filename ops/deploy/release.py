@@ -12,8 +12,8 @@ import subprocess
 import sys
 import time
 
-APPS = ("sample", "settings")
-ROLLOUT_SERVICES = (*APPS, "gateway")
+APPS = ("sample", "settings", "identity")
+ROLLOUT_SERVICES = (*APPS, "gateway", "web")
 IMAGES = (*ROLLOUT_SERVICES, "postgres")
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 DIGEST = r"[0-9a-f]{64}"
@@ -288,8 +288,17 @@ class Swarm:
             print(f"Updating {service} to {image}", flush=True)
         try:
             if changed:
+                extra = []
+                if service == "gateway":
+                    env = self.inspect(service)["Spec"]["TaskTemplate"]["ContainerSpec"]["Env"]
+                    prefix = "REVOCATION_DURABLE=gateway-revocations-"
+                    slots = [value.removeprefix(prefix) for value in env if value.startswith(prefix)]
+                    if slots not in (["a"], ["b"]):
+                        raise Refused("gateway: missing or invalid revocation consumer slot")
+                    next_slot = "b" if slots == ["a"] else "a"
+                    extra = ["--env-add", prefix + next_slot]
                 run("docker", "service", "update", "--detach=false", "--update-order", "start-first",
-                    "--no-resolve-image", "--with-registry-auth", "--image", image,
+                    "--no-resolve-image", "--with-registry-auth", "--image", image, *extra,
                     f"ltt_{service}", capture=False, timeout=self.wait_seconds)
             self.ready(service, image)
         except (Refused, subprocess.TimeoutExpired) as error:
@@ -305,6 +314,7 @@ class Swarm:
         if not caddy or not settings:
             raise Refused("Smoke: Caddy or settings has no healthy task")
         run("docker", "exec", caddy[0], "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz")
+        run("docker", "exec", caddy[0], "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/")
         run("docker", "exec", settings[0], "node", "--input-type=module", "-e", """
             import { readFileSync } from 'node:fs';
             const token = readFileSync('/run/secrets/operator_token', 'utf8').trim();

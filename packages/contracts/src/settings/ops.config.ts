@@ -2,6 +2,14 @@ import { z } from 'zod';
 import { config, defineConfigSection } from './registry.js';
 
 export const opsConfig = defineConfigSection('ops', 'Vận hành', {
+  'ops.gateway.upstreamTimeoutMs': config(
+    z.int().min(100).max(30000),
+    5000,
+    'Hạn gọi HTTP từ Gateway',
+    'Số mili giây tối đa chờ service nội bộ trả lời.',
+    ['gateway'],
+    { unit: 'ms' },
+  ),
   'ops.overload.eventLoopDelayMs': config(
     z.int().min(1),
     200,

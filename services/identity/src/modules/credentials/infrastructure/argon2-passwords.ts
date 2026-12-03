@@ -12,11 +12,15 @@ type HashLimits = {
 const argon2id = { type: argon2.argon2id, memoryCost: 64 * 1024 };
 
 export class Argon2Passwords implements PasswordHasher {
-  readonly #limits: Readonly<HashLimits>;
+  readonly #limits: () => Readonly<HashLimits>;
   readonly #waiting: Array<() => void> = [];
   #running = 0;
 
-  constructor(limits: HashLimits) {
+  constructor(limits: HashLimits | (() => HashLimits)) {
+    if (typeof limits === 'function') {
+      this.#limits = limits;
+      return;
+    }
     if (
       !Number.isSafeInteger(limits.maxConcurrent) ||
       limits.maxConcurrent < 1 ||
@@ -28,7 +32,8 @@ export class Argon2Passwords implements PasswordHasher {
     ) {
       throw new Error('Giới hạn hàng đợi xác minh không hợp lệ.');
     }
-    this.#limits = { ...limits };
+    const fixed = { ...limits };
+    this.#limits = () => fixed;
   }
 
   hash(password: string) {
@@ -46,11 +51,13 @@ export class Argon2Passwords implements PasswordHasher {
   }
 
   async #run<T>(work: () => Promise<T>): Promise<T> {
-    if (this.#running < this.#limits.maxConcurrent) {
+    this.#resumeWaiting();
+    const { maxConcurrent, maxQueued, retryAfterSeconds } = this.#limits();
+    if (this.#running < maxConcurrent) {
       this.#running++;
     } else {
-      if (this.#waiting.length >= this.#limits.maxQueued) {
-        throw new PasswordHashBusy(this.#limits.retryAfterSeconds);
+      if (this.#waiting.length >= maxQueued) {
+        throw new PasswordHashBusy(retryAfterSeconds);
       }
       await new Promise<void>((resume) => this.#waiting.push(resume));
     }
@@ -58,9 +65,18 @@ export class Argon2Passwords implements PasswordHasher {
     try {
       return await work();
     } finally {
+      this.#running--;
+      this.#resumeWaiting();
+    }
+  }
+
+  #resumeWaiting() {
+    const { maxConcurrent } = this.#limits();
+    while (this.#running < maxConcurrent) {
       const resume = this.#waiting.shift();
-      if (resume) resume();
-      else this.#running--;
+      if (!resume) return;
+      this.#running++;
+      resume();
     }
   }
 }

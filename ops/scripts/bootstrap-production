@@ -126,16 +126,16 @@ load_stack_env() {
   fi
   LTT_NODE=$(hostname)
   export LTT_NODE
-  for name in RELEASE_TAG OPERATOR_ID; do
+  for name in RELEASE_TAG OPERATOR_ID GOOGLE_CLIENT_ID GOOGLE_REDIRECT_URI; do
     unset "$name"
   done
   while IFS='=' read -r name value || [[ -n $name ]]; do
     case "$name" in
-      RELEASE_TAG|OPERATOR_ID)
+      RELEASE_TAG|OPERATOR_ID|GOOGLE_CLIENT_ID|GOOGLE_REDIRECT_URI)
         [[ ! -v $name ]] || fail "Duplicate bootstrap.env key: $name"
         export "$name=$value"
         ;;
-      NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB)
+      NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|NATS_GATEWAY_PUB|NATS_IDENTITY_PUB)
         [[ $value == "${!name}" ]] || fail "Legacy $name does not match its seed."
         ;;
       ''|\#*) ;;
@@ -146,13 +146,13 @@ load_stack_env() {
     fail 'Each stateful service must have exactly one replica.'
   [[ ${RELEASE_TAG:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     fail 'Specify RELEASE_TAG in bootstrap.env.'
-  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE < "$state_dir/bootstrap-images"
-  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE GATEWAY_IMAGE
-  for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB; do
+  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE < "$state_dir/bootstrap-images"
+  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE
+  for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB; do
     [[ ${!name:-} =~ ^U[A-Z2-7]{55}$ ]] || fail "Invalid public NKey: $name"
   done
-  [[ $NATS_ADMIN_PUB != "$NATS_SAMPLE_PUB" && $NATS_ADMIN_PUB != "$NATS_SETTINGS_PUB" &&
-     $NATS_SAMPLE_PUB != "$NATS_SETTINGS_PUB" ]] || fail 'Use a distinct NATS NKey for each identity.'
+  [[ $(printf '%s\n' "$NATS_ADMIN_PUB" "$NATS_SAMPLE_PUB" "$NATS_SETTINGS_PUB" "$NATS_GATEWAY_PUB" "$NATS_IDENTITY_PUB" | sort -u | wc -l) == 5 ]] ||
+    fail 'Use a distinct NATS NKey for each identity.'
   [[ ${OPERATOR_ID:-} =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] ||
     fail 'Specify the P0 operator ID as a UUID.'
 }
@@ -169,7 +169,7 @@ import hashlib, json, sys
 manifest = json.load(sys.stdin)
 if sys.argv[1] != "recover" and set(manifest["source_schema"].values()) != {hashlib.sha256(b"").hexdigest()}:
     raise SystemExit("Initial bootstrap requires an empty source schema")
-print(*(manifest["images"][service] for service in ["postgres", "sample", "settings", "gateway"]))
+print(*(manifest["images"][service] for service in ["postgres", "sample", "settings", "identity", "gateway", "web"]))
 ' "$mode" <<< "$release")
   if [[ -e $state_dir/bootstrap-images ]]; then
     [[ $(<"$state_dir/bootstrap-images") == "$images" ]] ||
@@ -188,23 +188,28 @@ deploy_stack() (
   load_stack_env
   export TUNNEL_REPLICAS=0
   if [[ $1 == infra ]]; then
-    export ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 GATEWAY_REPLICAS=0
+    export ALLOY_REPLICAS=0 CADDY_REPLICAS=0 SAMPLE_REPLICAS=0 SETTINGS_REPLICAS=0 IDENTITY_REPLICAS=0 GATEWAY_REPLICAS=0 WEB_REPLICAS=0
   else
-    export ALLOY_REPLICAS=1 CADDY_REPLICAS=1 SAMPLE_REPLICAS=1 SETTINGS_REPLICAS=1 GATEWAY_REPLICAS=1
+    export ALLOY_REPLICAS=1 CADDY_REPLICAS=1 SAMPLE_REPLICAS=1 SETTINGS_REPLICAS=1 IDENTITY_REPLICAS=1 GATEWAY_REPLICAS=1 WEB_REPLICAS=1
   fi
   deploy_stack_file "$ops/stack/docker-stack.yml"
   wait_healthy postgres nats valkey
-  if [[ $1 == apps ]]; then wait_healthy sample settings gateway caddy alloy; fi
+  if [[ $1 == apps ]]; then wait_healthy sample settings identity gateway web caddy alloy; fi
 )
 
 generate_internal_secrets() {
   install -d -m 0700 -o root -g root "$secrets"
-  if [[ $mode == recover ]]; then secret_file backup_cipher_pass; fi
+  if [[ $mode == recover ]]; then
+    local name
+    for name in backup_cipher_pass identity_auth_hash_key identity_refresh_encryption_key identity_mfa_encryption_key; do
+      secret_file "$name"
+    done
+  fi
   local keys
   keys=$(python3 -B "$here/bootstrap-keys.py" "$secrets" "$secure/public-keys.json") ||
     fail 'Internal secret generation failed.'
-  read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB <<< "${keys//$'\n'/ }"
-  export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB
+  read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB <<< "${keys//$'\n'/ }"
+  export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB
   printf '%s\n' 'Save backup_cipher_pass and repo_cipher_pass in the password manager.'
 }
 
@@ -247,7 +252,7 @@ migrate_all() (
 )
 
 smoke() {
-  wait_healthy postgres nats valkey sample settings gateway caddy alloy
+  wait_healthy postgres nats valkey sample settings identity gateway web caddy alloy
   bash "$here/settings-cli" history auth.passwordPolicy.minLength >/dev/null
 }
 

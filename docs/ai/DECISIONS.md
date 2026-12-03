@@ -137,9 +137,51 @@
 - **Đừng đảo ngược khi**: Đấu nối T10.5 và T11.12. Consumer bền phải được cấp trước khi nạp snapshot. Giữ quyền ghi JWKS ở operator và chỉ chuyển khóa riêng bằng Docker secret.
 - **Nguồn**: Plan 3 §4.2, T10.3, T11.7 và D-015.
 
+## D-020 · Gửi thư reset sau phản hồi và thu hồi các link khi đổi mật khẩu
+- **Ngày**: 2026-12-03
+- **Quyết định**: Yêu cầu đặt lại mật khẩu ghi công việc theo mã tài khoản và phiên bản thông tin xác thực. Tác vụ gửi mới tạo bí mật 256 bit, lưu bản băm và dùng mã chọn ngẫu nhiên để tra cứu trước khi so sánh thời gian hằng. Link còn hạn tiếp tục dùng được cho đến lần đổi mật khẩu thành công.
+- **Vì sao**: Phản hồi không chờ nhà cung cấp mail. Yêu cầu gửi lại không vô hiệu hóa một link đã đến hộp thư. Thu hồi mọi link và phiên cùng giao dịch đổi mật khẩu.
+- **Đừng đảo ngược khi**: Nối mail thật ở T11.12. Công việc gửi, log và outbox không chứa bí mật của link. Cảnh báo đổi mật khẩu có mã giao thư ổn định để nhà cung cấp chống trùng khi thử lại.
+- **Nguồn**: Plan 3 §4.1, Plan 6 §4.3, T11.10.
+
+## D-021 · Ràng buộc OIDC với trình duyệt, phiên và cờ trường
+- **Ngày**: 2026-12-03
+- **Quyết định**: Google OIDC dùng state một lần ràng buộc với cookie trình duyệt và mã phiên khi liên kết. Dùng `sub` làm khóa danh tính và chỉ liên kết qua phiên còn hiệu lực. Cờ hệ thống điều khiển việc mở luồng. Tài khoản thuộc trường chỉ tiếp tục khi từng trường của tài khoản bật tường minh.
+- **Vì sao**: Cùng email không chứng minh sở hữu tài khoản có sẵn. Quyết định của trường vẫn có hiệu lực khi cờ hệ thống bật.
+- **Đừng đảo ngược khi**: Nối T11.12. Gateway lấy ràng buộc trình duyệt từ cookie Secure, HttpOnly, SameSite=Lax. Lấy trường từ nguồn sở hữu quan hệ thành viên và đọc giá trị trường đặt tường minh. Che query callback khỏi log, tách access token người dùng khỏi token dịch vụ và dọn state hết hạn theo lô.
+- **Nguồn**: Plan 3 §4.1, Plan 4 §14.1, yêu cầu chủ dự án cho T11.9.
+
+## D-022 · Lưu xác thực hai bước theo phiên và chặn dùng lại mã
+- **Ngày**: 2026-12-03
+- **Quyết định**: Xác nhận thiết lập TOTP trong cùng phiên đăng nhập còn mới. Lưu bí mật bằng AES-256-GCM và lưu bản băm từng mã khôi phục. Cập nhật bộ đếm TOTP hoặc đánh dấu mã khôi phục đã dùng cùng giao dịch với mốc MFA của phiên. Làm mới access token giữ nguyên mốc MFA.
+- **Vì sao**: Mã có một lần sử dụng trên toàn tài khoản. Phiên chưa xác minh chỉ có quyền thường. Thao tác nhạy cảm cần mốc còn hạn để tránh dùng lại một xác thực cũ.
+- **Đừng đảo ngược khi**: Nối T11.12 và T10.8. Gateway tự suy ra quyền theo không gian và độ nhạy của thao tác, rồi kiểm tra assurance trước khi cấp quyền. Giữ khóa TOTP riêng, đọc từ `MFA_ENCRYPTION_KEY_FILE`. TOTP đáp ứng lựa chọn MFA trong P1. Passkey cần duyệt thêm thư viện khi triển khai.
+- **Nguồn**: Plan 3 §4.1, Plan 4 §14.1, T11.11.
+
+## D-023 · Mỗi tiến trình Gateway đang chạy có consumer thu hồi riêng
+- **Ngày**: 2026-12-03
+- **Quyết định**: Cấp durable riêng cho mỗi tiến trình Gateway chạy đồng thời, kể cả khi rollout start-first. Gateway chỉ coi luồng đã bắt kịp khi JetStream xác nhận không còn thông điệp chờ gửi hoặc chờ ACK.
+- **Vì sao**: Pull consumer dùng chung sẽ chia sự kiện giữa các bộ nhớ thu hồi. Kiểm hàng chờ cùng nhịp pull giúp giữ được tín hiệu ở cả lúc có tải và lúc stream rảnh.
+- **Đừng đảo ngược khi**: Các tiến trình còn giữ bộ nhớ thu hồi riêng. Mỗi tiến trình phải tiếp tục nhận đủ sự kiện.
+- **Nguồn**: Plan 3 §4.2, D-006, D-019 và `docs/architecture/gateway-auth.md`.
+
+## D-024 · Trần cục bộ của Gateway chạy trước và sau xác thực
+- **Ngày**: 2026-12-03
+- **Quyết định**: Trần IP và tổng lượt chạy trước khi đọc body và xác thực. Trần người dùng chạy sau khi đã xác thực. Cả hai bước luôn bật. Một script Lua kiểm và tính lượt Valkey cho cả IP và người dùng.
+- **Vì sao**: Giới hạn tải xác thực khi Valkey chậm hoặc đuổi khóa. Tính cả hai khóa trong cùng lệnh để một yêu cầu bị chặn bởi người dùng không tiêu hạn mức phân tán của IP.
+- **Đừng đảo ngược khi**: Còn dùng Valkey làm bộ đếm chia sẻ. Giữ giới hạn số khóa cục bộ và tách thời hạn chờ Valkey khỏi HTTP upstream.
+- **Nguồn**: Plan 3 §5.13, T10.7 và `docs/architecture/gateway-auth.md`.
+
 ## D-025 · Định danh kỹ thuật dùng tiếng Anh, chữ hiển thị dùng tiếng Việt
 - **Ngày**: 2026-12-03
 - **Quyết định**: Đường dẫn trang web, đường API, tên file và thư mục, định danh trong code, khoá config, khoá tính năng, tên sự kiện, mã lỗi và tên nhánh mới dùng tiếng Anh. Chữ người dùng nhìn thấy, comment, tài liệu và mô tả commit vẫn viết tiếng Việt. Các trang T18 đổi từ `/dang-nhap`, `/dang-ky`, `/cai-dat/thiet-bi` sang `/login`, `/register`, `/settings/devices`.
 - **Vì sao**: Chủ dự án yêu cầu ngày 2026-12-03. Slug tiếng Việt không dấu khó đọc, dễ lệch cách viết và khó bảo trì. Plan 2 cũng đã dùng đường dẫn tiếng Anh (`/feed`, `/messages`).
 - **Đừng đảo ngược khi**: Muốn có URL tiếng Việt cho SEO. Khi đó thêm bản đổi hướng hoặc bí danh ở tầng web, không đổi tên định danh gốc.
 - **Nguồn**: Yêu cầu của chủ dự án trong thread dự án, Plan 2.
+
+## D-026 · Hai slot thu hồi phiên cho Gateway trong Swarm
+- **Ngày**: 2026-12-03
+- **Quyết định**: Cấp sẵn `gateway-revocations-a` và `gateway-revocations-b` trong JetStream. Với một replica Gateway thường trực, agent đổi slot cùng digest khi rollout hoặc rollback start-first.
+- **Vì sao**: Task cũ và task mới cần đọc đủ cùng một luồng thu hồi. Hai consumer cấp trước giữ quyền NATS giới hạn vào đúng subject INFO, NEXT và ACK.
+- **Đừng đảo ngược khi**: Còn dùng bộ nhớ thu hồi riêng theo tiến trình. Số replica lớn hơn một hoặc rollout cấu hình ngoài release agent cần cấp slot theo số task có thể cùng chạy.
+- **Nguồn**: D-006, D-023, `ops/deploy/release.py`, `ops/nats/server.conf`.

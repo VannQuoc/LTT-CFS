@@ -13,20 +13,8 @@ import type { LoginForm, RegisterForm } from '../model/schemas';
 export const authBasePath = '/api/v1/auth';
 
 export type AuthFailure = {
-  code:
-    | 'identity.invalid_request'
-    | 'identity.invalid_credentials'
-    | 'identity.invalid_session'
-    | 'identity.invalid_code'
-    | 'identity.invalid_reset_token'
-    | 'identity.registration_disabled'
-    | 'identity.challenge_required'
-    | 'identity.session_not_found'
-    | 'identity.rate_limited'
-    | 'identity.hash_busy'
-    | 'identity.unavailable'
-    | 'network'
-    | 'unknown';
+  /** Mã lỗi lấy thẳng từ contracts để web không lệch khi identity thêm mã mới. */
+  code: z.infer<typeof identityProblem>['code'] | 'network' | 'unknown';
   retryAfterSeconds?: number;
 };
 

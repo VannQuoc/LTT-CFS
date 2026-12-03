@@ -21,7 +21,8 @@ export interface AuthThrottle {
   increment(attempt: Attempt, policy: ThrottlePolicy): Promise<void>;
 }
 
-type Action = Parameters<PasswordGate['check']>[0];
+type Action =
+  Parameters<PasswordGate['check']>[0] | 'otp_resend' | 'password_reset';
 export interface ChallengeVerifier {
   verify(action: Action, token: string, source: string): Promise<boolean>;
 }
@@ -47,7 +48,7 @@ export class PasswordAbuseGate implements PasswordGate {
   }
 
   async check(
-    action: Action,
+    action: Parameters<PasswordGate['check']>[0],
     request: PasswordRequest,
   ): ReturnType<PasswordGate['check']> {
     const policy = this.#policy();

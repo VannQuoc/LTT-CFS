@@ -110,9 +110,11 @@ drill_nats() {
   probe_wait pending "$id"
   if probe_projected "$id"; then fail 'Drill requires an acknowledged event waiting for consumption.'; fi
   record 'stage=event-acknowledged-but-not-projected'
-  docker service scale --detach=false ltt_sample=0 ltt_settings=0 >/dev/null
+  docker service scale --detach=false ltt_sample=0 ltt_settings=0 ltt_identity=0 ltt_gateway=0 >/dev/null
   [[ -z $(docker ps -q --filter label=com.docker.swarm.service.name=ltt_sample) &&
-     -z $(docker ps -q --filter label=com.docker.swarm.service.name=ltt_settings) ]] ||
+     -z $(docker ps -q --filter label=com.docker.swarm.service.name=ltt_settings) &&
+     -z $(docker ps -q --filter label=com.docker.swarm.service.name=ltt_identity) &&
+     -z $(docker ps -q --filter label=com.docker.swarm.service.name=ltt_gateway) ]] ||
     fail 'Stop applications before replacing NATS storage.'
   docker volume create "$replacement" >/dev/null
   docker service update --detach=false --mount-rm /data \
@@ -122,8 +124,8 @@ drill_nats() {
   nats_provision
   publish_public_keys /etc/ltt/public-keys.json
   reset_outbox '7 days'
-  docker service scale --detach=false ltt_sample=1 ltt_settings=1 >/dev/null
-  wait_healthy sample settings
+  docker service scale --detach=false ltt_sample=1 ltt_settings=1 ltt_identity=1 ltt_gateway=1 >/dev/null
+  wait_healthy sample settings identity gateway
   probe_wait probe_projected "$id"
   [[ $(probe_query "SELECT count(*) FROM record_projection WHERE id = '$id'") == 1 ]] ||
     fail 'The replayed test record should be projected once.'

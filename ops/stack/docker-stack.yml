@@ -58,8 +58,6 @@ x-app-env: &app-env
   DB_POOL_IDLE_TIMEOUT_MS: '10000'
   NATS_URL: nats://nats:4222
   NATS_CREDS_FILE: /run/secrets/nats_creds
-  VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
-  OPERATOR_TOKEN_FILE: /run/secrets/operator_token
   OUTBOX_BATCH_SIZE: '50'
   OUTBOX_POLL_MS: '1000'
   STARTUP_TIMEOUT_MS: '5000'
@@ -150,7 +148,7 @@ services:
     image: nats:2.12.4-alpine
     networks: [data]
     configs:
-      - source: nats
+      - source: nats_auth
         target: /etc/nats/ltt.conf
     command: ["-c", "/etc/nats/ltt.conf"]
     volumes: [nats:/data]
@@ -161,6 +159,10 @@ services:
       NATS_SAMPLE_PUB: "${NATS_SAMPLE_PUB:?NATS public key required}"
       NATS_SETTINGS_PUB: "${NATS_SETTINGS_PUB:?NATS public key required}"
       NATS_SAMPLE_INBOX: "_INBOX.${NATS_SAMPLE_PUB}.>"
+      NATS_GATEWAY_PUB: "${NATS_GATEWAY_PUB:?NATS public key required}"
+      NATS_IDENTITY_PUB: "${NATS_IDENTITY_PUB:?NATS public key required}"
+      NATS_GATEWAY_INBOX: "_INBOX.${NATS_GATEWAY_PUB}.>"
+      NATS_IDENTITY_INBOX: "_INBOX.${NATS_IDENTITY_PUB}.>"
       NATS_SETTINGS_INBOX: "_INBOX.${NATS_SETTINGS_PUB}.>"
     healthcheck:
       <<: *health
@@ -193,9 +195,9 @@ services:
   caddy:
     <<: *common
     image: caddy:2.10.2-alpine
-    networks: [edge]
+    networks: [edge, tunnel, api-proxy]
     configs:
-      - source: caddy_api
+      - source: caddy_auth
         target: /etc/caddy/Caddyfile
     healthcheck:
       <<: *health
@@ -211,7 +213,7 @@ services:
   cloudflared:
     <<: *common
     image: cloudflare/cloudflared:2026.10.7
-    networks: [edge]
+    networks: [tunnel]
     secrets: [tunnel_token]
     command: ["tunnel", "--metrics", "127.0.0.1:2000", "run", "--token-file", "/run/secrets/tunnel_token"]
     healthcheck:
@@ -268,6 +270,8 @@ services:
     environment:
       <<: *app-env
       VALKEY_URL: redis://sample@valkey:6379
+      VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+      OPERATOR_TOKEN_FILE: /run/secrets/operator_token
       CONSUMER_MAX_DELIVER: '5'
       CONSUMER_RETRY_MS: '1000'
       WATCH_RETRY_MS: '1000'
@@ -292,6 +296,8 @@ services:
     environment:
       <<: *app-env
       VALKEY_URL: redis://settings@valkey:6379
+      VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+      OPERATOR_TOKEN_FILE: /run/secrets/operator_token
       OPERATOR_ID: "${OPERATOR_ID:?operator ID required}"
       SETTINGS_RECONCILE_MS: '30000'
     secrets:
@@ -313,23 +319,87 @@ services:
   gateway:
     <<: *service
     image: "${GATEWAY_IMAGE:?versioned image required}"
-    networks: [edge, app]
+    networks: [api-proxy, app, data]
     environment:
       <<: *http-env
       NODE_OPTIONS: "--max-old-space-size=${GATEWAY_NODE_HEAP:?profile required}"
+      NATS_URL: nats://nats:4222
+      NATS_CREDS_FILE: /run/secrets/nats_gateway
+      STARTUP_TIMEOUT_MS: '5000'
+      SERVICE_SIGNING_KEY_FILE: /run/secrets/gateway_signing_key
+      IDENTITY_ORIGIN: http://identity:3000
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:?public web origin required}"
+      TRUSTED_TUNNEL_PEERS: 10.213.20.0/24
+      REVOCATION_DURABLE: "${REVOCATION_DURABLE:-gateway-revocations-a}"
+      VALKEY_URL: redis://gateway@valkey:6379
+      VALKEY_PASSWORD_FILE: /run/secrets/valkey_gateway
+    secrets: [nats_gateway, gateway_signing_key, valkey_gateway]
     deploy:
       <<: *stateless
+      endpoint_mode: dnsrr
       replicas: ${GATEWAY_REPLICAS:-1}
       resources:
         limits:
           cpus: "${GATEWAY_CPU:?profile required}"
           memory: "${GATEWAY_MEMORY:?profile required}"
 
+  identity:
+    <<: *service
+    image: "${IDENTITY_IMAGE:?versioned image required}"
+    environment:
+      <<: *app-env
+      NODE_OPTIONS: "--max-old-space-size=${IDENTITY_NODE_HEAP:?profile required}"
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:?public web origin required}"
+      ACCESS_SIGNING_KEY_FILE: /run/secrets/jwt_signing_key
+      AUTH_HASH_KEY_FILE: /run/secrets/identity_auth_hash_key
+      REFRESH_ENCRYPTION_KEY_FILE: /run/secrets/identity_refresh_encryption_key
+      MFA_ENCRYPTION_KEY_FILE: /run/secrets/identity_mfa_encryption_key
+      TURNSTILE_SECRET_FILE: /run/secrets/identity_turnstile
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/identity_google_client_secret
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_REDIRECT_URI: "${GOOGLE_REDIRECT_URI:-}"
+    secrets:
+      - source: identity_database_url
+        target: database_url
+      - source: nats_identity
+        target: nats_creds
+      - jwt_signing_key
+      - identity_auth_hash_key
+      - identity_refresh_encryption_key
+      - identity_mfa_encryption_key
+      - identity_turnstile
+      - identity_google_client_secret
+    deploy:
+      <<: *stateless
+      replicas: ${IDENTITY_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${IDENTITY_CPU:?profile required}"
+          memory: "${IDENTITY_MEMORY:?profile required}"
+
+  web:
+    <<: *common
+    image: "${WEB_IMAGE:?versioned image required}"
+    networks: [edge]
+    environment:
+      APP_ENV: "${APP_ENV:?environment required}"
+      NODE_OPTIONS: "--max-old-space-size=${WEB_NODE_HEAP:?profile required}"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>{if(!r.ok)process.exitCode=1})"]
+    deploy:
+      <<: *stateless
+      replicas: ${WEB_REPLICAS:-1}
+      resources:
+        limits:
+          cpus: "${WEB_CPU:?profile required}"
+          memory: "${WEB_MEMORY:?profile required}"
+
 configs:
-  nats:
+  nats_auth:
     file: ../nats/server.conf
-  # Swarm configs are immutable. Use a new name for the API routing config.
-  caddy_api:
+  # Swarm configs are immutable. Use a new name for the auth routing config.
+  caddy_auth:
     file: ../caddy/caddyfile
   alloy:
     file: ../alloy/${ALLOY_CONFIG:-bootstrap.alloy}
@@ -337,6 +407,28 @@ secrets:
   pg_admin:
     external: true
   nats_sample:
+    external: true
+  nats_gateway:
+    external: true
+  nats_identity:
+    external: true
+  valkey_gateway:
+    external: true
+  gateway_signing_key:
+    external: true
+  jwt_signing_key:
+    external: true
+  identity_database_url:
+    external: true
+  identity_auth_hash_key:
+    external: true
+  identity_refresh_encryption_key:
+    external: true
+  identity_mfa_encryption_key:
+    external: true
+  identity_turnstile:
+    external: true
+  identity_google_client_secret:
     external: true
   nats_settings:
     external: true
@@ -365,6 +457,18 @@ secrets:
 networks:
   edge:
     driver: overlay
+  tunnel:
+    driver: overlay
+    attachable: true
+    ipam:
+      config:
+        - subnet: 10.213.19.0/24
+  api-proxy:
+    driver: overlay
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.20.0/24
   app:
     driver: overlay
   data:

@@ -1,7 +1,12 @@
 import { expect, it } from 'vitest';
 import {
+  identityGatewayRoutes,
+  identityInternalOtpConfirmation,
+  identityInternalPasswordReset,
   identityInternalLogin,
   identityLogin,
+  identityOtpConfirmation,
+  identityPasswordReset,
   identityProblem,
   identityRegistrationResponse,
   identityRequestAccepted,
@@ -10,6 +15,45 @@ import {
   internalRoutes,
   settingsRegistry,
 } from '../src/index.js';
+
+it('khai báo tuyến khôi phục công khai và chỉ nhận IP nguồn ở hợp đồng nội bộ', () => {
+  const { verifyEmail, resendOtp, requestPasswordReset, confirmPasswordReset } =
+    identityGatewayRoutes;
+  for (const endpoint of [
+    verifyEmail,
+    resendOtp,
+    requestPasswordReset,
+    confirmPasswordReset,
+  ]) {
+    expect(endpoint.method).toBe('POST');
+    expect(endpoint.path).toBe(
+      endpoint.route.path.replace('/internal/', '/api/'),
+    );
+    expect(endpoint.route.permission).toBe('PUBLIC');
+    expect(internalRoutes.allows('identity', endpoint.route, 'gateway')).toBe(
+      true,
+    );
+    expect(internalRoutes.allows('identity', endpoint.route, 'realtime')).toBe(
+      false,
+    );
+  }
+
+  const source = '192.0.2.1';
+  const otp = { email: 'demo@example.test', code: '012345' };
+  const reset = { token: 'example-token', password: 'example-password' };
+  expect(identityOtpConfirmation.safeParse({ ...otp, source }).success).toBe(
+    false,
+  );
+  expect(identityPasswordReset.safeParse({ ...reset, source }).success).toBe(
+    false,
+  );
+  expect(
+    identityInternalOtpConfirmation.safeParse({ ...otp, source }).success,
+  ).toBe(true);
+  expect(
+    identityInternalPasswordReset.safeParse({ ...reset, source }).success,
+  ).toBe(true);
+});
 
 it('trả cùng HTTP 202 khi tạo tài khoản hoặc email đã tồn tại', () => {
   const created = { ok: true, userId: 'internal-id' } as const;

@@ -24,3 +24,11 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `identity` | `DELETE /internal/v1/auth/sessions/:sessionId` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/auth/revocations` | `SYSTEM` | `gateway`, `realtime` |
 | `identity` | `GET /internal/v1/auth/revocations/:sessionId` | `SYSTEM` | `gateway`, `realtime` |
+| `identity` | `POST /internal/v1/auth/google/start` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/auth/google/callback` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/auth/google/link/start` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/google/link/callback` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/mfa/totp/start` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway` |

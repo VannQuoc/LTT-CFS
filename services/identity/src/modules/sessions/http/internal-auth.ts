@@ -16,10 +16,13 @@ export function identityEmpty() {
   return new Response(null, { status: 204, headers });
 }
 
-export function identityFailure(code: keyof typeof identityProblems) {
+export function identityFailure(
+  code: keyof typeof identityProblems,
+  detail?: string,
+) {
   const status = identityProblems[code];
   return Response.json(
-    { type: 'about:blank', title: code, status, code },
+    { type: 'about:blank', title: code, detail, status, code },
     {
       status,
       headers: { ...headers, 'content-type': 'application/problem+json' },

@@ -31,9 +31,9 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T10.2 | P1 | Hợp đồng định tuyến nội bộ và ma trận bên gọi | T10.1 | ✓ adcbab3 |
 | T10.3 | P1 | Ký và kiểm tra token dịch vụ, nguồn khóa NATS KV | T10.2 | ✓ 2523e33 |
 | T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ✓ |
-| T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11.7 | ○ |
-| T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ○ |
-| T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ○ |
+| T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11.7 | ✓ |
+| T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ✓ |
+| T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ✓ |
 | T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ○ |
 | T11 | P1 | `identity` lõi | T10.3 | ○ |
 | T11.1 | P1 | Lõi đăng ký và kiểm tra thông tin xác thực bằng Argon2id | T10.3 | ✓ |
@@ -43,11 +43,11 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.5 | P1 | Xoay refresh token và xử lý dùng lại | T11.4 | ✓ |
 | T11.6 | P1 | Danh sách thiết bị và đăng xuất từ xa | T11.4 | ✓ |
 | T11.7 | P1 | Nguồn khóa ký và trạng thái thu hồi cho Gateway | T11.4, T11.6 | ✓ |
-| T11.8 | P1 | Xác minh email qua OTP | T11.2, T11.3 | ○ |
-| T11.9 | P1 | Đăng nhập và liên kết Google | T11.4 | ○ |
-| T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ○ |
-| T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ○ |
-| T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ |
+| T11.8 | P1 | Xác minh email qua OTP | T11.2, T11.3 | ✓ tại worktree `feat/identity/t11-xac-minh`, chờ commit |
+| T11.9 | P1 | Đăng nhập và liên kết Google | T11.4 | ✓ tại worktree `feat/identity/t11-google-2fa`, chờ review |
+| T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ✓ tại worktree `feat/identity/t11-xac-minh`, chờ commit |
+| T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ✓ TOTP tại worktree `feat/identity/t11-google-2fa`, chờ review |
+| T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ (đã đấu nối, chờ review và staging) |
 | T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ○ |
 | T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
 | T11.15 | P1 | Yêu cầu, hủy và thực thi xóa tài khoản; nhật ký xóa | T11.6, T11.12 | ○ |
@@ -102,7 +102,7 @@ T03 làm sau khi T10.1–T10.4 merge (PR #9) để bản phát hành đầu tiê
 - **T10.4** (`sensitive`, ops) — Theo Plan 3 §7.5–7.8, dùng image gateway cho hai hồ sơ và chuyển `/api/*` qua Caddy. Render cả hai hồ sơ, kiểm overlay, cổng và probe từ staging.
 - **T10.5** (`sensitive`, JWT) — Theo Plan 3 §4.2, kiểm access token EdDSA theo `kid`, nạp danh sách phiên thu hồi và cập nhật qua JetStream. Kiểm tra token đã thu hồi, xoay khóa và tra identity khi luồng thu hồi trễ.
 - **T10.6** — Chuyển tiếp tuyến đã khai báo bằng client kiểu từ contracts và `undici` theo Plan 1 §3.4, Plan 3 §3. Test từ chối tuyến chưa khai báo, giữ access token gốc khi có người dùng và gửi token dịch vụ đến đúng đích.
-- **T10.7** — Đọc khóa `ratelimit.*`, giới hạn theo IP từ Tunnel và theo người dùng. Kiểm 429 kèm `Retry-After`, nhiều request đồng thời và trần trong process khi Valkey lỗi theo Plan 3 §5.13.
+- **T10.7** — Đọc khóa `ratelimit.gateway.*`, giới hạn theo IP từ Tunnel và theo người dùng. Đã kiểm 429 kèm `Retry-After`, request đồng thời, cập nhật config và trần trong process khi Valkey lỗi. Ca tích hợp Valkey chạy trên CI. Đấu nối staging cùng T11.12.
 - **T10.8** (`sensitive`, phân quyền) — Theo Plan 3 §4.3 và Plan 4 §4.6, kiểm sớm quyền và `X-Act-As` từ cache của community. Test khác không gian, thu hồi quyền quản lý, cấm đóng vai ở luồng ẩn danh và kiểm tra lại tại service sở hữu dữ liệu.
 
 ### T11 — `identity` (P1)
@@ -132,10 +132,11 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
 - **T11.6** · `services/identity/` · Plan 3 §4.2. Xem và thu hồi phiên của chính mình. Kiểm chủ sở hữu, gọi lặp, phân trang và tính nguyên tử của outbox.
 - **T11.7** · `services/identity/` · Plan 3 §4.2, T10.3. Cấp snapshot và tra cứu phiên thu hồi cho bên gọi được phép, cập nhật JWKS khóa hiện hành và giữ khóa cũ đủ vòng đời token. Kiểm sai bên gọi, xoay khóa và Gateway bắt kịp sự kiện sau gián đoạn.
 - **T11.8** · `services/identity/` · Plan 3 §4.1. Gửi, xác nhận và gửi lại OTP theo cờ và cấu hình. Kiểm dùng một lần, hết hạn, hết lượt thử và lỗi gửi thư.
-- **T11.9** · `services/identity/` · Plan 3 §4.1, Plan 4 §14.1. Đăng nhập Google và liên kết khi chứng minh quyền sở hữu tài khoản hiện có. Kiểm cờ trường, email trùng và state/nonce.
+- **T11.9** · `services/identity/` · Plan 3 §4.1, Plan 4 §14.1. Đăng nhập Google và liên kết bằng phiên của tài khoản hiện có, không tự gộp email. Kiểm cờ trường, email trùng, chữ ký ID token, state và nonce. T11.12 nối cookie OIDC, callback, nguồn cờ trường và lịch dọn OIDC.
 - **T11.10** · `services/identity/` · Plan 3 §4.1, Plan 6 §4.3. Link một lần và phản hồi yêu cầu đồng nhất. Kiểm hết hạn, hai yêu cầu dùng cùng link và thu hồi mọi phiên sau khi đổi thành công.
-- **T11.11** · `services/identity/` · Plan 3 §4.1. Passkey hoặc TOTP, mã khôi phục và hồ sơ xác thực lại. Kiểm người chưa bật chỉ có quyền thường, mã dùng một lần và xác thực lại hết hạn.
+- **T11.11** · `services/identity/` · Plan 3 §4.1. TOTP, mã khôi phục và thời điểm xác thực lại theo phiên. Kiểm người chưa bật chỉ có quyền thường, mã dùng một lần và xác thực lại hết hạn. Passkey để hạng mục sau nếu duyệt SimpleWebAuthn.
 - **T11.12** · `services/identity/` và các thay đổi đấu nối hạ tầng theo PR riêng · Plan 3 §4.1–4.2, §5.13, §7. Đấu nối qua token dịch vụ, khóa cấu hình/tính năng và xác thực Origin với cookie. Kiểm log đầu cuối, kiểm rate limit, probe, luồng qua Gateway và cờ mặc định môi trường triển khai.
+  - Runtime, proxy đăng ký/đăng nhập/refresh/OTP/reset, probe, migration, image, Swarm M/L và smoke staging đã có trong worktree. Đã kiểm auth cục bộ qua Gateway với PostgreSQL và NATS. Cần chạy staging Docker, chốt callback Google với policy trường và xác nhận trạng thái seed VPS trước khi ký bản phát hành.
 - **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
 - **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
 - **T11.15** · `services/identity/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, hủy, thực thi xóa và nhật ký ngoài bản sao lưu. Kiểm hết thời gian chờ, hủy đúng hạn, retry outbox và áp lại nhật ký sau khôi phục.
@@ -162,6 +163,8 @@ Plan 3 §13.4, §13.5; Plan 2 §8.11. API cho trang quản trị Config, tính n
 
 ### T18 — `web` khung (P1)
 Plan 2 (toàn bộ phần web), Next.js theo phiên bản đã kiểm ở P0. Khung app, design system v1 từ T02, màn hình đăng ký/đăng nhập/2FA/phiên/thiết bị/xoá tài khoản. 390px và 1280px, sáng/tối, bàn phím; Playwright Test cho luồng chính.
+
+- **T18.3** ✓ — Đóng gói Next.js standalone, triển khai `web` trên mạng edge sau Caddy ở cả hồ sơ M/L. Đưa digest web vào phát hành và rollback, chạy smoke và Trivy trong CI (Plan 2 §10–§14, Plan 3 §7 và §9).
 
 ### T19 — `web` lõi xã hội (P1)
 Plan 2 các màn feed, bài viết, confession, nhóm, hồ sơ, thông báo. 4 trạng thái mỗi màn, câu chữ theo bảng thuật ngữ.

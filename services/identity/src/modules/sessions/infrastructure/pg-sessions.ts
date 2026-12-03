@@ -45,6 +45,20 @@ async function enqueueRevocations(
   }
 }
 
+// The caller holds the account lock and commits this with the credential change.
+export async function revokeAllSessions(tx: DbSession, userId: string) {
+  const revoked = await tx.execute<{ id: string; revokedMs: number }>(sql`
+    WITH moment AS MATERIALIZED (
+      SELECT date_trunc('milliseconds', clock_timestamp()) AS revoked_at
+    )
+    UPDATE sessions SET revoked_at = moment.revoked_at, current_token_enc = NULL
+    FROM moment WHERE user_id = ${userId} AND sessions.revoked_at IS NULL
+    RETURNING id, (extract(epoch FROM sessions.revoked_at) * 1000)::float8 AS "revokedMs"
+  `);
+  const [first] = revoked;
+  if (first) await enqueueRevocations(tx, revoked, new Date(first.revokedMs));
+}
+
 export class PgSessions implements SessionStore {
   readonly #db: ServiceDatabase;
 
