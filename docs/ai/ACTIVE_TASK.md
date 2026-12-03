@@ -19,16 +19,16 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
-## feat/web/t19-redesign
-- **Issue**: Lát cắt T18/T19 theo yêu cầu chủ dự án, chưa có issue GitHub riêng.
+## feat/content/t13-feed-admin
+- **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
-- **Trạng thái**: chờ review
-- **Mục tiêu**: Làm lại giao diện khách, tài khoản, bảng tin và quản trị theo hợp đồng P1, thêm tuỳ chọn giao diện theo tài khoản.
-- **Tiêu chí xong**: Chuyển hướng theo phiên, chặn quản trị theo quyền, phân biệt confession, đồng bộ giao diện từ tài khoản, chạy kiểm tra web và kiến trúc.
-- **Đã xong**: Phần thiết kế lại ở `d522767`, trang Giao diện ở `4463e04`. Sửa splash chưa commit. Turbo lint/typecheck/test 11/11, 49 test web, Chromium 375/1280 px và luồng điều hướng đáy đạt.
-- **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
-- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
-- **Cập nhật**: 2026-12-03 16:20 +07:00
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Bảng tin, bài đăng, API quản trị và tuỳ chọn giao diện theo tài khoản trên VPS đã bootstrap.
+- **Tiêu chí xong**: API theo hợp đồng P1, bảo vệ ẩn danh, quyền quản trị có xác thực lại, preferences thuộc chủ tài khoản và đường triển khai trên M/L.
+- **Đã xong**: Backend feed và quản trị ở `d0b563a`. GET/PUT preferences, danh sách preset và migration `0007` nằm trong worktree. Turbo 44/44, PostgreSQL 18.4 cục bộ 9/9, Python deploy 14/14, kiến trúc, contracts và stack tĩnh đạt.
+- **Còn lại**: Claude review và commit preferences. CI chạy image, Swarm và staging với Docker. Sau khi duyệt và ký, chủ dự án nâng VPS theo `ops/runbooks/content.md`.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build` và `node tools/check-stack.mjs --render` trên CI Linux.
+- **Cập nhật**: 2026-12-03 16:04 +07:00
 
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
@@ -51,3 +51,14 @@
 - **Còn lại**: Commit, mở PR riêng với base `feat/gateway/t10-khung` tại `1aa6322`, chạy CI Linux và xác nhận thứ tự với T03 nếu đã chọn manifest P0.
 - **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `python3 -B -m unittest discover -s ops/deploy` trên CI Linux, sau đó workflow `release-staging`.
 - **Cập nhật**: 2026-12-02 23:54 +07:00
+
+## feat/web/t19-redesign
+- **Issue**: Lát cắt T18/T19 theo yêu cầu chủ dự án, chưa có issue GitHub riêng.
+- **Agent**: codex
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Làm lại giao diện khách, tài khoản, bảng tin và quản trị theo hợp đồng P1, thêm tuỳ chọn giao diện theo tài khoản.
+- **Tiêu chí xong**: Chuyển hướng theo phiên, chặn quản trị theo quyền, phân biệt confession, đồng bộ giao diện từ tài khoản, chạy kiểm tra web và kiến trúc.
+- **Đã xong**: Phần thiết kế lại ở `d522767`, trang Giao diện ở `4463e04`. Sửa splash chưa commit. Turbo lint/typecheck/test 11/11, 49 test web, Chromium 375/1280 px và luồng điều hướng đáy đạt.
+- **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
+- **Cập nhật**: 2026-12-03 16:20 +07:00

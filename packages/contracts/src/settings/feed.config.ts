@@ -17,4 +17,11 @@ export const feedConfig = defineConfigSection('feed', 'Bảng tin', {
     ['content'],
     { unit: 'giây' },
   ),
+  'feed.maxPageSize': config(
+    z.int().min(1),
+    50,
+    'Giới hạn số bài mỗi trang',
+    'Số bài tối đa mỗi yêu cầu bảng tin.',
+    ['content'],
+  ),
 });

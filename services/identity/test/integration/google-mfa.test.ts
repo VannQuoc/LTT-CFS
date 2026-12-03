@@ -1,15 +1,18 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { settingsRegistry } from '@ltt/contracts';
+import { defaultAppearance, p1Routes, settingsRegistry } from '@ltt/contracts';
 import type { SettingKey, SettingValue } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { PgDirectory } from '../../src/modules/admin/infrastructure/pg-directory.js';
 import { GoogleAuth } from '../../src/modules/google/application/google.js';
 import type { GoogleSchoolPolicy } from '../../src/modules/google/application/google.js';
 import { PgGoogle } from '../../src/modules/google/infrastructure/pg-google.js';
 import { createMfa } from '../../src/modules/mfa/infrastructure/mfa.js';
 import { totp } from '../../src/modules/mfa/infrastructure/totp.js';
+import { createPreferencesHandler } from '../../src/modules/preferences/http/routes.js';
+import { PgPreferences } from '../../src/modules/preferences/infrastructure/pg-preferences.js';
 import { PgSessions } from '../../src/modules/sessions/infrastructure/pg-sessions.js';
 import { refreshTokens } from '../../src/modules/sessions/infrastructure/refresh-tokens.js';
 
@@ -54,6 +57,8 @@ beforeAll(async () => {
     '0003_refresh_rotation',
     '0004_email_verification',
     '0005_google_mfa',
+    '0006_user_directory',
+    '0007_appearance_preferences',
   ]) {
     const path = new URL(
       `../../src/db/migrations/${name}.sql`,
@@ -97,10 +102,10 @@ beforeEach(async () => {
   open.mockClear();
 });
 
-async function session() {
+async function session(user = owner) {
   const actor = await new PgSessions(db).open(
     {
-      userId: owner,
+      userId: user,
       credentialVersion: 1,
       device: 'browser',
       refreshHash: randomBytes(32),
@@ -111,6 +116,76 @@ async function session() {
   if (!actor) throw new Error('Thiếu phiên kiểm thử.');
   return actor;
 }
+
+it('lưu giao diện theo tài khoản và kiểm phiên cùng danh sách preset hiện tại', async () => {
+  const other = 'a4050cb7-a85e-4f61-960d-b09e41eafe10';
+  await db.execute(
+    sql`INSERT INTO users (id, email) VALUES (${other}, 'other@example.test')`,
+  );
+  const first = await session();
+  const second = await session(other);
+  const anotherDevice = await session();
+  const actors = new Map([
+    ['first', first],
+    ['second', second],
+    ['another', anotherDevice],
+    ['wrong-owner', { userId: other, sessionId: first.sessionId }],
+  ]);
+  let fonts = [...setting('display.appearance.allowedFonts')];
+  const handler = createPreferencesHandler({
+    preferences: new PgPreferences(db),
+    verifyService: async (token) =>
+      token === 'trusted' ? 'gateway' : undefined,
+    verifyAccess: async (token) => actors.get(token),
+    allowed: () => ({
+      accents: setting('display.appearance.allowedAccents'),
+      fonts,
+    }),
+  });
+  const call = (actor: string, body?: object, service = 'trusted') =>
+    handler(
+      new Request(
+        'http://identity' + p1Routes.preferences.path,
+        body
+          ? {
+              method: 'PUT',
+              body: JSON.stringify(body),
+            }
+          : undefined,
+      ),
+      service,
+      actor,
+    );
+  const initial = { appearance: defaultAppearance };
+  expect((await call('first', undefined, 'untrusted')).status).toBe(401);
+  expect((await call('wrong-owner')).status).toBe(401);
+  expect(await (await call('first')).json()).toEqual(initial);
+  const next = {
+    appearance: {
+      ...defaultAppearance,
+      mode: 'dark',
+      font: 'nunito',
+      textSize: 'lg',
+    },
+  };
+  expect((await call('first', { ...next, userId: other })).status).toBe(400);
+  expect(
+    (
+      await call('first', {
+        appearance: { ...next.appearance, accent: 'not-enabled' },
+      })
+    ).status,
+  ).toBe(400);
+  expect(await (await call('first', next)).json()).toEqual(next);
+  expect(await (await call('another')).json()).toEqual(next);
+  expect(await (await call('second')).json()).toEqual(initial);
+  fonts = [defaultAppearance.font];
+  expect((await call('first', next)).status).toBe(400);
+  expect(await (await call('first')).json()).toEqual(next);
+  await new PgDirectory(db).revokeSessions(owner);
+  expect((await call('first', initial)).status).toBe(401);
+  expect((await call('first')).status).toBe(401);
+});
 
 async function flow(actor?: Awaited<ReturnType<typeof session>>) {
   const started = await google.start(source, actor);
@@ -200,6 +275,10 @@ function decodeBase32(value: string) {
 it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao tác nhạy cảm khi hết hạn', async () => {
   const actor = await session();
   expect(await mfa.assurance(actor, true, false)).toBe('ordinary');
+  expect(await mfa.systemAdminAssurance(actor)).toEqual({
+    systemAdmin: true,
+    verified: false,
+  });
   const enrollment = await mfa.start(actor, false);
   if (!enrollment) throw new Error('Thiếu thiết lập TOTP.');
   const secret = decodeBase32(enrollment.secret);
@@ -212,6 +291,10 @@ it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao 
   expect(confirmed?.recoveryCodes).toHaveLength(10);
   expect(await mfa.verify(actor, { kind: 'totp', code })).toBe(false);
   expect(await mfa.assurance(actor, false, true)).toBe('staff');
+  expect(await mfa.systemAdminAssurance(actor)).toEqual({
+    systemAdmin: true,
+    verified: true,
+  });
   expect(await mfa.assurance(await session(), true, false)).toBe('ordinary');
 
   const [stored] = await db.execute<{ secret: Buffer }>(
@@ -224,6 +307,10 @@ it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao 
   );
   expect(await mfa.assurance(actor, true, true)).toBe('reauth_required');
   expect(await mfa.assurance(actor, true, false)).toBe('staff');
+  expect(await mfa.systemAdminAssurance(actor)).toEqual({
+    systemAdmin: true,
+    verified: false,
+  });
 
   const [recovery] = confirmed?.recoveryCodes ?? [];
   if (!recovery) throw new Error('Thiếu mã khôi phục.');
@@ -238,4 +325,32 @@ it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao 
     await mfa.assurance(results[0] ? actor : otherSession, true, true),
   ).toBe('staff');
   expect(await mfa.verify(actor, proof)).toBe(false);
+});
+
+it('cấp và thu quyền lặp an toàn, đồng thời thu hồi phiên cũ', async () => {
+  const directory = new PgDirectory(db);
+  expect(
+    await directory.setSystemAdmin(
+      'a4050cb7-a85e-4f61-960d-b09e41eafe10',
+      true,
+    ),
+  ).toBe('missing');
+  expect(await directory.setSystemAdmin(owner, false)).toBe('changed');
+  const ordinary = await session();
+  expect(await directory.me(ordinary)).toMatchObject({ systemAdmin: false });
+  expect(await directory.setSystemAdmin(owner, true)).toBe('changed');
+  expect(await directory.me(ordinary)).toBeUndefined();
+  const granted = await session();
+  expect(await directory.setSystemAdmin(owner, true)).toBe('unchanged');
+  expect(await directory.me(granted)).toMatchObject({ systemAdmin: true });
+  expect(await mfa.systemAdminAssurance(granted)).toEqual({
+    systemAdmin: true,
+    verified: false,
+  });
+  expect(await directory.setSystemAdmin(owner, false)).toBe('changed');
+  expect(await directory.setSystemAdmin(owner, false)).toBe('unchanged');
+  expect(await mfa.systemAdminAssurance(granted)).toBeUndefined();
+  expect(
+    await db.execute(sql`SELECT count(*)::int AS count FROM outbox`),
+  ).toEqual([{ count: 2 }]);
 });

@@ -186,14 +186,35 @@
 - **Đừng đảo ngược khi**: Còn dùng bộ nhớ thu hồi riêng theo tiến trình. Số replica lớn hơn một hoặc rollout cấu hình ngoài release agent cần cấp slot theo số task có thể cùng chạy.
 - **Nguồn**: D-006, D-023, `ops/deploy/release.py`, `ops/nats/server.conf`.
 
-## D-027 · Hiển thị confession trong lúc DTO P1 chưa có số thứ tự
+## D-027 · Kiểm quyền quản trị hệ thống trực tiếp tại Identity
+- **Ngày**: 2026-12-03
+- **Quyết định**: `systemAdmin` dùng cờ `platform_admin` ở Identity. Gateway kiểm cờ và bằng chứng MFA còn hạn theo phiên trước khi chuyển tiếp. Thao tác cấp hoặc thu cờ thu hồi phiên trong cùng giao dịch với outbox.
+- **Vì sao**: Token cũ có thể còn hạn sau khi quyền đổi. Identity biết trạng thái mới nhất và có thể buộc tài khoản đăng nhập, xác thực lại.
+- **Đừng đảo ngược khi**: Token access có thể sống lâu hơn quyền được cấp hoặc bằng chứng MFA.
+- **Nguồn**: Plan 4 §4.4, D-022, `docs/api/p1-slice.md`.
+
+## D-028 · Thêm Content ở 0 replica trước khi deploy
+- **Ngày**: 2026-12-03
+- **Quyết định**: Thao tác qua Tailscale chuẩn bị service, DB và ACL Content. Release agent kích hoạt replica sau khi schema đã khớp manifest. Rollback về manifest P0 giảm replica về 0 và giữ lịch sử migration.
+- **Vì sao**: VPS v0.1.1 đã có release state và topology đang chạy. Bước chuẩn bị chỉ cần thêm tài nguyên của Content và cập nhật ACL NATS.
+- **Đừng đảo ngược khi**: Còn hỗ trợ nâng từ manifest trước Content hoặc quay lui về v0.1.1.
+- **Nguồn**: `ops/runbooks/content.md` và `ops/deploy/release.py`.
+
+## D-029 · Lưu lựa chọn giao diện P1 trong Identity
+- **Ngày**: 2026-12-03
+- **Quyết định**: Lát cắt này lưu riêng giao diện trong `users.appearance_preferences` của Identity và dùng registry hệ thống để kiểm danh sách màu, font khi ghi. Đọc trả giá trị đã lưu kể cả khi danh sách hiện tại thay đổi.
+- **Vì sao**: Endpoint theo tài khoản có thể đọc và ghi trong cùng ranh giới với phiên. Việc thay đổi danh sách preset không sửa ngầm lựa chọn đã lưu.
+- **Đừng đảo ngược khi**: Web đang dựa vào hai tuyến preferences của lát cắt. Nếu chuyển sang luồng cài đặt người dùng tổng quát của Plan 3 §13.5, cần chuyển dữ liệu và giữ hợp đồng công khai.
+- **Nguồn**: Yêu cầu của chủ dự án và `docs/api/p1-slice.md`.
+
+## D-030 · Hiển thị confession trong lúc DTO P1 chưa có số thứ tự
 - **Ngày**: 2026-12-03
 - **Quyết định**: Thẻ confession lấy màu từ phần cuối UUID ổn định qua hàm token. Bài mẫu công khai có số mẫu, còn bảng tin dùng nhãn “Confession”.
 - **Vì sao**: DTO lát cắt chỉ trả ID, thời gian, nội dung, cờ ẩn danh và quyền xoá. Suy ra số thứ tự từ UUID sẽ tạo mã không có trong dữ liệu nguồn.
 - **Đừng đảo ngược khi**: Hợp đồng chính thức chưa có số #CFS. Khi có, dùng số đó cho nhãn và màu ở mọi màn hình.
 - **Nguồn**: `docs/api/p1-slice.md` và Plan 2 §4.1.
 
-## D-028 · Cookie giao diện render trước và Identity quyết định sau đăng nhập
+## D-031 · Cookie giao diện render trước và Identity quyết định sau đăng nhập
 - **Ngày**: 2026-12-03
 - **Quyết định**: Layout gốc dùng cookie chỉ chứa bốn lựa chọn đã giới hạn để gắn các thuộc tính giao diện khi render. Sau đăng nhập, GET preferences từ Identity cập nhật bộ đệm. PUT được xếp tuần tự và chỉ ghi giá trị đã được server xác nhận vào bộ đệm. Khách sửa bản cục bộ riêng.
 - **Vì sao**: HTML cần đúng giao diện ngay từ lần tải đầu. Dùng cookie tránh thêm script nội tuyến và giữ Identity là nguồn chính thức giữa các thiết bị.

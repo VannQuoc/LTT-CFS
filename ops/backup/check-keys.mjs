@@ -25,13 +25,18 @@ try {
   assert.equal(run(), first);
   assert.deepEqual(names.map((name) => readFileSync(join(root, name))), initial);
 
-  const users = ['admin', 'sample', 'settings', 'gateway', 'identity'];
+  const users = ['admin', 'sample', 'settings', 'gateway', 'identity', 'content'];
   const publicKeys = users.map((user) => {
     const seed = readFileSync(join(root, 'nats_' + user));
     return nkeys.fromSeed(seed).getPublicKey();
   });
   assert.equal(new Set(publicKeys).size, users.length);
   assert.equal(first.trim(), publicKeys.join('\n'));
+  assert.equal(
+    execFileSync('python3', ['-B', script, root, jwksPath, '--content-only'], { encoding: 'utf8' }).trim(),
+    publicKeys.at(-1),
+  );
+  assert.deepEqual(names.map((name) => readFileSync(join(root, name))), initial);
 
   const jwks = JSON.parse(readFileSync(jwksPath, 'utf8'));
   for (const role of ['jwt', 'sample', 'settings', 'gateway']) {

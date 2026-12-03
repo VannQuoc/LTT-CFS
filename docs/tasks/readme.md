@@ -48,11 +48,11 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ✓ tại worktree `feat/identity/t11-xac-minh`, chờ commit |
 | T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ✓ TOTP tại worktree `feat/identity/t11-google-2fa`, chờ review |
 | T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ (đã đấu nối, chờ review và staging) |
-| T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ○ |
+| T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ✓ trong worktree `feat/content/t13-feed-admin`, chờ review và staging |
 | T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
 | T11.15 | P1 | Yêu cầu, hủy và thực thi xóa tài khoản; nhật ký xóa | T11.6, T11.12 | ○ |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
-| T13 | P1 | `content` + confession + feed | T12 | ○ |
+| T13 | P1 | `content` + confession + feed | T12 | ○ (đã làm lát cắt feed/bài đăng/quản trị, chờ review và staging) |
 | T14 | P1 | `media` | T13 | ○ |
 | T15 | P1 | `notification` | T13 | ○ |
 | T16 | P1 | `moderation` | T13 | ○ |
@@ -138,6 +138,7 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
 - **T11.12** · `services/identity/` và các thay đổi đấu nối hạ tầng theo PR riêng · Plan 3 §4.1–4.2, §5.13, §7. Đấu nối qua token dịch vụ, khóa cấu hình/tính năng và xác thực Origin với cookie. Kiểm log đầu cuối, kiểm rate limit, probe, luồng qua Gateway và cờ mặc định môi trường triển khai.
   - Runtime, proxy đăng ký/đăng nhập/refresh/OTP/reset, probe, migration, image, Swarm M/L và smoke staging đã có trong worktree. Đã kiểm auth cục bộ qua Gateway với PostgreSQL và NATS. Cần chạy staging Docker, chốt callback Google với policy trường và xác nhận trạng thái seed VPS trước khi ký bản phát hành.
 - **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
+  - Đã có lệnh cấp/thu qua Tailscale, thu hồi phiên khi cờ đổi, `/api/identity/me` và kiểm MFA trước các tuyến quản trị. Xem [runbook Content](../../ops/runbooks/content.md).
 - **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
 - **T11.15** · `services/identity/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, hủy, thực thi xóa và nhật ký ngoài bản sao lưu. Kiểm hết thời gian chờ, hủy đúng hạn, retry outbox và áp lại nhật ký sau khôi phục.
 
@@ -148,6 +149,8 @@ Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng l�
 
 ### T13 — `content` (P1)
 Plan 3 §5.1, §5.2, §5.3. Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính: không lộ người đăng ở API, sự kiện, thông báo, log), feed fan-out khi đọc + audience keys, số đếm gộp ghi. Test chống lộ danh tính ẩn danh.
+
+- Lát cắt [P1 feed và quản trị](../api/p1-slice.md) đã có trong worktree. Phần T13 còn lại theo plan gồm audience keys, bình luận, cảm xúc, confession theo lịch và luồng sự kiện.
 
 ### T14 — `media` (P1)
 Plan 3 §5.11, §5.16. Upload trực tiếp R2 (cần chủ dự án tạo bucket R2 và nạp `r2_*`), hai bucket công khai/riêng tư, xử lý ảnh (sharp), xoá EXIF, quét ảnh nhạy cảm có code và test, **tắt trên production ở hồ sơ M**, xoá cache CDN khi xoá ảnh.

@@ -18,6 +18,7 @@ describe('registry', () => {
       'auth',
       'campus',
       'content',
+      'display',
       'email',
       'feed',
       'media',
@@ -50,6 +51,18 @@ describe('registry', () => {
     expectTypeOf<
       SettingValue<'media.upload.maxImageMB'>
     >().toEqualTypeOf<number>();
+  });
+
+  test('giữ preset mặc định và từ chối ID trùng trong danh sách giao diện', () => {
+    const accents =
+      settingsRegistry['display.appearance.allowedAccents'].schema;
+    const fonts = settingsRegistry['display.appearance.allowedFonts'].schema;
+    expect(accents.safeParse(['uniform-blue', 'new-preset']).success).toBe(
+      true,
+    );
+    expect(accents.safeParse(['new-preset']).success).toBe(false);
+    expect(fonts.safeParse(['lexend', 'lexend']).success).toBe(false);
+    expect(fonts.safeParse(['lexend', 'Invalid Font']).success).toBe(false);
   });
 
   test('từ chối khoá trùng giữa config và tính năng', () => {

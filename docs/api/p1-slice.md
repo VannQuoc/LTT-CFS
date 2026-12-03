@@ -47,6 +47,13 @@ Phản hồi `GET /api/identity/me` (hoặc endpoint "tôi" hiện có của ide
 
 Quyền quản trị đầu tiên được cấp bằng lệnh vận hành chạy qua SSH Tailscale (T11.13), không có API công khai nào cấp được quyền này.
 
+## Chi tiết tích hợp
+
+- Gateway kiểm cờ hiện tại và MFA theo phiên với Identity trước mỗi yêu cầu quản trị. Thiếu quyền trả `403 p1.forbidden`. Phiên có quyền cần thiết lập MFA hoặc xác thực lại nhận `403 p1.reauth_required`.
+- Các tuyến MFA nhận cùng access token. Gọi `POST /api/v1/auth/mfa/totp/start` để lấy `{ secret, periodSeconds, digits }`, rồi `POST /api/v1/auth/mfa/totp/confirm` với `{ code }` để lấy `{ recoveryCodes }`. Gọi `POST /api/v1/auth/mfa/verify` với `{ kind: 'totp' | 'recovery', code }` để xác thực phiên đang dùng. Thành công trả `204`.
+- Feed dùng `feed.pageSize` và `feed.maxPageSize`. Bỏ `status` để xem cả hai trạng thái ở danh sách quản trị. `postsToday` đếm từ đầu ngày theo giờ Việt Nam và gồm cả bài đã ẩn.
+- Tên hiển thị của bài công khai lấy từ Identity tại lúc tạo. Các tài khoản cũ chưa có tên hiển thị dùng “Thành viên”, và `createdAt` của họ ghi thời điểm migration vì dữ liệu cũ chưa lưu ngày đăng ký.
+
 ## Tuỳ chọn giao diện theo tài khoản
 
 | Phương thức | Đường dẫn | Vào | Ra |
@@ -65,5 +72,4 @@ type Appearance = {
 
 Server kiểm `accent` và `font` theo danh sách id cho phép (khoá config), sai thì trả `400`. Dữ liệu này không nhạy cảm.
 
-- `accent`: `uniform-blue`, `chalk-green`, `lagoon-teal`, `ink-purple`, `courtyard-amber`, `letter-rose`. Nguồn màu sáng và tối là `accentPresets` trong `packages/design-tokens`.
-- `font`: `lexend`, `system`, `nunito`, `patrick-hand`, `fraunces`. Lựa chọn áp dụng cho tiêu đề. Thân bài dùng font hệ thống.
+Hai khoá là `display.appearance.allowedAccents` và `display.appearance.allowedFonts`. Danh sách khởi điểm khớp với web: màu `uniform-blue`, `chalk-green`, `lagoon-teal`, `ink-purple`, `courtyard-amber`, `letter-rose` (nguồn màu là `accentPresets` trong `packages/design-tokens`); font `lexend`, `system`, `nunito`, `patrick-hand`, `fraunces` (áp dụng cho tiêu đề, thân bài dùng font hệ thống). `PUT` thay toàn bộ lựa chọn giao diện. Khi một preset bị rút khỏi danh sách cho phép, `GET` vẫn trả giá trị đã lưu và `PUT` kiểm theo danh sách hiện tại.

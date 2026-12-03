@@ -10,16 +10,24 @@ import {
   identityInternalLogin,
   identityInternalRefresh,
   identityInternalRegistration,
+  identityInternalTotpConfirmation,
   identityLogin,
+  identityMfaProof,
   identityOtpConfirmation,
   identityPasswordReset,
   identityProblem,
   identityRegistration,
+  identityRecoveryCodes,
   identityRequestAccepted,
   identityRetryAfterHeaders,
   identitySessionList,
   identitySessionParams,
   identitySessionQuery,
+  identityTotpConfirmation,
+  identityTotpEnrollment,
+  identityAdminAccess,
+  p1Problem,
+  p1Routes,
 } from '@ltt/contracts';
 import type {
   FastifyReply,
@@ -28,6 +36,8 @@ import type {
 } from '@ltt/service-kit';
 import type { createGatewayAuthentication } from './authentication.js';
 import type { createInternalHttp } from './internal-http.js';
+import { registerP1Proxies } from './p1-proxy-routes.js';
+import type { ExposeRoute } from './p1-proxy-routes.js';
 import { retryAfterSeconds } from './rate-limit.js';
 import type { createGatewayRateLimit } from './rate-limit.js';
 
@@ -148,14 +158,7 @@ export function registerProxyRoutes(
 
   const { register, login, refresh, sessions, revoke } = identityGatewayRoutes;
 
-  function expose(
-    definition: (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes],
-    handler: (
-      request: FastifyRequest,
-      reply: FastifyReply,
-      send: (options?: Parameters<typeof call>[2]) => Promise<Response>,
-    ) => Promise<unknown>,
-  ) {
+  const expose: ExposeRoute = (definition, handler, p1 = false) => {
     const permission = definition.route.permission;
     const accessRequired =
       permission !== 'PUBLIC' && permission !== 'REFRESH_SESSION';
@@ -186,16 +189,48 @@ export function registerProxyRoutes(
           );
           if (wait > 0) return rateLimited(reply, wait);
           if (accessRequired && !principal) return invalidSession(reply);
-          return await handler(request, reply, async (options) => {
+          if (permission === 'SYSTEM_ADMIN' && authorization) {
+            const access = await call('identity', p1Routes.adminAccess, {
+              authorization,
+              requestId: request.id,
+            });
+            if (!access.ok) {
+              await access.body?.cancel();
+              if (access.status === 401) return invalidSession(reply);
+              throw new Error('Không kiểm tra được quyền quản trị.');
+            }
+            const { systemAdmin, verified } = identityAdminAccess.parse(
+              await access.json(),
+            );
+            if (!systemAdmin)
+              return problem(
+                reply,
+                403,
+                'p1.forbidden',
+                'Thiếu quyền quản trị',
+              );
+            if (!verified)
+              return problem(
+                reply,
+                403,
+                'p1.reauth_required',
+                'Cần xác thực lại bằng MFA',
+              );
+          }
+          return await handler(request, reply, async (options, upstream) => {
             const idempotencyKey = header(request, 'idempotency-key');
-            const response = await call(definition.target, definition.route, {
+            const target = upstream?.target ?? definition.target;
+            const response = await call(target, upstream ?? definition.route, {
               ...options,
               requestId: request.id,
               ...(idempotencyKey && { idempotencyKey }),
               ...(accessRequired && authorization && { authorization }),
             });
             if (!response.ok) {
-              const body = identityProblem.parse(await response.json());
+              const json: unknown = await response.json();
+              const body = p1
+                ? p1Problem.parse(json)
+                : identityProblem.parse(json);
               if (response.status !== body.status)
                 throw new Error('Status Identity không khớp hợp đồng.');
               if (
@@ -218,13 +253,13 @@ export function registerProxyRoutes(
           return problem(
             reply,
             503,
-            'identity.unavailable',
+            p1 ? 'p1.unavailable' : 'identity.unavailable',
             'Dịch vụ tạm thời không khả dụng',
           );
         }
       },
     });
-  }
+  };
 
   function withSource(request: FastifyRequest, reply: FastifyReply) {
     const source = trustedSource(request);
@@ -341,4 +376,37 @@ export function registerProxyRoutes(
     }
     return reply.code(204).send();
   });
+
+  expose(identityGatewayRoutes.mfaStart, async (_request, reply, send) => {
+    const response = await send({ body: { hasScopedStaffPermission: false } });
+    return response.ok
+      ? reply.send(identityTotpEnrollment.parse(await response.json()))
+      : reply;
+  });
+  expose(identityGatewayRoutes.mfaConfirm, async (request, reply, send) => {
+    const input = identityTotpConfirmation.safeParse(request.body);
+    if (!input.success) return invalidRequest(reply);
+    const response = await send({
+      body: identityInternalTotpConfirmation.parse({
+        ...input.data,
+        hasScopedStaffPermission: false,
+      }),
+    });
+    return response.ok
+      ? reply.send(identityRecoveryCodes.parse(await response.json()))
+      : reply;
+  });
+  expose(identityGatewayRoutes.mfaVerify, async (request, reply, send) => {
+    const input = identityMfaProof.safeParse(request.body);
+    if (!input.success) return invalidRequest(reply);
+    const response = await send({ body: input.data });
+    if (!response.ok) return reply;
+    if (response.status !== 204) {
+      await response.body?.cancel();
+      throw new Error('Status xác thực lại không hợp lệ.');
+    }
+    return reply.code(204).send();
+  });
+
+  registerP1Proxies(expose);
 }

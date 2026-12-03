@@ -13,10 +13,14 @@ export class PgCredentials implements CredentialStore {
     this.#database = database;
   }
 
-  async create(email: string, passwordHash: string) {
+  async create(
+    email: string,
+    passwordHash: string,
+    displayName = 'Thành viên',
+  ) {
     const [created] = await this.#database.execute<{ id: string }>(sql`
-      INSERT INTO users (id, email, password_hash)
-      VALUES (${randomUUID()}, ${email}, ${passwordHash})
+      INSERT INTO users (id, email, password_hash, display_name)
+      VALUES (${randomUUID()}, ${email}, ${passwordHash}, ${displayName})
       ON CONFLICT (email) DO NOTHING
       RETURNING id
     `);

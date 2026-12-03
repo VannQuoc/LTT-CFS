@@ -1,5 +1,5 @@
-import { identityProblems, internalRoutes } from '@ltt/contracts';
-import type { InternalRoute } from '@ltt/contracts';
+import { identityProblems, internalRoutes, p1Failure } from '@ltt/contracts';
+import type { InternalRoute, P1ProblemCode } from '@ltt/contracts';
 
 export type VerifyService = (
   token: string,
@@ -14,6 +14,14 @@ export function identityJson(body: unknown) {
 
 export function identityEmpty() {
   return new Response(null, { status: 204, headers });
+}
+
+export function p1FailureResponse(code: P1ProblemCode) {
+  const body = p1Failure(code);
+  return Response.json(body, {
+    status: body.status,
+    headers: { ...headers, 'content-type': 'application/problem+json' },
+  });
 }
 
 export function identityFailure(

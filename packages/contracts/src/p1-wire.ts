@@ -1,0 +1,204 @@
+import { z } from 'zod';
+
+const dateTime = z.iso.datetime();
+const cursor = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+export const postId = z.uuidv7();
+export const postParams = z.strictObject({ id: postId });
+export const adminUserParams = z.strictObject({ id: z.uuid() });
+export const postStatus = z.enum(['visible', 'hidden']);
+export const newPost = z.strictObject({
+  body: z.string().trim().min(1),
+  anonymous: z.boolean(),
+});
+export const postAuthor = z.strictObject({
+  id: z.uuid(),
+  displayName: z.string().min(1),
+});
+export const internalNewPost = newPost.extend({
+  displayName: postAuthor.shape.displayName.optional(),
+});
+const postFields = z.strictObject({
+  id: postId,
+  body: z.string(),
+  createdAt: dateTime,
+  anonymous: z.boolean(),
+  author: postAuthor.nullable(),
+  mine: z.boolean(),
+});
+const privateAuthor = (post: { anonymous: boolean; author: unknown }) =>
+  post.anonymous ? post.author === null : post.author !== null;
+export const postItem = postFields.refine(privateAuthor);
+export const adminPostItem = postFields
+  .extend({ status: postStatus })
+  .refine(privateAuthor);
+
+function page<T extends z.ZodType>(item: T) {
+  return z.strictObject({
+    items: z.array(item),
+    nextCursor: cursor.nullable(),
+  });
+}
+
+export const feedPage = page(postItem);
+export const adminPostPage = page(adminPostItem);
+export const feedQuery = z.strictObject({
+  cursor: cursor.optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d{0,14}$/u)
+    .transform(Number)
+    .optional(),
+});
+export const adminPostQuery = z.strictObject({
+  cursor: cursor.optional(),
+  status: postStatus.optional(),
+});
+export const adminUserQuery = z.strictObject({
+  cursor: cursor.optional(),
+  q: z.string().trim().max(254).optional(),
+});
+export const adminUserPage = page(
+  z.strictObject({
+    ...postAuthor.shape,
+    email: z.string().min(1),
+    createdAt: dateTime,
+    systemAdmin: z.boolean(),
+    disabled: z.boolean(),
+  }),
+);
+export const identityMe = postAuthor.extend({ systemAdmin: z.boolean() });
+export const identityAdminAccess = z.strictObject({
+  systemAdmin: z.boolean(),
+  verified: z.boolean(),
+});
+const count = z.int().nonnegative();
+export const adminUserCount = z.strictObject({ users: count });
+export const adminPostCounts = z.strictObject({
+  posts: count,
+  postsToday: count,
+  hiddenPosts: count,
+});
+export const adminStats = adminUserCount.extend(adminPostCounts.shape);
+
+export const p1Problems = {
+  'p1.invalid_request': 400,
+  'p1.invalid_session': 401,
+  'p1.forbidden': 403,
+  'p1.reauth_required': 403,
+  'p1.not_found': 404,
+  'p1.unavailable': 503,
+} as const;
+export type P1ProblemCode = keyof typeof p1Problems;
+export function p1Failure(code: P1ProblemCode) {
+  const status = p1Problems[code];
+  return { type: 'about:blank', title: code, status, code };
+}
+export const p1Problem = z
+  .strictObject({
+    type: z.literal('about:blank'),
+    title: z.string(),
+    status: z.int(),
+    code: z.enum(Object.keys(p1Problems) as P1ProblemCode[]),
+  })
+  .refine(({ status, code }) => status === p1Problems[code]);
+
+function internal<
+  const Target extends 'identity' | 'content',
+  const Method extends 'GET' | 'PUT' | 'POST' | 'DELETE',
+  const Path extends `/internal/${string}`,
+  const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN',
+>(target: Target, method: Method, path: Path, permission: Permission) {
+  return {
+    target,
+    method,
+    path,
+    permission,
+    callers: ['gateway'],
+  } as const;
+}
+
+export const p1Routes = {
+  feed: internal('content', 'GET', '/internal/v1/content/feed', 'OWN_SESSION'),
+  createPost: internal(
+    'content',
+    'POST',
+    '/internal/v1/content/posts',
+    'OWN_SESSION',
+  ),
+  deletePost: internal(
+    'content',
+    'DELETE',
+    '/internal/v1/content/posts/:id',
+    'OWN_SESSION',
+  ),
+  posts: internal('content', 'GET', '/internal/v1/admin/posts', 'SYSTEM_ADMIN'),
+  hide: internal(
+    'content',
+    'POST',
+    '/internal/v1/admin/posts/:id/hide',
+    'SYSTEM_ADMIN',
+  ),
+  restore: internal(
+    'content',
+    'POST',
+    '/internal/v1/admin/posts/:id/restore',
+    'SYSTEM_ADMIN',
+  ),
+  postCounts: internal(
+    'content',
+    'GET',
+    '/internal/v1/admin/post-counts',
+    'SYSTEM_ADMIN',
+  ),
+  me: internal('identity', 'GET', '/internal/v1/identity/me', 'OWN_SESSION'),
+  preferences: internal(
+    'identity',
+    'GET',
+    '/internal/v1/identity/me/preferences',
+    'OWN_SESSION',
+  ),
+  updatePreferences: internal(
+    'identity',
+    'PUT',
+    '/internal/v1/identity/me/preferences',
+    'OWN_SESSION',
+  ),
+  adminAccess: internal(
+    'identity',
+    'GET',
+    '/internal/v1/admin/access',
+    'OWN_SESSION',
+  ),
+  users: internal(
+    'identity',
+    'GET',
+    '/internal/v1/admin/users',
+    'SYSTEM_ADMIN',
+  ),
+  userCount: internal(
+    'identity',
+    'GET',
+    '/internal/v1/admin/user-count',
+    'SYSTEM_ADMIN',
+  ),
+  revokeSessions: internal(
+    'identity',
+    'POST',
+    '/internal/v1/admin/users/:id/revoke-sessions',
+    'SYSTEM_ADMIN',
+  ),
+} as const;
+
+export const p1Paths = {
+  feed: '/api/content/feed',
+  createPost: '/api/content/posts',
+  deletePost: '/api/content/posts/:id',
+  posts: '/api/admin/posts',
+  hide: '/api/admin/posts/:id/hide',
+  restore: '/api/admin/posts/:id/restore',
+  stats: '/api/admin/stats',
+  me: '/api/identity/me',
+  preferences: '/api/identity/me/preferences',
+  users: '/api/admin/users',
+  revokeSessions: '/api/admin/users/:id/revoke-sessions',
+} as const;

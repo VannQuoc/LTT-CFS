@@ -44,7 +44,10 @@ export function createAuthRuntime(
       valkey ? takeValkeyQuota(valkey, keys, rates) : Promise.resolve(0),
   });
   const call = createInternalHttp({
-    origins: new Map([['identity', options.IDENTITY_ORIGIN]]),
+    origins: new Map([
+      ['identity', options.IDENTITY_ORIGIN],
+      ['content', options.CONTENT_ORIGIN ?? 'http://content:3000'],
+    ]),
     sign: createServiceTokenSigner('gateway', options.SERVICE_SIGNING_KEY),
     timeoutMs: () => settings.get('ops.gateway.upstreamTimeoutMs'),
   });

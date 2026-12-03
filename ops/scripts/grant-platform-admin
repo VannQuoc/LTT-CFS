@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$here/../hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+require_root
+require_tailnet_ssh
+
+action=${1:-}
+id=${2:-}
+[[ $# -eq 2 && ( $action == grant || $action == revoke ) &&
+  $id =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] ||
+  fail 'Dùng: grant-platform-admin grant|revoke UUID'
+container=$(task_container identity)
+[[ -n $container ]] || fail 'Không tìm thấy task Identity đang hoạt động.'
+docker exec "$container" node dist/system-admin-cli.js "$action" "$id"
