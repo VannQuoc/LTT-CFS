@@ -16,6 +16,7 @@
 - **P0 nửa hai, bước A** thêm image dùng chung, stack Swarm, hai hồ sơ tài nguyên, cấp quyền PostgreSQL/NATS và các script dựng VPS. Xem `ops/runbooks/bootstrap.md`. Workflow `ops` kiểm tra image, runtime native, cấu hình và quyền NATS trên GitHub.
 - **Bước C** tích hợp Alloy, cảnh báo Grafana Cloud qua Telegram, pgBackRest lên B2, timer và sinh bí mật nội bộ trong bootstrap. Xem `ops/runbooks/observability.md` và `ops/runbooks/recovery.md`. Chủ dự án tạm hoãn diễn tập, còn backup đầu tiên vẫn thuộc bootstrap.
 - **P0 nửa hai, bước B** thêm `release-images`, cổng `release-manifest` và `release-staging`, agent kéo tag SSH đã ký tại VPS và khoá dùng chung với backup/migration. Xem `ops/runbooks/release.md` và trạng thái nghiệm thu trong `ACTIVE_TASK.md`.
+- **Production đã chạy từ 03/12/2026** tại https://lttcfs.xyz, bản phát hành đầu tiên là `v0.1.1` (bỏ `v0.1.0`, bản này chưa từng deploy). VPS hồ sơ M, truy cập chỉ qua Tailscale. Tài khoản quản trị là `vannquoc`, không có sudo không mật khẩu. Chủ dự án tự chạy mọi lệnh root, agent chỉ đưa lệnh. Tunnel 2 connector, `ltt-deploy.timer` và các timer sao lưu đã bật.
 
 ## Công nghệ đã chốt (chi tiết Plan 1 §4)
 

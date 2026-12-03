@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 15:30 +07:00 · claude · docs/ai/production-live
+- **Task**: đưa production lên VPS với miền lttcfs.xyz (T03).
+- **Đã làm**: sửa các lỗi lộ ra khi bootstrap thật qua PR #21–#29. Mật khẩu Valkey với ioredis 6, ngưỡng đĩa theo hồ sơ (M 35 GB), cờ `swapon`, CA cho pgBackRest, `init: true` cho PostgreSQL (tiến trình archive-async mồ côi làm sập postmaster), `task_container` chọn đúng task, thử lại `stanza-create` khi gặp lỗi khoá [050]. Phát hành lại thành `v0.1.1`. Chủ dự án chạy bootstrap, scale `ltt_cloudflared=2`, bật `ltt-deploy.timer`.
+- **Kiểm tra**: bootstrap báo "P0 bootstrap checks passed", 11 service khoẻ, `deploy.sh status` cho active `v0.1.1`. Từ Internet, `https://lttcfs.xyz/healthz`, `/` và `/login` đều trả 200.
+- **Tiếp theo**: chủ dự án xoá `/opt/ltt/setup-agent.sh`, xem Grafana và cảnh báo Telegram, xoay các bí mật đã lộ ngày 02/12. Có thể dùng `docker stack deploy --detach=false` để đóng hẳn khe race sau khi cập nhật stack.
+- **Rủi ro**: chưa diễn tập khôi phục từ B2 (chủ dự án tạm hoãn).
+
 ## 2026-12-03 11:37 +07:00 · codex · feat/identity/t11-dau-noi
 - **Task**: T11.12, chạy auth qua Caddy, Gateway và Identity.
 - **Đã làm**: Runtime và probe, migration trước khi chạy task bằng release agent, job nền qua config, nguồn IP qua overlay riêng, secrets và ACL, image M/L, release và smoke CI. Tra Context7 cho CIDR của Zod 4.6.7. Các thay đổi nằm trong worktree trên `b0e3ee0`.
@@ -229,11 +236,3 @@
 - **Kiểm tra**: `node tools/agent-kit/check.mjs` → Kit đạt; `node --test "tools/agent-kit/test/*.test.mjs"` → 28/28; `claude -p` lồng nhau: SessionStart nạp ngữ cảnh, Stop chặn một lần rồi cho dừng; Serena 2.1.0 và Playwright MCP 0.0.86 bắt tay initialize; Postgres từ chối URI không phải localhost. Chưa thử trên Windows
 - **Tiếp theo**: CI ubuntu + windows; thử chéo trên máy chủ dự án qua `node tools/agent-kit/doctor.mjs`
 - **Rủi ro**: hook của Codex và PostCompact chưa thử thật; Codex cần chủ dự án trust thư mục trước
-
-## 2026-12-02 13:50 +07:00 · claude · claude/project-thread-c65wjo
-- **Task**: đóng gói AI Agent Kit (Plan 7) cho Claude Code và Codex
-- **Đã làm**: đối chiếu yêu cầu của chủ dự án với tài liệu hiện hành; Codex 0.172.0 phản biện thiết kế D1–D12 trên máy chủ dự án (docs/plan/reviews/codex-cli-agent-kit.md); viết tools/agent-kit, cấu hình MCP, hook, vai, AGENTS.md, CLAUDE.md, docs/ai
-- **Kiểm tra**: chưa chạy check (đang viết skill)
-- **Quyết định**: D-001, D-002, D-003 trong DECISIONS.md; Beads hoãn tới P1 (D-007, chủ dự án chọn)
-- **Tiếp theo**: viết 9 skill và docs/process, test cho script, cập nhật Plan 7, mở PR
-- **Rủi ro**: hook của Codex và định dạng PostCompact chưa thử trên Windows
