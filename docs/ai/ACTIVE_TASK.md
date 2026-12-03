@@ -19,17 +19,6 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
-## feat/identity/t11-dau-noi
-- **Issue**: T11.12 trong `docs/tasks/readme.md`.
-- **Agent**: codex
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Chạy auth trên domain qua Caddy, Gateway và Identity.
-- **Tiêu chí xong**: Runtime, probe, migration, tác vụ nền, stack M/L, release, CI và test qua Gateway.
-- **Đã xong**: Runtime và probe Identity, Gateway auth, job mail/dọn bảng, ACL, secrets, image, release và staging ở worktree trên `b0e3ee0`. Turbo 40/40. Luồng cục bộ qua Gateway, PostgreSQL và NATS thật đạt.
-- **Còn lại**: Claude review, chạy ops CI và release-staging có Docker. Xác nhận VPS đã seed manifest cũ chưa. Callback Google và nguồn cờ theo trường cần chốt trước khi bật nhà cung cấp.
-- **Lệnh tiếp tục**: `node tools/check-stack.mjs --render`, `node tools/check-nats.mjs` và `python -B -m unittest discover -s ops/deploy` trên Linux có Docker, rồi workflow `release-staging`.
-- **Cập nhật**: 2026-12-03 11:37 +07:00
-
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
@@ -51,14 +40,3 @@
 - **Còn lại**: Commit, mở PR riêng với base `feat/gateway/t10-khung` tại `1aa6322`, chạy CI Linux và xác nhận thứ tự với T03 nếu đã chọn manifest P0.
 - **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `python3 -B -m unittest discover -s ops/deploy` trên CI Linux, sau đó workflow `release-staging`.
 - **Cập nhật**: 2026-12-02 23:54 +07:00
-
-## feat/gateway/t10-xac-thuc
-- **Issue**: T10.7 trong `docs/tasks/readme.md`.
-- **Agent**: codex
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Giới hạn tần suất theo IP và người dùng tại Gateway.
-- **Tiêu chí xong**: Valkey tính lượt nguyên tử, trần cục bộ luôn bật, khóa registry và phản hồi 429 kèm `Retry-After`.
-- **Đã xong**: T10.5–T10.6 ở `11f1262`. Mã và test T10.7 nằm trong worktree. Turbo toàn repo đạt 40/40 và Gateway đạt 15 test.
-- **Còn lại**: Chạy tích hợp Valkey trên Docker, review chéo và commit. Đấu nối staging T10.4 cùng T11.12 theo `docs/architecture/gateway-auth.md`.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration` trên máy có Docker.
-- **Cập nhật**: 2026-12-03 10:19 +07:00
