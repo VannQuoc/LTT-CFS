@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 15:54 +07:00 · codex · feat/web/t19-redesign
+- **Task**: Lát cắt web T18/T19 và quản trị tối thiểu theo hợp đồng P1.
+- **Đã làm**: Trang khách, splash và thanh tải, màn tài khoản, khung app sáng/tối, bảng tin, cổng và màn quản trị, trang lỗi, metadata và Open Graph. Dữ liệu thử chỉ bật trong dev. Mọi thay đổi chưa commit.
+- **Kiểm tra**: Install theo lockfile, Turbo lint/typecheck/test (39 test web), `test:arch`, `contracts:check` và smoke luồng dữ liệu thử đạt. Next biên dịch được nhưng build dừng ở bước TypeScript với `spawn EPERM`. Preview qua API Next trả 200 cho các route và ảnh Open Graph, 404 cho đường dẫn lạ. Playwright MCP và Chrome bị chặn quyền. Tra Context7 Next.js 16.4.6 (trả tài liệu 16.4.5).
+- **Quyết định**: D-027 ghi cách hiển thị confession khi DTO P1 chưa có số thứ tự.
+- **Tiếp theo**: Claude review/commit. Chạy build và kiểm tra 390/1280 px sáng/tối, bàn phím ngoài sandbox. Thử với backend thật khi Gateway mở các tuyến P1.
+- **Rủi ro**: Chưa có tuyến web công khai cho bước xác thực lại của quản trị. Serena bị chặn truy vấn symbol. Script bàn giao lỗi `spawnSync git EPERM`, đã đọc và ghi trực tiếp.
+
 ## 2026-12-03 15:30 +07:00 · claude · docs/ai/production-live
 - **Task**: đưa production lên VPS với miền lttcfs.xyz (T03).
 - **Đã làm**: sửa các lỗi lộ ra khi bootstrap thật qua PR #21–#29. Mật khẩu Valkey với ioredis 6, ngưỡng đĩa theo hồ sơ (M 35 GB), cờ `swapon`, CA cho pgBackRest, `init: true` cho PostgreSQL (tiến trình archive-async mồ côi làm sập postmaster), `task_container` chọn đúng task, thử lại `stanza-create` khi gặp lỗi khoá [050]. Phát hành lại thành `v0.1.1`. Chủ dự án chạy bootstrap, scale `ltt_cloudflared=2`, bật `ltt-deploy.timer`.
@@ -229,10 +237,3 @@
 - **Kiểm tra**: Windows: doctor, check, 28/28 test đạt; `codex exec` ở gốc thấy AGENTS.md, skill, hook, Context7, Playwright; ở `docs/` hook và Playwright hỏng (đã tái hiện lỗi MODULE_NOT_FOUND); đoạn bootstrap chạy được ở cmd, PowerShell 5.1, Git Bash; Claude nạp 9 skill, hook SessionStart thành công. Linux: check đạt, 30/30 test
 - **Tiếp theo**: CI của PR #2; trả lời 2 góp ý của Codex trên PR; chủ dự án cài uv, Serena, đặt CONTEXT7_API_KEY
 - **Rủi ro**: Codex không in lỗi của hook nên shell chạy hook trên Windows chưa xác định; bootstrap không phụ thuộc shell nên không ảnh hưởng
-
-## 2026-12-02 14:01 +07:00 · claude · claude/project-thread-c65wjo
-- **Task**: hoàn thiện AI Agent Kit, mở PR
-- **Đã làm**: 9 skill, docs/process, test cho script; hook Stop bỏ qua file đã bẩn sẵn trước phiên (so dấu vân tay nội dung); cập nhật Plan 7 §7, Plan 6 §2
-- **Kiểm tra**: `node tools/agent-kit/check.mjs` → Kit đạt; `node --test "tools/agent-kit/test/*.test.mjs"` → 28/28; `claude -p` lồng nhau: SessionStart nạp ngữ cảnh, Stop chặn một lần rồi cho dừng; Serena 2.1.0 và Playwright MCP 0.0.86 bắt tay initialize; Postgres từ chối URI không phải localhost. Chưa thử trên Windows
-- **Tiếp theo**: CI ubuntu + windows; thử chéo trên máy chủ dự án qua `node tools/agent-kit/doctor.mjs`
-- **Rủi ro**: hook của Codex và PostCompact chưa thử thật; Codex cần chủ dự án trust thư mục trước

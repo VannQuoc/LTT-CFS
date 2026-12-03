@@ -185,3 +185,10 @@
 - **Vì sao**: Task cũ và task mới cần đọc đủ cùng một luồng thu hồi. Hai consumer cấp trước giữ quyền NATS giới hạn vào đúng subject INFO, NEXT và ACK.
 - **Đừng đảo ngược khi**: Còn dùng bộ nhớ thu hồi riêng theo tiến trình. Số replica lớn hơn một hoặc rollout cấu hình ngoài release agent cần cấp slot theo số task có thể cùng chạy.
 - **Nguồn**: D-006, D-023, `ops/deploy/release.py`, `ops/nats/server.conf`.
+
+## D-027 · Hiển thị confession trong lúc DTO P1 chưa có số thứ tự
+- **Ngày**: 2026-12-03
+- **Quyết định**: Thẻ confession lấy màu từ phần cuối UUID ổn định qua hàm token. Bài mẫu công khai có số mẫu, còn bảng tin dùng nhãn “Confession”.
+- **Vì sao**: DTO lát cắt chỉ trả ID, thời gian, nội dung, cờ ẩn danh và quyền xoá. Suy ra số thứ tự từ UUID sẽ tạo mã không có trong dữ liệu nguồn.
+- **Đừng đảo ngược khi**: Hợp đồng chính thức chưa có số #CFS. Khi có, dùng số đó cho nhãn và màu ở mọi màn hình.
+- **Nguồn**: `docs/api/p1-slice.md` và Plan 2 §4.1.

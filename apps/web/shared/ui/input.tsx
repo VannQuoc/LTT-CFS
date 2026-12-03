@@ -31,7 +31,7 @@ export function Input({
         aria-invalid={error ? true : undefined}
         aria-describedby={note ? noteId : undefined}
         className={cn(
-          'h-10 rounded-sm border bg-bg-subtle px-3 text-[15px] text-fg placeholder:text-fg-muted',
+          'min-h-11 min-w-0 rounded-sm border bg-bg-subtle px-3 text-[15px] text-fg placeholder:text-fg-muted',
           error ? 'border-danger' : 'border-border',
           className,
         )}

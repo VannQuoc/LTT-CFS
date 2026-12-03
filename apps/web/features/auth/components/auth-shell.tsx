@@ -1,6 +1,9 @@
+import { ArrowLeftIcon, MaskHappyIcon } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
+import { useLocalFixtures } from '@/shared/config/env';
+import { ProgressLink } from '@/shared/ui/progress-link';
+import { PublicHeader } from '@/shared/ui/public-header';
 
-/** Khung chung cho các màn tài khoản: một cột hẹp, không trang trí (Plan 2 §2). */
 export function AuthShell({
   title,
   children,
@@ -11,24 +14,41 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-6 px-4 py-12">
-      <header className="flex flex-col gap-2">
-        <p className="font-heading text-[15px] font-semibold text-accent-ink">
-          LTT Confession
-        </p>
-        <h1 className="font-heading text-[24px] leading-[1.3] font-semibold text-fg">
-          {title}
-        </h1>
-      </header>
-      {children}
-      {footer ? (
-        <footer className="text-[15px] text-fg-muted">{footer}</footer>
-      ) : null}
-    </main>
+    <>
+      <PublicHeader />
+      <main className="auth-layout">
+        <aside className="auth-aside">
+          <p className="school-name">THPT Lý Tự Trọng</p>
+          <p className="auth-aside-title">
+            Chuyện tụi mình
+            <br />
+            sau giờ tan học.
+          </p>
+          <p>
+            <MaskHappyIcon size={24} aria-hidden="true" /> Bạn có thể gửi
+            confession mà không hiện tên.
+          </p>
+        </aside>
+        <section className="auth-panel" aria-labelledby="auth-title">
+          <ProgressLink className="quiet-link auth-back" href="/">
+            <ArrowLeftIcon size={16} aria-hidden="true" /> Trang chủ
+          </ProgressLink>
+          <h1 id="auth-title">{title}</h1>
+          {useLocalFixtures && (
+            <p className="fixture-banner">
+              Dữ liệu thử. Dùng ban@example.test hoặc admin@example.test với mật
+              khẩu thử hợp lệ.
+            </p>
+          )}
+          {children}
+          {footer && <footer className="auth-footer">{footer}</footer>}
+        </section>
+      </main>
+    </>
   );
 }
 
-/** Thông báo trong form: lỗi đọc ngay bằng trình đọc màn hình, thành công thì lịch sự. */
+/** Thông báo trong form: lỗi đọc ngay, thành công thì đọc lịch sự. */
 export function FormNotice({
   tone,
   children,

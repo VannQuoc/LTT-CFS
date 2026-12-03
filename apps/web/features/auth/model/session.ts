@@ -62,16 +62,21 @@ export function createSessionStore(): SessionStore {
  * Chủ thể (`sub`) của access token, chỉ dùng để nhận ra đổi tài khoản trên giao diện.
  * Không kiểm chữ ký: việc đó là của gateway.
  */
-export function tokenSubject(accessToken: string): string {
+function sessionClaim(accessToken: string, claim: 'sub' | 'sid'): string {
   try {
     const payload = accessToken.split('.')[1] ?? '';
     const json = atob(payload.replace(/-/gu, '+').replace(/_/gu, '/'));
-    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
-    return typeof sub === 'string' ? sub : '';
+    const value = (JSON.parse(json) as Partial<Record<typeof claim, unknown>>)[
+      claim
+    ];
+    return typeof value === 'string' ? value : '';
   } catch {
     return '';
   }
 }
+
+export const tokenSubject = (token: string) => sessionClaim(token, 'sub');
+export const tokenSessionId = (token: string) => sessionClaim(token, 'sid');
 
 export function useSession(): Session {
   return useSyncExternalStore(subscribe, getSession, () => null);

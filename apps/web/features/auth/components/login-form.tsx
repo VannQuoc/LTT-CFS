@@ -5,15 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button, Input } from '@/shared/ui';
-import { createAuthClient } from '../api/auth-client';
 import { describeDevice } from '../model/device';
 import { failureMessage } from '../model/messages';
 import { loginFormSchema } from '../model/schemas';
 import type { LoginForm as LoginValues } from '../model/schemas';
-import { sessionSync } from '../model/session-runtime';
+import { authClient, sessionSync } from '../model/session-runtime';
 import { FormNotice } from './auth-shell';
-
-const client = createAuthClient();
 
 export function LoginForm() {
   const router = useRouter();
@@ -26,7 +23,7 @@ export function LoginForm() {
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(undefined);
-    const result = await client.login(
+    const result = await authClient.login(
       values,
       describeDevice(navigator.userAgent),
     );
@@ -35,7 +32,7 @@ export function LoginForm() {
       return;
     }
     sessionSync().publish(result.value);
-    router.replace('/');
+    router.replace('/feed');
   });
 
   return (

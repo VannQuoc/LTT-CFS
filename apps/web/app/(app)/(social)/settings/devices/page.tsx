@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { DeviceList } from '@/features/auth/components/device-list';
 
 export const metadata: Metadata = {
-  title: 'Thiết bị đang đăng nhập · LTT Confession',
+  title: 'Thiết bị đang đăng nhập',
 };
 
 export default function DevicesPage() {

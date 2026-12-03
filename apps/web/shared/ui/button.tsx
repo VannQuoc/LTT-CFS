@@ -10,8 +10,8 @@ const variants = {
 } as const;
 
 const sizes = {
-  sm: 'h-8 gap-1 px-3 text-[13px] rounded-sm',
-  md: 'h-10 gap-2 px-4 text-[15px] rounded-full',
+  sm: 'min-h-11 gap-1 px-3 text-[13px] rounded-sm',
+  md: 'min-h-11 gap-2 px-4 text-[15px] rounded-full',
 } as const;
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

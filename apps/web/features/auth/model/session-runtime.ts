@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { gatewayFetch } from '@/shared/api/gateway-fetch';
+import { createP1Client } from '@/shared/api/p1-client';
 import { createAuthClient } from '../api/auth-client';
-import { useSession } from './session';
+import { getSession, useSession } from './session';
 import {
   createSessionSync,
   refreshMarginMs,
@@ -10,7 +12,11 @@ import {
 } from './session-sync';
 import type { RefreshOutcome, SessionSync } from './session-sync';
 
-export const authClient = createAuthClient();
+export const authClient = createAuthClient(gatewayFetch);
+export const p1Client = createP1Client(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
 
 let sync: SessionSync | undefined;
 
@@ -81,5 +87,6 @@ export function useSessionKeeper(): SessionStatus {
   if (session && status === 'offline') {
     return session.expiresAt > Date.now() ? 'signed-in' : 'offline';
   }
-  return session ? 'signed-in' : status;
+  if (session) return 'signed-in';
+  return status === 'signed-in' ? 'checking' : status;
 }
