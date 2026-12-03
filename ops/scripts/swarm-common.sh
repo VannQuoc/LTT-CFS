@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Chỉ chọn container của task Swarm còn muốn chạy. Ngay sau khi cập nhật stack, container
+# cũ (task đã chuyển sang shutdown) có thể vẫn healthy vài giây; chọn nó thì lệnh kế tiếp
+# chạy trong container sắp bị tắt và dừng giữa chừng.
 task_container() {
-  docker ps --filter "label=com.docker.swarm.service.name=ltt_$1" \
-    --filter health=healthy --format '{{.ID}}' | sed -n '1p'
+  local task id
+  for task in $(docker service ps --no-trunc --filter desired-state=running \
+    --format '{{.ID}}' "ltt_$1" 2>/dev/null || true); do
+    id=$(docker ps --filter "label=com.docker.swarm.task.id=$task" \
+      --filter health=healthy --format '{{.ID}}' | sed -n '1p')
+    if [[ -n $id ]]; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+  done
 }
 
 # In trạng thái task và log gần nhất ra stderr để lỗi trên CI hoặc VPS tự giải thích.
