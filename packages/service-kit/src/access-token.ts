@@ -2,6 +2,7 @@ import { createHash, verify } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { maxAccessTokenTtlSeconds } from '@ltt/contracts';
 import { z } from 'zod';
+import { decodeJwtPart, parseJwtPart } from './jwt-encoding.js';
 import type { ServiceTokenKeySource } from './service-token.js';
 
 const accessKid = /^jwt-[0-9a-f]{24}$/u;
@@ -40,19 +41,6 @@ export function accessTokenPublicJwk(key: KeyObject) {
   };
 }
 
-function decode(part: string) {
-  const bytes = Buffer.from(part, 'base64url');
-  if (bytes.toString('base64url') === part) return bytes;
-}
-
-function json(part: string): unknown {
-  try {
-    return JSON.parse(decode(part)?.toString('utf8') ?? '');
-  } catch {
-    return undefined;
-  }
-}
-
 export function createAccessTokenVerifier({
   keyFor,
   issuer,
@@ -69,8 +57,8 @@ export function createAccessTokenVerifier({
     const [, encodedHeader, encodedClaims, encodedSignature] =
       compact.exec(token) ?? [];
     if (!encodedHeader || !encodedClaims || !encodedSignature) return;
-    const parsedHeader = header.safeParse(json(encodedHeader));
-    const parsedClaims = claims.safeParse(json(encodedClaims));
+    const parsedHeader = header.safeParse(parseJwtPart(encodedHeader));
+    const parsedClaims = claims.safeParse(parseJwtPart(encodedClaims));
     if (!parsedHeader.success || !parsedClaims.success) return;
     const { kid } = parsedHeader.data;
     const { iss, aud, sub, sid, iat, exp } = parsedClaims.data;
@@ -85,7 +73,7 @@ export function createAccessTokenVerifier({
     )
       return;
 
-    const signature = decode(encodedSignature);
+    const signature = decodeJwtPart(encodedSignature);
     if (!signature) return;
     const key = await keyFor(kid);
     if (

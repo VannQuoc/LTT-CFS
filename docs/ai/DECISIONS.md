@@ -143,3 +143,17 @@
 - **Vì sao**: Phản hồi không chờ nhà cung cấp mail. Yêu cầu gửi lại không vô hiệu hóa một link đã đến hộp thư. Thu hồi mọi link và phiên cùng giao dịch đổi mật khẩu.
 - **Đừng đảo ngược khi**: Nối mail thật ở T11.12. Công việc gửi, log và outbox không chứa bí mật của link. Cảnh báo đổi mật khẩu có mã giao thư ổn định để nhà cung cấp chống trùng khi thử lại.
 - **Nguồn**: Plan 3 §4.1, Plan 6 §4.3, T11.10.
+
+## D-021 · Ràng buộc OIDC với trình duyệt, phiên và cờ trường
+- **Ngày**: 2026-12-03
+- **Quyết định**: Google OIDC dùng state một lần ràng buộc với cookie trình duyệt và mã phiên khi liên kết. Dùng `sub` làm khóa danh tính và chỉ liên kết qua phiên còn hiệu lực. Cờ hệ thống điều khiển việc mở luồng. Tài khoản thuộc trường chỉ tiếp tục khi từng trường của tài khoản bật tường minh.
+- **Vì sao**: Cùng email không chứng minh sở hữu tài khoản có sẵn. Quyết định của trường vẫn có hiệu lực khi cờ hệ thống bật.
+- **Đừng đảo ngược khi**: Nối T11.12. Gateway lấy ràng buộc trình duyệt từ cookie Secure, HttpOnly, SameSite=Lax. Lấy trường từ nguồn sở hữu quan hệ thành viên và đọc giá trị trường đặt tường minh. Che query callback khỏi log, tách access token người dùng khỏi token dịch vụ và dọn state hết hạn theo lô.
+- **Nguồn**: Plan 3 §4.1, Plan 4 §14.1, yêu cầu chủ dự án cho T11.9.
+
+## D-022 · Lưu xác thực hai bước theo phiên và chặn dùng lại mã
+- **Ngày**: 2026-12-03
+- **Quyết định**: Xác nhận thiết lập TOTP trong cùng phiên đăng nhập còn mới. Lưu bí mật bằng AES-256-GCM và lưu bản băm từng mã khôi phục. Cập nhật bộ đếm TOTP hoặc đánh dấu mã khôi phục đã dùng cùng giao dịch với mốc MFA của phiên. Làm mới access token giữ nguyên mốc MFA.
+- **Vì sao**: Mã có một lần sử dụng trên toàn tài khoản. Phiên chưa xác minh chỉ có quyền thường. Thao tác nhạy cảm cần mốc còn hạn để tránh dùng lại một xác thực cũ.
+- **Đừng đảo ngược khi**: Nối T11.12 và T10.8. Gateway tự suy ra quyền theo không gian và độ nhạy của thao tác, rồi kiểm tra assurance trước khi cấp quyền. Giữ khóa TOTP riêng, đọc từ `MFA_ENCRYPTION_KEY_FILE`. TOTP đáp ứng lựa chọn MFA trong P1. Passkey cần duyệt thêm thư viện khi triển khai.
+- **Nguồn**: Plan 3 §4.1, Plan 4 §14.1, T11.11.

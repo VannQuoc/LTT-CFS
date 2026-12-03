@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/identity/t11-google-2fa
+- **Issue**: T11.9 và T11.11 trong `docs/tasks/readme.md`.
+- **Agent**: codex
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Thêm Google OIDC, liên kết có chứng minh sở hữu, TOTP và xác thực lại theo phiên.
+- **Tiêu chí xong**: Cờ trường, email trùng, state/nonce, giới hạn quyền, mã khôi phục dùng một lần và hạn xác thực lại.
+- **Đã xong**: Lõi OIDC, xác minh RS256 trong service-kit, TOTP, mã khôi phục, assurance theo phiên, migration và tuyến nội bộ. Thay đổi ở worktree trên `fbee743`. Turbo 14/14, kiến trúc, contracts và 5 ca PostgreSQL cục bộ đạt.
+- **Còn lại**: Claude review. T11.12 nối runtime, cookie/callback, nguồn cờ trường và job dọn OIDC. T10.8 áp dụng assurance sau kiểm quyền theo không gian. Đề xuất `@simplewebauthn/server` và `@simplewebauthn/browser` nếu duyệt thêm passkey.
+- **Lệnh tiếp tục**: `pnpm turbo run lint typecheck test build --filter=@ltt/identity --filter=@ltt/contracts --filter=@ltt/service-kit` và `pnpm --filter @ltt/identity test:integration` khi có Docker.
+- **Cập nhật**: 2026-12-03 11:16 +07:00
+
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex

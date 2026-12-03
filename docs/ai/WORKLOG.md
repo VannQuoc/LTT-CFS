@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 11:16 +07:00 · codex · feat/identity/t11-google-2fa
+- **Task**: T11.9 và T11.11, Google OIDC, liên kết tài khoản và MFA cho staff.
+- **Đã làm**: Thêm state dùng một lần, kiểm ID token RS256 bằng service-kit, PKCE, cờ trường, TOTP AES-256-GCM, mã khôi phục băm, xác thực lại theo phiên và tám tuyến nội bộ. Tái dùng Zod 4.6.7 và service-kit đã có trong workspace. Thay đổi chưa commit trên `fbee743`.
+- **Kiểm tra**: pnpm 10.32.1 `turbo run lint typecheck test build` cho identity, contracts và service-kit đạt 14/14. `test:arch`, `contracts:check` và `ai-docs.mjs check` đạt. Năm ca tích hợp đạt trên PostgreSQL 18.4 cục bộ với fixture thay trình khởi động container. Tra Context7 cho Zod 4.6.7.
+- **Quyết định**: D-021 ràng buộc luồng OIDC và D-022 lưu mốc MFA theo phiên.
+- **Tiếp theo**: Claude review. T11.12 đấu nối runtime và callback Google. T10.8 dùng assurance khi kiểm quyền. Nếu cần passkey, duyệt SimpleWebAuthn trước.
+- **Rủi ro**: Chưa chạy Google thật và máy thiếu Docker. Serena bị chặn khi tra symbol. Hai script handoff gặp `spawnSync git EPERM` nên đã đối chiếu và ghi thủ công.
+
 ## 2026-12-03 10:54 +07:00 · codex · feat/identity/t11-xac-minh
 - **Task**: T11.8 và T11.10, OTP email và đặt lại mật khẩu.
 - **Đã làm**: Thêm OTP HMAC, link reset dùng một lần, bộ đếm PostgreSQL, cổng gửi thư, tuyến Gateway trong contracts và thu hồi mọi phiên cùng giao dịch đổi mật khẩu. Thay đổi trong worktree trên `d17e2fc`.

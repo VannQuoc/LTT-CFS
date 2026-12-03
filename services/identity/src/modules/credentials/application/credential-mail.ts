@@ -13,7 +13,14 @@ export interface CredentialMail {
 }
 
 export type CredentialAction =
-  'otp_resend' | 'otp_verify' | 'password_reset' | 'password_reset_confirm';
+  | 'otp_resend'
+  | 'otp_verify'
+  | 'password_reset'
+  | 'password_reset_confirm'
+  | 'google-start'
+  | 'mfa-start'
+  | 'mfa-confirm'
+  | 'mfa-verify';
 export type RequestLimit = { maxRequests: number; windowSeconds: number };
 
 export interface CredentialRequestLimits {

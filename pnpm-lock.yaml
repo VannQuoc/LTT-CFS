@@ -172,9 +172,15 @@ importers:
       '@ltt/db-kit':
         specifier: workspace:*
         version: link:../../packages/db-kit
+      '@ltt/service-kit':
+        specifier: workspace:*
+        version: link:../../packages/service-kit
       argon2:
         specifier: 0.44.0
         version: 0.44.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@ltt/testing':
         specifier: workspace:*
