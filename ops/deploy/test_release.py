@@ -49,12 +49,15 @@ def release(tag, digit):
 
 
 class SignedManifestTest(unittest.TestCase):
-    def test_requires_gateway_digest_without_database_schema(self):
+    def test_requires_stateless_digests_without_database_schema(self):
         data = manifest("2")
         self.assertEqual(validate(data, REGISTRY), data)
-        del data["images"]["gateway"]
-        with self.assertRaisesRegex(Refused, "image inventory"):
-            validate(data, REGISTRY)
+        for service in ("gateway", "web"):
+            with self.subTest(service=service):
+                incomplete = copy.deepcopy(data)
+                del incomplete["images"][service]
+                with self.assertRaisesRegex(Refused, "image inventory"):
+                    validate(incomplete, REGISTRY)
 
     def test_signature_and_repository(self):
         with temporary_directory() as path:

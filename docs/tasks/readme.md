@@ -58,6 +58,9 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T16 | P1 | `moderation` | T13 | ○ |
 | T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ○ |
 | T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ |
+| T18.1 | P1 | Màn đăng ký, đăng nhập (form theo hợp đồng identity, chưa nối gateway) | T11.2 | ✓ |
+| T18.2 | P1 | Giữ phiên bằng refresh cookie (Web Locks, BroadcastChannel), màn thiết bị đang đăng nhập | T11.6, T18.1 | ✓ |
+| T18.4 | P1 | Hiện thử thách Turnstile trong form đăng ký, đăng nhập khi gặp `identity.challenge_required` (khoá `auth.turnstile`, mặc định tắt) | T18.1 | ○ |
 | T19 | P1 | `web` feed, bài viết, confession, nhóm, hồ sơ, thông báo | T13, T18 | ○ |
 | T1A | P1 | `web` mod, cài đặt (dựng từ registry), quản trị hệ thống | T16, T17, T19 | ○ |
 | T20 | P2 | `messaging` | P1 xong | ○ |
@@ -159,6 +162,8 @@ Plan 3 §13.4, §13.5; Plan 2 §8.11. API cho trang quản trị Config, tính n
 
 ### T18 — `web` khung (P1)
 Plan 2 (toàn bộ phần web), Next.js theo phiên bản đã kiểm ở P0. Khung app, design system v1 từ T02, màn hình đăng ký/đăng nhập/2FA/phiên/thiết bị/xoá tài khoản. 390px và 1280px, sáng/tối, bàn phím; Playwright Test cho luồng chính.
+
+- **T18.3** ✓ — Đóng gói Next.js standalone, triển khai `web` trên mạng edge sau Caddy ở cả hồ sơ M/L. Đưa digest web vào phát hành và rollback, chạy smoke và Trivy trong CI (Plan 2 §10–§14, Plan 3 §7 và §9).
 
 ### T19 — `web` lõi xã hội (P1)
 Plan 2 các màn feed, bài viết, confession, nhóm, hồ sơ, thông báo. 4 trạng thái mỗi màn, câu chữ theo bảng thuật ngữ.

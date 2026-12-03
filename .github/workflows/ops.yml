@@ -9,6 +9,7 @@ on:
       - '**/*Dockerfile*'
       - '**/*.dockerfile'
       - 'ops/**'
+      - 'apps/web/**'
       - 'packages/**'
       - 'services/**'
       - 'tools/check-stack.mjs'
@@ -23,6 +24,7 @@ on:
       - '**/*Dockerfile*'
       - '**/*.dockerfile'
       - 'ops/**'
+      - 'apps/web/**'
       - 'packages/**'
       - 'services/**'
       - 'tools/check-stack.mjs'
@@ -87,21 +89,69 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        service: [sample, settings, gateway]
+        service: [sample, settings, gateway, web]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      - name: Build and import service
+      - name: Build image
         env:
           SERVICE: ${{ matrix.service }}
         run: |
-          docker build -f ops/images/service.dockerfile --build-arg "SERVICE=$SERVICE" \
-            --build-arg "REVISION=$GITHUB_SHA" -t "ltt-$SERVICE:0.0.0" .
+          dockerfile=ops/images/service.dockerfile
+          args=(--build-arg "SERVICE=$SERVICE")
+          if [[ "$SERVICE" == web ]]; then
+            dockerfile=ops/images/web.dockerfile
+            args=()
+          fi
+          docker build -f "$dockerfile" "${args[@]}" --build-arg "REVISION=$GITHUB_SHA" -t "ltt-$SERVICE:0.0.0" .
+      - name: Import backend entry point
+        if: matrix.service != 'web'
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
           docker run --rm --network none "ltt-$SERVICE:0.0.0" node --input-type=module \
             -e 'if (!process.getuid()) throw new Error("Expected non-root user"); await import("./dist/main.js")'
+      - name: Run standalone web and fetch its stylesheet
+        if: matrix.service == 'web'
+        run: |
+          source ops/env/profile-m.env
+          container=$(docker run -d --network none --cpus "$WEB_CPU" --memory "$WEB_MEMORY" \
+            -e "NODE_OPTIONS=--max-old-space-size=$WEB_NODE_HEAP" ltt-web:0.0.0)
+          trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
+          docker exec "$container" sh -ec '
+            test "$(id -u)" -ne 0
+            for command in npm npx corepack yarn yarnpkg; do
+              if command -v "$command"; then exit 1; fi
+            done
+          '
+          for attempt in {1..30}; do
+            if docker exec "$container" node -e 'fetch("http://127.0.0.1:3000/health/ready").then(r=>{if(!r.ok)process.exitCode=1})' 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec -i "$container" node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          const origin = 'http://127.0.0.1:3000';
+          const ready = await fetch(origin + '/health/ready');
+          assert.equal(ready.status, 200);
+          assert.deepEqual(await ready.json(), {ok: true});
+          const page = await fetch(origin);
+          assert.equal(page.status, 200);
+          const css = (await page.text()).match(/href="(\/_next\/static\/[^"]+\.css)"/)?.[1];
+          assert.ok(css, 'Expected a stylesheet in the web page');
+          assert.equal((await fetch(origin + css)).status, 200);
+          JS
+      - name: Check compressed image size
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
           bytes=$(docker image save "ltt-$SERVICE:0.0.0" | gzip -1 | wc -c)
           test "$bytes" -le 200000000
+          # Cùng lệnh quét với release-ci.py để PR đỏ trước khi release-images trên main đỏ.
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image \
+            --image-src docker --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "ltt-$SERVICE:0.0.0"
 
   postgres:
     runs-on: ubuntu-latest
@@ -113,3 +163,7 @@ jobs:
       - run: docker build -f ops/images/postgres.dockerfile --build-arg "REVISION=$GITHUB_SHA" -t ltt-postgres:0.0.0 .
       - run: docker run --rm --network none ltt-postgres:0.0.0 pgbackrest version
       - run: bash ops/backup/check-local.sh ltt-postgres:0.0.0
+      - name: Scan image like release-ci.py
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image \
+            --image-src docker --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ltt-postgres:0.0.0

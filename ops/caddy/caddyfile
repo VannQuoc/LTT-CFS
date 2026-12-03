@@ -11,8 +11,10 @@ http://:8080 {
 	handle /api/* {
 		reverse_proxy gateway:3000
 	}
+	handle /healthz {
+		respond 200
+	}
 	handle {
-		respond /healthz 200
-		respond 404
+		reverse_proxy web:3000
 	}
 }
