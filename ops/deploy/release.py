@@ -13,7 +13,7 @@ import sys
 import time
 
 APPS = ("sample", "settings")
-ROLLOUT_SERVICES = (*APPS, "gateway")
+ROLLOUT_SERVICES = (*APPS, "gateway", "web")
 IMAGES = (*ROLLOUT_SERVICES, "postgres")
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 DIGEST = r"[0-9a-f]{64}"
@@ -305,6 +305,7 @@ class Swarm:
         if not caddy or not settings:
             raise Refused("Smoke: Caddy or settings has no healthy task")
         run("docker", "exec", caddy[0], "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz")
+        run("docker", "exec", caddy[0], "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/")
         run("docker", "exec", settings[0], "node", "--input-type=module", "-e", """
             import { readFileSync } from 'node:fs';
             const token = readFileSync('/run/secrets/operator_token', 'utf8').trim();
