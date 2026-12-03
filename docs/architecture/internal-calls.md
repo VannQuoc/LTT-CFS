@@ -13,3 +13,14 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `settings` | `GET /internal/v1/settings/school/:scopeId/:key/history` | `MANAGE_SCHOOL_SETTINGS` | `gateway` |
 | `settings` | `PUT /internal/v1/settings/group/:scopeId/:key` | `MANAGE_GROUP` | `gateway` |
 | `settings` | `GET /internal/v1/settings/group/:scopeId/:key/history` | `MANAGE_GROUP` | `gateway` |
+| `identity` | `POST /internal/v1/auth/register` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/auth/login` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/auth/refresh` | `REFRESH_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/email/verify` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/auth/email/resend` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/auth/password-reset` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/auth/password-reset/confirm` | `PUBLIC` | `gateway` |
+| `identity` | `GET /internal/v1/auth/sessions` | `OWN_SESSION` | `gateway` |
+| `identity` | `DELETE /internal/v1/auth/sessions/:sessionId` | `OWN_SESSION` | `gateway` |
+| `identity` | `GET /internal/v1/auth/revocations` | `SYSTEM` | `gateway`, `realtime` |
+| `identity` | `GET /internal/v1/auth/revocations/:sessionId` | `SYSTEM` | `gateway`, `realtime` |

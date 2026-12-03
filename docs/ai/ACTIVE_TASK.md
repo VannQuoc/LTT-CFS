@@ -19,17 +19,6 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
-## feat/gateway/t10-ops
-- **Issue**: T10.4 trong `docs/tasks/readme.md`.
-- **Agent**: codex
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Cho gateway chạy trong Swarm và nhận `/api/*` từ Caddy.
-- **Tiêu chí xong**: Image Node Trixie, render M/L, kiểm overlay, không publish cổng và probe staging.
-- **Đã xong**: Image gateway, Swarm/Caddy, manifest theo digest, bootstrap và probe staging ở worktree. Render trực tiếp bốn cấu hình bằng Docker CLI đạt. Smoke Caddy/gateway qua loopback đạt.
-- **Còn lại**: Commit, mở PR riêng với base `feat/gateway/t10-khung` tại `1aa6322`, chạy CI Linux và xác nhận thứ tự với T03 nếu đã chọn manifest P0.
-- **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `python3 -B -m unittest discover -s ops/deploy` trên CI Linux, sau đó workflow `release-staging`.
-- **Cập nhật**: 2026-12-02 23:54 +07:00
-
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
@@ -40,3 +29,14 @@
 - **Còn lại**: Commit riêng T10.2 và T10.3, gộp vào cùng PR T10.1 với nhánh nền `claude/project-thread-xito9a` tại `8257a98` theo phê duyệt của chủ dự án. Chạy bộ tích hợp và kiểm quyền NATS bằng Docker trên CI Linux. T10.6 sẽ dùng signer trong proxy.
 - **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/service-kit test:integration` và `node tools/check-nats.mjs` trên máy có Docker sau khi build.
 - **Cập nhật**: 2026-12-02 23:42 +07:00
+
+## feat/gateway/t10-ops
+- **Issue**: T10.4 trong `docs/tasks/readme.md`.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Cho gateway chạy trong Swarm và nhận `/api/*` từ Caddy.
+- **Tiêu chí xong**: Image Node Trixie, render M/L, kiểm overlay, không publish cổng và probe staging.
+- **Đã xong**: Image gateway, Swarm/Caddy, manifest theo digest, bootstrap và probe staging ở worktree. Render trực tiếp bốn cấu hình bằng Docker CLI đạt. Smoke Caddy/gateway qua loopback đạt.
+- **Còn lại**: Commit, mở PR riêng với base `feat/gateway/t10-khung` tại `1aa6322`, chạy CI Linux và xác nhận thứ tự với T03 nếu đã chọn manifest P0.
+- **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `python3 -B -m unittest discover -s ops/deploy` trên CI Linux, sau đó workflow `release-staging`.
+- **Cập nhật**: 2026-12-02 23:54 +07:00

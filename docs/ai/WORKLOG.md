@@ -22,6 +22,37 @@
 - **Tiếp theo**: Chạy CI build/smoke/Trivy và Swarm staging trên Linux có Docker daemon. Xác nhận trạng thái seed của T03.
 - **Rủi ro**: Manifest mới yêu cầu digest web, nên cần xử lý riêng nếu VPS đã seed manifest trước web. Chưa đo RAM runtime thực tế. Sandbox khoá dữ liệu thử SSH còn trong thư mục ignored `node_modules/ltt-test-341b620c-f45e-4215-99a6-e1cff19ce9ed`.
 
+## 2026-12-03 00:48 +07:00 · codex · feat/identity/t11-phien
+- **Task**: T11.6–T11.7, thiết bị và nguồn xác thực phiên cho Gateway.
+- **Đã làm**: Liệt kê phiên theo chủ sở hữu, thu hồi nguyên tử với outbox và xử lý gọi lặp. Thêm snapshot, tra cứu trực tiếp, JWKS EdDSA theo revision và bộ nhớ thu hồi nhận được sự kiện phát lại. Thay đổi ở worktree trên `8974fa8`.
+- **Kiểm tra**: pnpm 10.32.1 `turbo run lint typecheck test build --filter=!@ltt/web --force` đạt 36/36, `contracts:check` và `node tools/test-arch.mjs` đạt. Dùng Vitest với fixture cục bộ, PostgreSQL 18.4 đạt 11 ca và NATS 2.12.4 đạt 2 ca. Tra Context7 cho NATS.js 3.5.0.
+- **Quyết định**: D-019 giữ khóa cũ và thời gian snapshot theo trần vòng đời access token.
+- **Tiếp theo**: Review chéo, tách commit theo T11.6/T11.7, chạy Testcontainers trên CI. T10.5 đấu nối Gateway, T11.12 đấu nối Identity và quyền NATS runtime.
+- **Rủi ro**: Thiếu Docker. Script handoff gọi Git gặp `EPERM` nên đối chiếu thủ công. Serena bị chặn phê duyệt khi tra symbol nên đọc file trực tiếp.
+
+## 2026-12-03 00:36 +07:00 · codex · feat/identity/t11-phien
+- **Task**: T11.4–T11.5, mở phiên, ký JWT EdDSA và xoay refresh token.
+- **Đã làm**: Thêm migration, khóa tài khoản/dòng phiên và outbox thu hồi. Refresh lưu bản băm SHA-256 và bản mã AES-256-GCM có hạn, thu hồi cả họ khi dùng lại quá hạn, xếp cảnh báo email và kiểm cookie/Origin ở biên HTTP. Thay đổi nằm trong worktree, trên `d3ee590`.
+- **Kiểm tra**: Turbo `lint typecheck test build --filter='!@ltt/web'` đạt 36/36. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Tám bài tích hợp phiên đạt trên PostgreSQL 18.4 cục bộ. Kiểm lockfile offline đạt.
+- **Quyết định**: D-018 chốt hạn bản mã tại lần xoay. Access JWT dùng `typ=access+jwt` với `sid` và `jti`.
+- **Tiếp theo**: Review chéo, tách commit T11.4/T11.5 và mở PR riêng. T11.12 đấu nối HTTP, lịch dọn và gửi mail thật.
+- **Rủi ro**: Testcontainers thiếu Docker. Build web, test kit và script handoff gặp `EPERM`. Serena bị chặn khi tra symbol nên đã đọc file trực tiếp. Cài đầy đủ offline bị pnpm từ chối vì store của modules hiện tại khác store trong worktree.
+
+## 2026-12-03 00:21 +07:00 · codex · feat/identity/t11-loi
+- **Task**: T11.2–T11.3, hợp đồng Identity và chống dò mật khẩu.
+- **Đã làm**: Thêm DTO, quyền gọi, phản hồi đăng ký chung HTTP 202, sự kiện thu hồi và khóa registry. Thêm bộ đếm PostgreSQL, Turnstile và dọn theo lô. Tất cả trong worktree, trên T11.1 `ae6b47d`. Context7 đã tra `zod@4.6.7`.
+- **Kiểm tra**: Turbo `lint typecheck test build --filter='!@ltt/web'` 36/36, `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Hai bài tích hợp đạt với PostgreSQL 18.4 cục bộ. `--filter @ltt/identity test:integration` thiếu Docker. `--filter @ltt/web build` gặp `spawn EPERM`.
+- **Quyết định**: D-016 giữ khóa ân hạn trong registry. D-017 áp dụng Turnstile theo email và IP, thời gian chờ tăng dần theo IP.
+- **Tiếp theo**: Review chéo, hai commit T11.2 và T11.3 trong cùng PR T11.1, chạy lại Docker và build web trên CI. T11.12 đấu nối các adapter vào runtime.
+- **Rủi ro**: Turnstile đã kiểm bằng phản hồi Siteverify giả lập. Xác nhận widget và bí mật thật khi đấu nối. Script handoff gặp `EPERM` khi gọi Git, đã bàn giao thủ công. Serena bị chặn quyền khi tra symbol.
+
+## 2026-12-03 00:10 +07:00 · codex · feat/identity/t11-loi
+- **Task**: T11.1, lõi đăng ký và xác minh thông tin xác thực email.
+- **Đã làm**: Chia T11, thêm migration tài khoản, adapter PostgreSQL, hàng đợi Argon2id và cổng chính sách. Thay đổi nằm trong worktree trên base Gateway `1aa6322`. Context7 đã tra `argon2@0.44.0`.
+- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir .local/pnpm-store`, Turbo `lint typecheck test build --filter='!@ltt/web' --force` (36/36), `contracts:check`, `test:arch`, kit và định dạng đạt. Test tích hợp đạt với PostgreSQL 18.4 cục bộ. Testcontainers cần Docker. Build web toàn workspace dừng ở `spawn EPERM`.
+- **Tiếp theo**: Review chéo, commit `feat(identity): thêm lõi xác thực email và mật khẩu`, PR riêng trên `feat/gateway/t10-khung`. Chốt khóa ân hạn cho T11.2 rồi mới làm phần phiên và refresh.
+- **Rủi ro**: Script handoff gọi Git bị EPERM và Serena bị chính sách phê duyệt chặn; đã đối chiếu thủ công. CI cần xác nhận build web và luồng Testcontainers.
+
 ## 2026-12-02 23:54 +07:00 · codex · feat/gateway/t10-ops
 - **Task**: T10.4, image, stack và Caddy cho gateway.
 - **Đã làm**: Thêm gateway vào Swarm, manifest theo digest và luồng rollback. Caddy proxy nguyên đường dẫn `/api/*`, gateway ở overlay `edge` và `app`. Hồ sơ M/L chỉ khác tài nguyên. Chưa commit.
