@@ -175,7 +175,7 @@ class DeploymentTest(unittest.TestCase):
         self.new["manifest"]["migrations"] = list(APPS)
 
         def migrate(service, image, source, target):
-            if service == "settings":
+            if service == APPS[-1]:
                 raise Refused("migration interrupted")
             self.assertEqual((source, target), ("1" * 64, "4" * 64))
             schemas[service] = target
@@ -185,7 +185,7 @@ class DeploymentTest(unittest.TestCase):
             self.deploy.apply(self.new)
         self.swarm.update.assert_not_called()
         # Simulate a crash after commit and before recording the final result.
-        schemas["settings"] = "4" * 64
+        schemas[APPS[-1]] = "4" * 64
         self.swarm.migrate.reset_mock()
         Deployment(self.state, self.swarm).apply(self.new)
         self.swarm.migrate.assert_not_called()
@@ -221,3 +221,16 @@ class CapacityTest(unittest.TestCase):
         with patch("release.Path.read_text", return_value="MemTotal: 1024 kB\nMemAvailable: 500 kB"):
             self.swarm.check_capacity("gateway")
         self.swarm.psql.assert_not_called()
+
+    def test_gateway_rotates_consumer_on_rollout_and_rollback(self):
+        self.swarm.image = Mock(return_value="current")
+        self.swarm.check_capacity = Mock()
+        self.swarm.ready = Mock()
+        env = self.swarm.inspect.return_value["Spec"]["TaskTemplate"]["ContainerSpec"]["Env"]
+        for current, expected in (("a", "b"), ("b", "a")):
+            with self.subTest(current=current), patch("release.run") as run_update:
+                env[:] = [f"REVOCATION_DURABLE=gateway-revocations-{current}"]
+                self.swarm.update("gateway", "target")
+                args = run_update.call_args.args
+                self.assertEqual(args[args.index("--env-add") + 1],
+                                 f"REVOCATION_DURABLE=gateway-revocations-{expected}")

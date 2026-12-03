@@ -1,4 +1,4 @@
-import { defineEnv } from '@ltt/service-kit';
+import { commonServiceEnv, defineEnv, outboxEnv } from '@ltt/service-kit';
 import { z } from 'zod';
 
 const key = z
@@ -11,7 +11,59 @@ const redirect = z.url({ protocol: /^https$/u }).refine((value) => {
   return !url.username && !url.password && !url.hash;
 });
 
+const optionalProviderSecret = z
+  .string()
+  .min(1)
+  .transform((value) => (value === 'disabled' ? undefined : value));
+
 export const env = defineEnv({
+  APP_ENV: commonServiceEnv.APP_ENV,
+  HTTP_HOST: commonServiceEnv.HTTP_HOST,
+  HTTP_PORT: commonServiceEnv.HTTP_PORT,
+  LOG_LEVEL: commonServiceEnv.LOG_LEVEL,
+  OTLP_TRACES_URL: commonServiceEnv.OTLP_TRACES_URL,
+  SHUTDOWN_TIMEOUT_MS: commonServiceEnv.SHUTDOWN_TIMEOUT_MS,
+  STARTUP_TIMEOUT_MS: commonServiceEnv.STARTUP_TIMEOUT_MS,
+  DATABASE_URL: commonServiceEnv.DATABASE_URL,
+  DB_POOL_MAX: commonServiceEnv.DB_POOL_MAX,
+  DB_POOL_MAX_WAITING: commonServiceEnv.DB_POOL_MAX_WAITING,
+  DB_POOL_TIMEOUT_MS: commonServiceEnv.DB_POOL_TIMEOUT_MS,
+  DB_POOL_IDLE_TIMEOUT_MS: commonServiceEnv.DB_POOL_IDLE_TIMEOUT_MS,
+  NATS_URL: commonServiceEnv.NATS_URL,
+  NATS_CREDS: { ...commonServiceEnv.NATS_CREDS, required: true },
+  ...outboxEnv,
+  PUBLIC_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https$/u })
+      .refine((value) => new URL(value).origin === value),
+    description: 'Origin công khai của web.',
+    required: true,
+    secret: false,
+  },
+  ACCESS_SIGNING_KEY: {
+    schema: z.string().min(1),
+    description: 'Khóa riêng Ed25519 ký access token.',
+    required: true,
+    secret: true,
+  },
+  REFRESH_ENCRYPTION_KEY: {
+    schema: key,
+    description: 'Khóa mã hóa refresh token trong cửa sổ ân hạn.',
+    required: true,
+    secret: true,
+  },
+  AUTH_HASH_KEY: {
+    schema: key.transform((value) => value.toString('base64url')),
+    description: 'Khóa HMAC cho bộ đếm và thông tin xác minh.',
+    required: true,
+    secret: true,
+  },
+  TURNSTILE_SECRET: {
+    schema: optionalProviderSecret,
+    description: 'Bí mật xác minh Turnstile.',
+    required: false,
+    secret: true,
+  },
   GOOGLE_CLIENT_ID: {
     schema: z.string().min(1),
     description: 'Client ID ứng dụng Google OIDC.',
@@ -19,7 +71,7 @@ export const env = defineEnv({
     secret: false,
   },
   GOOGLE_CLIENT_SECRET: {
-    schema: z.string().min(1),
+    schema: optionalProviderSecret,
     description: 'Bí mật ứng dụng Google OIDC.',
     required: false,
     secret: true,
@@ -33,15 +85,12 @@ export const env = defineEnv({
   MFA_ENCRYPTION_KEY: {
     schema: key,
     description: 'Khóa AES-256-GCM mã hóa bí mật TOTP, dạng base64url.',
-    required: false,
+    required: true,
     secret: true,
   },
 });
 
-export function readAuthEnv(
-  source?: Readonly<Record<string, string | undefined>>,
-) {
-  const values = env.read(source);
+export function readAuthEnv(values: ReturnType<typeof env.read>) {
   const clientId = values.GOOGLE_CLIENT_ID;
   const clientSecret = values.GOOGLE_CLIENT_SECRET;
   const redirectUri = values.GOOGLE_REDIRECT_URI;

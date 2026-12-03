@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 11:37 +07:00 · codex · feat/identity/t11-dau-noi
+- **Task**: T11.12, chạy auth qua Caddy, Gateway và Identity.
+- **Đã làm**: Runtime và probe, migration trước khi chạy task bằng release agent, job nền qua config, nguồn IP qua overlay riêng, secrets và ACL, image M/L, release và smoke CI. Tra Context7 cho CIDR của Zod 4.6.7. Các thay đổi nằm trong worktree trên `b0e3ee0`.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 40/40, `test:arch`, `contracts:check`, stack M/L, Caddy validate, ShellCheck, kit và ai-docs đạt. Python deploy đạt 12/13, ca SSH ký tag gặp lỗi `ssh-keygen` trong sandbox. Luồng đăng ký, login, refresh, thiết bị và thu hồi qua Caddy cục bộ đạt với PostgreSQL 18.4 và NATS 2.12.4. JetStream xác nhận ACK sự kiện thu hồi.
+- **Quyết định**: D-026 cấp hai durable và đổi slot cho Gateway khi đổi digest.
+- **Tiếp theo**: Claude review, chạy ops CI và release-staging, xác nhận có cần nâng topology từ VPS đã seed. Chốt callback Google, nguồn trường và adapter mail thật trước khi bật.
+- **Rủi ro**: Máy thiếu Docker daemon. Serena bị chặn truy vấn symbol và hai script handoff gặp `spawnSync git EPERM`, đã đọc và ghi thủ công.
+
 ## 2026-12-03 11:16 +07:00 · codex · feat/identity/t11-google-2fa
 - **Task**: T11.9 và T11.11, Google OIDC, liên kết tài khoản và MFA cho staff.
 - **Đã làm**: Thêm state dùng một lần, kiểm ID token RS256 bằng service-kit, PKCE, cờ trường, TOTP AES-256-GCM, mã khôi phục băm, xác thực lại theo phiên và tám tuyến nội bộ. Tái dùng Zod 4.6.7 và service-kit đã có trong workspace. Thay đổi chưa commit trên `fbee743`.
@@ -37,6 +45,22 @@
 - **Kiểm tra**: `docker stack config` qua CLI rời đạt production/staging × M/L, `caddy validate` 2.10.2 đạt. Next typegen, TypeScript, ESLint, Prettier, `test-arch`, kiểm tra stack tĩnh, kit và `git diff --check` đạt. Next build qua bước biên dịch rồi gặp spawn EPERM. Deploy unit 11/12 do `ssh-keygen`. Bash bị sandbox chặn. Context7 truy vấn 16.4.6, trả tài liệu 16.4.5. Handoff thực hiện thủ công vì Node gọi Git gặp EPERM.
 - **Tiếp theo**: Chạy CI build/smoke/Trivy và Swarm staging trên Linux có Docker daemon. Xác nhận trạng thái seed của T03.
 - **Rủi ro**: Manifest mới yêu cầu digest web, nên cần xử lý riêng nếu VPS đã seed manifest trước web. Chưa đo RAM runtime thực tế. Sandbox khoá dữ liệu thử SSH còn trong thư mục ignored `node_modules/ltt-test-341b620c-f45e-4215-99a6-e1cff19ce9ed`.
+
+## 2026-12-03 10:19 +07:00 · codex · feat/gateway/t10-xac-thuc
+- **Task**: T10.7 trên nền `11f1262`.
+- **Đã làm**: GCRA theo IP và người dùng trong một lệnh Valkey, trần cục bộ IP/người dùng/tổng, config registry và 429 kèm `Retry-After`. Thêm test Gateway và tích hợp Valkey vào CI, sinh lại tài liệu env. Thay đổi nằm trong worktree.
+- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile`, `turbo run lint typecheck test build` (40/40, Gateway 15 test), `test:arch` và `contracts:check` đạt. `node tools/agent-kit/check.mjs` đạt. `--filter @ltt/gateway test:integration` dừng vì máy thiếu Docker. Context7 đã tra ioredis 6.1.0. Serena bị chặn khi tra symbol nên đọc tệp trực tiếp.
+- **Quyết định**: D-024 ghi thứ tự chạy trần cục bộ và cách tính lượt chung trong Valkey.
+- **Tiếp theo**: Chạy test tích hợp Valkey trên CI, review chéo. Commit dự kiến `feat(gateway): giới hạn tần suất theo IP và người dùng`. Đấu nối T10.4 cùng T11.12.
+- **Rủi ro**: Xác nhận ngưỡng mặc định trên mạng trường có NAT dùng chung khi chạy staging.
+
+## 2026-12-03 01:04 +07:00 · codex · feat/gateway/t10-xac-thuc
+- **Task**: T10.5–T10.6 trên nền T11.4–T11.7 ở `a3e7332`.
+- **Đã làm**: Kiểm access token EdDSA theo kid, nạp snapshot và consumer thu hồi, tra Identity khi trễ. Proxy theo contracts, ký token theo đích, giữ bearer và đặt cookie refresh ở biên. Thay đổi nằm trong worktree.
+- **Kiểm tra**: Turbo `build typecheck lint test --filter='!@ltt/web'` đạt 36/36. Ba ca tích hợp qua Vitest với NATS 2.12.4 cục bộ đạt. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Cài frozen đầy đủ dừng vì pnpm yêu cầu TTY để thay thư mục phụ thuộc, kiểm `--lockfile-only --frozen-lockfile` đạt. Không có Docker. Script bàn giao gọi Git gặp `EPERM`, đã cập nhật thủ công. Context7 đã tra Node 26.4, NATS.js 3.5.0 và Zod 4.6.7.
+- **Quyết định**: D-023 ghi yêu cầu mỗi tiến trình Gateway dùng durable riêng.
+- **Tiếp theo**: Review chéo, commit dự kiến `feat(gateway): xác thực phiên và chuyển tiếp theo hợp đồng`. Chốt phần đấu nối T10.4 và chạy staging sau khi có HTTP/outbox Identity ở T11.12.
+- **Rủi ro**: Cấu hình staging cần xác minh biên Tunnel/Caddy và tên durable khi cập nhật start-first.
 
 ## 2026-12-03 00:48 +07:00 · codex · feat/identity/t11-phien
 - **Task**: T11.6–T11.7, thiết bị và nguồn xác thực phiên cho Gateway.

@@ -124,10 +124,10 @@ def publish(output):
     candidate = manifest(commit, images, source)
 
     # A unique, disposable alias is deliberately overwritten in GHCR. Its two
-    # images are both runnable sample builds; the second differs only by label.
-    name = f"{REGISTRY}-sample"
+    # images are both runnable Gateway builds; the second differs only by label.
+    name = f"{REGISTRY}-gateway"
     alias = f"{name}:staging-overwrite-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
-    approved = images["sample"]
+    approved = images["gateway"]
     run("docker", "buildx", "imagetools", "create", "--prefer-index=false", "-t", alias, approved)
     summary = run("docker", "buildx", "imagetools", "inspect", alias)
     digests = re.findall(r"^Digest:\s+(sha256:[0-9a-f]{64})$", summary, re.MULTILINE)

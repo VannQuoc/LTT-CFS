@@ -33,9 +33,13 @@ database_url() {
 valkey_acl() {
   local service hash
   printf 'user default off\n'
-  for service in sample settings; do
+  for service in sample settings gateway; do
     hash=$(printf '%s' "$(<"$secrets/valkey_$service")" | sha256sum)
-    printf 'user %s on #%s ~%s:* -@all +ping +hello +client|setname +client|setinfo\n' "$service" "${hash%% *}" "$service"
+    if [[ $service == gateway ]]; then
+      printf 'user gateway on #%s ~gateway:ratelimit:* -@all +ping +hello +client|setname +client|setinfo +info +eval +time +get +set\n' "${hash%% *}"
+    else
+      printf 'user %s on #%s ~%s:* -@all +ping +hello +client|setname +client|setinfo\n' "$service" "${hash%% *}" "$service"
+    fi
   done
 }
 
@@ -60,10 +64,18 @@ PY
 install_secrets() {
   local name service
   hex_password pg_admin
-  for service in sample settings; do
+  for service in sample settings gateway; do
     hex_password "valkey_$service"
+  done
+  for service in sample settings identity; do
     database_url "${service}_database" app
     database_url "${service}_migrate" migrate
+  done
+  for name in identity_turnstile identity_google_client_secret; do
+    if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
+      printf '%s\n' disabled > "$secrets/$name"
+      chmod 0600 "$secrets/$name"
+    fi
   done
   if [[ ! -e $secrets/valkey_acl && ! -L $secrets/valkey_acl ]]; then
     local temporary
@@ -124,7 +136,7 @@ provision_databases() {
   # The maintenance database and owner are available to postgres only.
   docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
     'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
-  for service in sample settings; do
+  for service in sample settings identity; do
     hex_password "${service}_database"
     hex_password "${service}_migrate"
     if ! {
@@ -136,16 +148,17 @@ provision_databases() {
       fail "Database/role provisioning failed for $service."
     fi
   done
-  for service in sample settings; do
-    other=sample
-    if [[ $service == sample ]]; then other=settings; fi
+  for service in sample settings identity; do
     for role in app migrate; do
       password_file="$secrets/${service}_migrate"
       if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
       psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-      if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
-        fail "Role ${service}_$role can connect to another database."
-      fi
+      for other in sample settings identity; do
+        [[ $service != "$other" ]] || continue
+        if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
+          fail "Role ${service}_$role can connect to another database."
+        fi
+      done
     done
   done
 }
@@ -161,12 +174,12 @@ import sys
 jwks = json.loads(Path(sys.argv[1]).read_text())
 keys = jwks.get('keys', [])
 allowed = {'kty', 'crv', 'x', 'y', 'n', 'e', 'kid', 'use', 'alg', 'key_ops'}
-if set(jwks) != {'keys'} or len(keys) < 3 or any(
+if set(jwks) != {'keys'} or len(keys) < 4 or any(
     not isinstance(key, dict) or set(key) - allowed or
     not all(key.get(field) for field in ('kty', 'kid')) or
     key['kty'] not in ('OKP', 'EC', 'RSA') for key in keys
 ):
-    raise SystemExit('Expected a public JWKS for JWT, sample and settings.')
+    raise SystemExit('Expected public bootstrap signing keys.')
 if len({key['kid'] for key in keys}) != len(keys):
     raise SystemExit('Duplicate public key IDs.')
 PY

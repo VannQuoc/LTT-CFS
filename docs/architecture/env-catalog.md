@@ -2,6 +2,25 @@
 
 <!-- Sinh tự động từ schema env. -->
 
+## gateway
+
+- `APP_ENV` (bắt buộc) · string · Môi trường triển khai.
+- `HTTP_HOST` (bắt buộc) · string · Địa chỉ lắng nghe HTTP.
+- `HTTP_PORT` (bắt buộc) · integer · Cổng HTTP.
+- `IDENTITY_ORIGIN` (bắt buộc) · string · Origin HTTP nội bộ chỉ trỏ đến Identity.
+- `LOG_LEVEL` (bắt buộc) · string · Mức log Pino.
+- `NATS_CREDS_FILE` (bắt buộc, file bí mật) · string · Credentials JetStream của service.
+- `NATS_URL` (bắt buộc) · string · Địa chỉ NATS.
+- `OTLP_TRACES_URL` (tuỳ chọn) · string · URL OTLP HTTP nhận trace.
+- `PUBLIC_ORIGIN` (bắt buộc) · string · Origin HTTPS của web dùng để kiểm tra refresh.
+- `REVOCATION_DURABLE` (bắt buộc) · string · Tên consumer thu hồi dành riêng cho tiến trình này.
+- `SERVICE_SIGNING_KEY_FILE` (bắt buộc, file bí mật) · string · Khóa riêng Ed25519 ký token nội bộ của Gateway.
+- `SHUTDOWN_TIMEOUT_MS` (bắt buộc) · integer · Thời gian tối đa để tắt êm.
+- `STARTUP_TIMEOUT_MS` (bắt buộc) · integer · Thời gian tối đa cho một thao tác khởi tạo.
+- `TRUSTED_TUNNEL_PEERS` (bắt buộc) · array · IP socket của Tunnel hoặc Caddy đã xác thực Tunnel, phân cách bằng dấu phẩy.
+- `VALKEY_PASSWORD_FILE` (tuỳ chọn, file bí mật) · string · Mật khẩu Valkey của service.
+- `VALKEY_URL` (bắt buộc) · string · Địa chỉ Valkey.
+
 ## sample
 
 - `APP_ENV` (bắt buộc) · string · Môi trường triển khai.

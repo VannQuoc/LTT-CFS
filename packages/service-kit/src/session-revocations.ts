@@ -25,13 +25,16 @@ export function createSessionRevocationIndex(now = Date.now) {
   return {
     async hydrate(loadPage: (cursor: string | undefined) => Promise<unknown>) {
       let cursor: string | undefined;
+      const seen = new Set<string>();
       do {
         const page = identityRevocationSnapshot.parse(await loadPage(cursor));
         for (const item of page.items) record(item);
-        if (page.nextCursor !== null && page.nextCursor === cursor)
-          throw new Error('Snapshot thu hồi không tiến tới trang kế tiếp.');
         cursor = page.nextCursor ?? undefined;
-      } while (cursor !== undefined);
+        if (cursor === undefined) break;
+        if (seen.has(cursor))
+          throw new Error('Snapshot thu hồi không tiến tới trang kế tiếp.');
+        seen.add(cursor);
+      } while (true);
     },
     async handle(event: unknown) {
       record(identitySessionRevokedEvent.parse(event));

@@ -4,7 +4,7 @@ import { portOf, startNats } from '@ltt/testing';
 import { AckPolicy, jetstream, jetstreamManager } from '@nats-io/jetstream';
 import { Kvm } from '@nats-io/kv';
 import { connect } from '@nats-io/transport-node';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   accessTokenPublicJwk,
   createAccessTokenVerifier,
@@ -13,6 +13,7 @@ import {
   openNatsAccessKeyPublisher,
   openNatsServiceTokenKeys,
 } from '../../src/nats-service-keys.js';
+import { openNatsSessionRevocations } from '../../src/nats-session-revocations.js';
 import { createSessionRevocationIndex } from '../../src/session-revocations.js';
 
 async function withNats(test: (servers: string) => Promise<void>) {
@@ -138,6 +139,11 @@ it('Gateway nạp lại snapshot và bắt kịp thu hồi từ consumer bền s
 
       const restarted = await connect({ servers });
       try {
+        const source = await openNatsSessionRevocations(
+          restarted,
+          durable,
+          2000,
+        );
         const index = createSessionRevocationIndex(() => now + 599_500);
         await index.hydrate(async () => {
           await publish(online);
@@ -147,19 +153,31 @@ it('Gateway nạp lại snapshot và bắt kịp thu hồi từ consumer bền s
           };
         });
         expect(index.isRevoked(offline.entity_id)).toBe(false);
-        const consumer = await jetstream(restarted).consumers.get(
-          'EVENTS',
-          durable,
-        );
-        for (let count = 0; count < 3; count += 1) {
-          const message = await consumer.next();
-          if (!message) throw new Error('Thiếu sự kiện trong hàng đợi.');
-          await index.handle(message.json());
-          expect(await message.ackAck()).toBe(true);
+        const controller = new AbortController();
+        const caughtUp = vi.fn();
+        const stale = vi.fn();
+        const handle = vi.fn(index.handle);
+        const worker = source.run({
+          signal: controller.signal,
+          heartbeatMs: 500,
+          handle,
+          caughtUp,
+          stale,
+        });
+        const stopped = worker.catch((error: unknown) => error);
+        try {
+          await vi.waitFor(() => {
+            expect(caughtUp).toHaveBeenCalled();
+            expect(handle).toHaveBeenCalledTimes(3);
+          }, 5000);
+          expect(index.isRevoked(before.entity_id)).toBe(true);
+          expect(index.isRevoked(offline.entity_id)).toBe(true);
+          expect(index.isRevoked(online.entity_id)).toBe(true);
+        } finally {
+          controller.abort();
+          await stopped;
         }
-        expect(index.isRevoked(before.entity_id)).toBe(true);
-        expect(index.isRevoked(offline.entity_id)).toBe(true);
-        expect(index.isRevoked(online.entity_id)).toBe(true);
+        expect(stale).toHaveBeenCalled();
       } finally {
         await restarted.close();
       }

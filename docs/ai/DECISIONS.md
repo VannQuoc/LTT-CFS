@@ -157,3 +157,24 @@
 - **Vì sao**: Mã có một lần sử dụng trên toàn tài khoản. Phiên chưa xác minh chỉ có quyền thường. Thao tác nhạy cảm cần mốc còn hạn để tránh dùng lại một xác thực cũ.
 - **Đừng đảo ngược khi**: Nối T11.12 và T10.8. Gateway tự suy ra quyền theo không gian và độ nhạy của thao tác, rồi kiểm tra assurance trước khi cấp quyền. Giữ khóa TOTP riêng, đọc từ `MFA_ENCRYPTION_KEY_FILE`. TOTP đáp ứng lựa chọn MFA trong P1. Passkey cần duyệt thêm thư viện khi triển khai.
 - **Nguồn**: Plan 3 §4.1, Plan 4 §14.1, T11.11.
+
+## D-023 · Mỗi tiến trình Gateway đang chạy có consumer thu hồi riêng
+- **Ngày**: 2026-12-03
+- **Quyết định**: Cấp durable riêng cho mỗi tiến trình Gateway chạy đồng thời, kể cả khi rollout start-first. Gateway chỉ coi luồng đã bắt kịp khi JetStream xác nhận không còn thông điệp chờ gửi hoặc chờ ACK.
+- **Vì sao**: Pull consumer dùng chung sẽ chia sự kiện giữa các bộ nhớ thu hồi. Kiểm hàng chờ cùng nhịp pull giúp giữ được tín hiệu ở cả lúc có tải và lúc stream rảnh.
+- **Đừng đảo ngược khi**: Các tiến trình còn giữ bộ nhớ thu hồi riêng. Mỗi tiến trình phải tiếp tục nhận đủ sự kiện.
+- **Nguồn**: Plan 3 §4.2, D-006, D-019 và `docs/architecture/gateway-auth.md`.
+
+## D-024 · Trần cục bộ của Gateway chạy trước và sau xác thực
+- **Ngày**: 2026-12-03
+- **Quyết định**: Trần IP và tổng lượt chạy trước khi đọc body và xác thực. Trần người dùng chạy sau khi đã xác thực. Cả hai bước luôn bật. Một script Lua kiểm và tính lượt Valkey cho cả IP và người dùng.
+- **Vì sao**: Giới hạn tải xác thực khi Valkey chậm hoặc đuổi khóa. Tính cả hai khóa trong cùng lệnh để một yêu cầu bị chặn bởi người dùng không tiêu hạn mức phân tán của IP.
+- **Đừng đảo ngược khi**: Còn dùng Valkey làm bộ đếm chia sẻ. Giữ giới hạn số khóa cục bộ và tách thời hạn chờ Valkey khỏi HTTP upstream.
+- **Nguồn**: Plan 3 §5.13, T10.7 và `docs/architecture/gateway-auth.md`.
+
+## D-026 · Hai slot thu hồi phiên cho Gateway trong Swarm
+- **Ngày**: 2026-12-03
+- **Quyết định**: Cấp sẵn `gateway-revocations-a` và `gateway-revocations-b` trong JetStream. Với một replica Gateway thường trực, agent đổi slot cùng digest khi rollout hoặc rollback start-first.
+- **Vì sao**: Task cũ và task mới cần đọc đủ cùng một luồng thu hồi. Hai consumer cấp trước giữ quyền NATS giới hạn vào đúng subject INFO, NEXT và ACK.
+- **Đừng đảo ngược khi**: Còn dùng bộ nhớ thu hồi riêng theo tiến trình. Số replica lớn hơn một hoặc rollout cấu hình ngoài release agent cần cấp slot theo số task có thể cùng chạy.
+- **Nguồn**: D-006, D-023, `ops/deploy/release.py`, `ops/nats/server.conf`.

@@ -97,7 +97,7 @@ discovery.relabel "logs" {
   // and cause feedback during outages. Collect only these P0 service logs.
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
-    regex = "ltt_(sample|settings|caddy|nats|valkey|cloudflared)"
+    regex = "ltt_(sample|settings|identity|gateway|caddy|nats|valkey|cloudflared)"
     action = "keep"
   }
   rule {

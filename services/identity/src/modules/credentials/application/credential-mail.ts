@@ -6,7 +6,11 @@ export type CredentialMailMessage =
       token: string;
       googleOnly: boolean;
     }
-  | { kind: 'password_changed'; email: string; deliveryId: string };
+  | {
+      kind: 'password_changed' | 'session_reuse';
+      email: string;
+      deliveryId: string;
+    };
 
 export interface CredentialMail {
   send(message: CredentialMailMessage): Promise<void>;

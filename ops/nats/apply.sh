@@ -18,5 +18,7 @@ for config in /tmp/bootstrap/streams/*.json; do
     exit 1
   fi
 done
-nats_cli consumer add EVENTS --defaults --config /tmp/bootstrap/consumers/sample-records.json >/dev/null
-nats_cli consumer info EVENTS sample-records >/dev/null
+for config in /tmp/bootstrap/consumers/*.json; do
+  nats_cli consumer add EVENTS --defaults --config "$config" >/dev/null
+  nats_cli consumer info EVENTS "$(jq -er .name "$config")" >/dev/null
+done

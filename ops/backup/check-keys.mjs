@@ -25,7 +25,7 @@ try {
   assert.equal(run(), first);
   assert.deepEqual(names.map((name) => readFileSync(join(root, name))), initial);
 
-  const users = ['admin', 'sample', 'settings'];
+  const users = ['admin', 'sample', 'settings', 'gateway', 'identity'];
   const publicKeys = users.map((user) => {
     const seed = readFileSync(join(root, 'nats_' + user));
     return nkeys.fromSeed(seed).getPublicKey();
@@ -34,7 +34,7 @@ try {
   assert.equal(first.trim(), publicKeys.join('\n'));
 
   const jwks = JSON.parse(readFileSync(jwksPath, 'utf8'));
-  for (const role of ['jwt', 'sample', 'settings']) {
+  for (const role of ['jwt', 'sample', 'settings', 'gateway']) {
     const privateKey = createPrivateKey(readFileSync(join(root, role + '_signing_key')));
     const publicKey = createPublicKey(privateKey).export({ format: 'jwk' });
     const key = jwks.keys.find(({ kid }) => kid.startsWith(role + '-'));

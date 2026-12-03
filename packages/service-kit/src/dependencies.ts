@@ -5,27 +5,55 @@ import {
   nkeys,
 } from '@nats-io/transport-node';
 import { Redis } from 'ioredis';
+import type { RedisOptions } from 'ioredis';
 import { setTimeout as delay } from 'node:timers/promises';
 
-type Options = {
+type NatsOptions = {
   NATS_URL: string;
   NATS_CREDS: string | undefined;
-  VALKEY_URL: string;
-  VALKEY_PASSWORD: string | undefined;
   STARTUP_TIMEOUT_MS: number;
 };
 
+type Options = NatsOptions & {
+  VALKEY_URL: string;
+  VALKEY_PASSWORD: string | undefined;
+};
+
 export function createDependencies(options: Options) {
+  return {
+    redis: createValkeyClient(options),
+    nats: createNatsConnector(options),
+  };
+}
+
+export function createValkeyClient(
+  options: Pick<
+    Options,
+    'VALKEY_URL' | 'VALKEY_PASSWORD' | 'STARTUP_TIMEOUT_MS'
+  >,
+  commands?: Pick<
+    RedisOptions,
+    | 'commandTimeout'
+    | 'socketTimeout'
+    | 'maxRetriesPerRequest'
+    | 'autoResendUnfulfilledCommands'
+  >,
+) {
   const redis = new Redis(options.VALKEY_URL, {
     lazyConnect: true,
     enableOfflineQueue: false,
     connectTimeout: options.STARTUP_TIMEOUT_MS,
     commandTimeout: options.STARTUP_TIMEOUT_MS,
+    ...commands,
     ...(options.VALKEY_PASSWORD && { password: options.VALKEY_PASSWORD }),
   });
   redis.on('error', () => {
     // Readiness handles failures, without logging potentially sensitive connection details.
   });
+  return redis;
+}
+
+export function createNatsConnector(options: NatsOptions) {
   const credentials = options.NATS_CREDS;
   const encoded = credentials
     ? new TextEncoder().encode(credentials)
@@ -36,7 +64,7 @@ export function createDependencies(options: Options) {
     ? nkeyAuthenticator(seed)
     : encoded && credsAuthenticator(encoded);
   const inboxPrefix = seed && `_INBOX.${nkeys.fromSeed(seed).getPublicKey()}`;
-  const nats = (reconnect: boolean) =>
+  return (reconnect: boolean) =>
     connect({
       servers: options.NATS_URL,
       timeout: options.STARTUP_TIMEOUT_MS,
@@ -45,8 +73,6 @@ export function createDependencies(options: Options) {
       ...(authenticator && { authenticator }),
       ...(inboxPrefix && { inboxPrefix }),
     });
-
-  return { redis, nats };
 }
 
 export async function checkDependencies(

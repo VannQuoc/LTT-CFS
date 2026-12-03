@@ -40,7 +40,10 @@ export const identityAccess = z.strictObject({
   accessToken: z.string().min(1),
   expiresInSeconds: z.int().positive(),
 });
-export const identityInternalAccess = identityAccess.extend({ refreshToken });
+export const identityInternalAccess = identityAccess.extend({
+  refreshToken,
+  refreshExpiresAt: timestamp.optional(),
+});
 
 const googleBinding = z.string().regex(/^[a-zA-Z0-9_-]{43}$/u);
 const totp = z.string().regex(/^\d{6,8}$/u);

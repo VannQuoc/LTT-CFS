@@ -1,0 +1,11 @@
+{
+  "name": "gateway-revocations-b",
+  "durable_name": "gateway-revocations-b",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 32,
+  "filter_subject": "evt.identity.session.revoked.v1",
+  "deliver_policy": "new",
+  "replay_policy": "instant"
+}
