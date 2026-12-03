@@ -78,6 +78,7 @@ Mỗi dòng là tóm tắt; chi tiết ở tài liệu được trỏ tới. Tà
 - Không lộ danh tính người đăng ẩn danh ở bất kỳ đâu (API, sự kiện realtime, thông báo đẩy, log); không log dữ liệu nhạy cảm; vị trí không vào DB hay log.
 - UI dùng design token, đúng bộ font ở Plan 2 §3.2, một bộ icon, theo checklist chống "AI slop" (Plan 2 §2).
 - Hồ sơ máy M/L chỉ khác giới hạn tài nguyên và tham số số học; không khác cách cài đặt, bảo mật, test, quy trình deploy (Plan 1 §4.4).
+- Định danh kỹ thuật dùng tiếng Anh: đường dẫn trang, đường API, tên file và thư mục, định danh code, khoá config/tính năng, sự kiện, mã lỗi, tên nhánh. Chữ hiển thị cho người dùng, comment, tài liệu, commit viết tiếng Việt (D-025).
 - Repo chạy được trên Windows lẫn Linux: LF, tên file chữ thường, **không symlink**, script công cụ viết bằng Node (Plan 1 §4.4 mục 4).
 
 ## 6. Không được làm
@@ -100,7 +101,7 @@ Theo Plan 5 §4.10: yêu cầu mơ hồ hoặc mâu thuẫn plan/ADR; cần sử
 Chi tiết: `docs/process/orchestration.md` (mô hình phối hợp) và `docs/process/agent-roles.md` (vai, skill, MCP theo vai).
 
 - **Một agent ghi, một working tree.** Không bao giờ để hai agent sửa cùng một thư mục làm việc cùng lúc. Làm song song thì mỗi agent một git worktree và một nhánh (skill `parallel-worktree`). Reviewer đọc ở checkout sạch tại đúng SHA của PR.
-- **Nhánh:** `feat/<service>/<số-issue>-<tên-ngắn>` (hoặc `fix/`, `docs/`, `chore/`). **Commit:** Conventional Commits, mô tả tiếng Việt, một ý mỗi commit.
+- **Nhánh:** `feat/<service>/<số-issue>-<short-english-name>` (hoặc `fix/`, `docs/`, `chore/`). **Commit:** Conventional Commits, mô tả tiếng Việt, một ý mỗi commit.
 - **Review luôn chéo model:** Claude viết thì Codex review và ngược lại (skill `cross-review`, `review-pr`). Tối đa 2 vòng trao đổi, chưa thống nhất thì đưa vào hàng đợi quyết định.
 - **Spec-first khi cần:** agent A commit spec + test đang fail; agent B làm cho test xanh và không được sửa test trong commit spec nếu chủ dự án chưa duyệt (skill `spec-first`).
 - **Nguồn sự thật:** việc cần làm và tiến độ ở GitHub Issues + Projects; thảo luận thay đổi ở PR; trạng thái phiên ở `docs/ai/`; quyết định kiến trúc ở ADR (Plan 5 §4.2).

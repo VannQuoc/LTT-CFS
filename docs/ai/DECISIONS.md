@@ -136,3 +136,10 @@
 - **Vì sao**: Giảm TTL cấu hình vẫn phải bảo vệ token đã cấp với TTL dài hơn. Cập nhật theo revision bảo toàn các khóa dịch vụ khi nhiều thao tác xoay diễn ra đồng thời.
 - **Đừng đảo ngược khi**: Đấu nối T10.5 và T11.12. Consumer bền phải được cấp trước khi nạp snapshot. Giữ quyền ghi JWKS ở operator và chỉ chuyển khóa riêng bằng Docker secret.
 - **Nguồn**: Plan 3 §4.2, T10.3, T11.7 và D-015.
+
+## D-025 · Định danh kỹ thuật dùng tiếng Anh, chữ hiển thị dùng tiếng Việt
+- **Ngày**: 2026-12-03
+- **Quyết định**: Đường dẫn trang web, đường API, tên file và thư mục, định danh trong code, khoá config, khoá tính năng, tên sự kiện, mã lỗi và tên nhánh mới dùng tiếng Anh. Chữ người dùng nhìn thấy, comment, tài liệu và mô tả commit vẫn viết tiếng Việt. Các trang T18 đổi từ `/dang-nhap`, `/dang-ky`, `/cai-dat/thiet-bi` sang `/login`, `/register`, `/settings/devices`.
+- **Vì sao**: Chủ dự án yêu cầu ngày 2026-12-03. Slug tiếng Việt không dấu khó đọc, dễ lệch cách viết và khó bảo trì. Plan 2 cũng đã dùng đường dẫn tiếng Anh (`/feed`, `/messages`).
+- **Đừng đảo ngược khi**: Muốn có URL tiếng Việt cho SEO. Khi đó thêm bản đổi hướng hoặc bí danh ở tầng web, không đổi tên định danh gốc.
+- **Nguồn**: Yêu cầu của chủ dự án trong thread dự án, Plan 2.

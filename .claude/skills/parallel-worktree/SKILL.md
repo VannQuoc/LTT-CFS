@@ -18,7 +18,7 @@ Luật cứng (AGENTS.md mục 8): **không bao giờ để hai agent sửa cùn
 
 ```
 git fetch origin
-git worktree add ../ltt-<số-issue>-<tên-ngắn> -b feat/<service>/<số-issue>-<tên-ngắn> origin/main
+git worktree add ../ltt-<số-issue>-<short-english-name> -b feat/<service>/<số-issue>-<short-english-name> origin/main
 ```
 
 - Thư mục worktree nằm **cạnh** repo (`../`), không nằm trong repo.
@@ -40,8 +40,8 @@ git worktree add ../ltt-<số-issue>-<tên-ngắn> -b feat/<service>/<số-issue
 ## Dọn
 
 ```
-git worktree remove ../ltt-<số-issue>-<tên-ngắn>
-git branch -d feat/<service>/<số-issue>-<tên-ngắn>    # sau khi PR đã merge
+git worktree remove ../ltt-<số-issue>-<short-english-name>
+git branch -d feat/<service>/<số-issue>-<short-english-name>    # sau khi PR đã merge
 git worktree prune
 ```
 
