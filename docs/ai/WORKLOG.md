@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 10:54 +07:00 · codex · feat/identity/t11-xac-minh
+- **Task**: T11.8 và T11.10, OTP email và đặt lại mật khẩu.
+- **Đã làm**: Thêm OTP HMAC, link reset dùng một lần, bộ đếm PostgreSQL, cổng gửi thư, tuyến Gateway trong contracts và thu hồi mọi phiên cùng giao dịch đổi mật khẩu. Thay đổi trong worktree trên `d17e2fc`.
+- **Kiểm tra**: Turbo `lint typecheck test build --filter=@ltt/identity --filter=@ltt/contracts` 10/10, `test:arch` và `contracts:check` đạt. Bảy ca tích hợp đạt trên PostgreSQL 18.4 cục bộ với fixture thay trình khởi động container. Context7 tra Zod 4.6.7.
+- **Quyết định**: D-020 tách gửi thư reset khỏi phản hồi HTTP, giữ link còn hạn đến khi đổi mật khẩu thành công.
+- **Tiếp theo**: Claude review và commit. T11.12 nối đăng ký và Gateway, cờ theo trường, lịch gửi/dọn, mail thật và che log của trang reset.
+- **Rủi ro**: Testcontainers thiếu runtime. Serena bị chặn khi tra symbol. Hai script handoff lỗi `spawnSync git EPERM`, đã đối chiếu và ghi bàn giao thủ công.
+
 ## 2026-12-03 00:48 +07:00 · codex · feat/identity/t11-phien
 - **Task**: T11.6–T11.7, thiết bị và nguồn xác thực phiên cho Gateway.
 - **Đã làm**: Liệt kê phiên theo chủ sở hữu, thu hồi nguyên tử với outbox và xử lý gọi lặp. Thêm snapshot, tra cứu trực tiếp, JWKS EdDSA theo revision và bộ nhớ thu hồi nhận được sự kiện phát lại. Thay đổi ở worktree trên `8974fa8`.

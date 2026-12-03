@@ -43,9 +43,9 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.5 | P1 | Xoay refresh token và xử lý dùng lại | T11.4 | ✓ |
 | T11.6 | P1 | Danh sách thiết bị và đăng xuất từ xa | T11.4 | ✓ |
 | T11.7 | P1 | Nguồn khóa ký và trạng thái thu hồi cho Gateway | T11.4, T11.6 | ✓ |
-| T11.8 | P1 | Xác minh email qua OTP | T11.2, T11.3 | ○ |
+| T11.8 | P1 | Xác minh email qua OTP | T11.2, T11.3 | ✓ tại worktree `feat/identity/t11-xac-minh`, chờ commit |
 | T11.9 | P1 | Đăng nhập và liên kết Google | T11.4 | ○ |
-| T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ○ |
+| T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ✓ tại worktree `feat/identity/t11-xac-minh`, chờ commit |
 | T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ○ |
 | T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ |
 | T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ○ |
