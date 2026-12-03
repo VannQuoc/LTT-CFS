@@ -61,8 +61,8 @@ export function FormNotice({
       role={tone === 'error' ? 'alert' : 'status'}
       className={
         tone === 'error'
-          ? 'rounded-sm border border-danger px-3 py-2 text-[15px] text-danger'
-          : 'rounded-sm border border-success px-3 py-2 text-[15px] text-success'
+          ? 'rounded-sm border border-danger px-3 py-2 text-[length:var(--text-15)] text-danger'
+          : 'rounded-sm border border-success px-3 py-2 text-[length:var(--text-15)] text-success'
       }
     >
       {children}

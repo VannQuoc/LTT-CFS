@@ -1,3 +1,4 @@
+import { fakePreferences } from '@/features/appearance/api/preferences-fixture';
 import type { AdminPost, AdminUser, CreatePost } from './p1-client';
 
 const signInKey = 'ltt-demo-account';
@@ -121,6 +122,8 @@ export function fakeGateway(
       displayName: active.displayName,
       systemAdmin: active.systemAdmin,
     });
+  if (path === '/api/identity/me/preferences')
+    return fakePreferences(active.id, init);
 
   const withOwnership = (item: AdminPost) => ({
     ...item,

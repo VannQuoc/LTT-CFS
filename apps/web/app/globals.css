@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@ltt/design-tokens/tokens.css';
 @import './redesign.css';
+@import '../features/appearance/appearance.css';
 
 /* Ănh xáº¡ token sang tiá»‡n Ă­ch Tailwind. KhĂ´ng thĂªm mĂ u ngoĂ i token (Plan 2 Â§3.1). */
 @theme inline reference {
@@ -41,7 +42,7 @@ html {
   background: var(--color-bg);
   color: var(--color-fg);
   font-family: var(--font-body);
-  font-size: 100%;
+  font-size: calc(100% * var(--text-scale, 1));
 }
 
 body {
@@ -57,8 +58,7 @@ body {
 
 /* Ná»‘i há» font do next/font sinh ra vĂ o token vai trĂ². */
 :root {
-  --font-heading: var(--font-lexend), system-ui, sans-serif;
   --font-rounded: ui-rounded, var(--font-nunito), system-ui, sans-serif;
   --font-hand: var(--font-patrick-hand), system-ui, sans-serif;
-  --font-feature: var(--font-fraunces), var(--font-lexend), serif;
+  --font-feature: var(--font-fraunces), serif;
 }

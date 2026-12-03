@@ -22,6 +22,44 @@ export const colors = {
   warning: { light: '#8F5A00', dark: '#F0B341' },
 } as const satisfies Record<string, Pair>;
 
+type AccentPreset = { accent: Pair; 'accent-ink': Pair; 'on-accent': Pair };
+
+export const accentPresets = {
+  'uniform-blue': {
+    accent: colors.accent,
+    'accent-ink': colors['accent-ink'],
+    'on-accent': colors['on-accent'],
+  },
+  'chalk-green': {
+    accent: { light: '#17633E', dark: '#75D6A0' },
+    'accent-ink': { light: '#145D39', dark: '#98E4B7' },
+    'on-accent': { light: '#FFFFFF', dark: '#0A2617' },
+  },
+  'lagoon-teal': {
+    accent: { light: '#08656A', dark: '#76D6DB' },
+    'accent-ink': { light: '#045B60', dark: '#9BE5E9' },
+    'on-accent': { light: '#FFFFFF', dark: '#072629' },
+  },
+  'ink-purple': {
+    accent: { light: '#6340AF', dark: '#BEA4F8' },
+    'accent-ink': { light: '#573397', dark: '#D2BEFF' },
+    'on-accent': { light: '#FFFFFF', dark: '#21103D' },
+  },
+  'courtyard-amber': {
+    accent: { light: '#805100', dark: '#F3BD65' },
+    'accent-ink': { light: '#6E4500', dark: '#FFCD83' },
+    'on-accent': { light: '#FFFFFF', dark: '#302000' },
+  },
+  'letter-rose': {
+    accent: { light: '#A42D56', dark: '#F692B6' },
+    'accent-ink': { light: '#8E254C', dark: '#FFB0CD' },
+    'on-accent': { light: '#FFFFFF', dark: '#321122' },
+  },
+} as const satisfies Record<string, AccentPreset>;
+
+export type AccentId = keyof typeof accentPresets;
+export const textSizeScales = { sm: 0.9, md: 1, lg: 1.125 } as const;
+
 /**
  * Nền đặc của thẻ confession và màu chữ đi kèm (Plan 2 §3.1, §4), lấy đúng bảng
  * "nhiều màu" trong bản HTML đã chốt ngày 02/12/2026 (design/brand-explorer.html trong

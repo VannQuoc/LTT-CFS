@@ -16,7 +16,7 @@ import { useLocalFixtures } from '@/shared/config/env';
 import { Button, ErrorState } from '@/shared/ui';
 import { ProgressLink } from '@/shared/ui/progress-link';
 import { RouteSkeleton } from '@/shared/ui/route-skeleton';
-import { ThemeSwitch } from '@/shared/ui/theme-switch';
+import { ThemeSwitch } from '@/features/appearance';
 
 const sections = [
   { href: '/admin', label: 'Tổng quan', Icon: ChartBarIcon },

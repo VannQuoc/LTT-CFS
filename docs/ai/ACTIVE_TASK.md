@@ -23,12 +23,12 @@
 - **Issue**: Lát cắt T18/T19 theo yêu cầu chủ dự án, chưa có issue GitHub riêng.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Làm lại giao diện khách, tài khoản, bảng tin và quản trị theo hợp đồng P1.
-- **Tiêu chí xong**: Chuyển hướng theo phiên, chặn quản trị theo quyền, phân biệt confession, chạy các kiểm tra web và kiến trúc.
-- **Đã xong**: Trang khách, đăng nhập/đăng ký, khung app, bảng tin, quản trị và SEO. Install theo lockfile, lint, typecheck, 39 test web và `test:arch` đạt. Các thay đổi chưa commit trên `8ec013a`.
-- **Còn lại**: Claude review và commit. Chạy build đầy đủ và chụp 390/1280 px sáng/tối, thử bàn phím. Nối Gateway/Identity/backend thật, kiểm xác thực lại quản trị và đối chiếu DTO chính thức.
+- **Mục tiêu**: Làm lại giao diện khách, tài khoản, bảng tin và quản trị theo hợp đồng P1, thêm tuỳ chọn giao diện theo tài khoản.
+- **Tiêu chí xong**: Chuyển hướng theo phiên, chặn quản trị theo quyền, phân biệt confession, đồng bộ giao diện từ tài khoản, chạy kiểm tra web và kiến trúc.
+- **Đã xong**: Phần thiết kế lại ở `d522767`. Trang Giao diện và sửa Button Slot chưa commit. Install theo lockfile, Turbo 12/12, suite web 47 test, token 15 test, `test:arch`, `contracts:check` và Playwright đều đạt.
+- **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
-- **Cập nhật**: 2026-12-03 15:54 +07:00
+- **Cập nhật**: 2026-12-03 16:14 +07:00
 
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.

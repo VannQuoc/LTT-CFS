@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accentPresets,
   colors,
   confessionColorFor,
   confessionColors,
@@ -55,6 +56,25 @@ describe('tương phản theo Plan 2 §3.1', () => {
     for (const { bg, fg } of Object.values(confessionColors))
       expect(contrast(fg[mode], bg[mode])).toBeGreaterThanOrEqual(4.5);
   });
+
+  it.each(modes)(
+    'nút, chữ và viền nhấn của mọi preset đạt tương phản (%s)',
+    (mode) => {
+      for (const preset of Object.values(accentPresets)) {
+        expect(
+          contrast(preset['on-accent'][mode], preset.accent[mode]),
+        ).toBeGreaterThanOrEqual(4.5);
+        for (const surface of surfaces) {
+          expect(
+            contrast(preset['accent-ink'][mode], colors[surface][mode]),
+          ).toBeGreaterThanOrEqual(4.5);
+          expect(
+            contrast(preset.accent[mode], colors[surface][mode]),
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+    },
+  );
 });
 
 describe('thang đo', () => {

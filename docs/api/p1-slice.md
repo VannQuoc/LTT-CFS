@@ -64,3 +64,6 @@ type Appearance = {
 ```
 
 Server kiểm `accent` và `font` theo danh sách id cho phép (khoá config), sai thì trả `400`. Dữ liệu này không nhạy cảm.
+
+- `accent`: `uniform-blue`, `chalk-green`, `lagoon-teal`, `ink-purple`, `courtyard-amber`, `letter-rose`. Nguồn màu sáng và tối là `accentPresets` trong `packages/design-tokens`.
+- `font`: `lexend`, `system`, `nunito`, `patrick-hand`, `fraunces`. Lựa chọn áp dụng cho tiêu đề. Thân bài dùng font hệ thống.

@@ -1,6 +1,12 @@
-import { colors } from '@ltt/design-tokens';
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { AppearanceProvider } from '@/features/appearance';
+import {
+  appearanceCookie,
+  readAppearanceCookie,
+} from '@/features/appearance/model/cache';
+import { appearanceAttributes } from '@/features/appearance/model/preferences';
 import { Wordmark } from '@/shared/ui/brand';
 import { fontVariables } from './fonts';
 import { siteDescription, siteOrigin } from './site';
@@ -16,20 +22,29 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: colors.bg.light },
-    { media: '(prefers-color-scheme: dark)', color: colors.bg.dark },
-  ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const initial = readAppearanceCookie(
+    (await cookies()).get(appearanceCookie)?.value,
+  );
   return (
-    <html lang="vi" className={fontVariables}>
+    <html
+      lang="vi"
+      className={fontVariables}
+      {...appearanceAttributes(initial)}
+    >
       <body>
-        <div className="launch-splash" aria-hidden="true">
-          <Wordmark />
-        </div>
-        {children}
+        <AppearanceProvider initial={initial}>
+          <div className="launch-splash" aria-hidden="true">
+            <Wordmark />
+          </div>
+          {children}
+        </AppearanceProvider>
       </body>
     </html>
   );

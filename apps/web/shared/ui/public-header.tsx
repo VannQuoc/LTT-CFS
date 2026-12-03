@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { BrandLink } from './brand';
-import { ThemeSwitch } from './theme-switch';
+import { ThemeSwitch } from '@/features/appearance';
 
 export function PublicHeader({ children }: { children?: ReactNode }) {
   return (

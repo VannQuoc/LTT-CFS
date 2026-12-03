@@ -117,7 +117,10 @@ export function DeviceList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p role="status" className="text-[15px] text-fg-muted empty:hidden">
+      <p
+        role="status"
+        className="text-[length:var(--text-15)] text-fg-muted empty:hidden"
+      >
         {notice}
       </p>
       <ul className="flex flex-col divide-y divide-border rounded-card border border-border">
@@ -128,7 +131,7 @@ export function DeviceList() {
           >
             <div className="flex min-w-0 flex-col gap-0.5">
               <p className="truncate font-medium text-fg">{item.device}</p>
-              <p className="text-[13px] text-fg-muted tabular-nums">
+              <p className="text-[length:var(--text-13)] text-fg-muted tabular-nums">
                 {item.current ? (
                   <span className="font-medium text-accent-ink">
                     Thiết bị này ·{' '}
@@ -161,7 +164,7 @@ export function DeviceList() {
         </Button>
       ) : null}
       {loadError ? (
-        <p role="alert" className="text-[15px] text-danger">
+        <p role="alert" className="text-[length:var(--text-15)] text-danger">
           {failureMessage(loadError)}
         </p>
       ) : null}

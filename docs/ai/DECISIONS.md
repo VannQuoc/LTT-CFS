@@ -192,3 +192,10 @@
 - **Vì sao**: DTO lát cắt chỉ trả ID, thời gian, nội dung, cờ ẩn danh và quyền xoá. Suy ra số thứ tự từ UUID sẽ tạo mã không có trong dữ liệu nguồn.
 - **Đừng đảo ngược khi**: Hợp đồng chính thức chưa có số #CFS. Khi có, dùng số đó cho nhãn và màu ở mọi màn hình.
 - **Nguồn**: `docs/api/p1-slice.md` và Plan 2 §4.1.
+
+## D-028 · Cookie giao diện render trước và Identity quyết định sau đăng nhập
+- **Ngày**: 2026-12-03
+- **Quyết định**: Layout gốc dùng cookie chỉ chứa bốn lựa chọn đã giới hạn để gắn các thuộc tính giao diện khi render. Sau đăng nhập, GET preferences từ Identity cập nhật bộ đệm. PUT được xếp tuần tự và chỉ ghi giá trị đã được server xác nhận vào bộ đệm. Khách sửa bản cục bộ riêng.
+- **Vì sao**: HTML cần đúng giao diện ngay từ lần tải đầu. Dùng cookie tránh thêm script nội tuyến và giữ Identity là nguồn chính thức giữa các thiết bị.
+- **Đừng đảo ngược khi**: Chưa có cơ chế render trước khi vẽ tương đương. Các trang HTML hiện render theo từng yêu cầu vì đọc cookie ở layout gốc.
+- **Nguồn**: Yêu cầu chủ dự án 03/12/2026, `docs/api/p1-slice.md`, Plan 2 §3.2 và §12.

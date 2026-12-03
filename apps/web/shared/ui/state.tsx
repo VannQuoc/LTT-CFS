@@ -13,7 +13,9 @@ export function EmptyState({ title, description, action, icon }: StateProps) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
       {icon ? <span className="text-fg-muted">{icon}</span> : null}
-      <p className="font-heading text-[17px] font-semibold">{title}</p>
+      <p className="font-heading text-[length:var(--text-17)] font-semibold">
+        {title}
+      </p>
       {description ? (
         <p className="max-w-80 text-fg-muted">{description}</p>
       ) : null}
@@ -34,7 +36,9 @@ export function ErrorState({
       className="flex flex-col items-center gap-3 px-6 py-12 text-center"
     >
       <WarningCircleIcon size={24} className="text-danger" aria-hidden="true" />
-      <p className="font-heading text-[17px] font-semibold">{title}</p>
+      <p className="font-heading text-[length:var(--text-17)] font-semibold">
+        {title}
+      </p>
       {description ? (
         <p className="max-w-80 text-fg-muted">{description}</p>
       ) : null}

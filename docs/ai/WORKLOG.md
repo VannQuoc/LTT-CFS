@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 16:14 +07:00 · codex · feat/web/t19-redesign
+- **Task**: Giao diện tuỳ chỉnh theo tài khoản trong lát cắt T18/T19.
+- **Đã làm**: Trang `/settings/appearance` cho khách và thành viên, sáu preset AA, font tiêu đề, cỡ chữ, xem trước và khôi phục mặc định. Nối GET/PUT, đồng bộ tab, hoàn tác khi lưu lỗi. Sửa nút liên kết Radix Slot làm trang chủ và trang lỗi hỏng khi render.
+- **Kiểm tra**: Install theo lockfile, Turbo lint/typecheck/test/build 12/12, 47 test web, 15 test token, `test:arch` và `contracts:check` đạt. Playwright trên dev kiểm cookie với JavaScript tắt, khách, ưu tiên server sau login, hoàn tác, hai tab, phiên trình duyệt thứ hai và bàn phím. Ảnh 390/1280 px sáng/tối trong `apps/web/.local/appearance-qa/`. Tra Context7 Next.js 16.4.6 (tài liệu 16.4.5), Radix Slot 1.5.0 (tra kiểu và mã gói đã cài).
+- **Quyết định**: D-028 dùng cookie tuỳ chọn để render trang ngay lần đầu, ưu tiên lựa chọn theo tài khoản.
+- **Tiếp theo**: Claude review và commit thay đổi trên `d522767`. Đối chiếu các ID preset và nghiệm thu GET/PUT khi Identity thật có tuyến preferences.
+- **Rủi ro**: Kiểm tra preferences dùng API giả trong Playwright. Cookie ở layout gốc khiến các trang HTML render theo yêu cầu.
+
 ## 2026-12-03 15:54 +07:00 · codex · feat/web/t19-redesign
 - **Task**: Lát cắt web T18/T19 và quản trị tối thiểu theo hợp đồng P1.
 - **Đã làm**: Trang khách, splash và thanh tải, màn tài khoản, khung app sáng/tối, bảng tin, cổng và màn quản trị, trang lỗi, metadata và Open Graph. Dữ liệu thử chỉ bật trong dev. Mọi thay đổi chưa commit.
@@ -230,10 +238,3 @@
 - **Đã làm**: cài uv 0.13.12 và Serena 2.1.0 vào PATH người dùng, đổi tên `~/.serena/news_read.pkl` để giữ bản sao cache không tương thích
 - **Kiểm tra**: qua `mcp-launch.mjs`, `initialize` và `tools/list` đạt ở cả hai context, có `serena_repl`. `doctor.mjs` xác nhận uv, Serena và Codex trust. `node tools/agent-kit/check.mjs` đạt, `node --test "tools/agent-kit/test/*.test.mjs"` đạt 28/28
 - **Tiếp theo**: mở lại Codex để nạp PATH mới, rồi kiểm tra các MCP và hook còn lại trên Windows
-
-## 2026-12-02 14:35 +07:00 · claude · claude/project-thread-c65wjo
-- **Task**: thử chéo kit trên máy Windows của chủ dự án; sửa góp ý Codex review PR #2
-- **Đã làm**: lệnh hook và MCP của Codex tìm gốc repo qua `node -e` (lib/bootstrap.mjs, check.mjs kiểm tra); Postgres MCP chỉ nhận role `agent_ro`/`agent_ro_<tên>`; doctor hết cảnh báo DEP0190 trên Node 26; test merge driver ép LF
-- **Kiểm tra**: Windows: doctor, check, 28/28 test đạt; `codex exec` ở gốc thấy AGENTS.md, skill, hook, Context7, Playwright; ở `docs/` hook và Playwright hỏng (đã tái hiện lỗi MODULE_NOT_FOUND); đoạn bootstrap chạy được ở cmd, PowerShell 5.1, Git Bash; Claude nạp 9 skill, hook SessionStart thành công. Linux: check đạt, 30/30 test
-- **Tiếp theo**: CI của PR #2; trả lời 2 góp ý của Codex trên PR; chủ dự án cài uv, Serena, đặt CONTEXT7_API_KEY
-- **Rủi ro**: Codex không in lỗi của hook nên shell chạy hook trên Windows chưa xác định; bootstrap không phụ thuộc shell nên không ảnh hưởng

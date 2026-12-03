@@ -3,9 +3,9 @@ import { cn } from './cn';
 import { initials as toInitials } from './initials';
 
 const sizes = {
-  sm: 'size-8 text-[13px]',
-  md: 'size-10 text-[15px]',
-  lg: 'size-16 text-[20px]',
+  sm: 'size-8 text-[length:var(--text-13)]',
+  md: 'size-10 text-[length:var(--text-15)]',
+  lg: 'size-16 text-[length:var(--text-20)]',
 } as const;
 
 export type AvatarProps = {

@@ -3,6 +3,7 @@
 import {
   CaretDownIcon,
   DevicesIcon,
+  PaletteIcon,
   SignOutIcon,
   ShieldCheckIcon,
 } from '@phosphor-icons/react';
@@ -72,6 +73,9 @@ export function AccountMenu({ inAdmin = false }: { inAdmin?: boolean }) {
         <CaretDownIcon className="account-caret" size={16} aria-hidden="true" />
       </summary>
       <div className="account-popover">
+        <ProgressLink href="/settings/appearance" onClick={close}>
+          <PaletteIcon size={20} aria-hidden="true" /> Giao diện
+        </ProgressLink>
         {inAdmin ? (
           <ProgressLink href="/feed" onClick={close}>
             Về bảng tin

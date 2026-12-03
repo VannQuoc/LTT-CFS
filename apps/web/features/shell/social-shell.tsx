@@ -7,7 +7,7 @@ import { AccountMenu } from '@/features/auth';
 import { useLocalFixtures } from '@/shared/config/env';
 import { BrandLink } from '@/shared/ui/brand';
 import { ProgressLink } from '@/shared/ui/progress-link';
-import { ThemeSwitch } from '@/shared/ui/theme-switch';
+import { ThemeSwitch } from '@/features/appearance';
 
 export function SocialShell({ children }: { children: ReactNode }) {
   const feed = usePathname() === '/feed';
