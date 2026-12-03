@@ -19,17 +19,6 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
-## feat/identity/t11-xac-minh
-- **Issue**: T11.8 và T11.10 trong `docs/tasks/readme.md`.
-- **Agent**: codex
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Xác minh email qua OTP và đặt lại mật khẩu.
-- **Tiêu chí xong**: Mã dùng một lần, hạn và lượt thử theo cấu hình, yêu cầu reset trả chung, đổi mật khẩu thu hồi mọi phiên.
-- **Đã xong**: T11.8 và T11.10 trong worktree trên `d17e2fc`. Turbo đạt 10/10 tác vụ, `test:arch`, `contracts:check` đạt và 7 ca tích hợp PostgreSQL 18.4 cục bộ đạt.
-- **Còn lại**: Claude review và commit; chạy Testcontainers trên CI. T11.12 nối gửi OTP sau đăng ký, cờ theo trường, tuyến Gateway, bộ băm Argon2id dùng chung, lịch gửi/dọn, nhà cung cấp mail và che log của trang reset.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/identity --filter=@ltt/contracts`, rồi `npx -y pnpm@10.32.1 --filter @ltt/identity test:integration` khi có Docker.
-- **Cập nhật**: 2026-12-03 10:54 +07:00
-
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
