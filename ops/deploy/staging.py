@@ -12,8 +12,8 @@ from release import APPS, EMPTY, IMAGES, ROLLOUT_SERVICES, Refused, Swarm, run
 def fixtures(selection, work):
     candidate = selection["candidate"]
     baseline = copy.deepcopy(selection["previous"] or candidate)
-    baseline["source_schema"] = dict.fromkeys(APPS, EMPTY)
-    baseline["migrations"] = list(APPS)
+    baseline["source_schema"] = dict.fromkeys(baseline["target_schema"], EMPTY)
+    baseline["migrations"] = list(baseline["target_schema"])
     if not selection["previous"] or baseline["images"]["gateway"] == candidate["images"]["gateway"]:
         # If the real baseline and candidate are identical, rehearse a real
         # start-first/update/rollback using the runnable variant from GHCR.
@@ -21,7 +21,8 @@ def fixtures(selection, work):
     wrong_schema = copy.deepcopy(candidate)
     wrong_schema["source_schema"]["sample"] = "0" * 64
     wrong_schema["migrations"] = [name for name in APPS
-                                 if wrong_schema["source_schema"][name] != wrong_schema["target_schema"][name]]
+                                 if name in wrong_schema["source_schema"]
+                                 and wrong_schema["source_schema"][name] != wrong_schema["target_schema"][name]]
     wrong_digest = copy.deepcopy(candidate)
     wrong_digest["images"]["gateway"] = selection["probe_alias"]
     rolling = copy.deepcopy(candidate)
@@ -64,9 +65,12 @@ def check(manifest, profile):
     services = {"postgres": "PG", "nats": "NATS", "valkey": "VALKEY", "caddy": "CADDY",
                 "cloudflared": "TUNNEL", "alloy": "ALLOY", "sample": "SAMPLE",
                 "settings": "SETTINGS", "identity": "IDENTITY", "gateway": "GATEWAY", "web": "WEB"}
+    if "content" in manifest["images"]:
+        services["content"] = "CONTENT"
     edge_networks = {"caddy": {"ltt_edge", "ltt_tunnel", "ltt_api-proxy"},
                      "gateway": {"ltt_api-proxy", "ltt_app", "ltt_data"},
-                     "identity": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
+                     "identity": {"ltt_app", "ltt_data"}, "content": {"ltt_app", "ltt_data"},
+                     "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]

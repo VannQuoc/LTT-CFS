@@ -20,7 +20,9 @@ export function createInternalHttp({
     route: HttpRoute,
     options: {
       sessionId?: string;
+      id?: string;
       cursor?: string;
+      query?: Readonly<Record<string, string>>;
       authorization?: string;
       body?: object;
       requestId?: string;
@@ -31,17 +33,22 @@ export function createInternalHttp({
     if (!origin || !internalRoutes.allows(target, route, 'gateway'))
       throw new Error('Tuyến HTTP nội bộ chưa được cấp cho Gateway.');
 
-    const path = route.path.replace(/:sessionId$/u, () => {
-      const id = options.sessionId;
-      if (!id || !/^[0-9a-f-]+$/iu.test(id))
-        throw new Error('Thiếu mã phiên hợp lệ.');
-      return id;
-    });
+    const path = route.path.replace(
+      /:(sessionId|id)(?=\/|$)/gu,
+      (_segment, name: 'sessionId' | 'id') => {
+        const id = options[name];
+        if (!id || !/^[0-9a-f-]+$/iu.test(id))
+          throw new Error('Thiếu mã phiên hợp lệ.');
+        return id;
+      },
+    );
     if (path.includes(':'))
       throw new Error('Gateway chưa hỗ trợ tham số của tuyến.');
     const url = new URL(path, origin);
     if (options.cursor !== undefined)
       url.searchParams.set('cursor', options.cursor);
+    for (const [key, value] of Object.entries(options.query ?? {}))
+      url.searchParams.set(key, value);
     const headers = new Headers({
       accept: 'application/json, application/problem+json',
       'x-service-token': sign(target),

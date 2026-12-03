@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const stack = 'ops/stack/docker-stack.yml';
+const stacks = ['ops/stack/docker-stack.yml', 'ops/stack/content.yml'];
 const read = (name) => readFileSync(new URL(name, root), 'utf8');
 const ports = /^\s*ports\s*:/m;
 
@@ -32,7 +32,7 @@ if (
   throw new Error('Profiles must declare the same numeric settings.');
 }
 
-if (ports.test(read(stack)))
+if (stacks.some((stack) => ports.test(read(stack))))
   throw new Error('Swarm stack must publish zero ports.');
 
 if (process.argv.includes('--render')) {
@@ -42,8 +42,10 @@ if (process.argv.includes('--render')) {
     SETTINGS_IMAGE: 'ltt-settings:0.0.0',
     GATEWAY_IMAGE: 'ltt-gateway:0.0.0',
     IDENTITY_IMAGE: 'ltt-identity:0.0.0',
+    CONTENT_IMAGE: 'ltt-content:0.0.0',
     NATS_GATEWAY_PUB: 'example-gateway',
     NATS_IDENTITY_PUB: 'example-identity',
+    NATS_CONTENT_PUB: 'example-content',
     WEB_IMAGE: 'ltt-web:0.0.0',
     OPERATOR_ID: '01900000-0000-7000-8000-000000000001',
     NATS_ADMIN_PUB: 'example-admin',
@@ -58,17 +60,19 @@ if (process.argv.includes('--render')) {
     [staging, profileM],
     [staging, profileL],
   ]) {
-    const result = spawnSync('docker', ['stack', 'config', '-c', stack], {
-      cwd: fileURLToPath(root),
-      encoding: 'utf8',
-      env: { ...process.env, ...deployment, ...profile, ...examples },
-    });
-    if (result.error) throw result.error;
-    if (result.status !== 0 || result.stderr.trim()) {
-      throw new Error(result.stderr || 'Docker stack config failed.');
+    for (const stack of stacks) {
+      const result = spawnSync('docker', ['stack', 'config', '-c', stack], {
+        cwd: fileURLToPath(root),
+        encoding: 'utf8',
+        env: { ...process.env, ...deployment, ...profile, ...examples },
+      });
+      if (result.error) throw result.error;
+      if (result.status !== 0 || result.stderr.trim()) {
+        throw new Error(result.stderr || 'Docker stack config failed.');
+      }
+      if (ports.test(result.stdout))
+        throw new Error('Rendered Swarm stack publishes ports.');
     }
-    if (ports.test(result.stdout))
-      throw new Error('Rendered Swarm stack publishes ports.');
   }
 }
 

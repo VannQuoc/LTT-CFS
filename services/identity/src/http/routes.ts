@@ -1,4 +1,4 @@
-import { identityRoutes } from '@ltt/contracts';
+import { identityRoutes, p1Routes } from '@ltt/contracts';
 import type { FastifyRequest, ServiceDefinition } from '@ltt/service-kit';
 
 type Handler = (
@@ -7,7 +7,11 @@ type Handler = (
   accessToken: string,
   sessionId: string,
 ) => Promise<Response>;
-type Path = (typeof identityRoutes)[number]['path'];
+const routes = [
+  ...identityRoutes,
+  ...Object.values(p1Routes).filter((route) => route.target === 'identity'),
+];
+type Path = (typeof routes)[number]['path'];
 
 function singleHeader(request: FastifyRequest, name: string) {
   const values = request.raw.headersDistinct?.[name];
@@ -18,7 +22,7 @@ export function registerIdentityRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
   handlers: Record<Path, Handler>,
 ) {
-  for (const { path, method, permission } of identityRoutes) {
+  for (const { path, method, permission } of routes) {
     server.route({
       method,
       url: path,
@@ -41,10 +45,16 @@ export function registerIdentityRoutes(
           method,
           ...(body !== undefined && { body }),
         });
-        const { sessionId = '' } = (request.params ?? {}) as {
+        const { sessionId, id } = (request.params ?? {}) as {
           sessionId?: string;
+          id?: string;
         };
-        const response = await handlers[path](input, token, access, sessionId);
+        const response = await handlers[path](
+          input,
+          token,
+          access,
+          sessionId ?? id ?? '',
+        );
         for (const [name, value] of response.headers)
           void reply.header(name, value);
         return reply

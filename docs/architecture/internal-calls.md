@@ -32,3 +32,15 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/feed` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/content/posts` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/admin/posts` | `SYSTEM_ADMIN` | `gateway` |
+| `content` | `POST /internal/v1/admin/posts/:id/hide` | `SYSTEM_ADMIN` | `gateway` |
+| `content` | `POST /internal/v1/admin/posts/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
+| `content` | `GET /internal/v1/admin/post-counts` | `SYSTEM_ADMIN` | `gateway` |
+| `identity` | `GET /internal/v1/identity/me` | `OWN_SESSION` | `gateway` |
+| `identity` | `GET /internal/v1/admin/access` | `OWN_SESSION` | `gateway` |
+| `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
+| `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
+| `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |

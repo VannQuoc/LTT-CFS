@@ -25,6 +25,11 @@ it('chỉ tạo một tài khoản khi hai yêu cầu đăng ký cùng email ch�
     import.meta.url,
   );
   await db.execute(sql.raw(await readFile(migration, 'utf8')));
+  const directory = new URL(
+    '../../src/db/migrations/0006_user_directory.sql',
+    import.meta.url,
+  );
+  await db.execute(sql.raw(await readFile(directory, 'utf8')));
   const accounts = new PasswordAccounts(
     new PgCredentials(db),
     new Argon2Passwords({
@@ -40,6 +45,7 @@ it('chỉ tạo một tài khoản khi hai yêu cầu đăng ký cùng email ch�
   const input = {
     email: 'Demo@Example.test',
     password: 'mật-khẩu-dùng-thử',
+    displayName: 'Tên hiển thị',
     source: 'test-source',
   };
   const policy = { minLength: 8, maxBytes: 512 };
@@ -54,8 +60,8 @@ it('chỉ tạo một tài khoản khi hai yêu cầu đăng ký cùng email ch�
     ]),
   );
   const success = results.find((result) => result.ok);
-  expect(await db.execute(sql`SELECT email FROM users`)).toEqual([
-    { email: 'demo@example.test' },
+  expect(await db.execute(sql`SELECT email, display_name FROM users`)).toEqual([
+    { email: 'demo@example.test', display_name: 'Tên hiển thị' },
   ]);
   await expect(accounts.verifyLogin(input, policy)).resolves.toEqual({
     ...success,

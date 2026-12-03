@@ -1,0 +1,192 @@
+import {
+  adminPostCounts,
+  adminPostPage,
+  adminPostQuery,
+  adminStats,
+  adminUserCount,
+  adminUserPage,
+  adminUserParams,
+  adminUserQuery,
+  feedPage,
+  feedQuery,
+  identityMe,
+  newPost,
+  p1Failure,
+  p1Paths,
+  p1Routes,
+  postItem,
+  postParams,
+} from '@ltt/contracts';
+import type { identityGatewayRoutes } from '@ltt/contracts';
+import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
+import type { createInternalHttp } from './internal-http.js';
+
+type Upstream = (typeof p1Routes)[keyof typeof p1Routes];
+type ProxyDefinition =
+  | (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes]
+  | {
+      path: string;
+      target: Upstream['target'];
+      method: Upstream['method'];
+      route: Upstream;
+    };
+
+export type ExposeRoute = (
+  definition: ProxyDefinition,
+  handler: (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    send: (
+      options?: Parameters<ReturnType<typeof createInternalHttp>>[2],
+      route?: Upstream,
+    ) => Promise<Response>,
+  ) => Promise<unknown>,
+  p1?: boolean,
+) => void;
+
+function invalid(reply: FastifyReply) {
+  return reply
+    .code(400)
+    .type('application/problem+json')
+    .send(p1Failure('p1.invalid_request'));
+}
+
+function upstreamRoute(path: string, route: Upstream) {
+  return { path, target: route.target, method: route.method, route };
+}
+
+export function registerP1Proxies(expose: ExposeRoute) {
+  expose(
+    upstreamRoute(p1Paths.feed, p1Routes.feed),
+    async (request, reply, send) => {
+      const query = feedQuery.safeParse(request.query);
+      if (!query.success) return invalid(reply);
+      const { cursor, limit } = query.data;
+      const response = await send({
+        query: {
+          ...(cursor !== undefined && { cursor }),
+          ...(limit !== undefined && { limit: String(limit) }),
+        },
+      });
+      return response.ok
+        ? reply.send(feedPage.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.createPost, p1Routes.createPost),
+    async (request, reply, send) => {
+      const parsed = newPost.safeParse(request.body);
+      if (!parsed.success) return invalid(reply);
+      let body: typeof parsed.data & { displayName?: string } = parsed.data;
+      if (!body.anonymous) {
+        const me = await send({}, p1Routes.me);
+        if (!me.ok) return reply;
+        body = {
+          ...body,
+          displayName: identityMe.parse(await me.json()).displayName,
+        };
+      }
+      const response = await send({ body });
+      if (!response.ok) return reply;
+      if (response.status !== 201) {
+        await response.body?.cancel();
+        throw new Error('Status tạo bài không hợp lệ.');
+      }
+      return reply.code(201).send(postItem.parse(await response.json()));
+    },
+    true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.me, p1Routes.me),
+    async (_request, reply, send) => {
+      const response = await send();
+      return response.ok
+        ? reply.send(identityMe.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.posts, p1Routes.posts),
+    async (request, reply, send) => {
+      const input = adminPostQuery.safeParse(request.query);
+      if (!input.success) return invalid(reply);
+      const { cursor, status } = input.data;
+      const response = await send({
+        query: {
+          ...(cursor !== undefined && { cursor }),
+          ...(status !== undefined && { status }),
+        },
+      });
+      return response.ok
+        ? reply.send(adminPostPage.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.users, p1Routes.users),
+    async (request, reply, send) => {
+      const input = adminUserQuery.safeParse(request.query);
+      if (!input.success) return invalid(reply);
+      const { cursor, q } = input.data;
+      const response = await send({
+        query: {
+          ...(cursor !== undefined && { cursor }),
+          ...(q !== undefined && { q }),
+        },
+      });
+      return response.ok
+        ? reply.send(adminUserPage.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.stats, p1Routes.postCounts),
+    async (_request, reply, send) => {
+      const posts = await send();
+      if (!posts.ok) return reply;
+      const counts = adminPostCounts.parse(await posts.json());
+      const users = await send({}, p1Routes.userCount);
+      if (!users.ok) return reply;
+      return reply.send(
+        adminStats.parse({
+          ...counts,
+          ...adminUserCount.parse(await users.json()),
+        }),
+      );
+    },
+    true,
+  );
+
+  for (const [path, route, params] of [
+    [p1Paths.deletePost, p1Routes.deletePost, postParams],
+    [p1Paths.hide, p1Routes.hide, postParams],
+    [p1Paths.restore, p1Routes.restore, postParams],
+    [p1Paths.revokeSessions, p1Routes.revokeSessions, adminUserParams],
+  ] as const) {
+    expose(
+      upstreamRoute(path, route),
+      async (request, reply, send) => {
+        const input = params.safeParse(request.params);
+        if (!input.success) return invalid(reply);
+        const response = await send(input.data);
+        if (!response.ok) return reply;
+        if (response.status !== 204) {
+          await response.body?.cancel();
+          throw new Error('Status cập nhật không hợp lệ.');
+        }
+        return reply.code(204).send();
+      },
+      true,
+    );
+  }
+}

@@ -19,6 +19,8 @@ import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { readAuthEnv } from './env.js';
 import type { env } from './env.js';
 import { registerIdentityRoutes } from './http/routes.js';
+import { createDirectoryHandlers } from './modules/admin/http/routes.js';
+import { PgDirectory } from './modules/admin/infrastructure/pg-directory.js';
 import { PasswordAbuseGate } from './modules/credentials/application/password-abuse-gate.js';
 import { PasswordAccounts } from './modules/credentials/application/password-accounts.js';
 import { createPasswordAuthHandlers } from './modules/credentials/http/password-auth.js';
@@ -219,6 +221,13 @@ export function createIdentityService(
       if (active) return actor;
     },
   });
+  const directoryRoutes = createDirectoryHandlers({
+    directory: new PgDirectory(db),
+    mfa,
+    verifyAccess,
+    verifyService,
+    pageSize,
+  });
 
   async function repeat(interval: () => number, work: () => Promise<void>) {
     while (!signal.aborted) {
@@ -234,6 +243,7 @@ export function createIdentityService(
   return {
     routes(server) {
       registerIdentityRoutes(server, {
+        ...directoryRoutes,
         '/internal/v1/auth/register': passwords.register,
         '/internal/v1/auth/login': passwords.login,
         '/internal/v1/auth/refresh': passwords.refresh,

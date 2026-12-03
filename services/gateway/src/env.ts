@@ -34,6 +34,12 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ chỉ trỏ đến Identity.',
   },
+  CONTENT_ORIGIN: {
+    schema: origin(/^https?$/u),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Content.',
+  },
   PUBLIC_ORIGIN: {
     schema: origin(/^https$/u),
     required: true,

@@ -1,0 +1,72 @@
+version: '3.9'
+
+x-update: &update
+  order: start-first
+  failure_action: rollback
+  monitor: 30s
+  parallelism: 1
+
+services:
+  content:
+    image: "${CONTENT_IMAGE:?versioned image required}"
+    networks: [app, data]
+    read_only: true
+    stop_grace_period: 25s
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    environment:
+      APP_ENV: "${APP_ENV:?environment required}"
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: '3000'
+      LOG_LEVEL: info
+      OTLP_TRACES_URL: http://alloy:4318/v1/traces
+      SHUTDOWN_TIMEOUT_MS: '20000'
+      STARTUP_TIMEOUT_MS: '5000'
+      NODE_OPTIONS: "--max-old-space-size=${APP_NODE_HEAP:?profile required}"
+      DATABASE_URL_FILE: /run/secrets/database_url
+      DB_POOL_MAX: "${DB_POOL_MAX:?profile required}"
+      DB_POOL_MAX_WAITING: '24'
+      DB_POOL_TIMEOUT_MS: '1500'
+      DB_POOL_IDLE_TIMEOUT_MS: '10000'
+      NATS_URL: nats://nats:4222
+      NATS_CREDS_FILE: /run/secrets/nats_creds
+    secrets:
+      - source: content_database_url
+        target: database_url
+      - source: nats_content
+        target: nats_creds
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>{if(!r.ok)process.exitCode=1})"]
+    deploy:
+      replicas: ${CONTENT_REPLICAS:-1}
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+        window: 60s
+      update_config: *update
+      rollback_config: *update
+      resources:
+        limits:
+          cpus: "${CONTENT_CPU:?profile required}"
+          memory: "${CONTENT_MEMORY:?profile required}"
+
+secrets:
+  content_database_url:
+    external: true
+  nats_content:
+    external: true
+networks:
+  app:
+    external: true
+    name: ltt_app
+  data:
+    external: true
+    name: ltt_data

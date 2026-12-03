@@ -36,8 +36,8 @@ source "$ops/env/staging.env"
 source "$ops/env/profile-m.env"
 export OPERATOR_ID=01900000-0000-7000-8000-000000000001
 keys=$(python3 -B "$ops/scripts/bootstrap-keys.py" "$secrets" "$work/public-keys.json")
-read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB <<< "${keys//$'\n'/ }"
-export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB
+read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB <<< "${keys//$'\n'/ }"
+export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB
 set +a
 
 python3 -B "$here/staging.py" fixtures "$selection" "$work"
@@ -57,12 +57,12 @@ expect_refusal() {
 expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
 expect_refusal 'Unapproved image repository or digest' verify v0.0.4
 agent verify v0.0.1 > "$work/baseline.json"
-read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE < <(python3 -c '
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE < <(python3 -c '
 import json, sys
 data = json.load(open(sys.argv[1]))["images"]
-print(*(data[name] for name in ("postgres", "sample", "settings", "identity", "gateway", "web")))
+print(*(data[name] for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content") if name in data))
 ' "$work/baseline.json")
-export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE
 
 install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
@@ -73,13 +73,21 @@ wait_healthy postgres nats valkey
 nats_provision
 publish_public_keys "$work/public-keys.json"
 provision_databases
-if python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["previous"] is not None)' "$selection"; then
-  agent bootstrap-schema v0.0.6
-else
-  agent bootstrap-schema v0.0.1
+if [[ -n $CONTENT_IMAGE ]]; then
+  CONTENT_REPLICAS=0 deploy_stack_file "$ops/stack/content.yml"
 fi
+agent bootstrap-schema v0.0.1
 deploy_stack_file "$ops/stack/docker-stack.yml"
 wait_healthy postgres nats valkey alloy caddy sample settings identity gateway web
+if [[ -n $CONTENT_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/content.yml"
+  wait_healthy content
+else
+  candidate_content=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("content", ""))')
+  if [[ -n $candidate_content ]]; then
+    CONTENT_IMAGE="$candidate_content" CONTENT_REPLICAS=0 deploy_stack_file "$ops/stack/content.yml"
+  fi
+fi
 agent seed v0.0.1
 
 # Exercise the current P0 write path through PostgreSQL, outbox and JetStream.
@@ -168,10 +176,17 @@ auth_smoke() {
   docker run --rm -i --network ltt_tunnel "$IDENTITY_IMAGE" node --input-type=module - < "$here/staging-auth.mjs"
 }
 auth_smoke
+if [[ -n ${candidate_content:-$CONTENT_IMAGE} ]]; then
+  wait_healthy content
+  docker run --rm -i --network ltt_tunnel "$IDENTITY_IMAGE" node --input-type=module - p1 < "$here/staging-auth.mjs"
+fi
 docker run --rm --network ltt_data --mount "type=bind,src=$here/staging-k6.js,dst=/staging-k6.js,readonly" \
   grafana/k6:1.4.2 run /staging-k6.js
 python3 -B "$here/staging.py" check "$selection" "$ops/env/profile-m.env"
 agent rollback
+if [[ -n ${candidate_content:-} ]]; then
+  test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_content)" = 0
+fi
 docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_gateway |
   grep -Fx 'REVOCATION_DURABLE=gateway-revocations-a' >/dev/null
 auth_smoke

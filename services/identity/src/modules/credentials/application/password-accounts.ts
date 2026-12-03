@@ -43,7 +43,7 @@ export class PasswordAccounts {
   }
 
   async register(
-    input: Input,
+    input: Input & { displayName?: string },
     policy: PasswordPolicy,
   ): Promise<
     | { ok: true; userId: string }
@@ -70,7 +70,11 @@ export class PasswordAccounts {
       if (!decision.ok) return decision;
 
       const passwordHash = await this.#hasher.hash(input.password);
-      const userId = await this.#store.create(email, passwordHash);
+      const userId = await this.#store.create(
+        email,
+        passwordHash,
+        input.displayName,
+      );
       return userId ? { ok: true, userId } : { ok: false, code: 'email_taken' };
     } catch (error) {
       return unavailable(error);

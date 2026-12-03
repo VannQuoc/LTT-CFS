@@ -7,7 +7,8 @@ const credentials = {
   password: randomBytes(24).toString('base64url'),
 };
 function request(path, { method = 'POST', body, headers = {} } = {}) {
-  return fetch('http://caddy:8080/api/v1/auth/' + path, {
+  const endpoint = path.startsWith('/') ? path : '/api/v1/auth/' + path;
+  return fetch('http://caddy:8080' + endpoint, {
     method,
     headers: {
       'cf-connecting-ip': '192.0.2.7',
@@ -63,6 +64,28 @@ assert.equal(devices.status, 200);
 const { items } = await devices.json();
 assert.equal(items.length, 1);
 const authorization = 'Bearer ' + session.accessToken;
+if (process.argv.includes('p1')) {
+  const headers = { authorization };
+  const me = await request('/api/identity/me', { method: 'GET', headers });
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).systemAdmin, false);
+  const post = await request('/api/content/posts', {
+    body: { body: ' Bài staging ', anonymous: true },
+    headers,
+  });
+  assert.equal(post.status, 201);
+  const item = await post.json();
+  assert.equal(item.author, null);
+  assert.equal(item.mine, true);
+  assert.equal(item.body, 'Bài staging');
+  const feed = await request('/api/content/feed?limit=1', { method: 'GET', headers });
+  assert.equal(feed.status, 200);
+  assert.deepEqual((await feed.json()).items, [item]);
+  const forbidden = await request('/api/admin/stats', { method: 'GET', headers });
+  assert.equal(forbidden.status, 403);
+  const removed = await request('/api/content/posts/' + item.id, { method: 'DELETE', headers });
+  assert.equal(removed.status, 204);
+}
 const revoked = await request('sessions/' + items[0].sessionId, {
   method: 'DELETE',
   headers: { authorization },

@@ -1,4 +1,5 @@
 import { identityRoutes } from './identity-wire.js';
+import { p1Routes } from './p1-wire.js';
 
 export type InternalRoute =
   | {
@@ -92,4 +93,5 @@ export const internalRoutes = defineInternalRoutes([
     } as const,
   ]),
   ...identityRoutes.map((route) => ({ ...route, target: 'identity' })),
+  ...Object.values(p1Routes),
 ]);

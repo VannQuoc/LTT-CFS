@@ -61,6 +61,18 @@ sys.stdout.buffer.write(b'Basic ' + encoded)
 PY
 }
 
+install_content_secrets() {
+  local name
+  database_url content_database app
+  database_url content_migrate migrate
+  for name in content_database_url content_migrate_url nats_content; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
 install_secrets() {
   local name service
   hex_password pg_admin
@@ -71,6 +83,7 @@ install_secrets() {
     database_url "${service}_database" app
     database_url "${service}_migrate" migrate
   done
+  install_content_secrets
   for name in identity_turnstile identity_google_client_secret; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
       printf '%s\n' disabled > "$secrets/$name"
@@ -129,37 +142,51 @@ psql_login() {
   ' sh "$database" "$role" >/dev/null 2>&1
 }
 
-provision_databases() {
-  local container service role other password_file
+provision_database() {
+  local service=$1 container
   container=$(task_container postgres)
   [[ -n $container ]] || fail 'No healthy PostgreSQL task.'
-  # The maintenance database and owner are available to postgres only.
+  hex_password "${service}_database"
+  hex_password "${service}_migrate"
+  if ! {
+    printf '\\set db_name %s\n\\set app_role %s_app\n\\set migration_role %s_migrate\n' "$service" "$service" "$service"
+    printf '\\set app_password %s\n\\set migration_password %s\n' \
+      "$(<"$secrets/${service}_database")" "$(<"$secrets/${service}_migrate")"
+    cat "$ops/postgres/provision.sql"
+  } | docker exec -i -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
+    fail "Database/role provisioning failed for $service."
+  fi
+}
+
+verify_database_access() {
+  local service=$1 container role other password_file
+  container=$(task_container postgres)
+  [[ -n $container ]] || fail 'No healthy PostgreSQL task.'
+  for role in app migrate; do
+    password_file="$secrets/${service}_migrate"
+    if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
+    psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
+    for other in sample settings identity content; do
+      [[ $service != "$other" ]] || continue
+      if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
+        fail "Role ${service}_$role can connect to another database."
+      fi
+    done
+  done
+}
+
+provision_databases() {
+  local container service
+  container=$(task_container postgres)
+  [[ -n $container ]] || fail 'No healthy PostgreSQL task.'
+  # Chỉ postgres được mở các database bảo trì.
   docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
     'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
-  for service in sample settings identity; do
-    hex_password "${service}_database"
-    hex_password "${service}_migrate"
-    if ! {
-      printf '\\set db_name %s\n\\set app_role %s_app\n\\set migration_role %s_migrate\n' "$service" "$service" "$service"
-      printf '\\set app_password %s\n\\set migration_password %s\n' \
-        "$(<"$secrets/${service}_database")" "$(<"$secrets/${service}_migrate")"
-      cat "$ops/postgres/provision.sql"
-    } | docker exec -i -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
-      fail "Database/role provisioning failed for $service."
-    fi
+  for service in sample settings identity content; do
+    provision_database "$service"
   done
-  for service in sample settings identity; do
-    for role in app migrate; do
-      password_file="$secrets/${service}_migrate"
-      if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
-      psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-      for other in sample settings identity; do
-        [[ $service != "$other" ]] || continue
-        if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
-          fail "Role ${service}_$role can connect to another database."
-        fi
-      done
-    done
+  for service in sample settings identity content; do
+    verify_database_access "$service"
   done
 }
 

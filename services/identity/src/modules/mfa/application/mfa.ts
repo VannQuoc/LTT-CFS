@@ -198,6 +198,18 @@ export class Mfa {
     );
   }
 
+  systemAdminAssurance(actor: SessionActor) {
+    const { reauthMinutes } = this.#policy();
+    return this.#store.withSession(actor, async (session) => ({
+      systemAdmin: session.platformAdmin,
+      verified:
+        session.platformAdmin &&
+        session.factor?.enrollmentSessionId === null &&
+        session.verifiedAt !== null &&
+        this.fresh(session.verifiedAt, session.now, reauthMinutes),
+    }));
+  }
+
   private fresh(proof: Date, now: Date, minutes: number) {
     const age = now.getTime() - proof.getTime();
     return age >= 0 && age < minutes * 60_000;

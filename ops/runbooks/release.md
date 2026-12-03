@@ -1,11 +1,11 @@
-# Phát hành và quay lui P0
+# Phát hành và quay lui
 
 ## Chuẩn bị manifest
 
-1. Chọn SHA trên `main` có workflow `release-images` xanh. Tải artifact `release-manifest` của lần chạy đó. Job đẩy image `sample`, `settings`, `identity`, `gateway`, `web` và `postgres` lên GHCR và lấy digest từ kết quả push. Migration nằm trong các image `sample`, `settings` và `identity`. Manifest khởi tạo cần đủ sáu digest.
-2. Tạo PR thêm `ops/releases/vX.Y.Z.json` với nội dung trường `manifest` của artifact. Đối chiếu `source_schema` với lệnh `status` bên dưới. Bản đầu dùng fingerprint SHA-256 của chuỗi rỗng cho cả ba database. Nếu chọn schema nguồn khác mặc định từ artifact, cập nhật `migrations` theo các database có `source_schema` khác `target_schema`, theo thứ tự sample, settings, identity. Staging cần một manifest trên `main` có schema đích trùng nguồn để dựng lại.
+1. Chọn SHA trên `main` có workflow `release-images` xanh. Tải artifact `release-manifest` của lần chạy đó. Job đẩy image `sample`, `settings`, `identity`, `content`, `gateway`, `web` và `postgres` lên GHCR và lấy digest từ kết quả push. Migration nằm trong bốn image có database riêng.
+2. Tạo PR thêm `ops/releases/vX.Y.Z.json` với nội dung trường `manifest` của artifact. Đối chiếu `source_schema` với lệnh `status` bên dưới. DB mới dùng fingerprint SHA-256 của chuỗi rỗng. Nếu chọn schema nguồn khác mặc định từ artifact, cập nhật `migrations` theo các database có `source_schema` khác `target_schema`, theo thứ tự sample, settings, identity, content. Staging cần một manifest trên `main` có schema đích trùng nguồn để dựng lại. Manifest P0 vẫn hợp lệ làm nguồn nếu schema Content rỗng.
 3. Chờ cả `release-manifest` và `release-staging` xanh trên PR. Job đầu xác minh image, commit nguồn và schema đích bằng artifact của `main`. Job sau thử đúng digest trên stack hồ sơ M với secret giả, thử từ chối và quay lui. Bật hai check này trong ruleset bảo vệ `main`; PR không chạm manifest trả check xanh hoặc bỏ qua có điều kiện.
-4. Chủ repo đặt các package `ltt-cfs-sample`, `ltt-cfs-settings`, `ltt-cfs-identity`, `ltt-cfs-gateway`, `ltt-cfs-web`, `ltt-cfs-postgres` thành public và giữ quyền ghi của workflow `release-images`. Staging PR phải kéo được các package này bằng quyền đọc. Giữ digest của bản đang chạy, bản quay lui và các manifest đang chờ phát hành khi dọn GHCR.
+4. Chủ repo đặt các package `ltt-cfs-sample`, `ltt-cfs-settings`, `ltt-cfs-identity`, `ltt-cfs-content`, `ltt-cfs-gateway`, `ltt-cfs-web`, `ltt-cfs-postgres` thành public và giữ quyền ghi của workflow `release-images`. Staging PR phải kéo được các package này bằng quyền đọc. Giữ digest của bản đang chạy, bản quay lui và các manifest đang chờ phát hành khi dọn GHCR.
 
 ## Ký phát hành
 
@@ -60,6 +60,7 @@ Agent kiểm tra tag mới mỗi phút. Agent dùng lock `/var/lib/ltt/operation
 - Đầu vào thủ công gồm credential ký phát hành, token Tunnel, B2, Grafana và Telegram. Google và Turnstile dùng secret riêng khi bật. Bootstrap sinh khoá ký Gateway/Identity, seed NATS, mật khẩu DB/Valkey và ba khoá Identity. Nạp lại các khoá Identity khi khôi phục. [Danh sách file và chế độ quyền](bootstrap.md#đầu-vào-production)
 - Hai durable `gateway-revocations-a` và `gateway-revocations-b` do bootstrap cấp. Agent đổi slot cho task mới ở mỗi rollout hoặc rollback digest để task cũ vẫn nhận đủ sự kiện. Cấu hình này dùng một replica Gateway thường trực. Dùng cửa sổ bảo trì khi thay cấu hình stack để tránh hai task dùng chung slot.
 - Nếu đã seed VPS từ manifest trước Identity, điều phối bước nâng topology, bổ sung DB, secrets và cập nhật release state trong cửa sổ bảo trì. Agent rollout digest làm việc với manifest có Identity từ lần bootstrap.
+- Với VPS đã chạy v0.1.1, chuẩn bị Content theo [runbook Content](content.md) trước lần rollout đầu tiên.
 
 ## Dừng và quay lui
 

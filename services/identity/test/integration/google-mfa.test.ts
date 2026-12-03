@@ -5,6 +5,7 @@ import type { SettingKey, SettingValue } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { PgDirectory } from '../../src/modules/admin/infrastructure/pg-directory.js';
 import { GoogleAuth } from '../../src/modules/google/application/google.js';
 import type { GoogleSchoolPolicy } from '../../src/modules/google/application/google.js';
 import { PgGoogle } from '../../src/modules/google/infrastructure/pg-google.js';
@@ -54,6 +55,7 @@ beforeAll(async () => {
     '0003_refresh_rotation',
     '0004_email_verification',
     '0005_google_mfa',
+    '0006_user_directory',
   ]) {
     const path = new URL(
       `../../src/db/migrations/${name}.sql`,
@@ -200,6 +202,10 @@ function decodeBase32(value: string) {
 it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao tác nhạy cảm khi hết hạn', async () => {
   const actor = await session();
   expect(await mfa.assurance(actor, true, false)).toBe('ordinary');
+  expect(await mfa.systemAdminAssurance(actor)).toEqual({
+    systemAdmin: true,
+    verified: false,
+  });
   const enrollment = await mfa.start(actor, false);
   if (!enrollment) throw new Error('Thiếu thiết lập TOTP.');
   const secret = decodeBase32(enrollment.secret);
@@ -212,6 +218,10 @@ it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao 
   expect(confirmed?.recoveryCodes).toHaveLength(10);
   expect(await mfa.verify(actor, { kind: 'totp', code })).toBe(false);
   expect(await mfa.assurance(actor, false, true)).toBe('staff');
+  expect(await mfa.systemAdminAssurance(actor)).toEqual({
+    systemAdmin: true,
+    verified: true,
+  });
   expect(await mfa.assurance(await session(), true, false)).toBe('ordinary');
 
   const [stored] = await db.execute<{ secret: Buffer }>(
@@ -224,6 +234,10 @@ it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao 
   );
   expect(await mfa.assurance(actor, true, true)).toBe('reauth_required');
   expect(await mfa.assurance(actor, true, false)).toBe('staff');
+  expect(await mfa.systemAdminAssurance(actor)).toEqual({
+    systemAdmin: true,
+    verified: false,
+  });
 
   const [recovery] = confirmed?.recoveryCodes ?? [];
   if (!recovery) throw new Error('Thiếu mã khôi phục.');
@@ -238,4 +252,32 @@ it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao 
     await mfa.assurance(results[0] ? actor : otherSession, true, true),
   ).toBe('staff');
   expect(await mfa.verify(actor, proof)).toBe(false);
+});
+
+it('cấp và thu quyền lặp an toàn, đồng thời thu hồi phiên cũ', async () => {
+  const directory = new PgDirectory(db);
+  expect(
+    await directory.setSystemAdmin(
+      'a4050cb7-a85e-4f61-960d-b09e41eafe10',
+      true,
+    ),
+  ).toBe('missing');
+  expect(await directory.setSystemAdmin(owner, false)).toBe('changed');
+  const ordinary = await session();
+  expect(await directory.me(ordinary)).toMatchObject({ systemAdmin: false });
+  expect(await directory.setSystemAdmin(owner, true)).toBe('changed');
+  expect(await directory.me(ordinary)).toBeUndefined();
+  const granted = await session();
+  expect(await directory.setSystemAdmin(owner, true)).toBe('unchanged');
+  expect(await directory.me(granted)).toMatchObject({ systemAdmin: true });
+  expect(await mfa.systemAdminAssurance(granted)).toEqual({
+    systemAdmin: true,
+    verified: false,
+  });
+  expect(await directory.setSystemAdmin(owner, false)).toBe('changed');
+  expect(await directory.setSystemAdmin(owner, false)).toBe('unchanged');
+  expect(await mfa.systemAdminAssurance(granted)).toBeUndefined();
+  expect(
+    await db.execute(sql`SELECT count(*)::int AS count FROM outbox`),
+  ).toEqual([{ count: 2 }]);
 });

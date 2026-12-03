@@ -9,7 +9,11 @@ import {
   SettingsClient,
 } from '@ltt/service-kit';
 import type { SettingsEvent } from '@ltt/service-kit';
-import { identityGatewayRoutes, settingsRegistry } from '@ltt/contracts';
+import {
+  identityGatewayRoutes,
+  p1Routes,
+  settingsRegistry,
+} from '@ltt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createGatewayService } from '../src/app.module.js';
 import { createGatewayAuthentication } from '../src/authentication.js';
@@ -66,7 +70,10 @@ async function fixture(
     async () => key.publicKey,
   );
   const call = createInternalHttp({
-    origins: new Map([['identity', identityOrigin]]),
+    origins: new Map([
+      ['identity', identityOrigin],
+      ['content', 'http://content.example'],
+    ]),
     sign: createServiceTokenSigner(
       'gateway',
       key.privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
@@ -133,6 +140,66 @@ async function fixture(
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('kiểm quyền và MFA hiện tại trước khi chuyển tiếp mọi thao tác quản trị', async () => {
+    const { app, fetcher, issue } = await fixture();
+    const headers = {
+      authorization: issue().authorization,
+      'x-system-admin': 'true',
+    };
+    let systemAdmin = false;
+    let verified = false;
+    const calls: string[] = [];
+    try {
+      fetcher.mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        calls.push(path);
+        expect(request.headers.get('authorization')).toBe(
+          headers.authorization,
+        );
+        if (path === p1Routes.adminAccess.path)
+          return Response.json({ systemAdmin, verified });
+        if (path === p1Routes.postCounts.path)
+          return Response.json({ posts: 4, postsToday: 2, hiddenPosts: 1 });
+        if (path === p1Routes.userCount.path)
+          return Response.json({ users: 3 });
+        throw new Error('Tuyến thử không hợp lệ.');
+      });
+      const stats = () =>
+        app.server.inject({ url: '/api/admin/stats', headers });
+      const denied = await stats();
+      expect(denied.statusCode).toBe(403);
+      expect(denied.json()).toMatchObject({ code: 'p1.forbidden' });
+      systemAdmin = true;
+      const reauth = await stats();
+      expect(reauth.statusCode).toBe(403);
+      expect(reauth.json()).toMatchObject({ code: 'p1.reauth_required' });
+      expect(calls).toEqual([
+        p1Routes.adminAccess.path,
+        p1Routes.adminAccess.path,
+      ]);
+      verified = true;
+      const response = await stats();
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        users: 3,
+        posts: 4,
+        postsToday: 2,
+        hiddenPosts: 1,
+      });
+      systemAdmin = false;
+      expect((await stats()).statusCode).toBe(403);
+      expect(calls.slice(2)).toEqual([
+        p1Routes.adminAccess.path,
+        p1Routes.postCounts.path,
+        p1Routes.userCount.path,
+        p1Routes.adminAccess.path,
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('chuyển tiếp xác minh OTP và reset qua token Identity và IP tin cậy', async () => {
     const { app, fetcher, verifyService } = await fixture();
     try {

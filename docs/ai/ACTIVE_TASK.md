@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## feat/content/t13-feed-admin
+- **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Bảng tin, bài đăng và API quản trị triển khai được lên VPS đã bootstrap.
+- **Tiêu chí xong**: API theo hợp đồng P1, bảo vệ ẩn danh, quyền quản trị có xác thực lại và đường triển khai trên M/L.
+- **Đã xong**: Content, Gateway, quyền quản trị và nâng topology có trong worktree trên `8ec013a`. Kiểm 43/44 bước Turbo, 8/8 ca PostgreSQL cục bộ, kiến trúc, contracts và stack tĩnh.
+- **Còn lại**: Claude review và commit. Chạy CI Linux cho image, Swarm, Bash/ShellCheck, chữ ký SSH và staging. Sau khi duyệt và ký, chủ dự án nâng VPS theo `ops/runbooks/content.md`. Hai script handoff gặp `spawnSync git EPERM`; build web và test chữ ký cũng bị sandbox Windows chặn.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build` và `node tools/check-stack.mjs --render` trên CI Linux.
+- **Cập nhật**: 2026-12-03 15:56 +07:00
+
 ## feat/gateway/t10-khung
 - **Issue**: T10.1–T10.3 trong `docs/tasks/readme.md`, chưa có issue GitHub riêng.
 - **Agent**: codex
