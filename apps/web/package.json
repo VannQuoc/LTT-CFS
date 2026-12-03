@@ -7,19 +7,23 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint app shared .storybook && prettier --check app shared .storybook package.json tsconfig.json",
+    "lint": "eslint app features shared .storybook && prettier --check app features shared .storybook package.json tsconfig.json",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --pool=threads",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@hookform/resolvers": "7.0.10",
+    "@ltt/contracts": "workspace:*",
     "@ltt/design-tokens": "workspace:*",
     "@phosphor-icons/react": "2.1.10",
     "@radix-ui/react-slot": "1.5.0",
     "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.92.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@storybook/nextjs-vite": "11.0.1",
