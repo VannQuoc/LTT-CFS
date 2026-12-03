@@ -39,7 +39,17 @@ cid=$(task_container postgres)
 [[ -n $cid ]] || fail 'No healthy PostgreSQL task.'
 pgbackrest() { docker exec -u postgres "$cid" /usr/local/bin/ltt-pgbackrest "$@"; }
 if [[ $type == bootstrap ]]; then
-  pgbackrest stanza-create
+  # Khi archive_mode bật mà stanza chưa có, archive-push bất đồng bộ cứ thử lại và giữ
+  # khoá archive vài giây mỗi lần; stanza-create cần đúng khoá đó nên thử lại khi gặp [050].
+  attempt=0
+  until output=$(pgbackrest stanza-create 2>&1); do
+    attempt=$((attempt + 1))
+    if [[ $output != *'[050]'* ]] || (( attempt >= 30 )); then
+      printf '%s\n' "$output" >&2
+      fail 'pgBackRest stanza-create failed.'
+    fi
+    sleep 5
+  done
   type=full
 fi
 pgbackrest --type="$type" backup
