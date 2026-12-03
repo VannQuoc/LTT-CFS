@@ -143,3 +143,10 @@
 - **Vì sao**: Pull consumer dùng chung sẽ chia sự kiện giữa các bộ nhớ thu hồi. Kiểm hàng chờ cùng nhịp pull giúp giữ được tín hiệu ở cả lúc có tải và lúc stream rảnh.
 - **Đừng đảo ngược khi**: Các tiến trình còn giữ bộ nhớ thu hồi riêng. Mỗi tiến trình phải tiếp tục nhận đủ sự kiện.
 - **Nguồn**: Plan 3 §4.2, D-006, D-019 và `docs/architecture/gateway-auth.md`.
+
+## D-021 · Trần cục bộ của Gateway chạy trước và sau xác thực
+- **Ngày**: 2026-12-03
+- **Quyết định**: Trần IP và tổng lượt chạy trước khi đọc body và xác thực. Trần người dùng chạy sau khi đã xác thực. Cả hai bước luôn bật. Một script Lua kiểm và tính lượt Valkey cho cả IP và người dùng.
+- **Vì sao**: Giới hạn tải xác thực khi Valkey chậm hoặc đuổi khóa. Tính cả hai khóa trong cùng lệnh để một yêu cầu bị chặn bởi người dùng không tiêu hạn mức phân tán của IP.
+- **Đừng đảo ngược khi**: Còn dùng Valkey làm bộ đếm chia sẻ. Giữ giới hạn số khóa cục bộ và tách thời hạn chờ Valkey khỏi HTTP upstream.
+- **Nguồn**: Plan 3 §5.13, T10.7 và `docs/architecture/gateway-auth.md`.

@@ -18,6 +18,8 @@
 - `SHUTDOWN_TIMEOUT_MS` (bắt buộc) · integer · Thời gian tối đa để tắt êm.
 - `STARTUP_TIMEOUT_MS` (bắt buộc) · integer · Thời gian tối đa cho một thao tác khởi tạo.
 - `TRUSTED_TUNNEL_PEERS` (bắt buộc) · array · IP socket của Tunnel hoặc Caddy đã xác thực Tunnel, phân cách bằng dấu phẩy.
+- `VALKEY_PASSWORD_FILE` (tuỳ chọn, file bí mật) · string · Mật khẩu Valkey của service.
+- `VALKEY_URL` (bắt buộc) · string · Địa chỉ Valkey.
 
 ## sample
 

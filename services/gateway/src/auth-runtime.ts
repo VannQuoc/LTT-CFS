@@ -3,6 +3,7 @@ import {
   createAccessTokenVerifier,
   createNatsConnector,
   createServiceTokenSigner,
+  createValkeyClient,
   NatsSettingsTransport,
   openNatsServiceTokenKeys,
   openNatsSessionRevocations,
@@ -13,6 +14,8 @@ import type { createLogger } from '@ltt/service-kit';
 import { createGatewayAuthentication } from './authentication.js';
 import type { env } from './env.js';
 import { createInternalHttp } from './internal-http.js';
+import { createGatewayRateLimit, readGatewayRates } from './rate-limit.js';
+import { takeValkeyQuota } from './valkey-rate-limit.js';
 
 const revocations = {
   method: 'GET',
@@ -32,6 +35,14 @@ export function createAuthRuntime(
     new NatsSettingsTransport(() => open(false), options.STARTUP_TIMEOUT_MS),
     { reader: 'gateway', appEnv: options.APP_ENV },
   );
+  let valkey: ReturnType<typeof createValkeyClient> | undefined;
+  let maxLocalKeys = settings.get('ratelimit.gateway.localMaxKeys');
+  const rateLimit = createGatewayRateLimit({
+    rates: () => readGatewayRates(settings),
+    maxLocalKeys: () => maxLocalKeys,
+    distributed: (keys, rates) =>
+      valkey ? takeValkeyQuota(valkey, keys, rates) : Promise.resolve(0),
+  });
   const call = createInternalHttp({
     origins: new Map([['identity', options.IDENTITY_ORIGIN]]),
     sign: createServiceTokenSigner('gateway', options.SERVICE_SIGNING_KEY),
@@ -116,13 +127,25 @@ export function createAuthRuntime(
   return {
     call,
     authenticate: auth.authenticate,
+    rateLimit,
     async initialize() {
       await settings.start();
+      maxLocalKeys = settings.get('ratelimit.gateway.localMaxKeys');
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       const consumer = await openConsumer(connection);
       await auth.hydrate();
       worker = consume(connection, consumer);
+      const valkeyTimeoutMs = settings.get('ratelimit.gateway.valkeyTimeoutMs');
+      valkey = createValkeyClient(options, {
+        commandTimeout: valkeyTimeoutMs,
+        socketTimeout: valkeyTimeoutMs,
+        maxRetriesPerRequest: 0,
+        autoResendUnfulfilledCommands: false,
+      });
+      void valkey.connect().catch(() => {
+        // ioredis reconnects in the background. The local limit stays active.
+      });
     },
     async isReady() {
       return (
@@ -134,6 +157,7 @@ export function createAuthRuntime(
       settings.stop();
     },
     async close() {
+      valkey?.disconnect();
       await connection?.close();
       await worker;
     },

@@ -36,6 +36,7 @@ it('trả health và readiness, từ chối API chưa đăng ký', async () => {
       async authenticate() {
         return undefined;
       },
+      rateLimit: { beforeAuth: () => 0, afterAuth: async () => 0 },
       publicOrigin: 'https://ltt.example',
       trustedPeers: ['127.0.0.1'],
       async initialize() {},

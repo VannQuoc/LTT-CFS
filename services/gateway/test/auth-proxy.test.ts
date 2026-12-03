@@ -6,11 +6,15 @@ import {
   createServiceApp,
   createServiceTokenSigner,
   createServiceTokenVerifier,
+  SettingsClient,
 } from '@ltt/service-kit';
+import type { SettingsEvent } from '@ltt/service-kit';
+import { settingsRegistry } from '@ltt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createGatewayService } from '../src/app.module.js';
 import { createGatewayAuthentication } from '../src/authentication.js';
 import { createInternalHttp } from '../src/internal-http.js';
+import { createGatewayRateLimit, readGatewayRates } from '../src/rate-limit.js';
 
 const publicOrigin = 'https://ltt.example';
 const identityOrigin = 'http://identity.example';
@@ -29,7 +33,12 @@ const credentials = {
   device: 'Web',
 };
 
-async function fixture() {
+async function fixture(
+  rateLimit: ReturnType<typeof createGatewayRateLimit> = {
+    beforeAuth: () => 0,
+    afterAuth: async () => 0,
+  },
+) {
   const key = generateKeyPairSync('ed25519');
   const sessionId = randomUUID();
   const userId = randomUUID();
@@ -69,6 +78,7 @@ async function fixture() {
     createGatewayService({
       call,
       authenticate: auth.authenticate,
+      rateLimit,
       publicOrigin,
       trustedPeers: [peer],
       async initialize() {
@@ -92,7 +102,7 @@ async function fixture() {
     setClock(value: number) {
       clock = value;
     },
-    issue(sid = sessionId) {
+    issue(sid = sessionId, subject = userId) {
       const signing = generateKeyPairSync('ed25519');
       const { kid } = accessTokenPublicJwk(signing.publicKey);
       keys.set(kid, signing.publicKey);
@@ -104,7 +114,7 @@ async function fixture() {
         encode({
           iss: 'identity',
           aud: 'ltt',
-          sub: userId,
+          sub: subject,
           sid,
           jti: randomUUID(),
           iat: issued,
@@ -123,6 +133,171 @@ async function fixture() {
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('giữ trần IP khi Valkey lỗi và trả 429 kèm Retry-After cho request đồng thời', async () => {
+    let now = 0;
+    const distributed = vi.fn(async () => {
+      throw new Error('Valkey offline');
+    });
+    const { app, fetcher } = await fixture(
+      createGatewayRateLimit({
+        rates: () => ({
+          ip: 1,
+          user: 1,
+          localIp: 2,
+          localUser: 2,
+          localTotal: 20,
+        }),
+        maxLocalKeys: () => 20,
+        distributed,
+        clock: () => now,
+      }),
+    );
+    const login = (ip: string) =>
+      app.server.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        remoteAddress: peer,
+        headers: { 'cf-connecting-ip': ip },
+        payload: credentials,
+      });
+    try {
+      fetcher.mockImplementation(async () => Response.json(accessBody));
+      const replies = await Promise.all(
+        Array.from({ length: 8 }, (_, index) =>
+          login(index % 2 ? '2001:db8::1' : '2001:0db8:0:0:0:0:0:1'),
+        ),
+      );
+      expect(replies.filter((reply) => reply.statusCode === 200)).toHaveLength(
+        2,
+      );
+      const limited = replies.filter((reply) => reply.statusCode === 429);
+      expect(limited).toHaveLength(6);
+      for (const reply of limited) {
+        expect(reply.headers['retry-after']).toBe('1');
+        expect(reply.headers['content-type']).toContain(
+          'application/problem+json',
+        );
+        expect(reply.json()).toMatchObject({
+          status: 429,
+          code: 'identity.rate_limited',
+        });
+      }
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(distributed).toHaveBeenCalledTimes(2);
+      expect((await login('2001:db8::2')).statusCode).toBe(200);
+      now = 500_000;
+      expect((await login('2001:db8::1')).statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('đọc khóa registry trực tiếp và dùng tài khoản đã xác thực qua nhiều IP và phiên', async () => {
+    let emit: ((event: SettingsEvent) => void) | undefined;
+    const key = 'ratelimit.gateway.userPerSecond';
+    const settings = new SettingsClient(
+      {
+        async connect(_reader, receive) {
+          emit = receive;
+          return [{ scope: 'platform', key, version: 1, value: 1 }];
+        },
+      },
+      { reader: 'gateway', appEnv: 'dev' },
+    );
+    await settings.start();
+    const distributed = vi.fn(
+      async (_keys: readonly string[], quotas: readonly number[]) =>
+        quotas[1] === 1 ? 1_250_000 : 0,
+    );
+    const { app, fetcher, issue, sessionId } = await fixture(
+      createGatewayRateLimit({
+        rates: () => readGatewayRates(settings),
+        maxLocalKeys: () => settings.get('ratelimit.gateway.localMaxKeys'),
+        distributed,
+        clock: () => 0,
+      }),
+    );
+    const get = (ip: string, authorization: string) =>
+      app.server.inject({
+        method: 'GET',
+        url: '/api/v1/auth/sessions',
+        remoteAddress: peer,
+        headers: { 'cf-connecting-ip': ip, authorization },
+      });
+    try {
+      fetcher.mockImplementation(async () =>
+        Response.json({ items: [], nextCursor: null }),
+      );
+      const subject = randomUUID();
+      const first = await get(
+        '198.51.100.1',
+        issue(sessionId, subject).authorization,
+      );
+      expect(first.statusCode).toBe(429);
+      expect(first.headers['retry-after']).toBe('2');
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(distributed).toHaveBeenLastCalledWith(
+        ['ip:198.51.100.1', `user:${subject}`],
+        [settingsRegistry['ratelimit.gateway.ipPerSecond'].default, 1],
+      );
+      emit?.({
+        type: 'update',
+        update: { scope: 'platform', key, version: 2, value: 2 },
+      });
+      expect(
+        (await get('198.51.100.2', issue(randomUUID(), subject).authorization))
+          .statusCode,
+      ).toBe(200);
+      expect(distributed).toHaveBeenLastCalledWith(
+        ['ip:198.51.100.2', `user:${subject}`],
+        [settingsRegistry['ratelimit.gateway.ipPerSecond'].default, 2],
+      );
+      expect((await get('198.51.100.3', 'Bearer unknown')).statusCode).toBe(
+        401,
+      );
+      expect(distributed).toHaveBeenLastCalledWith(
+        ['ip:198.51.100.3'],
+        [settingsRegistry['ratelimit.gateway.ipPerSecond'].default],
+      );
+    } finally {
+      settings.stop();
+      await app.close();
+    }
+  });
+
+  it('bỏ qua IP tự khai từ kết nối ngoài danh sách Tunnel', async () => {
+    const distributed = vi.fn(async () => 0);
+    const { app } = await fixture(
+      createGatewayRateLimit({
+        rates: () => ({
+          ip: 1,
+          user: 1,
+          localIp: 1,
+          localUser: 1,
+          localTotal: 20,
+        }),
+        maxLocalKeys: () => 20,
+        distributed,
+        clock: () => 0,
+      }),
+    );
+    const refresh = (ip: string) =>
+      app.server.inject({
+        method: 'POST',
+        url: '/api/v1/auth/refresh',
+        remoteAddress: '192.0.2.99',
+        headers: { 'cf-connecting-ip': ip },
+      });
+    try {
+      expect((await refresh('198.51.100.1')).statusCode).toBe(401);
+      expect((await refresh('198.51.100.2')).statusCode).toBe(429);
+      expect(distributed.mock.calls).toHaveLength(1);
+      expect(distributed).toHaveBeenCalledWith(['ip:192.0.2.99'], [1]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('chuyển đăng ký và đăng nhập bằng IP Tunnel và token có đúng đích', async () => {
     const { app, fetcher, verifyService } = await fixture();
     try {

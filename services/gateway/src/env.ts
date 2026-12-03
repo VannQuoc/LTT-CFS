@@ -20,6 +20,8 @@ export const env = defineEnv({
   NATS_URL: commonServiceEnv.NATS_URL,
   NATS_CREDS: { ...commonServiceEnv.NATS_CREDS, required: true },
   STARTUP_TIMEOUT_MS: commonServiceEnv.STARTUP_TIMEOUT_MS,
+  VALKEY_URL: commonServiceEnv.VALKEY_URL,
+  VALKEY_PASSWORD: commonServiceEnv.VALKEY_PASSWORD,
   SERVICE_SIGNING_KEY: {
     schema: z.string().min(1),
     required: true,

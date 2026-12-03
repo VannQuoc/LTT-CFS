@@ -22,10 +22,13 @@ import type {
 } from '@ltt/service-kit';
 import type { createGatewayAuthentication } from './authentication.js';
 import type { createInternalHttp } from './internal-http.js';
+import { retryAfterSeconds } from './rate-limit.js';
+import type { createGatewayRateLimit } from './rate-limit.js';
 
 export type GatewayProxy = {
   call: ReturnType<typeof createInternalHttp>;
   authenticate: ReturnType<typeof createGatewayAuthentication>['authenticate'];
+  rateLimit: ReturnType<typeof createGatewayRateLimit>;
   publicOrigin: string;
   trustedPeers: readonly string[];
 };
@@ -62,6 +65,29 @@ function invalidSession(reply: FastifyReply) {
   return problem(reply, 401, 'identity.invalid_session', 'Phiên không hợp lệ');
 }
 
+function rateLimited(reply: FastifyReply, waitUs: number) {
+  return problem(
+    reply.header('retry-after', retryAfterSeconds(waitUs)),
+    429,
+    'identity.rate_limited',
+    'Quá nhiều yêu cầu',
+  );
+}
+
+function quotaIp(ip: string | undefined) {
+  if (!ip || ip.includes('%')) return 'unknown';
+  const version = isIP(ip);
+  if (version === 4) return ip;
+  if (version !== 6) return 'unknown';
+  const normalized = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+  const mapped = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/u.exec(normalized);
+  if (!mapped) return normalized;
+  const [, first = '', second = ''] = mapped;
+  const high = Number.parseInt(first, 16);
+  const low = Number.parseInt(second, 16);
+  return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+}
+
 const refreshCookieName = '__Secure-rt';
 const refreshTokenFormat = /^[A-Za-z0-9_-]{43}$/u;
 
@@ -93,7 +119,7 @@ function sendAccess(reply: FastifyReply, body: unknown) {
 
 export function registerProxyRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
-  { call, authenticate, publicOrigin, trustedPeers }: GatewayProxy,
+  { call, authenticate, rateLimit, publicOrigin, trustedPeers }: GatewayProxy,
 ) {
   const peers = new BlockList();
   for (const ip of trustedPeers)
@@ -104,6 +130,10 @@ export function registerProxyRoutes(
     if (!peer || !peers.check(peer, isIP(peer) === 6 ? 'ipv6' : 'ipv4')) return;
     const source = header(request, 'cf-connecting-ip');
     if (source && isIP(source) && !source.includes('%')) return source;
+  }
+
+  function clientIp(request: FastifyRequest) {
+    return quotaIp(trustedSource(request) ?? request.raw.socket.remoteAddress);
   }
 
   const { register, login, refresh, sessions, revoke } = identityGatewayRoutes;
@@ -124,17 +154,28 @@ export function registerProxyRoutes(
       url: definition.path,
       exposeHeadRoute: false,
       config: { permission },
-      async handler(request, reply) {
+      async onRequest(request, reply) {
         void reply.header('cache-control', 'no-store');
+        const wait = rateLimit.beforeAuth(clientIp(request));
+        if (wait > 0) return rateLimited(reply, wait);
+      },
+      async handler(request, reply) {
         try {
           const authorization = header(request, 'authorization');
-          if (accessRequired) {
-            const token = /^Bearer ([^\s,]+)$/iu.exec(authorization ?? '')?.[1];
-            const sensitive =
-              definition.method !== 'GET' || permission !== 'OWN_SESSION';
-            if (!token || !(await authenticate(token, sensitive)))
-              return invalidSession(reply);
-          }
+          const token = accessRequired
+            ? /^Bearer ([^\s,]+)$/iu.exec(authorization ?? '')?.[1]
+            : undefined;
+          const sensitive =
+            definition.method !== 'GET' || permission !== 'OWN_SESSION';
+          const principal = token
+            ? await authenticate(token, sensitive)
+            : undefined;
+          const wait = await rateLimit.afterAuth(
+            clientIp(request),
+            principal?.userId,
+          );
+          if (wait > 0) return rateLimited(reply, wait);
+          if (accessRequired && !principal) return invalidSession(reply);
           return await handler(request, reply, async (options) => {
             const idempotencyKey = header(request, 'idempotency-key');
             const response = await call(definition.target, definition.route, {
