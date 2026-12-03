@@ -76,7 +76,8 @@ def check(manifest, profile):
         assert memory.endswith("M")
         assert resources["MemoryBytes"] == int(memory[:-1]) * 1024 * 1024, service
         assert resources["NanoCPUs"] == int(Decimal(settings[f"{prefix}_CPU"]) * 10**9), service
-        order = "stop-first" if service in ("postgres", "nats", "valkey") else "start-first"
+        # Alloy giữ WAL trong volume riêng nên cũng dừng bản cũ trước (khối stateful của stack).
+        order = "stop-first" if service in ("postgres", "nats", "valkey", "alloy") else "start-first"
         assert spec["UpdateConfig"]["Order"] == order and spec["UpdateConfig"]["Parallelism"] == 1, service
         assert task["ContainerSpec"]["Healthcheck"]["Test"], service
         assert not info.get("Endpoint", {}).get("Ports"), service

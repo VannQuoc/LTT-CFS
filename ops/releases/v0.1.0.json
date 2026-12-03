@@ -1,0 +1,26 @@
+{
+  "source_commit": "54e8d992fdc0ce5303dfb592a0e0a886bdab6dff",
+  "images": {
+    "sample": "ghcr.io/vannquoc/ltt-cfs-sample@sha256:549c426c0080b39783ff4c81f2acee849ab947dc0188ef7b995ec14c7238d8cc",
+    "settings": "ghcr.io/vannquoc/ltt-cfs-settings@sha256:5cff16164545105e00c2f47df4e1802a284aeb4ad33bc59e359e5f255c50858e",
+    "identity": "ghcr.io/vannquoc/ltt-cfs-identity@sha256:43da1dc446682d9f18c45465a3b40c926d1405cca430aad28c98188e4d0dfb59",
+    "gateway": "ghcr.io/vannquoc/ltt-cfs-gateway@sha256:81f6cf97d1f33609f0580eb9fb8c066066003d47ea3a1aaac7ee5b8b39c1e0fb",
+    "web": "ghcr.io/vannquoc/ltt-cfs-web@sha256:c82a638371a35b9e769885706d71df04542a9920fdc7a74335f93876f62b3060",
+    "postgres": "ghcr.io/vannquoc/ltt-cfs-postgres@sha256:793aaf64fc2304d3018cfd1d9f6a854ae01166c76452797cd2c5717678b325a5"
+  },
+  "source_schema": {
+    "sample": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "settings": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "identity": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "target_schema": {
+    "sample": "6ae37cd85941afe43a138fa296f21205d42a327c872684227c8b1282727d3d13",
+    "settings": "5e8c86580580c66d5c0bd8901c056b9c0cdf50ada5cd778e38506072fd59599f",
+    "identity": "5ad32c701300208e2081797415bfed08766f54397f6dcb6b274901f1a4ddd85e"
+  },
+  "migrations": [
+    "sample",
+    "settings",
+    "identity"
+  ]
+}
