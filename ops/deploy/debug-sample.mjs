@@ -1,7 +1,7 @@
 // TẠM THỜI: chỉ để tìm lỗi khởi động của sample trong staging (bí mật staging là bản dùng một lần).
 // Chạy initialize() của sample mà không qua bootstrap, in tên, mã và đoạn đầu thông báo lỗi.
 import { openPostgres } from '@ltt/db-kit';
-import { createLogger } from '@ltt/service-kit';
+import { createLogger, createValkeyClient } from '@ltt/service-kit';
 import { createSampleService } from './dist/app.module.js';
 import { env } from './dist/env.js';
 
@@ -15,6 +15,10 @@ const describe = (error, depth = 0) => {
 
 try {
   const options = env.read();
+  const probe = createValkeyClient(options);
+  probe.on('error', (error) => describe(error));
+  await probe.connect().then(() => console.error('DEBUG valkey ok'), (error) => describe(error));
+  probe.disconnect();
   const logger = createLogger('debug');
   const service = createSampleService(
     options,
