@@ -1,11 +1,12 @@
 import { Fraunces, Lexend, Nunito, Patrick_Hand } from 'next/font/google';
 
 // next/font tải font lúc build và tự host cùng app: trình duyệt không gọi Google Fonts (Plan 2 §3.2).
-// Font hiển thị không preload: trình duyệt chỉ tải khi có chữ dùng tới.
+// Trình duyệt chỉ tải họ chữ đang áp dụng cho nội dung.
 export const lexend = Lexend({
   subsets: ['latin', 'vietnamese'],
   weight: ['500', '600', '700'],
   display: 'swap',
+  preload: false,
   variable: '--font-lexend',
   adjustFontFallback: true,
 });

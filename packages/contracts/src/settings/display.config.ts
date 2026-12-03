@@ -13,14 +13,21 @@ function allowedIds(defaultId: string) {
 export const displayConfig = defineConfigSection('display', 'Hiển thị', {
   'display.appearance.allowedAccents': config(
     allowedIds(defaultAppearance.accent),
-    [defaultAppearance.accent],
+    [
+      defaultAppearance.accent,
+      'chalk-green',
+      'lagoon-teal',
+      'ink-purple',
+      'courtyard-amber',
+      'letter-rose',
+    ],
     'Màu nhấn giao diện',
     'Danh sách mã preset màu nhấn được phép lưu theo tài khoản.',
     ['identity'],
   ),
   'display.appearance.allowedFonts': config(
     allowedIds(defaultAppearance.font),
-    [defaultAppearance.font, 'nunito', 'patrick-hand', 'fraunces'],
+    [defaultAppearance.font, 'system', 'nunito', 'patrick-hand', 'fraunces'],
     'Font giao diện',
     'Danh sách mã font giao diện được phép lưu theo tài khoản.',
     ['identity'],

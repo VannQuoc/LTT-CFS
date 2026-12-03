@@ -51,3 +51,14 @@
 - **Còn lại**: Commit, mở PR riêng với base `feat/gateway/t10-khung` tại `1aa6322`, chạy CI Linux và xác nhận thứ tự với T03 nếu đã chọn manifest P0.
 - **Lệnh tiếp tục**: `node tools/check-stack.mjs --render` và `python3 -B -m unittest discover -s ops/deploy` trên CI Linux, sau đó workflow `release-staging`.
 - **Cập nhật**: 2026-12-02 23:54 +07:00
+
+## feat/web/t19-redesign
+- **Issue**: Lát cắt T18/T19 theo yêu cầu chủ dự án, chưa có issue GitHub riêng.
+- **Agent**: codex
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Làm lại giao diện khách, tài khoản, bảng tin và quản trị theo hợp đồng P1, thêm tuỳ chọn giao diện theo tài khoản.
+- **Tiêu chí xong**: Chuyển hướng theo phiên, chặn quản trị theo quyền, phân biệt confession, đồng bộ giao diện từ tài khoản, chạy kiểm tra web và kiến trúc.
+- **Đã xong**: Phần thiết kế lại ở `d522767`, trang Giao diện ở `4463e04`. Sửa splash chưa commit. Turbo lint/typecheck/test 11/11, 49 test web, Chromium 375/1280 px và luồng điều hướng đáy đạt.
+- **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
+- **Cập nhật**: 2026-12-03 16:20 +07:00

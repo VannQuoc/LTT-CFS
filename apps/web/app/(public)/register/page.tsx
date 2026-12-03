@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { AuthShell } from '@/features/auth/components/auth-shell';
 import { RegisterForm } from '@/features/auth/components/register-form';
+import { ProgressLink } from '@/shared/ui/progress-link';
 
-export const metadata: Metadata = { title: 'Đăng ký · LTT Confession' };
+export const metadata: Metadata = { title: 'Đăng ký' };
 
 export default function RegisterPage() {
   return (
@@ -12,12 +12,12 @@ export default function RegisterPage() {
       footer={
         <>
           Đã có tài khoản?{' '}
-          <Link
+          <ProgressLink
             href="/login"
             className="font-medium text-accent-ink underline-offset-4 hover:underline"
           >
             Đăng nhập
-          </Link>
+          </ProgressLink>
         </>
       }
     >

@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { SessionGate } from '@/features/auth/components/session-gate';
+import { AccountProvider, SessionGate } from '@/features/auth';
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  return <SessionGate>{children}</SessionGate>;
+  return (
+    <SessionGate>
+      <AccountProvider>{children}</AccountProvider>
+    </SessionGate>
+  );
 }

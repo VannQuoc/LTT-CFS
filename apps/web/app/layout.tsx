@@ -1,27 +1,53 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { AppearanceProvider } from '@/features/appearance';
+import {
+  appearanceCookie,
+  readAppearanceCookie,
+} from '@/features/appearance/model/cache';
+import { appearanceAttributes } from '@/features/appearance/model/preferences';
+import { Wordmark } from '@/shared/ui/brand';
 import { fontVariables } from './fonts';
+import { siteDescription, siteOrigin } from './site';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'LTT Confession',
-  description: 'Mạng xã hội confession của học sinh THPT Lý Tự Trọng.',
+  metadataBase: new URL(siteOrigin),
+  title: { default: 'LTT Confession', template: '%s · LTT Confession' },
+  description: siteDescription,
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
-    { media: '(prefers-color-scheme: dark)', color: '#101012' },
-  ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const initial = readAppearanceCookie(
+    (await cookies()).get(appearanceCookie)?.value,
+  );
   return (
-    <html lang="vi" className={fontVariables}>
-      <body>{children}</body>
+    <html
+      lang="vi"
+      className={fontVariables}
+      {...appearanceAttributes(initial)}
+    >
+      <body>
+        <AppearanceProvider initial={initial}>
+          <div className="launch-splash-timing" aria-hidden="true">
+            <div className="launch-splash">
+              <Wordmark />
+            </div>
+          </div>
+          {children}
+        </AppearanceProvider>
+      </body>
     </html>
   );
 }

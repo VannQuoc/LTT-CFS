@@ -1,4 +1,5 @@
 import {
+  accentPresets,
   colors,
   confessionColors,
   fontSize,
@@ -10,6 +11,7 @@ import {
   radius,
   shadow,
   space,
+  textSizeScales,
 } from './tokens.js';
 import type { Mode } from './tokens.js';
 
@@ -17,6 +19,9 @@ function modeVariables(mode: Mode): string[] {
   const lines: string[] = [];
   for (const [name, pair] of Object.entries(colors))
     lines.push(`--color-${name}: ${pair[mode]};`);
+  for (const [id, preset] of Object.entries(accentPresets))
+    for (const [name, pair] of Object.entries(preset))
+      lines.push(`--preset-${id}-${name}: ${pair[mode]};`);
   for (const [name, { bg, fg }] of Object.entries(confessionColors)) {
     lines.push(`--color-${name}: ${bg[mode]};`);
     lines.push(`--color-${name}-fg: ${fg[mode]};`);
@@ -60,6 +65,16 @@ export function tokensCss(): string {
     `:root {\n${indent(staticVariables())}\n${light}\n  color-scheme: light;\n}`,
     `@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {\n  ${dark.replaceAll('\n', '\n  ')}\n    color-scheme: dark;\n  }\n}`,
     `:root[data-theme='dark'] {\n${dark}\n  color-scheme: dark;\n}`,
+    ...Object.entries(accentPresets).map(([id, preset]) => {
+      const declarations = Object.keys(preset).map(
+        (name) => `--color-${name}: var(--preset-${id}-${name});`,
+      );
+      return `:root[data-accent='${id}'] {\n${indent(declarations)}\n}\n[data-accent-swatch='${id}'] {\n  --appearance-swatch: var(--preset-${id}-accent);\n}`;
+    }),
+    ...Object.entries(textSizeScales).map(
+      ([size, scale]) =>
+        `:root[data-text-size='${size}'] {\n  --text-scale: ${scale};\n}`,
+    ),
     `:root[data-decorative-fonts='off'] {\n  --font-feature: var(--font-heading);\n  --font-rounded: var(--font-body);\n  --font-hand: var(--font-body);\n}`,
     `@media (prefers-reduced-motion: reduce) {\n  :root {\n    --duration-fast: 0ms;\n    --duration-base: 0ms;\n  }\n}`,
     '',

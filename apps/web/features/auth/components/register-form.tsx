@@ -1,20 +1,18 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button, Input } from '@/shared/ui';
-import { createAuthClient } from '../api/auth-client';
+import { ProgressLink } from '@/shared/ui/progress-link';
 import { failureMessage } from '../model/messages';
 import { passwordMinLength, registerFormSchema } from '../model/schemas';
 import type {
   RegisterForm as RegisterValues,
   RegisterFormInput,
 } from '../model/schemas';
+import { authClient } from '../model/session-runtime';
 import { FormNotice } from './auth-shell';
-
-const client = createAuthClient();
 
 export function RegisterForm() {
   const [notice, setNotice] = useState<string>();
@@ -30,7 +28,7 @@ export function RegisterForm() {
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(undefined);
-    const result = await client.register(values);
+    const result = await authClient.register(values);
     if (!result.ok) {
       if (result.failure.code === 'identity.registration_disabled') {
         setClosed(true);
@@ -49,7 +47,7 @@ export function RegisterForm() {
           {failureMessage({ code: 'identity.registration_disabled' })}
         </FormNotice>
         <Button asChild variant="secondary" className="w-full">
-          <Link href="/login">Đã có tài khoản? Đăng nhập</Link>
+          <ProgressLink href="/login">Đã có tài khoản? Đăng nhập</ProgressLink>
         </Button>
       </div>
     );
@@ -64,7 +62,7 @@ export function RegisterForm() {
           tục.
         </FormNotice>
         <Button asChild className="w-full">
-          <Link href="/login">Đăng nhập</Link>
+          <ProgressLink href="/login">Đăng nhập</ProgressLink>
         </Button>
       </div>
     );

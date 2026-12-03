@@ -1,4 +1,4 @@
-import { Slot } from '@radix-ui/react-slot';
+import { Slot, Slottable } from '@radix-ui/react-slot';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from './cn';
 
@@ -10,8 +10,8 @@ const variants = {
 } as const;
 
 const sizes = {
-  sm: 'h-8 gap-1 px-3 text-[13px] rounded-sm',
-  md: 'h-10 gap-2 px-4 text-[15px] rounded-full',
+  sm: 'min-h-11 gap-1 px-3 text-[length:var(--text-13)] rounded-sm',
+  md: 'min-h-11 gap-2 px-4 text-[length:var(--text-15)] rounded-full',
 } as const;
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -51,7 +51,7 @@ export function Button({
       {...props}
     >
       {icon}
-      {children}
+      {asChild ? <Slottable>{children}</Slottable> : children}
     </Component>
   );
 }

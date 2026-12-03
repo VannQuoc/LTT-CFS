@@ -23,7 +23,10 @@ export function Input({
   const note = error ?? hint;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="text-[13px] font-medium text-fg">
+      <label
+        htmlFor={inputId}
+        className="text-[length:var(--text-13)] font-medium text-fg"
+      >
         {label}
       </label>
       <input
@@ -31,7 +34,7 @@ export function Input({
         aria-invalid={error ? true : undefined}
         aria-describedby={note ? noteId : undefined}
         className={cn(
-          'h-10 rounded-sm border bg-bg-subtle px-3 text-[15px] text-fg placeholder:text-fg-muted',
+          'min-h-11 min-w-0 rounded-sm border bg-bg-subtle px-3 text-[length:var(--text-15)] text-fg placeholder:text-fg-muted',
           error ? 'border-danger' : 'border-border',
           className,
         )}
@@ -40,7 +43,10 @@ export function Input({
       {note ? (
         <p
           id={noteId}
-          className={cn('text-[13px]', error ? 'text-danger' : 'text-fg-muted')}
+          className={cn(
+            'text-[length:var(--text-13)]',
+            error ? 'text-danger' : 'text-fg-muted',
+          )}
         >
           {note}
         </p>

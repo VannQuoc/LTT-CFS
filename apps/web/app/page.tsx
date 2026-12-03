@@ -1,78 +1,101 @@
-import { colors, confessionColors } from '@ltt/design-tokens';
-import { Avatar, Button, EmptyState, Input, Skeleton } from '@/shared/ui';
+import type { Metadata } from 'next';
+import {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  LockSimpleIcon,
+} from '@phosphor-icons/react/dist/ssr';
+import { HomeRedirect } from '@/features/auth/components/home-redirect';
+import { ConfessionCard } from '@/features/confession/confession-card';
+import { Button } from '@/shared/ui';
+import { ProgressLink } from '@/shared/ui/progress-link';
+import { PublicHeader } from '@/shared/ui/public-header';
+import { siteDescription } from './site';
 
-// Bảng tham chiếu design system (Plan 5 P0, hạng mục Thiết kế). Màn hình sản phẩm làm từ P1.
-export default function ReferencePage() {
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: 'LTT Confession',
+    description: siteDescription,
+    url: '/',
+    type: 'website',
+    locale: 'vi_VN',
+  },
+};
+
+const examples = [
+  {
+    number: 1284,
+    body: 'Bạn trực nhật lớp bên ơi, hôm mưa cảm ơn bạn đã chạy ra nhặt hộ mình chồng vở. Mình luống cuống quá, quên nói cảm ơn.',
+  },
+  {
+    number: 1285,
+    body: 'Có ai tập văn nghệ đến tối mà ra cổng vẫn còn hát không? Tụi mình đây.',
+  },
+  {
+    number: 1286,
+    body: 'Cuốn truyện để ở kệ thư viện có tờ giấy ghi “đọc đến trang 42 đi”. Đọc rồi. Bạn nói đúng.',
+  },
+];
+
+export default function HomePage() {
   return (
-    <main className="mx-auto flex max-w-[600px] flex-col gap-8 px-4 py-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-heading text-[28px] font-semibold">
-          LTT Confession
-        </h1>
-        <p className="text-fg-muted">
-          Bảng tham chiếu design system v1 (bản nháp, chờ duyệt).
-        </p>
-      </header>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-heading text-[20px] font-semibold">Màu</h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {Object.keys(colors).map((name) => (
-            <li key={name} className="flex items-center gap-2 text-[13px]">
-              <span
-                className="size-6 rounded-sm border border-border"
-                style={{ background: `var(--color-${name})` }}
-              />
-              {name}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-heading text-[20px] font-semibold">
-          Thẻ confession
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {Object.keys(confessionColors).map((name, index) => (
-            <article
-              key={name}
-              className="rounded-card p-4"
-              style={{
-                background: `var(--color-${name})`,
-                color: `var(--color-${name}-fg)`,
-              }}
-            >
-              <p className="font-heading text-[13px] font-semibold tabular-nums">
-                #CFS{1024 + index}
-              </p>
-              <p>
-                Ở lớp mình có ai thấy hôm nay sân trường đẹp lạ không? Ồ, ặc, Ỗ.
-              </p>
-            </article>
-          ))}
+    <>
+      <HomeRedirect />
+      <PublicHeader>
+        <Button asChild variant="ghost" className="site-login">
+          <ProgressLink href="/login">Đăng nhập</ProgressLink>
+        </Button>
+      </PublicHeader>
+      <main id="main-content" className="public-main">
+        <div className="home-grid">
+          <section className="home-intro" aria-labelledby="home-title">
+            <p className="school-name">THPT Lý Tự Trọng</p>
+            <h1 id="home-title">
+              Chuyện tụi mình
+              <br />
+              sau giờ tan học.
+            </h1>
+            <p className="home-description">
+              Kể chuyện ở trường, tìm lại một lời cảm ơn hay gửi confession ẩn
+              danh cho những điều bạn chưa kịp nói.
+            </p>
+            <div className="home-actions">
+              <Button asChild>
+                <ProgressLink href="/register">
+                  Tạo tài khoản <ArrowRightIcon size={20} aria-hidden="true" />
+                </ProgressLink>
+              </Button>
+              <a className="quiet-link" href="#examples">
+                Đọc thử <ArrowDownIcon size={16} aria-hidden="true" />
+              </a>
+            </div>
+            <p className="home-privacy">
+              <LockSimpleIcon size={16} aria-hidden="true" />
+              Tên của bạn được ẩn khi gửi confession.
+            </p>
+          </section>
+          <section
+            id="examples"
+            className="sample-section"
+            aria-labelledby="sample-title"
+          >
+            <div className="sample-heading">
+              <h2 id="sample-title">Góc confession</h2>
+              <span>Bài mẫu</span>
+            </div>
+            <div className="sample-list">
+              {examples.map(({ number, body }) => (
+                <ConfessionCard
+                  key={number}
+                  colorSeed={number}
+                  number={number}
+                  body={body}
+                />
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-heading text-[20px] font-semibold">Thành phần</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button>Gửi confession</Button>
-          <Button variant="secondary">Lưu nháp</Button>
-          <Button variant="ghost">Xem thêm</Button>
-          <Button variant="danger">Xoá bài</Button>
-        </div>
-        <Input label="Biệt danh" hint="Hiện trên hồ sơ của bạn." />
-        <div className="flex items-center gap-3">
-          <Avatar name="Nguyễn Văn An" online />
-          <Avatar anonymous />
-          <Skeleton className="h-4 w-40" />
-        </div>
-        <EmptyState
-          title="Chưa có bài viết nào"
-          description="Bài viết của bạn bè và nhóm sẽ hiện ở đây."
-        />
-      </section>
-    </main>
+      </main>
+    </>
   );
 }

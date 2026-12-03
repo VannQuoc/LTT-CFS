@@ -15,6 +15,20 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 16:20 +07:00 · codex · feat/web/t19-redesign
+- **Task**: Sửa viên splash còn nằm ở đáy màn hình sau khi khởi động.
+- **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
+- **Kiểm tra**: Turbo lint/typecheck/test 11/11, 49 test web. Chromium trên next dev + fixtures kiểm 375/1280 px, giảm chuyển động, JavaScript tắt/trễ, và điều hướng đáy.
+- **Tiếp theo**: Claude review và commit bản sửa trên `4463e04`.
+
+## 2026-12-03 16:14 +07:00 · codex · feat/web/t19-redesign
+- **Task**: Giao diện tuỳ chỉnh theo tài khoản trong lát cắt T18/T19.
+- **Đã làm**: Trang `/settings/appearance` cho khách và thành viên, sáu preset AA, font tiêu đề, cỡ chữ, xem trước và khôi phục mặc định. Nối GET/PUT, đồng bộ tab, hoàn tác khi lưu lỗi. Sửa nút liên kết Radix Slot làm trang chủ và trang lỗi hỏng khi render.
+- **Kiểm tra**: Install theo lockfile, Turbo lint/typecheck/test/build 12/12, 47 test web, 15 test token, `test:arch` và `contracts:check` đạt. Playwright trên dev kiểm cookie với JavaScript tắt, khách, ưu tiên server sau login, hoàn tác, hai tab, phiên trình duyệt thứ hai và bàn phím. Ảnh 390/1280 px sáng/tối trong `apps/web/.local/appearance-qa/`. Tra Context7 Next.js 16.4.6 (tài liệu 16.4.5), Radix Slot 1.5.0 (tra kiểu và mã gói đã cài).
+- **Quyết định**: D-031 dùng cookie tuỳ chọn để render trang ngay lần đầu, ưu tiên lựa chọn theo tài khoản.
+- **Tiếp theo**: Claude review và commit thay đổi trên `d522767`. Đối chiếu các ID preset và nghiệm thu GET/PUT khi Identity thật có tuyến preferences.
+- **Rủi ro**: Kiểm tra preferences dùng API giả trong Playwright. Cookie ở layout gốc khiến các trang HTML render theo yêu cầu.
+
 ## 2026-12-03 16:04 +07:00 · codex · feat/content/t13-feed-admin
 - **Task**: GET/PUT tuỳ chọn giao diện theo tài khoản ở lát cắt P1.
 - **Đã làm**: Lưu JSONB qua migration `0007`, kiểm quyền theo phiên, xác thực Zod và preset theo hai khoá registry, cập nhật ma trận bên gọi và thêm smoke qua Caddy.
@@ -30,6 +44,14 @@
 - **Quyết định**: D-027 kiểm quyền và MFA hiện tại qua Identity. D-028 chuẩn bị Content ở 0 replica và giữ schema khi rollback.
 - **Tiếp theo**: Claude review, CI Linux chạy tích hợp và staging với Docker. Chủ dự án chạy `ops/runbooks/content.md` sau khi ký bản phát hành.
 - **Rủi ro**: Chưa triển khai VPS. Serena bị chặn khi tra symbol, hai script handoff lỗi `spawnSync git EPERM`, Bash của Git for Windows lỗi tạo mapping. Dùng đọc và ghi bàn giao trực tiếp.
+
+## 2026-12-03 15:54 +07:00 · codex · feat/web/t19-redesign
+- **Task**: Lát cắt web T18/T19 và quản trị tối thiểu theo hợp đồng P1.
+- **Đã làm**: Trang khách, splash và thanh tải, màn tài khoản, khung app sáng/tối, bảng tin, cổng và màn quản trị, trang lỗi, metadata và Open Graph. Dữ liệu thử chỉ bật trong dev. Mọi thay đổi chưa commit.
+- **Kiểm tra**: Install theo lockfile, Turbo lint/typecheck/test (39 test web), `test:arch`, `contracts:check` và smoke luồng dữ liệu thử đạt. Next biên dịch được nhưng build dừng ở bước TypeScript với `spawn EPERM`. Preview qua API Next trả 200 cho các route và ảnh Open Graph, 404 cho đường dẫn lạ. Playwright MCP và Chrome bị chặn quyền. Tra Context7 Next.js 16.4.6 (trả tài liệu 16.4.5).
+- **Quyết định**: D-030 ghi cách hiển thị confession khi DTO P1 chưa có số thứ tự.
+- **Tiếp theo**: Claude review/commit. Chạy build và kiểm tra 390/1280 px sáng/tối, bàn phím ngoài sandbox. Thử với backend thật khi Gateway mở các tuyến P1.
+- **Rủi ro**: Chưa có tuyến web công khai cho bước xác thực lại của quản trị. Serena bị chặn truy vấn symbol. Script bàn giao lỗi `spawnSync git EPERM`, đã đọc và ghi trực tiếp.
 
 ## 2026-12-03 15:30 +07:00 · claude · docs/ai/production-live
 - **Task**: đưa production lên VPS với miền lttcfs.xyz (T03).
@@ -219,22 +241,3 @@
 - **Kiểm tra**: frozen install đạt, Turbo 16/16 tác vụ và 33/33 test, `contracts:check` 10/10, `node tools/agent-kit/check.mjs` đạt. Bộ test kit và script handoff gặp `spawn EPERM` trên Windows. Chạy kit với `--test-isolation=none` đạt 22/32, 10 test cần tiến trình con vẫn lỗi. Đã bàn giao thủ công theo mẫu skill.
 - **Tiếp theo**: chạy `node --test "tools/agent-kit/test/*.test.mjs"` và commit trong phiên có quyền phù hợp. Bước 2 chọn driver PostgreSQL, nối NATS KV và xây service mẫu.
 - **Rủi ro**: transport phải bảo toàn mốc snapshot/watch, tombstone và phiên bản khi kết nối lại. Chờ chốt các mặc định plan chưa ghi và ngưỡng quét P1. `contracts:check` hiện kiểm tra registry, đối chiếu DTO/sự kiện và sinh client cần có hợp đồng đầu tiên.
-
-## 2026-12-02 16:09 +07:00 · claude · claude/project-thread-c65wjo
-- **Task**: thêm skill frontend và caveman cho Claude; chạy thử một vòng quy trình kit (PR #5)
-- **Đã làm**: chép 3 skill Vercel kèm LICENSE; bật frontend-design và caveman v5.1.0 (D-008), `CAVEMAN_DEFAULT_MODE=caveman`, telemetry tắt; `.claude/settings.json` để đúng định dạng Claude ghi nên lệnh cài không làm đổi file; hướng dẫn `marketplace add` trước khi cài; frontmatter nhận chuỗi nhiều dòng, từ chối danh sách; chép entry bàn giao của Codex (15:04) từ máy chủ dự án vào WORKLOG
-- **Kiểm tra**: trên máy chủ dự án (Windows): cài được frontend-design 1.1.1 và caveman 5.1.0 (caveman cần `marketplace add` trước); Claude nạp đủ skill kit, Vercel, frontend-design, caveman; hook kit chạy; caveman không bật trong `claude -p` khi thiếu `CAVEMAN_DEFAULT_MODE` (đã sửa); Codex `$handoff-start` tóm tắt đúng mục ACTIVE_TASK; `codex review --base origin/main` ra 1 P1, 3 P2, 1 P3, đã sửa hết. Linux: check đạt, 32/32 test
-- **Tiếp theo**: Codex bot review lại PR #5 khi chuyển Ready; chủ dự án merge; mỗi clone cài plugin theo `docs/process/mcp.md` mục 2
-- **Rủi ro**: trên máy chủ dự án còn 3 file docs/ai chưa commit ở commit cũ 155223e (nội dung đã chép vào PR này), cần bỏ trước khi kéo nhánh mới
-
-## 2026-12-02 15:05 +07:00 · claude · claude/project-thread-c65wjo
-- **Task**: ghi chốt câu T1 (font hiển thị); dọn ACTIVE_TASK sau khi PR #2 merge
-- **Đã làm**: chủ dự án giữ đề xuất: Tròn `ui-rounded`/Nunito, Viết tay Patrick Hand, Nổi bật Fraunces; cập nhật README, Plan 2 §3.2 và §15, ra-soat-v0.5; xoá mục ACTIVE_TASK của nhánh vì PR #2 (kit v1.0) đã merge
-- **Kiểm tra**: `node tools/agent-kit/check.mjs` → Kit đạt
-- **Tiếp theo**: chủ dự án đổi nhánh mặc định của repo sang `main`; chuẩn bị P0
-
-## 2026-12-02 15:04 +07:00 · codex · claude/project-thread-c65wjo
-- **Task**: sửa lỗi bắt tay MCP Serena trên Windows
-- **Đã làm**: cài uv 0.13.12 và Serena 2.1.0 vào PATH người dùng, đổi tên `~/.serena/news_read.pkl` để giữ bản sao cache không tương thích
-- **Kiểm tra**: qua `mcp-launch.mjs`, `initialize` và `tools/list` đạt ở cả hai context, có `serena_repl`. `doctor.mjs` xác nhận uv, Serena và Codex trust. `node tools/agent-kit/check.mjs` đạt, `node --test "tools/agent-kit/test/*.test.mjs"` đạt 28/28
-- **Tiếp theo**: mở lại Codex để nạp PATH mới, rồi kiểm tra các MCP và hook còn lại trên Windows
