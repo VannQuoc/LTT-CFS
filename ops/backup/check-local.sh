@@ -2,7 +2,15 @@
 set -euo pipefail
 image=${1:?Provide the P0 PostgreSQL image.}
 name="ltt-pgbackrest-check-$$"
-trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+cleanup() {
+  status=$?
+  if (( status != 0 )); then
+    echo "--- docker logs $name (last 80 lines) ---" >&2
+    docker logs --tail 80 "$name" >&2 2>&1 || true
+  fi
+  docker rm -f "$name" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 docker run -d --name "$name" --network none \
   -e POSTGRES_HOST_AUTH_METHOD=trust -e B2_BUCKET=fixture -e B2_REGION=fixture \
   -e B2_ENDPOINT=unused.invalid -e B2_REPO_PATH=/unused \
@@ -19,11 +27,18 @@ docker run -d --name "$name" --network none \
 
 run() { docker exec -u postgres "$name" "$@"; }
 backrest() { run ltt-pgbackrest --repo1-type=posix --repo1-path=/tmp/repository "$@"; }
-for ((attempt=0; attempt<60; attempt++)); do
-  if run pg_isready -q -h 127.0.0.1; then break; fi
+# docker-entrypoint.sh chạy initdb với một server tạm rồi tắt đi trước khi khởi động server
+# thật, nên pg_isready có thể trả lời trong giai đoạn chuyển giao. Chỉ coi là sẵn sàng khi
+# entrypoint đã báo xong khởi tạo và server thật nhận truy vấn, không còn ở chế độ phục hồi.
+ready() {
+  docker logs "$name" 2>&1 | grep -q 'PostgreSQL init process complete' &&
+    [[ $(run psql -XAtq -c 'SELECT NOT pg_is_in_recovery()' 2>/dev/null || true) == t ]]
+}
+for ((attempt=0; attempt<90; attempt++)); do
+  if ready; then break; fi
   sleep 1
 done
-(( attempt < 60 ))
+(( attempt < 90 ))
 run psql -Xq -v ON_ERROR_STOP=1 -c 'CREATE TABLE restore_probe (value integer NOT NULL)'
 backrest stanza-create
 backrest --type=full --start-fast backup
