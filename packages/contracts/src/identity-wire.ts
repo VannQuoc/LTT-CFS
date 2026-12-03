@@ -54,6 +54,12 @@ export const identityPasswordReset = z.strictObject({
   token: z.string().min(1),
   password,
 });
+export const identityInternalOtpConfirmation = identityOtpConfirmation.extend({
+  source,
+});
+export const identityInternalPasswordReset = identityPasswordReset.extend({
+  source,
+});
 
 // Both successful creation and a duplicate email map to this HTTP response.
 export const identityRequestAccepted = z.strictObject({
@@ -210,3 +216,50 @@ export const identityRoutes = [
   Extract<InternalRouteDefinition, { path: string }>,
   'target'
 >[];
+
+function gatewayAuthRoute<
+  const Path extends `/api/v1/auth/${string}`,
+  const InternalPath extends (typeof identityRoutes)[number]['path'],
+>(path: Path, internalPath: InternalPath) {
+  const route = identityRoutes.find(
+    (candidate) => candidate.path === internalPath,
+  );
+  if (!route) throw new Error('Tuyến công khai thiếu hợp đồng Identity.');
+  return { path, method: route.method, target: 'identity', route } as const;
+}
+
+export const identityGatewayRoutes = {
+  register: gatewayAuthRoute(
+    '/api/v1/auth/register',
+    '/internal/v1/auth/register',
+  ),
+  login: gatewayAuthRoute('/api/v1/auth/login', '/internal/v1/auth/login'),
+  refresh: gatewayAuthRoute(
+    '/api/v1/auth/refresh',
+    '/internal/v1/auth/refresh',
+  ),
+  sessions: gatewayAuthRoute(
+    '/api/v1/auth/sessions',
+    '/internal/v1/auth/sessions',
+  ),
+  revoke: gatewayAuthRoute(
+    '/api/v1/auth/sessions/:sessionId',
+    '/internal/v1/auth/sessions/:sessionId',
+  ),
+  verifyEmail: gatewayAuthRoute(
+    '/api/v1/auth/email/verify',
+    '/internal/v1/auth/email/verify',
+  ),
+  resendOtp: gatewayAuthRoute(
+    '/api/v1/auth/email/resend',
+    '/internal/v1/auth/email/resend',
+  ),
+  requestPasswordReset: gatewayAuthRoute(
+    '/api/v1/auth/password-reset',
+    '/internal/v1/auth/password-reset',
+  ),
+  confirmPasswordReset: gatewayAuthRoute(
+    '/api/v1/auth/password-reset/confirm',
+    '/internal/v1/auth/password-reset/confirm',
+  ),
+} as const;

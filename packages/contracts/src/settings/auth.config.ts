@@ -29,6 +29,16 @@ export const authConfig = defineConfigSection(
       ['identity'],
       { unit: 'giây' },
     ),
+    'auth.otp.sourceLimit': config(
+      z.strictObject({
+        maxRequests: z.int().min(1).max(10000),
+        windowSeconds: z.int().min(1).max(86400),
+      }),
+      { maxRequests: 30, windowSeconds: 60 },
+      'Giới hạn OTP theo nguồn',
+      'Giới hạn riêng cho gửi lại và xác nhận OTP từ cùng một nguồn.',
+      ['identity'],
+    ),
     'auth.hash.maxConcurrent': config(
       z.int().min(1).max(2),
       2,
@@ -165,6 +175,32 @@ export const authConfig = defineConfigSection(
       'Thời gian còn hiệu lực của liên kết dùng một lần.',
       ['identity'],
       { unit: 'phút' },
+    ),
+    'auth.passwordReset.resendSeconds': config(
+      z.int().min(1).max(86400),
+      60,
+      'Chờ gửi lại link đặt mật khẩu',
+      'Khoảng cách tối thiểu giữa các yêu cầu theo địa chỉ email.',
+      ['identity'],
+      { unit: 'giây' },
+    ),
+    'auth.passwordReset.alertRetrySeconds': config(
+      z.int().min(1).max(86400),
+      60,
+      'Chờ thử lại thư báo đổi mật khẩu',
+      'Khoảng thời gian chờ sau khi gửi thư báo đổi mật khẩu thất bại.',
+      ['identity'],
+      { unit: 'giây' },
+    ),
+    'auth.passwordReset.sourceLimit': config(
+      z.strictObject({
+        maxRequests: z.int().min(1).max(10000),
+        windowSeconds: z.int().min(1).max(86400),
+      }),
+      { maxRequests: 15, windowSeconds: 60 },
+      'Giới hạn đặt mật khẩu theo nguồn',
+      'Giới hạn riêng cho yêu cầu và xác nhận đặt lại mật khẩu từ cùng một nguồn.',
+      ['identity'],
     ),
     'auth.staffReauthMinutes': config(
       z.int().min(1),

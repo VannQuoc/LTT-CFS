@@ -136,3 +136,10 @@
 - **Vì sao**: Giảm TTL cấu hình vẫn phải bảo vệ token đã cấp với TTL dài hơn. Cập nhật theo revision bảo toàn các khóa dịch vụ khi nhiều thao tác xoay diễn ra đồng thời.
 - **Đừng đảo ngược khi**: Đấu nối T10.5 và T11.12. Consumer bền phải được cấp trước khi nạp snapshot. Giữ quyền ghi JWKS ở operator và chỉ chuyển khóa riêng bằng Docker secret.
 - **Nguồn**: Plan 3 §4.2, T10.3, T11.7 và D-015.
+
+## D-020 · Gửi thư reset sau phản hồi và thu hồi các link khi đổi mật khẩu
+- **Ngày**: 2026-12-03
+- **Quyết định**: Yêu cầu đặt lại mật khẩu ghi công việc theo mã tài khoản và phiên bản thông tin xác thực. Tác vụ gửi mới tạo bí mật 256 bit, lưu bản băm và dùng mã chọn ngẫu nhiên để tra cứu trước khi so sánh thời gian hằng. Link còn hạn tiếp tục dùng được cho đến lần đổi mật khẩu thành công.
+- **Vì sao**: Phản hồi không chờ nhà cung cấp mail. Yêu cầu gửi lại không vô hiệu hóa một link đã đến hộp thư. Thu hồi mọi link và phiên cùng giao dịch đổi mật khẩu.
+- **Đừng đảo ngược khi**: Nối mail thật ở T11.12. Công việc gửi, log và outbox không chứa bí mật của link. Cảnh báo đổi mật khẩu có mã giao thư ổn định để nhà cung cấp chống trùng khi thử lại.
+- **Nguồn**: Plan 3 §4.1, Plan 6 §4.3, T11.10.

@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 10:54 +07:00 · codex · feat/identity/t11-xac-minh
+- **Task**: T11.8 và T11.10, OTP email và đặt lại mật khẩu.
+- **Đã làm**: Thêm OTP HMAC, link reset dùng một lần, bộ đếm PostgreSQL, cổng gửi thư, tuyến Gateway trong contracts và thu hồi mọi phiên cùng giao dịch đổi mật khẩu. Thay đổi trong worktree trên `d17e2fc`.
+- **Kiểm tra**: Turbo `lint typecheck test build --filter=@ltt/identity --filter=@ltt/contracts` 10/10, `test:arch` và `contracts:check` đạt. Bảy ca tích hợp đạt trên PostgreSQL 18.4 cục bộ với fixture thay trình khởi động container. Context7 tra Zod 4.6.7.
+- **Quyết định**: D-020 tách gửi thư reset khỏi phản hồi HTTP, giữ link còn hạn đến khi đổi mật khẩu thành công.
+- **Tiếp theo**: Claude review và commit. T11.12 nối đăng ký và Gateway, cờ theo trường, lịch gửi/dọn, mail thật và che log của trang reset.
+- **Rủi ro**: Testcontainers thiếu runtime. Serena bị chặn khi tra symbol. Hai script handoff lỗi `spawnSync git EPERM`, đã đối chiếu và ghi bàn giao thủ công.
+
 ## 2026-12-03 10:37 +07:00 · codex · feat/web/t18-trien-khai
 - **Task**: T18.3, triển khai Next.js standalone.
 - **Đã làm**: Image non-root, Swarm chỉ nối edge, Caddy chia tuyến, web digest trong bootstrap và phát hành, smoke và Trivy trong CI. Giữ thay đổi chưa commit.
