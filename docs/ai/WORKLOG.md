@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-03 18:35 +07:00 · claude · chore/web/design-lab
+- **Task**: Phòng mẫu 10 concept giao diện để chủ dự án chọn hướng.
+- **Đã làm**: `prototypes/design-lab/` không phụ thuộc thư viện: server tĩnh, trình xem (phím ←/→, 1–0, D, R, Esc), dữ liệu giả đủ tính năng, 10 concept × 10 màn (notebook, brutal, glass, bento, paper, terminal, clay, chat, swiss, neon), readme.
+- **Kiểm tra**: Playwright quét 200 màn ở 390/1440 px → 0 lỗi JS, 0 tràn ngang; soi ảnh từng concept; `node --check` mọi file JS → đạt; `node tools/agent-kit/check.mjs` → Kit đạt.
+- **Tiếp theo**: Chủ dự án chọn concept, sau đó làm lại `apps/web` theo concept đó và brand-explorer.
+- **Rủi ro**: Font tải từ Google Fonts nên cần mạng khi xem.
+
 ## 2026-12-03 16:20 +07:00 · codex · feat/web/t19-redesign
 - **Task**: Sửa viên splash còn nằm ở đáy màn hình sau khi khởi động.
 - **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
@@ -234,10 +241,3 @@
 - **Quyết định**: D-009 ghi cách nối snapshot với watch và giữ tombstone trong KV.
 - **Tiếp theo**: duyệt driver (đề xuất `pg` và `@types/pg` 8.23.1), nối hai điểm vào, đăng ký hai suite PostgreSQL và chạy các test Testcontainers trên máy có Docker.
 - **Rủi ro**: cần xác nhận trên NATS thật rằng watch mở trước lịch sử, CAS giữ version lớn nhất khi relay chạy đồng thời và client tải lại sau mất kết nối. API token vận hành P0 chỉ có quyền cấp hệ thống.
-
-## 2026-12-02 16:32 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: P0 nửa 1, bước 1/3, monorepo và các package nền.
-- **Đã làm**: pnpm qua Corepack cục bộ, Turbo, lockfile, registry Zod, tải env và sinh catalog, logger Pino, SettingsClient với transport giả, khung Drizzle và test. Toàn bộ thay đổi đang trong worktree, Git bị từ chối tạo `index.lock` ở metadata dùng chung.
-- **Kiểm tra**: frozen install đạt, Turbo 16/16 tác vụ và 33/33 test, `contracts:check` 10/10, `node tools/agent-kit/check.mjs` đạt. Bộ test kit và script handoff gặp `spawn EPERM` trên Windows. Chạy kit với `--test-isolation=none` đạt 22/32, 10 test cần tiến trình con vẫn lỗi. Đã bàn giao thủ công theo mẫu skill.
-- **Tiếp theo**: chạy `node --test "tools/agent-kit/test/*.test.mjs"` và commit trong phiên có quyền phù hợp. Bước 2 chọn driver PostgreSQL, nối NATS KV và xây service mẫu.
-- **Rủi ro**: transport phải bảo toàn mốc snapshot/watch, tombstone và phiên bản khi kết nối lại. Chờ chốt các mặc định plan chưa ghi và ngưỡng quét P1. `contracts:check` hiện kiểm tra registry, đối chiếu DTO/sự kiện và sinh client cần có hợp đồng đầu tiên.

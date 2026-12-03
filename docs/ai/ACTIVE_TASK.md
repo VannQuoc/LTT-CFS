@@ -62,3 +62,14 @@
 - **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
 - **Cập nhật**: 2026-12-03 16:20 +07:00
+
+## chore/web/design-lab
+- **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
+- **Agent**: claude
+- **Trạng thái**: tạm dừng
+- **Mục tiêu**: Phòng mẫu 10 concept giao diện khác nhau về UX để chủ dự án chọn.
+- **Tiêu chí xong**: 10 concept, mỗi concept 10 màn có tương tác, ảnh Playwright ở 390 px và 1440 px, chạy được bằng Node trên Windows.
+- **Đã xong**: `prototypes/design-lab/` đủ 10 concept × 10 màn, trình xem, readme. Quét tự động 200 màn (2 cỡ × 10 concept × 10 màn): không lỗi JS, không tràn ngang sau khi sửa.
+- **Còn lại**: (1) chờ chủ dự án chọn concept; (2) làm lại `apps/web` bám concept đã chọn và `docs/design/explorations/brand-explorer.html`, review đặt hai bản cạnh nhau.
+- **Lệnh tiếp tục**: `node prototypes/design-lab/server.mjs` rồi mở http://localhost:4600.
+- **Cập nhật**: 2026-12-03 18:35 +07:00
