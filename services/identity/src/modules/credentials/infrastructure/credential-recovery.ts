@@ -28,7 +28,7 @@ export function createCredentialRecovery({
   emailOtpEnabled: (email: string) => Promise<boolean>;
 }) {
   const limits = new PgCredentialRequestLimits(db, secret);
-  const resets = new PgPasswordResets(db);
+  const resets = new PgPasswordResets(db, secret);
   const otps = new PgEmailOtps(db, secret);
   const turnstileEnabled = () => setting('auth.turnstile');
   return {
