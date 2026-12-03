@@ -30,15 +30,15 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T10.1 | P1 | Khung chạy độc lập và probe sức khỏe | T01 | ✓ fcf04bd |
 | T10.2 | P1 | Hợp đồng định tuyến nội bộ và ma trận bên gọi | T10.1 | ✓ adcbab3 |
 | T10.3 | P1 | Ký và kiểm tra token dịch vụ, nguồn khóa NATS KV | T10.2 | ✓ 2523e33 |
-| T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ○ |
+| T10.4 | P1 | Caddy, image và stack cho gateway | T10.1 | ✓ |
 | T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11.7 | ○ |
 | T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ○ |
 | T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ○ |
 | T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ○ |
 | T11 | P1 | `identity` lõi | T10.3 | ○ |
 | T11.1 | P1 | Lõi đăng ký và kiểm tra thông tin xác thực bằng Argon2id | T10.3 | ✓ |
-| T11.2 | P1 | Hợp đồng HTTP, sự kiện thu hồi phiên và khóa cấu hình xác thực (đăng ký trùng email không được lộ qua HTTP: trả phản hồi chung, Plan 2 §8 chống dò tài khoản) | T11.1, T10.2 | ○ |
-| T11.3 | P1 | Chống dò mật khẩu trong PostgreSQL và Turnstile | T11.1, T11.2 | ○ |
+| T11.2 | P1 | Hợp đồng HTTP, sự kiện thu hồi phiên và khóa cấu hình xác thực (đăng ký trùng email không được lộ qua HTTP: trả phản hồi chung, Plan 2 §8 chống dò tài khoản) | T11.1, T10.2 | ✓ |
+| T11.3 | P1 | Chống dò mật khẩu trong PostgreSQL và Turnstile | T11.1, T11.2 | ✓ |
 | T11.4 | P1 | Mở phiên theo thiết bị và cấp JWT EdDSA | T11.2, T11.3 | ✓ |
 | T11.5 | P1 | Xoay refresh token và xử lý dùng lại | T11.4 | ✓ |
 | T11.6 | P1 | Danh sách thiết bị và đăng xuất từ xa | T11.4 | ✓ |
@@ -78,7 +78,7 @@ Plan 2 §2 (checklist chống "AI slop"), §3 (thương hiệu: Xanh đồng ph�
 Cần chủ dự án: mở PR nửa hai, merge, ký tag phát hành bằng khoá `ltt_release` (`git tag -s`), gắn public hostname `ltt.vannquoc.xyz` trên Cloudflare khi tunnel Healthy. Agent: chạy `ops/hosts/linux/bootstrap.sh` qua `ssh ltt-vps-ts` (Tailscale `100.64.172.30`; giữ console nhà cung cấp mở, chỉ đóng cổng 22 công khai sau khi SSH qua Tailscale chạy), `verify.sh`, `bootstrap-production` bước 1–10 (bước 5 sao lưu đầu tiên vẫn chạy, chỉ hoãn diễn tập), cài deploy agent, nhận bản theo manifest, smoke test qua Tailscale rồi qua tên miền, xác nhận trace trên Grafana Cloud và cảnh báo Telegram khi tắt thử một service. Ghi kết quả vào runbook và PR.
 
 ### T10 — `gateway` (P1)
-T03 có thể chạy song song. Chủ dự án đã duyệt triển khai T10 trên `feat/gateway/t10-khung` từ `claude/project-thread-xito9a` khi PR nửa hai còn chờ merge. Ghi chú PR phải nêu nhánh nền và SHA `8257a985d941aad0ef3140aa75d6ff98b3fc8547`. T10 hoàn tất khi đủ các task con. T11 cung cấp khóa và thông tin thu hồi phiên cho T10.5. T12 cung cấp cache quyền cho T10.8.
+T03 làm sau khi T10.1–T10.4 merge (PR #9) để bản phát hành đầu tiên có gateway. T10 hoàn tất khi đủ các task con. T11 cung cấp khóa và thông tin thu hồi phiên cho T10.5. T12 cung cấp cache quyền cho T10.8.
 
 #### T10.1 — Khung gateway
 
@@ -90,7 +90,7 @@ T03 có thể chạy song song. Chủ dự án đã duyệt triển khai T10 tr�
 - **Hiệu năng** — Hai probe xử lý tại chỗ, không có I/O tới service khác.
 - **Nghiệm thu** — Test health, readiness, đường API chưa đăng ký và lỗi cấu hình HTTP. Chạy lint, typecheck, test, build, cổng kiến trúc và kiểm tra registry.
 - **Tài liệu** — Plan 1 §3, Plan 3 §2–4, §5.13, §7.5, Plan 4 §4.6 và luật trong `services/sample/agents.md`.
-- **Phụ thuộc** — Commit `8257a98` của PR nửa hai, theo phê duyệt của chủ dự án.
+- **Phụ thuộc** — PR #8 (P0 nửa hai), đã merge.
 
 #### Các phần tiếp theo của T10
 
