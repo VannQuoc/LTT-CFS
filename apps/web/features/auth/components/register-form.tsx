@@ -49,7 +49,7 @@ export function RegisterForm() {
           {failureMessage({ code: 'identity.registration_disabled' })}
         </FormNotice>
         <Button asChild variant="secondary" className="w-full">
-          <Link href="/dang-nhap">Đã có tài khoản? Đăng nhập</Link>
+          <Link href="/login">Đã có tài khoản? Đăng nhập</Link>
         </Button>
       </div>
     );
@@ -64,7 +64,7 @@ export function RegisterForm() {
           tục.
         </FormNotice>
         <Button asChild className="w-full">
-          <Link href="/dang-nhap">Đăng nhập</Link>
+          <Link href="/login">Đăng nhập</Link>
         </Button>
       </div>
     );

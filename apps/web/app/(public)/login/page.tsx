@@ -13,7 +13,7 @@ export default function LoginPage() {
         <>
           Chưa có tài khoản?{' '}
           <Link
-            href="/dang-ky"
+            href="/register"
             className="font-medium text-accent-ink underline-offset-4 hover:underline"
           >
             Đăng ký

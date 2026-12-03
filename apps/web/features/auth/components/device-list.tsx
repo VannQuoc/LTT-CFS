@@ -70,7 +70,7 @@ export function DeviceList() {
     }
     if (item.current) {
       sessionSync().signOut();
-      router.replace('/dang-nhap');
+      router.replace('/login');
       return;
     }
     setItems((previous) =>
