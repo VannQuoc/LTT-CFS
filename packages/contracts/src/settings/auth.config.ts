@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { maxAccessTokenTtlSeconds } from '../identity-wire.js';
 import { config, defineConfigSection } from './registry.js';
 
 export const authConfig = defineConfigSection(
@@ -112,8 +113,8 @@ export const authConfig = defineConfigSection(
       { unit: 'ms' },
     ),
     'auth.session.accessTtlSeconds': config(
-      z.int().min(1).max(600),
-      600,
+      z.int().min(1).max(maxAccessTokenTtlSeconds),
+      maxAccessTokenTtlSeconds,
       'Hạn access token',
       'Thời gian sống của access token JWT.',
       ['identity', 'gateway', 'realtime'],
@@ -140,6 +141,13 @@ export const authConfig = defineConfigSection(
       10,
       'Thiết bị đăng nhập',
       'Số thiết bị đăng nhập đồng thời tối đa.',
+      ['identity'],
+    ),
+    'auth.session.pageSize': config(
+      z.int().min(1).max(100),
+      20,
+      'Kích thước trang phiên',
+      'Số phiên tối đa trả về trên một trang.',
       ['identity'],
     ),
     'auth.session.ttlDays': config(

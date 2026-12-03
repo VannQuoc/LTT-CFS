@@ -39,10 +39,10 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.1 | P1 | Lõi đăng ký và kiểm tra thông tin xác thực bằng Argon2id | T10.3 | ✓ |
 | T11.2 | P1 | Hợp đồng HTTP, sự kiện thu hồi phiên và khóa cấu hình xác thực (đăng ký trùng email không được lộ qua HTTP: trả phản hồi chung, Plan 2 §8 chống dò tài khoản) | T11.1, T10.2 | ✓ |
 | T11.3 | P1 | Chống dò mật khẩu trong PostgreSQL và Turnstile | T11.1, T11.2 | ✓ |
-| T11.4 | P1 | Mở phiên theo thiết bị và cấp JWT EdDSA | T11.2, T11.3 | ○ |
-| T11.5 | P1 | Xoay refresh token và xử lý dùng lại | T11.4 | ○ |
-| T11.6 | P1 | Danh sách thiết bị và đăng xuất từ xa | T11.4 | ○ |
-| T11.7 | P1 | Nguồn khóa ký và trạng thái thu hồi cho Gateway | T11.4, T11.6 | ○ |
+| T11.4 | P1 | Mở phiên theo thiết bị và cấp JWT EdDSA | T11.2, T11.3 | ✓ |
+| T11.5 | P1 | Xoay refresh token và xử lý dùng lại | T11.4 | ✓ |
+| T11.6 | P1 | Danh sách thiết bị và đăng xuất từ xa | T11.4 | ✓ |
+| T11.7 | P1 | Nguồn khóa ký và trạng thái thu hồi cho Gateway | T11.4, T11.6 | ✓ |
 | T11.8 | P1 | Xác minh email qua OTP | T11.2, T11.3 | ○ |
 | T11.9 | P1 | Đăng nhập và liên kết Google | T11.4 | ○ |
 | T11.10 | P1 | Yêu cầu và xác nhận đặt lại mật khẩu | T11.3, T11.6 | ○ |
