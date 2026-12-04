@@ -19,6 +19,14 @@ export const identityConfig = defineConfigSection('identity', 'Xoá tài khoản
     ['identity'],
     { unit: 'phút' },
   ),
+  'identity.erasure.completionRetryMinutes': config(
+    z.int().min(15).max(1440),
+    60,
+    'Khoảng chờ báo hoàn tất xoá',
+    'Số phút chờ trước khi phát lại sự kiện xoá nếu chưa đủ báo cáo.',
+    ['identity'],
+    { unit: 'phút' },
+  ),
   'identity.erasure.batchSize': config(
     z.int().min(1).max(500),
     50,

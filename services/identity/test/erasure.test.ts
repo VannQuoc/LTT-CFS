@@ -5,6 +5,7 @@ import {
   canCancelErasure,
   requestErasureDecision,
   runErasureBatch,
+  runErasureRetries,
 } from '../src/modules/erasure/application/erasure.js';
 import { PgErasure } from '../src/modules/erasure/infrastructure/pg-erasure.js';
 import { fresh } from '../src/modules/mfa/domain/fresh.js';
@@ -103,4 +104,18 @@ describe('chính sách xoá tài khoản', () => {
       { entry: pending, request: pending, version: 1 },
     ]);
   });
+});
+
+it('dùng cùng mốc đồng hồ để chọn lượt phát lại và ghi thời điểm mới', async () => {
+  const retryIncomplete = vi.fn(async () => 1);
+  const clock = vi.fn(() => now);
+  await expect(
+    runErasureRetries({ retryIncomplete }, 2, 60, clock),
+  ).resolves.toBe(1);
+  expect(clock).toHaveBeenCalledOnce();
+  expect(retryIncomplete).toHaveBeenCalledExactlyOnceWith(
+    now,
+    new Date('2026-12-04T23:00:00Z'),
+    2,
+  );
 });

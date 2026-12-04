@@ -27,6 +27,7 @@ export type Space = {
 };
 export type Query = { cursor?: string | undefined; limit?: number | undefined };
 export type AuditAction =
+  | 'owner_transferred_on_erasure'
   | 'role.create'
   | 'role.update'
   | 'role.delete'

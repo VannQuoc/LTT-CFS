@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  erasureCompletionSubjects,
   identityErasureLogged,
   identitySessionRevoked,
   identityUserErased,
@@ -21,6 +22,8 @@ import { PgAuthThrottle } from '../../src/modules/credentials/infrastructure/pg-
 import { PgCredentialRequestLimits } from '../../src/modules/credentials/infrastructure/pg-credential-request-limits.js';
 import { PgCredentials } from '../../src/modules/credentials/infrastructure/pg-credentials.js';
 import { PgPasswordResets } from '../../src/modules/credentials/infrastructure/pg-password-resets.js';
+import { receiveCompletion } from '../../src/modules/erasure/infrastructure/nats-completions.js';
+import { runErasureRetries } from '../../src/modules/erasure/application/erasure.js';
 import { createErasureHandler } from '../../src/modules/erasure/http/routes.js';
 import { PgErasure } from '../../src/modules/erasure/infrastructure/pg-erasure.js';
 import { PgGoogle } from '../../src/modules/google/infrastructure/pg-google.js';
@@ -586,4 +589,67 @@ it('khôi phục trạng thái từ JSONL, giữ yêu cầu mới hơn và tiế
     version: 2,
     payload: { action: 'cancelled' },
   });
+});
+
+it('phát lại theo khoảng chờ và dừng khi nhận đủ báo cáo hoàn tất', async () => {
+  const { userId } = await user();
+  const { userId: active } = await user();
+  const event = (id: string) => ({
+    event_id: randomUUID(),
+    entity_id: id,
+    version: 1,
+    payload: { userId: id },
+  });
+  const ignored = vi.fn();
+  const complete = (
+    id: string,
+    service: keyof typeof erasureCompletionSubjects,
+  ) =>
+    receiveCompletion(
+      store,
+      ignored,
+      event(id),
+      'evt.' + erasureCompletionSubjects[service],
+    );
+  const emitted = async () =>
+    (await events()).filter(({ subject }) => subject === identityUserErased);
+  const retry = () => runErasureRetries(store, 10, 60, () => now);
+  const advance = (ms: number) => {
+    now = new Date(now.getTime() + ms);
+  };
+
+  await complete(active, 'content');
+  expect(ignored).toHaveBeenCalledExactlyOnceWith();
+  expect(await db.execute(sql`SELECT * FROM erasure_completions`)).toEqual([]);
+
+  // JSONL có thể chỉ còn bản ghi xoá mà thiếu yêu cầu gốc trong bản sao lưu.
+  const erasedAt = new Date(now.getTime() - 24 * 60 * 60_000);
+  await store.reconcile([
+    { userId, action: 'erased', at: erasedAt.toISOString(), dueAt: null },
+  ]);
+  expect(await emitted()).toHaveLength(1);
+  expect(await retry()).toBe(0);
+  advance(60 * 60_000 - 1);
+  expect(await retry()).toBe(0);
+  advance(1);
+  expect(await retry()).toBe(1);
+  expect(
+    new Set((await emitted()).map(({ envelope }) => envelope.event_id)).size,
+  ).toBe(2);
+  expect(await retry()).toBe(0);
+
+  await complete(userId, 'content');
+  const saved = await db.execute(sql`SELECT * FROM erasure_completions`);
+  expect(saved).toHaveLength(1);
+  advance(60 * 60_000);
+  await complete(userId, 'content');
+  expect(await db.execute(sql`SELECT * FROM erasure_completions`)).toEqual(
+    saved,
+  );
+  expect(await retry()).toBe(1);
+  await complete(userId, 'community');
+  advance(1440 * 60_000);
+  expect(await retry()).toBe(0);
+  expect(await emitted()).toHaveLength(3);
+  expect(ignored).toHaveBeenCalledOnce();
 });

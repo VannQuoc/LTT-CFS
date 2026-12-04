@@ -13,6 +13,8 @@ import type {
   CommentThread,
 } from '../domain/comment.js';
 
+import { nilAuthorId } from '../domain/comment.js';
+
 type CommentRow = Omit<Comment, 'author' | 'anonymousLabel'> & {
   authorId: string | null;
   displayName: string | null;
@@ -31,6 +33,7 @@ export function matchCommentId(id: string) {
 }
 
 function ownsComment(actor: string) {
+  if (actor === nilAuthorId) return sql`false`;
   return sql`CASE WHEN c.anonymous THEN EXISTS (
     SELECT 1 FROM anonymous_authorship a
     WHERE a.content_type = 'comment' AND a.content_id = c.id AND a.user_id = ${actor}
@@ -224,7 +227,11 @@ export class PgComments implements CommentStore {
         await tx.execute(sql`
           INSERT INTO confession_aliases (post_id, user_id, alias_number)
           SELECT ${post.id}, ${actor}, (
-            SELECT coalesce(max(alias_number), 0) + 1 FROM confession_aliases WHERE post_id = ${post.id}
+            SELECT greatest(
+              (SELECT max(alias_number) FROM confession_aliases WHERE post_id = ${post.id}),
+              (SELECT max(alias_number) FROM comments WHERE post_id = ${post.id}),
+              0
+            ) + 1
           )
           WHERE NOT EXISTS (
             SELECT 1 FROM confession_aliases WHERE post_id = ${post.id} AND user_id = ${actor}

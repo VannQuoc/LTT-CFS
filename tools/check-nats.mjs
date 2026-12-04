@@ -64,6 +64,7 @@ async function verify(endpoint) {
           /permission/i,
         );
         assert.deepEqual((await keys.get('signing')).json(), { keys: [] });
+        await verifyErasurePermissions(dial);
         const content = await dial('content');
         try {
           const kv = new Kvm(content);
@@ -158,6 +159,80 @@ async function verify(endpoint) {
     }
   } finally {
     await settings.close();
+  }
+}
+
+async function verifyErasurePermissions(dial) {
+  const erased = 'evt.identity.user.erased.v1';
+  const logged = 'evt.identity.erasure.logged.v1';
+  const contentDone = 'evt.content.user.erasure.completed.v1';
+  const communityDone = 'evt.community.user.erasure.completed.v1';
+  const roles = {
+    identity: {
+      consumer: 'identity-erasure-completions',
+      publishes: [erased, logged],
+      receives: [contentDone, communityDone],
+    },
+    content: {
+      consumer: 'content-user-erasure',
+      publishes: [contentDone],
+      receives: [erased],
+    },
+    community: {
+      consumer: 'community-user-erasure',
+      publishes: [communityDone],
+      receives: [erased],
+    },
+  };
+  for (const [role, policy] of Object.entries(roles)) {
+    const connection = await dial(role);
+    try {
+      const js = jetstream(connection);
+      for (const subject of [erased, logged, contentDone, communityDone]) {
+        if (policy.publishes.includes(subject))
+          assert.equal((await js.publish(subject, '{}')).stream, 'EVENTS');
+        else
+          await assert.rejects(
+            connection.request(subject, '{}', { timeout: 2000 }),
+            /permission/i,
+          );
+      }
+      for (const { consumer } of Object.values(roles)) {
+        if (consumer === policy.consumer) {
+          await js.consumers.get('EVENTS', consumer);
+        } else {
+          for (const api of ['INFO', 'MSG.NEXT']) {
+            await assert.rejects(
+              connection.request(
+                `$JS.API.CONSUMER.${api}.EVENTS.${consumer}`,
+                '',
+                { timeout: 2000 },
+              ),
+              /permission/i,
+            );
+          }
+        }
+      }
+    } finally {
+      await connection.close();
+    }
+  }
+  for (const [role, { consumer, receives }] of Object.entries(roles)) {
+    const connection = await dial(role);
+    try {
+      const durable = await jetstream(connection).consumers.get(
+        'EVENTS',
+        consumer,
+      );
+      for (const subject of receives) {
+        const message = await durable.next({ expires: 1000 });
+        assert.equal(message?.subject, subject);
+        assert.equal(await message.ackAck(), true);
+      }
+      assert.equal(await durable.next({ expires: 1000 }), null);
+    } finally {
+      await connection.close();
+    }
   }
 }
 

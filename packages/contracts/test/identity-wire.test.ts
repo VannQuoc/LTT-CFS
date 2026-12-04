@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest';
 import {
+  erasureCompletedPayload,
+  erasureCompletionSubjects,
+  erasureParticipants,
   erasureState,
+  userErasureEnvelope,
   identityErasureLoggedPayload,
   identityGatewayRoutes,
   identityUserErasedPayload,
@@ -158,4 +162,38 @@ it('kiểm payload thu hồi và giữ khóa ân hạn hiện hành', () => {
   ).toBe(false);
   expect(settingsRegistry).toHaveProperty(['auth.session.refreshGraceSeconds']);
   expect(settingsRegistry).not.toHaveProperty(['auth.refreshReuseSeconds']);
+});
+
+it('kiểm định danh, phiên bản và payload báo hoàn tất xoá', () => {
+  const userId = '01900000-0000-7000-8000-000000000010';
+  const event = {
+    event_id: userId,
+    entity_id: userId,
+    version: 1,
+    payload: { userId },
+  };
+  expect(
+    erasureParticipants.map((name) => erasureCompletionSubjects[name]),
+  ).toEqual([
+    'content.user.erasure.completed.v1',
+    'community.user.erasure.completed.v1',
+  ]);
+  expect(erasureCompletedPayload.parse(event.payload)).toEqual({ userId });
+  expect(erasureCompletedPayload.safeParse({ userId: 'abc' }).success).toBe(
+    false,
+  );
+  expect(
+    erasureCompletedPayload.safeParse({ userId, email: 'test@example.test' })
+      .success,
+  ).toBe(false);
+  expect(userErasureEnvelope.parse(event)).toEqual(event);
+  expect(userErasureEnvelope.safeParse({ ...event, version: 2 }).success).toBe(
+    false,
+  );
+  expect(
+    userErasureEnvelope.safeParse({
+      ...event,
+      entity_id: '01900000-0000-7000-8000-000000000011',
+    }).success,
+  ).toBe(false);
 });

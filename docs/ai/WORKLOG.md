@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 04:11 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T11.15b xoá tài khoản xuyên service.
+- **Đã làm**: Migration và consumer Content, Community, Identity. Báo hoàn tất qua outbox, phát lại có giới hạn, ACL JetStream, script `apply-nats` và runbook. Thay đổi chưa commit.
+- **Kiểm tra**: Turbo 32/32, PostgreSQL 18.4 đạt 105/105, ma trận ACL và áp lại consumer giữ vị trí ACK đạt với NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack, ShellCheck và kit đạt. Docker gặp EPERM, Python đạt 18/19 do lỗi công cụ ký SSH.
+- **Quyết định**: D-043 ghi UUID nil, thứ tự chuyển chủ, giữ kiểm toán, danh sách service báo hoàn tất và cách cập nhật ACL.
+- **Tiếp theo**: Review T11.15b, chạy Docker/Swarm trên CI và thực hiện T11.15c sau khi duyệt đầu vào B2. Script bàn giao gặp `spawnSync git EPERM`, đã ghi bộ nhớ thủ công.
+
 ## 2026-12-05 03:52 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: Sửa ba nhận xét review T11.15a.
 - **Đã làm**: Cho phép đặt lại mật khẩu khi chờ xoá, giới hạn giao dịch của job ở hai lần kích thước lô, thêm test hồi quy và cập nhật D-042 cùng tài liệu API. Thay đổi chưa commit trên `8812f10`.
@@ -225,10 +232,3 @@
 - **Quyết định**: D-016 giữ khóa ân hạn trong registry. D-017 áp dụng Turnstile theo email và IP, thời gian chờ tăng dần theo IP.
 - **Tiếp theo**: Review chéo, hai commit T11.2 và T11.3 trong cùng PR T11.1, chạy lại Docker và build web trên CI. T11.12 đấu nối các adapter vào runtime.
 - **Rủi ro**: Turnstile đã kiểm bằng phản hồi Siteverify giả lập. Xác nhận widget và bí mật thật khi đấu nối. Script handoff gặp `EPERM` khi gọi Git, đã bàn giao thủ công. Serena bị chặn quyền khi tra symbol.
-
-## 2026-12-03 00:10 +07:00 · codex · feat/identity/t11-loi
-- **Task**: T11.1, lõi đăng ký và xác minh thông tin xác thực email.
-- **Đã làm**: Chia T11, thêm migration tài khoản, adapter PostgreSQL, hàng đợi Argon2id và cổng chính sách. Thay đổi nằm trong worktree trên base Gateway `1aa6322`. Context7 đã tra `argon2@0.44.0`.
-- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir .local/pnpm-store`, Turbo `lint typecheck test build --filter='!@ltt/web' --force` (36/36), `contracts:check`, `test:arch`, kit và định dạng đạt. Test tích hợp đạt với PostgreSQL 18.4 cục bộ. Testcontainers cần Docker. Build web toàn workspace dừng ở `spawn EPERM`.
-- **Tiếp theo**: Review chéo, commit `feat(identity): thêm lõi xác thực email và mật khẩu`, PR riêng trên `feat/gateway/t10-khung`. Chốt khóa ân hạn cho T11.2 rồi mới làm phần phiên và refresh.
-- **Rủi ro**: Script handoff gọi Git bị EPERM và Serena bị chính sách phê duyệt chặn; đã đối chiếu thủ công. CI cần xác nhận build web và luồng Testcontainers.

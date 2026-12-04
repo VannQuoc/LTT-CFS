@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+require_root
+require_tailnet_ssh
+
+tag=${1:-}
+[[ $# -eq 1 && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Dùng: apply-nats vX.Y.Z'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+
+# Dùng đúng object đã xác minh manifest và chữ ký, kể cả khi tag thay đổi sau đó.
+oid=$(runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag" --print-oid)
+[[ $oid =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || fail 'Object tag đã xác minh không hợp lệ.'
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+runuser -u deploy -- git --git-dir=/var/lib/ltt/release/repo.git archive "$oid" ops/nats |
+  tar -xf - -C "$scratch"
+config="$scratch/ops/nats/server.conf"
+digest=$(sha256sum "$config")
+name="ltt_nats_auth_${digest:0:12}"
+current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/nats/ltt.conf"}}{{.ConfigName}}{{end}}{{end}}' ltt_nats)
+case "$current" in
+  ltt_nats_auth) fail 'Hãy chạy provision-content từ bản Content đã duyệt trước khi cài Community.' ;;
+  ltt_nats_auth_p1|ltt_nats_auth_p2) ;;
+  *) [[ $current =~ ^ltt_nats_auth_[0-9a-f]{12}$ ]] || fail 'Config NATS trên máy khác bản đã biết.' ;;
+esac
+
+secrets=/etc/ltt/bootstrap-secrets
+if [[ $current != "$name" ]]; then
+  extra=()
+  if [[ $current == ltt_nats_auth_p1 ]]; then
+    key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --community-only)
+    [[ $key =~ ^U[A-Z2-7]{55}$ ]] || fail 'NKey Community không hợp lệ.'
+    extra=(--env-add "NATS_COMMUNITY_PUB=$key" --env-add "NATS_COMMUNITY_INBOX=_INBOX.$key.>")
+  fi
+  if ! docker config inspect "$name" >/dev/null 2>&1; then
+    docker config create "$name" "$config" >/dev/null
+  fi
+  docker service update --detach=false --config-rm "$current" \
+    --config-add "source=$name,target=/etc/nats/ltt.conf" "${extra[@]}" ltt_nats >/dev/null
+fi
+wait_healthy nats
+(
+  ops="$scratch/ops"
+  nats_provision
+)

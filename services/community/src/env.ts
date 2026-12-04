@@ -1,4 +1,9 @@
-import { commonServiceEnv, defineEnv, outboxEnv } from '@ltt/service-kit';
+import {
+  commonServiceEnv,
+  consumerEnv,
+  defineEnv,
+  outboxEnv,
+} from '@ltt/service-kit';
 
 const common = commonServiceEnv;
 
@@ -18,4 +23,5 @@ export const env = defineEnv({
   NATS_URL: common.NATS_URL,
   NATS_CREDS: { ...common.NATS_CREDS, required: true },
   ...outboxEnv,
+  ...consumerEnv,
 });

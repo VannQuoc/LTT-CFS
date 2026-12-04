@@ -1,5 +1,6 @@
 import copy
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import unittest
 from unittest.mock import Mock, call, patch
 import uuid
 
-from release import APPS, EMPTY, IMAGES, Deployment, Refused, Repository, RolloutFailed, Swarm, run, validate
+from release import APPS, EMPTY, IMAGES, Deployment, Refused, Repository, RolloutFailed, Swarm, main, run, validate
 
 REGISTRY = "ghcr.io/example/repo"
 
@@ -71,6 +72,25 @@ class SignedManifestTest(unittest.TestCase):
                     data["target_schema"]["community"] = EMPTY
                     with self.assertRaisesRegex(Refused, "schema fingerprints"):
                         validate(data, REGISTRY)
+
+    def test_verify_can_return_the_verified_tag_object_without_changing_manifest_output(self):
+        oid = "1" * 40
+        approved = {"oid": oid, "manifest": manifest("2")}
+        for flags, expected in [([], json.dumps(approved["manifest"])), (["--print-oid"], oid)]:
+            with (
+                self.subTest(flags=flags),
+                patch("sys.argv", ["release.py", "verify", "v0.0.2", *flags]),
+                patch("release.Path.lstat", return_value=Mock(st_mode=stat.S_IFREG | 0o644, st_uid=0)),
+                patch("release.Repository") as repository,
+                patch("release.Deployment"),
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                repo = repository.return_value
+                repo.tags.return_value = [("v0.0.2", oid)]
+                repo.verified.return_value = approved
+                main()
+                repo.verified.assert_called_once_with("v0.0.2", oid)
+                self.assertEqual(output.getvalue().strip(), expected)
 
     def test_signature_and_repository(self):
         with temporary_directory() as path:

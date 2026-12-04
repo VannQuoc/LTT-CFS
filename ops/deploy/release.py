@@ -557,6 +557,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "seed", "deploy", "rollback", "status"))
     parser.add_argument("tag", nargs="?")
+    parser.add_argument("--print-oid", action="store_true")
     parser.add_argument("--repo", type=Path, default=Path("/var/lib/ltt/release/repo.git"))
     parser.add_argument("--signers", type=Path, default=Path("/etc/ltt/allowed_signers"))
     parser.add_argument("--state", type=Path, default=Path("/var/lib/ltt/release/state.json"))
@@ -568,6 +569,8 @@ def main():
     if (args.action in ("verify", "verify-schema", "bootstrap-schema", "provision-community-schema",
                         "seed", "deploy")) != bool(args.tag):
         parser.error(f"Unexpected number of release tags for {args.action}")
+    if args.print_oid and args.action != "verify":
+        parser.error("--print-oid requires verify")
     if (args.action == "provision-community-schema") != bool(args.community_profile):
         parser.error("provision-community-schema requires --community-profile m|l")
     if not (0 <= args.reserve_percent < 100 and args.wait_seconds > 0):
@@ -613,7 +616,7 @@ def main():
         else:
             raise Refused(f"Tag {args.tag} was not found on origin")
         if args.action == "verify":
-            print(json.dumps(release["manifest"]))
+            print(release["oid"] if args.print_oid else json.dumps(release["manifest"]))
             return
         if args.action == "verify-schema":
             deployment.require_schema(release["manifest"]["target_schema"])

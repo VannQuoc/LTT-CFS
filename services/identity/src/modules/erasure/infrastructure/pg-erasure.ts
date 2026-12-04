@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  erasureParticipants,
   identityErasureLogged,
   identityErasureLoggedPayload,
   identityUserErased,
   identityUserErasedPayload,
   maxAccessTokenTtlSeconds,
 } from '@ltt/contracts';
-import type { ErasureLedgerEntry } from '@ltt/contracts';
+import type { ErasureLedgerEntry, ErasureParticipant } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { PgAuthThrottle } from '../../credentials/infrastructure/pg-auth-throttle.js';
@@ -82,6 +83,19 @@ async function addRequest(
     INSERT INTO erasure_log (user_id, requested_at, due_at)
     VALUES (${userId}, ${at}, ${dueAt})
   `);
+}
+
+async function emitErasure(tx: DbSession, userId: string) {
+  await enqueue(tx, {
+    subject: identityUserErased,
+    envelope: {
+      event_id: randomUUID(),
+      entity_id: userId,
+      version: 1,
+      payload: identityUserErasedPayload.parse({ userId }),
+    },
+    trace: {},
+  });
 }
 
 export class PgErasure {
@@ -190,7 +204,13 @@ export class PgErasure {
       return none;
     });
 
-  private async erase(tx: DbSession, userId: string, email: string, at: Date) {
+  private async erase(
+    tx: DbSession,
+    userId: string,
+    email: string,
+    at: Date,
+    emittedAt: Date,
+  ) {
     await revokeAllSessions(tx, userId);
     await tx.execute(sql`
       INSERT INTO erased_session_revocations (id, revoked_at)
@@ -229,19 +249,10 @@ export class PgErasure {
       WHERE id = ${userId}
     `);
     await tx.execute(sql`
-      UPDATE erasure_log SET erased_at = ${at}
+      UPDATE erasure_log SET erased_at = ${at}, last_emitted_at = ${emittedAt}
       WHERE user_id = ${userId} AND cancelled_at IS NULL AND erased_at IS NULL
     `);
-    await enqueue(tx, {
-      subject: identityUserErased,
-      envelope: {
-        event_id: randomUUID(),
-        entity_id: userId,
-        version: 1,
-        payload: identityUserErasedPayload.parse({ userId }),
-      },
-      trace: {},
-    });
+    await emitErasure(tx, userId);
   }
 
   async eraseDue(now: Date, batchSize: number) {
@@ -262,7 +273,7 @@ export class PgErasure {
         if (!user) return 'empty';
         const row = await openLog(tx, user.id);
         if (!row || row.dueAt > now) return 'changed';
-        await this.erase(tx, user.id, user.email, now);
+        await this.erase(tx, user.id, user.email, now, now);
         await record(tx, {
           userId: user.id,
           action: 'erased',
@@ -284,6 +295,51 @@ export class PgErasure {
       WHERE erased_session_revocations.id = expired.id
     `);
     return count;
+  }
+
+  async recordCompletion(userId: string, service: ErasureParticipant) {
+    const [result] = await this.db.execute<{ erased: boolean }>(sql`
+      WITH erased AS (
+        SELECT id FROM users WHERE id = ${userId} AND status = 'erased'
+      ), inserted AS (
+        INSERT INTO erasure_completions (user_id, service, completed_at)
+        SELECT id, ${service}, ${this.clock()} FROM erased
+        ON CONFLICT (user_id, service) DO NOTHING
+      )
+      SELECT EXISTS (SELECT 1 FROM erased) AS erased
+    `);
+    return result?.erased === true;
+  }
+
+  async retryIncomplete(now: Date, before: Date, batchSize: number) {
+    return this.db.transaction(async (tx) => {
+      const participants = sql.join(
+        erasureParticipants.map((service) => sql`(${service}::text)`),
+        sql`, `,
+      );
+      const due = await tx.execute<{ id: string; user_id: string }>(sql`
+        SELECT log.id, log.user_id FROM erasure_log log
+        JOIN users ON users.id = log.user_id
+        WHERE log.erased_at IS NOT NULL AND log.last_emitted_at <= ${before}
+          AND users.status = 'erased'
+          AND EXISTS (
+            SELECT 1 FROM (VALUES ${participants}) participant(service)
+            WHERE NOT EXISTS (
+              SELECT 1 FROM erasure_completions c
+              WHERE c.user_id = log.user_id AND c.service = participant.service
+            )
+          )
+        ORDER BY log.last_emitted_at, log.id LIMIT ${batchSize}
+        FOR UPDATE OF log SKIP LOCKED
+      `);
+      for (const { id, user_id: userId } of due) {
+        await emitErasure(tx, userId);
+        await tx.execute(
+          sql`UPDATE erasure_log SET last_emitted_at = ${now} WHERE id = ${id}`,
+        );
+      }
+      return due.length;
+    });
   }
 
   async reconcile(entries: readonly ErasureLedgerEntry[]) {
@@ -355,7 +411,10 @@ export class PgErasure {
           }
         }
         if (action === 'erased') {
-          await this.erase(tx, userId, user.email, at);
+          if (!row && !request?.dueAt) {
+            await addRequest(tx, userId, at, new Date(entry.dueAt ?? entry.at));
+          }
+          await this.erase(tx, userId, user.email, at, this.clock());
         } else if (user.status !== 'pending_erasure') {
           await tx.execute(
             sql`UPDATE users SET status = 'pending_erasure' WHERE id = ${userId}`,

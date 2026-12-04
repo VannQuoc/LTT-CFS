@@ -17,6 +17,7 @@ vi.mock('@ltt/service-kit', async (load) => {
     ...actual,
     createNatsConnector: () => async () => nats,
     createEventPublisher: () => nats.sendEvent,
+    runDurableConsumer: async () => {},
     openNatsServiceTokenKeys: async () => () => undefined,
     SettingsClient: class {
       ready = true;
@@ -50,6 +51,8 @@ it('khởi tạo dịch vụ, kiểm tra DB qua health endpoint và đóng kết
         DB_POOL_IDLE_TIMEOUT_MS: 1000,
         NATS_URL: 'nats://localhost:4222',
         NATS_CREDS: 'test-only',
+        CONSUMER_MAX_DELIVER: undefined,
+        CONSUMER_RETRY_MS: undefined,
         OUTBOX_BATCH_SIZE: 2,
         OUTBOX_POLL_MS: 1000,
       },

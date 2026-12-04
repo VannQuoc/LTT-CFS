@@ -201,6 +201,24 @@ export const erasureState = z.strictObject({
 });
 export const erasureEmptyInput = z.strictObject({});
 
+// Settings tham gia khi có user_prefs (T17). Media, Chat và Notification tham gia khi được triển khai.
+export const erasureParticipants = ['content', 'community'] as const;
+export type ErasureParticipant = (typeof erasureParticipants)[number];
+
+export const erasureCompletionSubjects = {
+  content: 'content.user.erasure.completed.v1',
+  community: 'community.user.erasure.completed.v1',
+} as const satisfies Record<ErasureParticipant, string>;
+export const erasureCompletedPayload = z.strictObject({ userId: z.uuid() });
+export const userErasureEnvelope = z
+  .strictObject({
+    event_id: z.uuid(),
+    entity_id: z.uuid(),
+    version: z.literal(1),
+    payload: erasureCompletedPayload,
+  })
+  .refine((event) => event.entity_id === event.payload.userId);
+
 export const identityUserErased = 'identity.user.erased.v1';
 export const identityUserErasedPayload = z.strictObject({ userId: z.uuid() });
 export const identityErasureLogged = 'identity.erasure.logged.v1';

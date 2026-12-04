@@ -1,4 +1,9 @@
-import { commonServiceEnv, defineEnv, outboxEnv } from '@ltt/service-kit';
+import {
+  commonServiceEnv,
+  consumerEnv,
+  defineEnv,
+  outboxEnv,
+} from '@ltt/service-kit';
 import { z } from 'zod';
 
 const key = z
@@ -32,6 +37,7 @@ export const env = defineEnv({
   NATS_URL: commonServiceEnv.NATS_URL,
   NATS_CREDS: { ...commonServiceEnv.NATS_CREDS, required: true },
   ...outboxEnv,
+  ...consumerEnv,
   PUBLIC_ORIGIN: {
     schema: z
       .url({ protocol: /^https$/u })

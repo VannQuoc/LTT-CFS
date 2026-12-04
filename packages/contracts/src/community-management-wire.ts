@@ -106,6 +106,7 @@ export const badgeItem = z.strictObject({
 });
 export const badgeList = z.strictObject({ items: z.array(badgeItem) });
 export const auditAction = z.enum([
+  'owner_transferred_on_erasure',
   'role.create',
   'role.update',
   'role.delete',

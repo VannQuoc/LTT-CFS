@@ -153,3 +153,7 @@ type Appearance = {
 Server kiểm `accent` và `font` theo danh sách id cho phép (khoá config), sai thì trả `400`. Dữ liệu này không nhạy cảm.
 
 Hai khoá là `display.appearance.allowedAccents` và `display.appearance.allowedFonts`. Danh sách khởi điểm khớp với web: màu `uniform-blue`, `chalk-green`, `lagoon-teal`, `ink-purple`, `courtyard-amber`, `letter-rose` (nguồn màu là `accentPresets` trong `packages/design-tokens`); font `lexend`, `system`, `nunito`, `patrick-hand`, `fraunces` (áp dụng cho tiêu đề, thân bài dùng font hệ thống). `PUT` thay toàn bộ lựa chọn giao diện. Khi một preset bị rút khỏi danh sách cho phép, `GET` vẫn trả giá trị đã lưu và `PUT` kiểm theo danh sách hiện tại.
+
+### Nội dung sau khi xoá tài khoản
+
+Content xoá bài công khai của người dùng và giữ nội dung ẩn danh sau khi gỡ liên kết tác giả. Bình luận công khai còn lại hiển thị «Người dùng đã xoá», có `author.id` là UUID nil `00000000-0000-0000-0000-000000000000` và `mine` là `false`. ID này không dẫn tới hồ sơ. Tra cứu hồ sơ cá nhân đã xoá trả 404. Khi có tính năng mention, mention tới hồ sơ đã xoá hiển thị dưới dạng văn bản thường và không tạo thông báo.

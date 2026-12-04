@@ -17,6 +17,7 @@ describe('registry', () => {
     for (const [key, min, max, defaultValue] of [
       ['identity.erasure.reauthMinutes', 1, 60, 15],
       ['identity.erasure.jobIntervalMinutes', 5, 1440, 60],
+      ['identity.erasure.completionRetryMinutes', 15, 1440, 60],
       ['identity.erasure.batchSize', 1, 500, 50],
     ] as const) {
       const definition = settingsRegistry[key];

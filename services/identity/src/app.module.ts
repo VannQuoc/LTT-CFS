@@ -17,13 +17,21 @@ import {
   decodeOutboxEvent,
   NatsSettingsTransport,
   openNatsServiceTokenKeys,
+  runDurableConsumer,
   SettingsClient,
   waitBetweenRuns,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { readAuthEnv } from './env.js';
 import type { env } from './env.js';
-import { runErasureBatch } from './modules/erasure/application/erasure.js';
+import {
+  completionConsumer,
+  receiveCompletion,
+} from './modules/erasure/infrastructure/nats-completions.js';
+import {
+  runErasureBatch,
+  runErasureRetries,
+} from './modules/erasure/application/erasure.js';
 import { createErasureHandler } from './modules/erasure/http/routes.js';
 import { PgErasure } from './modules/erasure/infrastructure/pg-erasure.js';
 import { registerIdentityRoutes } from './http/routes.js';
@@ -327,6 +335,23 @@ export function createIdentityService(
       if (!(await keyFor(kid)))
         throw new Error('Access signing key absent from JWKS');
       await settings.start();
+      track(
+        runDurableConsumer(nats, {
+          signal,
+          name: completionConsumer,
+          timeout: options.STARTUP_TIMEOUT_MS,
+          maxDeliver: options.CONSUMER_MAX_DELIVER,
+          retryMs: options.CONSUMER_RETRY_MS,
+          failed,
+          handle: (event, subject) =>
+            receiveCompletion(
+              erasure,
+              () => logger.log('warn', 'erasure.completionIgnored'),
+              event,
+              subject,
+            ),
+        }),
+      );
       const send = createEventPublisher(nats, options.STARTUP_TIMEOUT_MS);
       track(
         runOutbox(db, {
@@ -349,6 +374,11 @@ export function createIdentityService(
             await runErasureBatch(
               erasure,
               setting('identity.erasure.batchSize'),
+            );
+            await runErasureRetries(
+              erasure,
+              setting('identity.erasure.batchSize'),
+              setting('identity.erasure.completionRetryMinutes'),
             );
           },
         ),

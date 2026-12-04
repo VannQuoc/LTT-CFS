@@ -79,6 +79,20 @@ export const outboxEnv = {
   ),
 } satisfies EnvSchema;
 
+export const consumerEnv = {
+  CONSUMER_MAX_DELIVER: {
+    ...field(
+      positive.default(10),
+      'Số lần thử trước khi chuyển sự kiện lỗi vào hàng đợi riêng.',
+    ),
+    required: false,
+  },
+  CONSUMER_RETRY_MS: {
+    ...field(positive.default(1_000), 'Số mili giây chờ thử lại consumer.'),
+    required: false,
+  },
+} satisfies EnvSchema;
+
 export const operatorEnv = {
   OPERATOR_TOKEN: secret(
     z.string().min(32),

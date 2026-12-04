@@ -2,6 +2,8 @@ import {
   audienceChangedPayload,
   communityAudienceChanged,
   communityPermissionsChanged,
+  erasureCompletionSubjects,
+  userErasureEnvelope,
   permissionsChangedPayload,
 } from '@ltt/contracts';
 import type { OutboxEvent } from '@ltt/service-kit';
@@ -16,6 +18,9 @@ export function communityEventSender(
         break;
       case communityAudienceChanged:
         audienceChangedPayload.parse(event.envelope.payload);
+        break;
+      case erasureCompletionSubjects.community:
+        userErasureEnvelope.parse(event.envelope);
         break;
       default:
         throw new Error('Chủ đề sự kiện Community không hợp lệ.');

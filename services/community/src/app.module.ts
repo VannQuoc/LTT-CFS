@@ -9,6 +9,7 @@ import {
   decodeOutboxEvent,
   NatsSettingsTransport,
   openNatsServiceTokenKeys,
+  runDurableConsumer,
   SettingsClient,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
@@ -34,6 +35,11 @@ import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
 import { registerPermissionRoutes } from './modules/permissions/http/routes.js';
 import { PgPermissionSnapshots } from './modules/permissions/infrastructure/pg-permissions.js';
 
+import {
+  eraseUser,
+  erasureConsumer,
+} from './modules/erasure/infrastructure/pg-erasure.js';
+
 export const serviceName = 'community';
 
 export function createCommunityService(
@@ -50,6 +56,7 @@ export function createCommunityService(
       warn: (event) => logger.log('warn', event),
     },
   );
+  let consumer: Promise<void> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   const controller = new AbortController();
   const failed = () => logger.log('error', 'service.backgroundFailed');
@@ -129,6 +136,15 @@ export function createCommunityService(
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
+      consumer = runDurableConsumer(connection, {
+        signal: controller.signal,
+        name: erasureConsumer,
+        timeout: options.STARTUP_TIMEOUT_MS,
+        maxDeliver: options.CONSUMER_MAX_DELIVER,
+        retryMs: options.CONSUMER_RETRY_MS,
+        failed,
+        handle: (event) => eraseUser(database, event),
+      });
       outbox = runOutbox(database, {
         signal: controller.signal,
         batchSize: options.OUTBOX_BATCH_SIZE,
@@ -156,7 +172,7 @@ export function createCommunityService(
     },
     async stop() {
       controller.abort();
-      await outbox;
+      await Promise.all([outbox, consumer]);
       settings.stop();
     },
     async close() {

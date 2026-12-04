@@ -19,6 +19,26 @@ export function runErasureBatch(
   return store.eraseDue(clock(), batchSize);
 }
 
+export function runErasureRetries(
+  store: {
+    retryIncomplete(
+      now: Date,
+      before: Date,
+      batchSize: number,
+    ): Promise<number>;
+  },
+  batchSize: number,
+  retryMinutes: number,
+  clock = () => new Date(),
+) {
+  const now = clock();
+  return store.retryIncomplete(
+    now,
+    new Date(now.getTime() - retryMinutes * 60_000),
+    batchSize,
+  );
+}
+
 export type ErasureOperation = (actor: {
   userId: string;
   sessionId: string;
