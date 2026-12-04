@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 21:49 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.1 khung dịch vụ Community và phân quyền.
+- **Đã làm**: Registry 30 cờ, bộ tính quyền, schema nhóm/vai trò, adapter PostgreSQL và dòng test tích hợp trên CI. Thay đổi chưa commit trên `60fbae6`.
+- **Kiểm tra**: Turbo 20/20, `test:arch`, `contracts:check`, `ai-docs.mjs check` và `git diff --check` đạt. PostgreSQL 18.4 cục bộ đạt 6/6 với cấu hình tạm thay phần khởi động Testcontainers do máy thiếu Docker. Bản build trả 200 ở hai health endpoint. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Ghi bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
+- **Quyết định**: D-035 cố định thứ tự bit, tập quyền kế thừa và quy tắc `VIEW_SPACE`.
+- **Tiếp theo**: Review T12.1 và chạy Testcontainers trên CI.
+
 ## 2026-12-04 21:27 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: C4 cảm xúc cho bài viết và bình luận.
 - **Đã làm**: Migration 0003, hai khoá cấu hình và năm tuyến Content/Gateway. Đọc theo lô bỏ qua đối tượng không còn hiển thị và các loại cảm xúc đã rút khỏi cấu hình. Thay đổi chưa commit.
@@ -230,11 +237,3 @@
 - **Đã làm**: Push `4b81f81`. Bỏ lỗi tràn kiểu khi truy vấn lịch sử trang đầu bằng cách dùng tham số bigint. Thêm kiểm tra trang kế tiếp với cursor.
 - **Kiểm tra**: Lượt CI 46868412317 qua quality, CodeQL, kit hai hệ điều hành, NATS và outbox PostgreSQL. Suite settings dừng ở GET lịch sử trả 500. Turbo của settings 8/8 và kiểm tra kiến trúc đạt local sau khi sửa.
 - **Tiếp theo**: Chờ CI của bản sửa lịch sử và Claude review chéo trước khi chủ dự án merge PR #6.
-
-## 2026-12-02 18:06 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Sửa hai nhận xét của review PR #6 và cho CI tích hợp chạy ngay ở Draft.
-- **Đã làm**: Kiểm tra cặp ngưỡng trong giao dịch và dùng chung advisory lock. Relay lưu lịch thử lại từng dòng lỗi, rồi tiếp tục các dòng còn lại. Thêm migration cộng thêm, test đơn vị và ca tích hợp cho hai lỗi.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 24/24 không cache, `test:arch`, `contracts:check` (10/10), `test:generator`, kiểm tra kit và test kit (32/32) đạt. Ba suite tích hợp đều dừng vì máy thiếu container runtime.
-- **Quyết định**: D-011. Workflow chạy Testcontainers trên Draft để đáp ứng luồng CI xanh trước Ready trong Plan 6 §4.1.
-- **Tiếp theo**: Commit, push khi được phép, đợi CI tích hợp xanh và Claude review SHA mới trước khi chủ dự án duyệt merge.
-- **Rủi ro**: Migration `0001` phải chạy trước relay mới. Đo độ trễ settings, kiểm tra khóa đồng thời và relay trên PostgreSQL/NATS thật còn chờ CI.

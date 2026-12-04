@@ -241,3 +241,10 @@
 - **Vì sao**: Content chưa có kết nối Valkey. Mỗi người ghi hàng cảm xúc riêng nên không có hàng số đếm bị tranh chấp.
 - **Đừng đảo ngược khi**: Chưa có số đo p95 vượt ngân sách. Khi vượt, thực hiện gộp ghi qua Valkey theo Plan 3 §5.1.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 3 §5.1, §5.2.
+
+## D-035 · Thứ tự bit quyền, quyền kế thừa và quy tắc VIEW_SPACE
+- **Ngày**: 2026-12-04
+- **Quyết định**: Registry gán 30 cờ theo vị trí 0–29, chừa bit dấu 63 và chỉ thêm cờ tới bit 62. Tập tương tác gồm các cờ 1–7 và tập cấp trường gồm các cờ 21–28. Tập kế thừa gồm ghim bài, quản lý bài và bình luận, đuổi, cấm và giới hạn thành viên. Chủ nhóm và quản trị viên bỏ qua ghi đè. Với các thành viên khác, áp dụng ghi đè theo thứ tự @everyone, vai trò, thành viên. Quyền trong không gian về 0 nếu thiếu `VIEW_SPACE`. Timeout gỡ các cờ tương tác. Nhóm ngoài cấp trường loại các cờ cấp trường. Sau đó gộp quyền quản lý từ từng nhóm tổ tiên.
+- **Vì sao**: Vị trí bit ổn định giữ tương thích dữ liệu PostgreSQL và chuỗi JSON. Quy tắc `VIEW_SPACE` giữ riêng quyền đọc, đồng thời cho phép người điều phối quản lý nhóm con.
+- **Đừng đảo ngược khi**: Giữ nguyên vị trí và ý nghĩa của mọi bit đã cấp. Chỉ đổi tập kế thừa qua PR có chủ dự án duyệt.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.4, §4.5.

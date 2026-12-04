@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: C4 theo đặc tả trong phiên, chưa có issue GitHub riêng. C3 đang ở PR #35.
+- **Issue**: T12.1 theo đặc tả trong phiên, chưa có issue GitHub riêng.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Cảm xúc trên bài viết và bình luận, mỗi người một loại trên mỗi đối tượng.
-- **Tiêu chí xong**: Năm tuyến Content và Gateway, đọc theo lô, bảo vệ ID bình luận ẩn danh, đếm khi đọc theo D-034.
-- **Đã xong**: C4 chưa commit trên `7c2785f`. Turbo 28/28, kiến trúc và hợp đồng đạt. PostgreSQL 18.4 cục bộ đạt 16/16 cho C1, C3 và C4.
-- **Còn lại**: Review C4 và chạy Testcontainers trên CI. Trước khi phát hành vẫn cần gắn khóa C2 theo D-033 và xác minh Swarm, ký tag trên Linux. Số #CFS và C1b thuộc task riêng.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/content... --filter=@ltt/gateway --filter=@ltt/contracts --filter=@ltt/settings`.
-- **Cập nhật**: 2026-12-04 21:27 +07:00
+- **Mục tiêu**: Khung Community, registry quyền, bộ tính quyền và schema nhóm/vai trò theo D-035.
+- **Tiêu chí xong**: Health endpoint hoạt động, ma trận bao phủ 30 cờ, tích hợp đọc quyền và ràng buộc schema qua PostgreSQL 18.
+- **Đã xong**: T12.1 chưa commit trên `60fbae6`. Turbo 20/20, kiến trúc, hợp đồng và định dạng tài liệu đạt. PostgreSQL 18.4 cục bộ đạt 6/6. Hai health endpoint của bản build trả 200.
+- **Còn lại**: Review T12.1 và xác minh Testcontainers trên CI.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/community... --filter=@ltt/contracts`.
+- **Cập nhật**: 2026-12-04 21:49 +07:00

@@ -147,6 +147,14 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
 ### T12 — `community` + phân quyền (P1)
 Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, role/tag/huy hiệu/ghi đè quyền (gồm `MANAGE_SCHOOL_SETTINGS`), theo dõi/bạn bè/chặn. Bộ test ma trận role × quyền × không gian đạt 100%. Seed bước 11 của bootstrap-production.
 
+- **T12.1** (đang review) — khung dịch vụ, registry cờ quyền, bộ tính quyền và schema nhóm/vai trò.
+- **T12.2** — tài khoản cá nhân/tổ chức, hồ sơ, `AccountTypeRegistry`, người quản lý trang.
+- **T12.3** — nhóm, không gian mặc định, tham gia, yêu cầu tham gia và lời mời.
+- **T12.4** — vai trò, tag, huy hiệu, ghi đè và API quản trị theo thứ bậc.
+- **T12.5** — theo dõi, bạn bè, chặn và tắt tiếng.
+- **T12.6** — cache quyền Valkey, sự kiện `community.permissions.changed.v1`, audience keys và `X-Act-As` ở Gateway.
+- **T12.7** — stack, secret, deploy và seed bootstrap bước 11.
+
 ### T13 — `content` (P1)
 Plan 3 §5.1, §5.2, §5.3. Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính: không lộ người đăng ở API, sự kiện, thông báo, log), feed fan-out khi đọc + audience keys, số đếm gộp ghi. Test chống lộ danh tính ẩn danh.
 
