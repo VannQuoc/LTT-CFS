@@ -10,9 +10,13 @@ import {
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
+import { registerCommentRoutes } from './modules/comments/http/routes.js';
+import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
 import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
+import { registerReactionRoutes } from './modules/reactions/http/routes.js';
+import { PgReactions } from './modules/reactions/infrastructure/pg-reactions.js';
 
 export const serviceName = 'content';
 
@@ -38,22 +42,45 @@ export function createContentService(
   };
   return {
     routes(server) {
+      const cursors = createCursorCodec(options.CONTENT_CURSOR_KEY);
+      const verifyService = createServiceTokenVerifier(serviceName, findKey);
+      const verifyAccess = createAccessTokenVerifier({
+        keyFor: findKey,
+        issuer: 'identity',
+        audience: 'ltt',
+      });
+      const roundingMinutes = () =>
+        settings.get('content.confession.roundingMinutes');
       registerPostRoutes(server, {
-        cursors: createCursorCodec(options.CONTENT_CURSOR_KEY),
-        store: new PgPosts(database, () =>
-          settings.get('content.confession.roundingMinutes'),
-        ),
+        cursors,
+        store: new PgPosts(database, roundingMinutes),
         confessionsEnabled: () => settings.get('content.confession.enabled'),
-        verifyService: createServiceTokenVerifier(serviceName, findKey),
-        verifyAccess: createAccessTokenVerifier({
-          keyFor: findKey,
-          issuer: 'identity',
-          audience: 'ltt',
-        }),
+        verifyService,
+        verifyAccess,
         limits: () => ({
           maxBody: settings.get('content.post.maxLength'),
           pageSize: settings.get('feed.pageSize'),
           maxPageSize: settings.get('feed.maxPageSize'),
+        }),
+      });
+      registerCommentRoutes(server, {
+        cursors,
+        store: new PgComments(database, roundingMinutes),
+        verifyService,
+        verifyAccess,
+        limits: () => ({
+          maxBody: settings.get('content.comment.maxLength'),
+          pageSize: settings.get('content.comment.pageSize'),
+          maxPageSize: settings.get('content.comment.maxPageSize'),
+        }),
+      });
+      registerReactionRoutes(server, {
+        store: new PgReactions(database),
+        verifyService,
+        verifyAccess,
+        limits: () => ({
+          kinds: settings.get('content.reaction.kinds'),
+          maxBatch: settings.get('content.reaction.maxBatch'),
         }),
       });
     },

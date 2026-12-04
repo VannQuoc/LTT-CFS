@@ -15,6 +15,33 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 22:06 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.2 tài khoản, hồ sơ và người quản lý trang Community.
+- **Đã làm**: Migration 0001, registry loại tài khoản, giữ handle cũ, quản lý trang, chín tuyến nội bộ, năm khóa cấu hình và tài liệu. Thay đổi chưa commit trên `8ab87ea`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và kiểm tra ma trận nội bộ đạt. PostgreSQL 18.4 cục bộ đạt 18/18 với fixture thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
+- **Quyết định**: D-036 ghi cách tạo tài khoản cá nhân khi dùng lần đầu, giữ handle cũ theo config và giới hạn xác minh UUID người quản lý.
+- **Tiếp theo**: Review T12.2, xác minh Testcontainers trên CI. Proxy Gateway và triển khai ở T12.7.
+
+## 2026-12-04 21:49 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.1 khung dịch vụ Community và phân quyền.
+- **Đã làm**: Registry 30 cờ, bộ tính quyền, schema nhóm/vai trò, adapter PostgreSQL và dòng test tích hợp trên CI. Thay đổi chưa commit trên `60fbae6`.
+- **Kiểm tra**: Turbo 20/20, `test:arch`, `contracts:check`, `ai-docs.mjs check` và `git diff --check` đạt. PostgreSQL 18.4 cục bộ đạt 6/6 với cấu hình tạm thay phần khởi động Testcontainers do máy thiếu Docker. Bản build trả 200 ở hai health endpoint. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Ghi bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
+- **Quyết định**: D-035 cố định thứ tự bit, tập quyền kế thừa và quy tắc `VIEW_SPACE`.
+- **Tiếp theo**: Review T12.1 và chạy Testcontainers trên CI.
+
+## 2026-12-04 21:27 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: C4 cảm xúc cho bài viết và bình luận.
+- **Đã làm**: Migration 0003, hai khoá cấu hình và năm tuyến Content/Gateway. Đọc theo lô bỏ qua đối tượng không còn hiển thị và các loại cảm xúc đã rút khỏi cấu hình. Thay đổi chưa commit.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ đạt 16/16 (6 C4, 9 C3, 1 C1). Thay bước khởi động Testcontainers do thiếu Docker. `npx` gặp EPERM nên dùng pnpm 10.32.1 từ cache. Script hai đầu phiên gặp `spawnSync git EPERM` nên bàn giao thủ công.
+- **Quyết định**: D-034 đếm cảm xúc khi đọc theo chỉ mục.
+- **Tiếp theo**: Review C4 và chạy Testcontainers trên CI. Số #CFS và C1b thuộc task riêng.
+
+## 2026-12-04 21:14 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: C3 bình luận hai cấp và bí danh theo confession.
+- **Đã làm**: Thêm migration, cấu hình phân trang, hợp đồng và tuyến bình luận. Con trỏ cho URL UUID v4 xác thực lớp bọc theo ID công khai trước khi tra DB, còn vị trí và ID nội bộ được mã hoá. Thay đổi chưa commit.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ chạy 9 test bình luận và 1 test bài viết, thay bước khởi động Testcontainers do thiếu Docker. Hai script bàn giao gặp `spawnSync git EPERM`, đã bàn giao thủ công.
+- **Tiếp theo**: Review C3 và chạy Testcontainers trên CI. C1b xử lý ID công khai của bài confession và `commentCount`.
+
 ## 2026-12-04 20:51 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: C2 mã hóa con trỏ Content và cấp secret.
 - **Đã làm**: Mã hóa con trỏ feed và quản trị bằng AES-256-GCM. Cấp khóa qua bootstrap, stack và cập nhật service hiện hữu theo D-033. Cập nhật runbook và hợp đồng API.
@@ -211,32 +238,3 @@
 - **Quyết định**: PostgreSQL 18.1 tạm theo Plan 3. Chờ chủ dự án chốt 18 hay 19 trước dữ liệu thật. D-012 ghi cơ chế NKey của NATS.
 - **Tiếp theo**: Claude commit/review và chạy workflow `ops`; B ghim digest, C nối hook backup/restore rồi mới nghiệm thu VPS.
 - **Rủi ro**: Lần đổi SSH/UFW đầu tiên và trạng thái Swarm sẵn có trên VPS. Dùng console của nhà cung cấp theo runbook.
-
-## 2026-12-02 18:13 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Đưa bản sửa lên PR #6 và xử lý lỗi lịch sử từ CI.
-- **Đã làm**: Push `4b81f81`. Bỏ lỗi tràn kiểu khi truy vấn lịch sử trang đầu bằng cách dùng tham số bigint. Thêm kiểm tra trang kế tiếp với cursor.
-- **Kiểm tra**: Lượt CI 46868412317 qua quality, CodeQL, kit hai hệ điều hành, NATS và outbox PostgreSQL. Suite settings dừng ở GET lịch sử trả 500. Turbo của settings 8/8 và kiểm tra kiến trúc đạt local sau khi sửa.
-- **Tiếp theo**: Chờ CI của bản sửa lịch sử và Claude review chéo trước khi chủ dự án merge PR #6.
-
-## 2026-12-02 18:06 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Sửa hai nhận xét của review PR #6 và cho CI tích hợp chạy ngay ở Draft.
-- **Đã làm**: Kiểm tra cặp ngưỡng trong giao dịch và dùng chung advisory lock. Relay lưu lịch thử lại từng dòng lỗi, rồi tiếp tục các dòng còn lại. Thêm migration cộng thêm, test đơn vị và ca tích hợp cho hai lỗi.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 24/24 không cache, `test:arch`, `contracts:check` (10/10), `test:generator`, kiểm tra kit và test kit (32/32) đạt. Ba suite tích hợp đều dừng vì máy thiếu container runtime.
-- **Quyết định**: D-011. Workflow chạy Testcontainers trên Draft để đáp ứng luồng CI xanh trước Ready trong Plan 6 §4.1.
-- **Tiếp theo**: Commit, push khi được phép, đợi CI tích hợp xanh và Claude review SHA mới trước khi chủ dự án duyệt merge.
-- **Rủi ro**: Migration `0001` phải chạy trước relay mới. Đo độ trễ settings, kiểm tra khóa đồng thời và relay trên PostgreSQL/NATS thật còn chờ CI.
-
-## 2026-12-02 17:15 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Nối PostgreSQL thật cho sample và settings trong P0.
-- **Đã làm**: Dùng Drizzle/node-postgres cho giao dịch, pool hữu hạn và LISTEN. Đăng ký hai suite Testcontainers, bật bước CI và kiểm tra cách ly role giữa hai database. Thay đổi đang ở worktree.
-- **Kiểm tra**: `pnpm install` và frozen install, Turbo lint/typecheck/test/build 24/24 không cache, `test:arch`, `test:generator`, kiểm tra kit và định dạng docs AI, sinh env catalog và phân tích YAML đạt. Hai suite được Vitest đăng ký và dừng ở Testcontainers vì thiếu container runtime. Script handoff gặp `spawnSync git EPERM`, cập nhật thủ công.
-- **Quyết định**: D-010. Đã tra Context7 cho Drizzle 0.45.4 và pg 8.23.1. Context7 trả tài liệu pg hiện hành, đã đối chiếu thêm mã nguồn pool đúng tag.
-- **Tiếp theo**: Review, commit rồi xác minh CI với Docker. Khai báo pool và URL riêng khi cấp database/role trên cụm triển khai.
-- **Rủi ro**: Độ trễ settings qua PostgreSQL outbox và JetStream KV cần xác nhận trong cửa sổ 2 giây.
-
-## 2026-12-02 17:07 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: P0 nửa 1, bước 3/3, test kiến trúc và CI PR.
-- **Đã làm**: thêm `test:arch`, nối các job chất lượng, Testcontainers NATS và CodeQL JS/TS vào workflow có job agent-kit Linux/Windows. Ghi bước tích hợp PostgreSQL chờ driver và runbook cho thiết lập repo public. Thay đổi chờ Claude commit.
-- **Kiểm tra**: frozen install, Turbo 24/24 không cache, `test:arch` cùng thử nghiệm 9 dòng vi phạm, `contracts:check` (10/10), `test:generator`, `node tools/agent-kit/check.mjs`, phân tích YAML và kiểm tra SHA đạt. Máy thiếu actionlint và Docker. Test kit gặp `spawn EPERM`; chạy cùng tiến trình được 22/32. Hai script handoff gặp `spawnSync git EPERM`, bàn giao thủ công.
-- **Tiếp theo**: review và commit bước 3, xác minh job tích hợp và SARIF của CodeQL trên GitHub, đối chiếu Secret scanning, Push protection và Dependabot với runbook. Bật PostgreSQL sau khi driver được duyệt và có test entrypoint.
-- **Rủi ro**: NATS trên runner Ubuntu chưa được xác minh. Cổng tĩnh kiểm tra đường dẫn và phụ thuộc workspace, quyền kết nối PostgreSQL lúc chạy cần được kiểm chứng bằng role của từng service.

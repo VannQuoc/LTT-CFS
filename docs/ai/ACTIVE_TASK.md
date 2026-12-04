@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: C2 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Issue**: T12.2 theo đặc tả trong phiên, chưa có issue GitHub riêng.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Mã hóa con trỏ feed và danh sách quản trị bằng AES-256-GCM, cấp khóa cho Content ở mọi môi trường.
-- **Tiêu chí xong**: Content từ chối con trỏ sai trước khi gọi store và đọc được khóa khi cài mới hoặc nâng từ v0.2.0.
-- **Đã xong**: Triển khai C2 trên C1 `58a6b83`. Codec và HTTP đã qua test. Bootstrap, stack và `provision-content` cấp khóa theo D-033. Thay đổi chưa commit.
-- **Còn lại**: Review và xác minh Swarm trên CI. Chạy lại test ký tag trên Linux vì `ssh-keygen` lỗi trong sandbox Windows. Trên VPS gắn khóa theo runbook trước khi đẩy tag C2. C1b chuyển phản hồi confession sang `public_id` UUID v4 ở task riêng.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/content... --filter=@ltt/gateway --filter=@ltt/contracts`.
-- **Cập nhật**: 2026-12-04 20:51 +07:00
+- **Mục tiêu**: Tài khoản cá nhân và trang, hồ sơ, giữ handle cũ, quyền người quản lý theo D-036.
+- **Tiêu chí xong**: Chín tuyến nội bộ khai báo quyền, kiểm tra hồ sơ và chuyển chủ trang nhất quán, suite tích hợp Community đạt trên PostgreSQL 18.
+- **Đã xong**: T12.2 chưa commit trên `8ab87ea`. Turbo 28/28, kiến trúc, contracts và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 18/18 (12 tài khoản, 6 phân quyền).
+- **Còn lại**: Review T12.2 và xác minh Testcontainers trên CI. Proxy Gateway và triển khai thuộc T12.7.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/community... --filter=@ltt/contracts --filter=@ltt/settings --filter=@ltt/gateway`.
+- **Cập nhật**: 2026-12-04 22:06 +07:00

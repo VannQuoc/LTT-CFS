@@ -5,39 +5,18 @@ import {
   feedPage,
   feedQuery,
   internalNewPost,
-  p1Failure,
   p1Routes,
   postItem,
   postParams,
 } from '@ltt/contracts';
-import type { P1ProblemCode } from '@ltt/contracts';
-import type {
-  FastifyReply,
-  FastifyRequest,
-  ServiceDefinition,
-} from '@ltt/service-kit';
+import type { ServiceDefinition } from '@ltt/service-kit';
+import { contentRoute, failure } from '../../../internal-route.js';
+import type { ContentRouteAuth } from '../../../internal-route.js';
 import { listPage, publicPost } from '../application/posts.js';
 import type { PostStore } from '../application/posts.js';
 import type { createCursorCodec } from './cursor.js';
 
 const feedPurpose = 'feed.v1';
-
-type Route = Extract<
-  (typeof p1Routes)[keyof typeof p1Routes],
-  { target: 'content' }
->;
-
-function failure(reply: FastifyReply, code: P1ProblemCode) {
-  const body = p1Failure(code);
-  return reply.code(body.status).type('application/problem+json').send(body);
-}
-
-function singleHeader(request: FastifyRequest, name: string) {
-  const values = request.raw.headersDistinct?.[name];
-  if (values) return values.length === 1 ? values[0] : undefined;
-  const value = request.headers[name];
-  return typeof value === 'string' ? value : undefined;
-}
 
 export function registerPostRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
@@ -48,46 +27,14 @@ export function registerPostRoutes(
     verifyAccess,
     limits,
     confessionsEnabled,
-  }: {
+  }: ContentRouteAuth & {
     store: PostStore;
     cursors: ReturnType<typeof createCursorCodec>;
-    verifyService(token: string, route: Route): Promise<string | undefined>;
-    verifyAccess(token: string): Promise<{ userId: string } | undefined>;
     limits(): { maxBody: number; pageSize: number; maxPageSize: number };
     confessionsEnabled(): boolean;
   },
 ) {
-  function route(
-    definition: Route,
-    handler: (
-      actor: string,
-      request: FastifyRequest,
-      reply: FastifyReply,
-    ) => Promise<unknown>,
-  ) {
-    server.route({
-      method: definition.method,
-      url: definition.path,
-      exposeHeadRoute: false,
-      config: { permission: definition.permission },
-      async handler(request, reply) {
-        void reply.header('cache-control', 'no-store');
-        try {
-          const token = singleHeader(request, 'x-service-token') ?? '';
-          if ((await verifyService(token, definition)) !== 'gateway')
-            return failure(reply, 'p1.invalid_session');
-          const authorization = singleHeader(request, 'authorization') ?? '';
-          const access = /^Bearer ([^\s,]+)$/iu.exec(authorization)?.[1];
-          const actor = access && (await verifyAccess(access));
-          if (!actor) return failure(reply, 'p1.invalid_session');
-          // Gateways xác minh quyền và MFA hiện tại trước khi gọi tuyến quản trị.
-          return await handler(actor.userId, request, reply);
-        } catch {
-          return failure(reply, 'p1.unavailable');
-        }
-      },
-    });
-  }
+  const route = contentRoute(server, { verifyService, verifyAccess });
 
   route(p1Routes.createPost, async (actor, request, reply) => {
     const input = internalNewPost.safeParse(request.body);

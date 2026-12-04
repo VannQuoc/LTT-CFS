@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reactionKind } from '../p1-wire.js';
 import { config, defineConfigSection } from './registry.js';
 
 export const contentConfig = defineConfigSection(
@@ -28,6 +29,20 @@ export const contentConfig = defineConfigSection(
       ['content'],
       { unit: 'ký tự' },
     ),
+    'content.comment.pageSize': config(
+      z.int().min(1).max(100),
+      20,
+      'Số bình luận mỗi trang',
+      'Số bình luận mặc định mỗi trang.',
+      ['content'],
+    ),
+    'content.comment.maxPageSize': config(
+      z.int().min(1).max(100),
+      50,
+      'Số bình luận tối đa mỗi trang',
+      'Số bình luận tối đa mỗi yêu cầu.',
+      ['content'],
+    ),
     'content.confession.roundingMinutes': config(
       z.int().min(1),
       60,
@@ -45,6 +60,24 @@ export const contentConfig = defineConfigSection(
       'Hai đầu của khoảng chờ ngẫu nhiên trước khi hiện bài.',
       ['content'],
       { unit: 'phút' },
+    ),
+    'content.reaction.kinds': config(
+      z
+        .array(reactionKind)
+        .min(1)
+        .max(12)
+        .refine((values) => new Set(values).size === values.length),
+      ['like', 'love', 'haha', 'wow', 'sad', 'angry'],
+      'Loại cảm xúc',
+      'Các loại cảm xúc người dùng được thả.',
+      ['content', 'web'],
+    ),
+    'content.reaction.maxBatch': config(
+      z.int().min(1).max(100),
+      50,
+      'Số đối tượng mỗi lần đọc cảm xúc',
+      'Tổng số bài viết và bình luận tối đa trong một lần đọc cảm xúc.',
+      ['content'],
     ),
     'content.post.expiryOptionsHours': config(
       z

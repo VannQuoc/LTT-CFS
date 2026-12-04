@@ -1,0 +1,88 @@
+import { randomBytes } from 'node:crypto';
+import { sql } from '@ltt/db-kit';
+import type { ServiceDatabase } from '@ltt/db-kit';
+import {
+  createAccessTokenVerifier,
+  createNatsConnector,
+  createServiceTokenVerifier,
+  NatsSettingsTransport,
+  openNatsServiceTokenKeys,
+  SettingsClient,
+} from '@ltt/service-kit';
+import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
+import type { env } from './env.js';
+import { registerAccountRoutes } from './modules/accounts/http/routes.js';
+import { Accounts } from './modules/accounts/application/accounts.js';
+import { generateHandle } from './modules/accounts/domain/handles.js';
+import { PgAccounts } from './modules/accounts/infrastructure/pg-accounts.js';
+
+export const serviceName = 'community';
+
+export function createCommunityService(
+  options: ReturnType<typeof env.read>,
+  database: ServiceDatabase,
+  logger: ReturnType<typeof createLogger>,
+): ServiceDefinition {
+  const open = createNatsConnector(options);
+  const settings = new SettingsClient(
+    new NatsSettingsTransport(() => open(false), options.STARTUP_TIMEOUT_MS),
+    {
+      reader: serviceName,
+      appEnv: options.APP_ENV,
+      warn: (event) => logger.log('warn', event),
+    },
+  );
+  let connection: Awaited<ReturnType<typeof open>> | undefined;
+  let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
+  const findKey = async (kid: string) => {
+    if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
+    return keyFor(kid);
+  };
+  return {
+    routes(server) {
+      const verifyService = createServiceTokenVerifier(serviceName, findKey);
+      const verifyAccess = createAccessTokenVerifier({
+        keyFor: findKey,
+        issuer: 'identity',
+        audience: 'ltt',
+      });
+      registerAccountRoutes(server, {
+        accounts: new Accounts(new PgAccounts(database), () =>
+          generateHandle(randomBytes),
+        ),
+        verifyService,
+        verifyAccess,
+        limits: () => ({
+          reserveDays: settings.get('community.handle.reserveDays'),
+          reserved: settings.get('community.handle.reserved'),
+          displayNameMaxLength: settings.get(
+            'community.profile.displayNameMaxLength',
+          ),
+          bioMaxLength: settings.get('community.profile.bioMaxLength'),
+          maxManagers: settings.get('community.account.maxManagers'),
+        }),
+      });
+    },
+    async initialize() {
+      await database.execute(sql`SELECT id FROM accounts LIMIT 0`);
+      connection = await open(true);
+      keyFor = await openNatsServiceTokenKeys(connection);
+      await settings.start();
+    },
+    async isReady() {
+      if (!settings.ready || !connection || connection.isClosed()) return false;
+      await database.execute(sql`SELECT 1`);
+      return true;
+    },
+    async stop() {
+      settings.stop();
+    },
+    async close() {
+      try {
+        await connection?.close();
+      } finally {
+        await database.close();
+      }
+    },
+  };
+}
