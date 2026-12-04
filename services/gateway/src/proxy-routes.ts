@@ -26,6 +26,7 @@ import {
   identityTotpConfirmation,
   identityTotpEnrollment,
   identityAdminAccess,
+  p1Failure,
   p1Problem,
   p1Routes,
 } from '@ltt/contracts';
@@ -35,6 +36,7 @@ import type {
   ServiceDefinition,
 } from '@ltt/service-kit';
 import type { createGatewayAuthentication } from './authentication.js';
+import { registerCommunityProxies } from './community-proxy-routes.js';
 import type { createInternalHttp } from './internal-http.js';
 import { registerP1Proxies } from './p1-proxy-routes.js';
 import type { ExposeRoute } from './p1-proxy-routes.js';
@@ -158,7 +160,7 @@ export function registerProxyRoutes(
 
   const { register, login, refresh, sessions, revoke } = identityGatewayRoutes;
 
-  const expose: ExposeRoute = (definition, handler, p1 = false) => {
+  const expose: ExposeRoute = (definition, handler, p1 = false, prepare) => {
     const permission = definition.route.permission;
     const accessRequired =
       permission !== 'PUBLIC' && permission !== 'REFRESH_SESSION';
@@ -166,7 +168,17 @@ export function registerProxyRoutes(
       method: definition.method,
       url: definition.path,
       exposeHeadRoute: false,
-      config: { permission },
+      config: { permission, ...(prepare && { logFailureContext: false }) },
+      ...(prepare && {
+        errorHandler(error, request, reply) {
+          if (error.statusCode === 400)
+            return reply
+              .code(400)
+              .type('application/problem+json')
+              .send(p1Failure('p1.invalid_request'));
+          return server.errorHandler(error, request, reply);
+        },
+      }),
       async onRequest(request, reply) {
         void reply.header('cache-control', 'no-store');
         const wait = rateLimit.beforeAuth(clientIp(request));
@@ -189,6 +201,12 @@ export function registerProxyRoutes(
           );
           if (wait > 0) return rateLimited(reply, wait);
           if (accessRequired && !principal) return invalidSession(reply);
+          const prepared = prepare?.(request);
+          if (prepare && !prepared)
+            return reply
+              .code(400)
+              .type('application/problem+json')
+              .send(p1Failure('p1.invalid_request'));
           if (permission === 'SYSTEM_ADMIN' && authorization) {
             const access = await call('identity', p1Routes.adminAccess, {
               authorization,
@@ -221,6 +239,7 @@ export function registerProxyRoutes(
             const idempotencyKey = header(request, 'idempotency-key');
             const target = upstream?.target ?? definition.target;
             const response = await call(target, upstream ?? definition.route, {
+              ...prepared,
               ...options,
               requestId: request.id,
               ...(idempotencyKey && { idempotencyKey }),
@@ -250,6 +269,12 @@ export function registerProxyRoutes(
             return response;
           });
         } catch {
+          if (prepare) {
+            return reply
+              .code(503)
+              .type('application/problem+json')
+              .send(p1Failure('p1.unavailable'));
+          }
           return problem(
             reply,
             503,
@@ -409,4 +434,5 @@ export function registerProxyRoutes(
   });
 
   registerP1Proxies(expose);
+  registerCommunityProxies(expose);
 }

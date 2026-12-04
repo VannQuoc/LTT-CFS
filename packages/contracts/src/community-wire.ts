@@ -571,9 +571,13 @@ export const communityPaths = {
   acceptInvite: '/api/community/invites/:code/accept',
   transferGroupOwner: '/api/community/groups/:id/owner',
   myAccount: '/api/community/me/account',
+  updateMyAccount: '/api/community/me/account',
   accountByHandle: '/api/community/accounts/by-handle/:handle',
   managers: '/api/community/accounts/:id/managers',
+  addManager: '/api/community/accounts/:id/managers',
   manager: '/api/community/accounts/:id/managers/:userId',
+  changeManagerRole: '/api/community/accounts/:id/managers/:userId',
+  removeManager: '/api/community/accounts/:id/managers/:userId',
   transferOwnership: '/api/community/accounts/:id/owner',
   createPageAccount: '/api/admin/community/accounts',
 } as const;

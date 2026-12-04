@@ -1,6 +1,89 @@
-# API Community · T12.2
+# API Community
 
-Các tuyến nội bộ nhận `X-Service-Token` của Gateway và `Authorization: Bearer <access-token>`. Phản hồi có `Cache-Control: no-store`. Gateway kiểm tra quyền quản trị hệ thống và MFA trước khi gọi tuyến `SYSTEM_ADMIN`. Các đường dẫn công khai trong bảng dự kiến mở ở T12.7.
+Các tuyến trong bảng đã được mở qua Gateway ở T12.7b. Gửi `Authorization: Bearer <access-token>`. Gateway chuyển tiếp bearer cùng `X-Service-Token`, kiểm tra quyền quản trị hệ thống và MFA trước khi gọi tuyến `SYSTEM_ADMIN` và đặt `Cache-Control: no-store` trên phản hồi. Các tuyến `SERVICE` chỉ dùng nội bộ.
+
+Danh sách đường dẫn công khai theo `communityPaths` và `communityRoutes` trong Contracts.
+
+| Phương thức | Đường dẫn Gateway | Quyền |
+|---|---|---|
+| PUT | `/api/community/accounts/:id/follow` | `OWN_SESSION` |
+| DELETE | `/api/community/accounts/:id/follow` | `OWN_SESSION` |
+| GET | `/api/community/accounts/:id/followers` | `OWN_SESSION` |
+| GET | `/api/community/accounts/:id/following` | `OWN_SESSION` |
+| GET | `/api/community/accounts/:id/counts` | `OWN_SESSION` |
+| GET | `/api/community/me/follow-requests` | `OWN_SESSION` |
+| POST | `/api/community/me/follow-requests/:userId/approve` | `OWN_SESSION` |
+| DELETE | `/api/community/me/follow-requests/:userId` | `OWN_SESSION` |
+| DELETE | `/api/community/me/followers/:userId` | `OWN_SESSION` |
+| PUT | `/api/community/accounts/:id/friend` | `OWN_SESSION` |
+| DELETE | `/api/community/accounts/:id/friend` | `OWN_SESSION` |
+| GET | `/api/community/me/friend-requests` | `OWN_SESSION` |
+| GET | `/api/community/me/friends` | `OWN_SESSION` |
+| PUT | `/api/community/accounts/:id/block` | `OWN_SESSION` |
+| DELETE | `/api/community/accounts/:id/block` | `OWN_SESSION` |
+| GET | `/api/community/me/blocks` | `OWN_SESSION` |
+| PUT | `/api/community/accounts/:id/mute` | `OWN_SESSION` |
+| DELETE | `/api/community/accounts/:id/mute` | `OWN_SESSION` |
+| GET | `/api/community/me/mutes` | `OWN_SESSION` |
+| GET | `/api/community/relations` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/roles` | `OWN_SESSION` |
+| POST | `/api/community/groups/:id/roles` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/roles/:roleId` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/roles/:roleId` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/role-order` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/members/:userId/roles/:roleId` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/members/:userId/roles/:roleId` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/members` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/members/:userId` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/bans/:userId` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/bans/:userId` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/bans` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/members/:userId/timeout` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/members/:userId/timeout` | `OWN_SESSION` |
+| POST | `/api/community/groups/:id/spaces` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/spaces/:spaceId` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/spaces/:spaceId` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/spaces/:spaceId/overwrites` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/spaces/:spaceId/overwrites/:targetType/:targetId` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/spaces/:spaceId/overwrites/:targetType/:targetId` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/tags` | `OWN_SESSION` |
+| POST | `/api/community/groups/:id/tags` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/tags/:tagId` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/tags/:tagId` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/members/:userId/tags/:tagId` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/members/:userId/tags/:tagId` | `OWN_SESSION` |
+| GET | `/api/community/accounts/:id/badges` | `OWN_SESSION` |
+| PUT | `/api/community/groups/:id/badges/:accountId/:kind` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/badges/:accountId/:kind` | `OWN_SESSION` |
+| PUT | `/api/admin/community/accounts/:id/badges/:kind` | `SYSTEM_ADMIN` |
+| DELETE | `/api/admin/community/accounts/:id/badges/:kind` | `SYSTEM_ADMIN` |
+| GET | `/api/community/groups/:id/audit-log` | `OWN_SESSION` |
+| POST | `/api/admin/community/schools` | `SYSTEM_ADMIN` |
+| POST | `/api/community/groups` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/spaces` | `OWN_SESSION` |
+| POST | `/api/community/groups/:id/join` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/membership` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/join-request` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/join-requests` | `OWN_SESSION` |
+| POST | `/api/community/join-requests/:id/approve` | `OWN_SESSION` |
+| POST | `/api/community/join-requests/:id/reject` | `OWN_SESSION` |
+| POST | `/api/community/groups/:id/invites` | `OWN_SESSION` |
+| GET | `/api/community/groups/:id/invites` | `OWN_SESSION` |
+| DELETE | `/api/community/groups/:id/invites/:inviteId` | `OWN_SESSION` |
+| POST | `/api/community/invites/:code/accept` | `OWN_SESSION` |
+| POST | `/api/community/groups/:id/owner` | `OWN_SESSION` |
+| GET | `/api/community/me/account` | `OWN_SESSION` |
+| PUT | `/api/community/me/account` | `OWN_SESSION` |
+| GET | `/api/community/accounts/by-handle/:handle` | `OWN_SESSION` |
+| GET | `/api/community/accounts/:id/managers` | `OWN_SESSION` |
+| POST | `/api/community/accounts/:id/managers` | `OWN_SESSION` |
+| PUT | `/api/community/accounts/:id/managers/:userId` | `OWN_SESSION` |
+| DELETE | `/api/community/accounts/:id/managers/:userId` | `OWN_SESSION` |
+| POST | `/api/community/accounts/:id/owner` | `OWN_SESSION` |
+| POST | `/api/admin/community/accounts` | `SYSTEM_ADMIN` |
+
+## Tài khoản và hồ sơ
 
 | Phương thức | Đường dẫn Gateway | Đường dẫn nội bộ | Quyền | Kết quả |
 |---|---|---|---|---|
@@ -13,8 +96,6 @@ Các tuyến nội bộ nhận `X-Service-Token` của Gateway và `Authorizatio
 | DELETE | `/api/community/accounts/:id/managers/:userId` | `/internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | 204 |
 | POST | `/api/community/accounts/:id/owner` | `/internal/v1/community/accounts/:id/owner` | `OWN_SESSION` | 204 |
 | POST | `/api/admin/community/accounts` | `/internal/v1/admin/community/accounts` | `SYSTEM_ADMIN` | 201, trang vừa tạo |
-
-## Tài khoản và hồ sơ
 
 - DTO tài khoản gồm `id` (UUIDv7), `type`, `handle`, `displayName`, `bio` và `schoolId` (UUID hoặc `null`). Hai tuyến hồ sơ cá nhân trả thêm `handleChangedAt` (ISO 8601 có múi giờ hoặc `null`).
 - Lần đầu gọi GET hồ sơ tự tạo tài khoản cá nhân. Handle ban đầu có tiền tố `u` và 10 ký tự base32 chữ thường ngẫu nhiên. Tên hiển thị ban đầu dùng handle. PUT nhận ít nhất một trường trong `handle`, `displayName`, `bio`, `schoolId` và trả 404 nếu tài khoản chưa được tạo.
@@ -52,7 +133,7 @@ T12.2 cung cấp bộ tính quyền cho các thao tác trong bảng. Các tuyế
 
 ## Nhóm, tham gia và mời
 
-Các tuyến dưới đây dùng tiền tố nội bộ `/internal/v1` và do `gateway` gọi. Hợp đồng đã khai báo đường dẫn tương ứng dưới `/api`. Proxy công khai thuộc T12.7.
+Các đường dẫn bên dưới dùng tiền tố `/api` khi gọi Gateway và `/internal/v1` khi gọi Community nội bộ.
 
 | Tuyến nội bộ sau tiền tố | Quyền trong nhóm hoặc trên hệ thống | Thành công |
 |---|---|---|
@@ -82,7 +163,7 @@ Các tuyến dưới đây dùng tiền tố nội bộ `/internal/v1` và do `g
 
 ## Role, ghi đè, thành viên, tag, huy hiệu, nhật ký
 
-Các đường dẫn trong bảng dùng tiền tố `/internal/v1/community/groups/:id`. Gateway gọi các tuyến nội bộ. Contracts khai báo các đường dẫn tương ứng dưới `/api/community` và `/api/admin/community`. Proxy công khai thuộc T12.7.
+Các đường dẫn trong bảng dùng tiền tố `/api/community/groups/:id` khi gọi Gateway.
 
 | Tuyến | Quyền | Thành công |
 |---|---|---|
@@ -112,7 +193,7 @@ Các đường dẫn trong bảng dùng tiền tố `/internal/v1/community/grou
 
 ## Theo dõi, bạn bè, chặn, tắt tiếng
 
-Gateway gọi các tuyến sau dưới `/internal/v1/community` với quyền `OWN_SESSION`. Contracts khai báo các đường dẫn tương ứng dưới `/api/community`. Proxy công khai thuộc T12.7.
+Các đường dẫn trong bảng dùng tiền tố `/api/community` và quyền `OWN_SESSION`.
 
 | Tuyến | Thành công |
 |---|---|
@@ -138,6 +219,8 @@ Gateway gọi các tuyến sau dưới `/internal/v1/community` với quyền `O
 - Tự nhắm chính tài khoản cá nhân hoặc kết bạn, chặn trang trả `p1.invalid_request` (400). Đạt giới hạn theo dõi, bạn bè, chặn hoặc tắt tiếng trả `p1.conflict` (409). Gọi lặp thao tác đã áp dụng giữ nguyên trạng thái.
 
 ## Sự kiện và truy vấn cho service khác
+
+Consumer cập nhật cache quyền và khoá người xem thuộc task Gateway tiếp theo. Xử lý `X-Act-As` thuộc task đăng bài với tư cách trang ở Content.
 
 Hai tuyến `SERVICE` nhận `x-service-token` của `gateway` hoặc `content`. Bên gọi truyền `userId` trực tiếp trong query. Phản hồi mang `Cache-Control: no-store`.
 

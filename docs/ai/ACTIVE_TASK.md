@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.7a theo đặc tả trong phiên.
+- **Issue**: T12.7b theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Triển khai Community theo manifest, cấp quyền publish NATS và seed trường đầu tiên.
-- **Tiêu chí xong**: Provision lặp lại an toàn, hỗ trợ release cũ và quay lui, seed lặp lại giữ nguyên dữ liệu.
-- **Đã xong**: Thay đổi chưa commit trên `5133d9a`. Stack, secret, ACL, release, staging, seed CLI và runbook. Turbo 20/20, PostgreSQL 18.4 cục bộ 53/53, Python deploy 17/17 test không ghi Git. Kiến trúc, stack tĩnh và kit đạt.
-- **Còn lại**: Review T12.7a và CI chạy Docker, ShellCheck, Testcontainers và fixture ký tag. T12.7b còn Gateway proxy, `X-Act-As` và consumer.
-- **Lệnh tiếp tục**: `git diff`, `node tools/check-nats.mjs` và `npx -y pnpm@10.32.1 --filter @ltt/community test:integration` trên máy có Docker.
-- **Cập nhật**: 2026-12-05 03:16 +07:00
+- **Mục tiêu**: Mở các tuyến Community cho phiên người dùng và quản trị qua Gateway.
+- **Tiêu chí xong**: Mỗi tuyến công khai đăng ký đúng phương thức một lần, giữ tuyến `SERVICE` nội bộ, kiểm hợp đồng hai chiều và dùng cổng admin/MFA chung.
+- **Đã xong**: Thay đổi chưa commit trên `80ed080`. Bảng proxy có 76 tuyến công khai, xác thực và giới hạn chung, origin Community, phản hồi không cache, log lỗi chỉ ghi tên sự kiện. Turbo 20/20, Gateway 54/54 (33 test mới), Contracts 76/76. Kiến trúc, registry, ma trận nội bộ, stack tĩnh và định dạng bộ nhớ đều đạt.
+- **Còn lại**: Review T12.7b. Xử lý `X-Act-As` trong task đăng bài với tư cách trang ở Content, và consumer cập nhật cache quyền, khoá người xem ở Gateway.
+- **Lệnh tiếp tục**: `git diff` và `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/gateway... --filter=@ltt/contracts`.
+- **Cập nhật**: 2026-12-05 03:26 +07:00

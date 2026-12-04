@@ -47,6 +47,7 @@ export function createAuthRuntime(
     origins: new Map([
       ['identity', options.IDENTITY_ORIGIN],
       ['content', options.CONTENT_ORIGIN ?? 'http://content:3000'],
+      ['community', options.COMMUNITY_ORIGIN ?? 'http://community:3000'],
     ]),
     sign: createServiceTokenSigner('gateway', options.SERVICE_SIGNING_KEY),
     timeoutMs: () => settings.get('ops.gateway.upstreamTimeoutMs'),

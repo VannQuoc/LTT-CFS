@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 03:26 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.7b mở API Community qua Gateway.
+- **Đã làm**: Bảng proxy cho 76 tuyến phiên người dùng và quản trị, kiểm hợp đồng hai chiều, origin Community và log lỗi theo tên sự kiện. Bổ sung tài liệu đường dẫn và giữ thay đổi chưa commit trên `80ed080`.
+- **Kiểm tra**: Turbo 20/20, Gateway 54/54, Contracts 76/76, `test:arch`, `contracts:check`, ma trận nội bộ, stack tĩnh và định dạng bộ nhớ đạt. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM. Context7 trả tài liệu Fastify 5.12.7 gần nhất, đã kiểm tra trên bản 5.12.8 cài trong repo.
+- **Tiếp theo**: Review T12.7b. `X-Act-As` thuộc task đăng bài với tư cách trang ở Content. Consumer cache quyền và khoá người xem thuộc task Gateway. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ thủ công.
+
 ## 2026-12-05 03:16 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.7a triển khai Community và seed trường đầu tiên.
 - **Đã làm**: Stack, secret, PostgreSQL, ACL JetStream, migration, rollout và quay lui, staging và CLI seed. Thay đổi chưa commit trên `5133d9a`.
@@ -228,10 +234,3 @@
 - **Quyết định**: D-015 giữ quy tắc `kid` của bootstrap và đọc đúng mục JWKS hiện hành.
 - **Tiếp theo**: Commit T10.2 và T10.3 vào cùng PR T10.1, chạy bộ Docker trên CI Linux.
 - **Rủi ro**: Script handoff gọi Git gặp EPERM, đã bàn giao thủ công. Tra Context7 NATS.js 3.5.0, đối chiếu mã package ghim khi cấu hình direct read.
-
-## 2026-12-02 23:31 +07:00 · codex · feat/gateway/t10-khung
-- **Task**: T10.1, khung gateway và probe sức khỏe.
-- **Đã làm**: Chia T10 theo phụ thuộc. Sinh service bằng `node tools/generators/new-service.mjs gateway`, giữ bootstrap chung và cấu hình HTTP. Chưa commit.
-- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir D:/.pnpm-store` đạt. Turbo `lint typecheck test build` đạt 28/28, gồm 6 test gateway. `contracts:check`, `test:generator`, `node tools/test-arch.mjs`, `node tools/agent-kit/check.mjs`, `node tools/agent-kit/ai-docs.mjs check` và `git diff --check` đạt. Smoke bản build trả 200/200/404, cấu hình cổng sai thoát mã 1.
-- **Tiếp theo**: Commit `feat(gateway): dựng khung HTTP và kiểm tra sức khỏe`, chạy CI Linux, sau đó làm T10.2.
-- **Rủi ro**: Ghi chú PR phải nêu nhánh nền `claude/project-thread-xito9a` tại `8257a985d941aad0ef3140aa75d6ff98b3fc8547` còn chờ merge vào main, chủ dự án đã cho phép làm tiếp. Script handoff lỗi khi Node gọi Git (EPERM), đã bàn giao thủ công. Test tích hợp Docker thuộc CI.

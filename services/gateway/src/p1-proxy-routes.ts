@@ -28,18 +28,23 @@ import {
   reactionSummary,
   setReaction,
 } from '@ltt/contracts';
-import type { identityGatewayRoutes } from '@ltt/contracts';
+import type { communityRoutes, identityGatewayRoutes } from '@ltt/contracts';
 import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
 
 type Upstream = (typeof p1Routes)[keyof typeof p1Routes];
+type CommunityUpstream = Exclude<
+  (typeof communityRoutes)[keyof typeof communityRoutes],
+  { permission: 'SERVICE' }
+>;
+type CallOptions = Parameters<ReturnType<typeof createInternalHttp>>[2];
 type ProxyDefinition =
   | (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes]
   | {
       path: string;
-      target: Upstream['target'];
-      method: Upstream['method'];
-      route: Upstream;
+      target: (Upstream | CommunityUpstream)['target'];
+      method: (Upstream | CommunityUpstream)['method'];
+      route: Upstream | CommunityUpstream;
     };
 
 export type ExposeRoute = (
@@ -47,12 +52,12 @@ export type ExposeRoute = (
   handler: (
     request: FastifyRequest,
     reply: FastifyReply,
-    send: (
-      options?: Parameters<ReturnType<typeof createInternalHttp>>[2],
-      route?: Upstream,
-    ) => Promise<Response>,
+    send: (options?: CallOptions, route?: Upstream) => Promise<Response>,
   ) => Promise<unknown>,
   p1?: boolean,
+  prepare?: (
+    request: FastifyRequest,
+  ) => Exclude<CallOptions, undefined> | undefined,
 ) => void;
 
 function invalid(reply: FastifyReply) {
