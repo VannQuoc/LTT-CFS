@@ -13,10 +13,57 @@ import {
 import type { SettingValue } from '../src/index.js';
 
 describe('registry', () => {
+  test('kiểm giới hạn và mặc định cho cấu hình tài khoản Community', () => {
+    const integers = [
+      ['community.handle.reserveDays', 1, 365, 30],
+      ['community.profile.displayNameMaxLength', 1, 100, 64],
+      ['community.profile.bioMaxLength', 0, 1000, 300],
+      ['community.account.maxManagers', 1, 100, 20],
+    ] as const;
+    for (const [key, min, max, defaultValue] of integers) {
+      const definition = settingsRegistry[key];
+      expect(definition).toMatchObject({
+        default: defaultValue,
+        readers: ['community'],
+        scopes: ['platform'],
+        apply: 'live',
+      });
+      for (const valid of [min, max])
+        expect(definition.schema.safeParse(valid).success).toBe(true);
+      for (const invalid of [min - 1, max + 1, min + 0.5])
+        expect(definition.schema.safeParse(invalid).success).toBe(false);
+    }
+    const reserved = settingsRegistry['community.handle.reserved'];
+    expect(reserved.readers).toEqual(['community']);
+    expect(reserved.default).toEqual([
+      'admin',
+      'administrator',
+      'api',
+      'confession',
+      'help',
+      'ltt',
+      'mod',
+      'moderator',
+      'root',
+      'settings',
+      'support',
+      'system',
+    ]);
+    const handles = Array.from(
+      { length: 201 },
+      (_, number) => `test_${number}`,
+    );
+    for (const valid of [[], handles.slice(0, 200)])
+      expect(reserved.schema.safeParse(valid).success).toBe(true);
+    for (const invalid of [handles, ['admin', 'admin'], ['Admin'], ['a..b']])
+      expect(reserved.schema.safeParse(invalid).success).toBe(false);
+  });
+
   test('gom đủ các mục trong plan và xác thực các giá trị khai báo', () => {
     expect(configSections.map(({ id }) => id)).toEqual([
       'auth',
       'campus',
+      'community',
       'content',
       'display',
       'email',

@@ -57,3 +57,12 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `GET /internal/v1/community/me/account` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/me/account` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/by-handle/:handle` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/:id/managers` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/accounts/:id/managers` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/accounts/:id/owner` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/admin/community/accounts` | `SYSTEM_ADMIN` | `gateway` |

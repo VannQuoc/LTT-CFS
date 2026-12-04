@@ -133,6 +133,7 @@ export const p1Problems = {
   'p1.forbidden': 403,
   'p1.reauth_required': 403,
   'p1.not_found': 404,
+  'p1.conflict': 409,
   'p1.unavailable': 503,
 } as const;
 export type P1ProblemCode = keyof typeof p1Problems;
@@ -149,8 +150,8 @@ export const p1Problem = z
   })
   .refine(({ status, code }) => status === p1Problems[code]);
 
-function internal<
-  const Target extends 'identity' | 'content',
+export function internal<
+  const Target extends 'identity' | 'content' | 'community',
   const Method extends 'GET' | 'PUT' | 'POST' | 'DELETE',
   const Path extends `/internal/${string}`,
   const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN',

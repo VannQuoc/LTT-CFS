@@ -248,3 +248,10 @@
 - **Vì sao**: Vị trí bit ổn định giữ tương thích dữ liệu PostgreSQL và chuỗi JSON. Quy tắc `VIEW_SPACE` giữ riêng quyền đọc, đồng thời cho phép người điều phối quản lý nhóm con.
 - **Đừng đảo ngược khi**: Giữ nguyên vị trí và ý nghĩa của mọi bit đã cấp. Chỉ đổi tập kế thừa qua PR có chủ dự án duyệt.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.4, §4.5.
+
+## D-036 · Tạo tài khoản cá nhân khi dùng lần đầu, handle cũ giữ theo config
+- **Ngày**: 2026-12-04
+- **Quyết định**: GET hồ sơ lần đầu tạo tài khoản cá nhân với UUIDv7 riêng và `user_id` duy nhất. Handle ban đầu là `u` và 10 ký tự base32 ngẫu nhiên, thử tối đa 5 lần khi đụng tên. Tên hiển thị ban đầu là handle. Handle cũ được giữ theo `community.handle.reserveDays`, mặc định 30 ngày. Chỉ chủ cũ được lấy lại trong hạn và tra tên đã đổi trả 404. Avatar thuộc T14.
+- **Vì sao**: Luồng tạo khi cần hoạt động trước khi có sự kiện Identity. Giữ tên cũ hạn chế mạo danh. Mention vẫn lưu ID.
+- **Đừng đảo ngược khi**: Giữ UUID tài khoản tách khỏi UUID người dùng và khóa giao dịch khi đổi handle hoặc chuyển chủ trang. UUID của người quản lý chưa được xác minh qua Identity. T12.2 dành quyền tạo trang cho quản trị hệ thống và luồng seed bootstrap. Chủ CLB có luồng riêng ở T12.3/T12.4.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.2, §14.1.

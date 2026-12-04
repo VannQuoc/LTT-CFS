@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.1 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Issue**: T12.2 theo đặc tả trong phiên, chưa có issue GitHub riêng.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Khung Community, registry quyền, bộ tính quyền và schema nhóm/vai trò theo D-035.
-- **Tiêu chí xong**: Health endpoint hoạt động, ma trận bao phủ 30 cờ, tích hợp đọc quyền và ràng buộc schema qua PostgreSQL 18.
-- **Đã xong**: T12.1 chưa commit trên `60fbae6`. Turbo 20/20, kiến trúc, hợp đồng và định dạng tài liệu đạt. PostgreSQL 18.4 cục bộ đạt 6/6. Hai health endpoint của bản build trả 200.
-- **Còn lại**: Review T12.1 và xác minh Testcontainers trên CI.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/community... --filter=@ltt/contracts`.
-- **Cập nhật**: 2026-12-04 21:49 +07:00
+- **Mục tiêu**: Tài khoản cá nhân và trang, hồ sơ, giữ handle cũ, quyền người quản lý theo D-036.
+- **Tiêu chí xong**: Chín tuyến nội bộ khai báo quyền, kiểm tra hồ sơ và chuyển chủ trang nhất quán, suite tích hợp Community đạt trên PostgreSQL 18.
+- **Đã xong**: T12.2 chưa commit trên `8ab87ea`. Turbo 28/28, kiến trúc, contracts và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 18/18 (12 tài khoản, 6 phân quyền).
+- **Còn lại**: Review T12.2 và xác minh Testcontainers trên CI. Proxy Gateway và triển khai thuộc T12.7.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/community... --filter=@ltt/contracts --filter=@ltt/settings --filter=@ltt/gateway`.
+- **Cập nhật**: 2026-12-04 22:06 +07:00

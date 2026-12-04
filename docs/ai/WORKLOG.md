@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 22:06 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.2 tài khoản, hồ sơ và người quản lý trang Community.
+- **Đã làm**: Migration 0001, registry loại tài khoản, giữ handle cũ, quản lý trang, chín tuyến nội bộ, năm khóa cấu hình và tài liệu. Thay đổi chưa commit trên `8ab87ea`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và kiểm tra ma trận nội bộ đạt. PostgreSQL 18.4 cục bộ đạt 18/18 với fixture thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
+- **Quyết định**: D-036 ghi cách tạo tài khoản cá nhân khi dùng lần đầu, giữ handle cũ theo config và giới hạn xác minh UUID người quản lý.
+- **Tiếp theo**: Review T12.2, xác minh Testcontainers trên CI. Proxy Gateway và triển khai ở T12.7.
+
 ## 2026-12-04 21:49 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.1 khung dịch vụ Community và phân quyền.
 - **Đã làm**: Registry 30 cờ, bộ tính quyền, schema nhóm/vai trò, adapter PostgreSQL và dòng test tích hợp trên CI. Thay đổi chưa commit trên `60fbae6`.
@@ -231,9 +238,3 @@
 - **Quyết định**: PostgreSQL 18.1 tạm theo Plan 3. Chờ chủ dự án chốt 18 hay 19 trước dữ liệu thật. D-012 ghi cơ chế NKey của NATS.
 - **Tiếp theo**: Claude commit/review và chạy workflow `ops`; B ghim digest, C nối hook backup/restore rồi mới nghiệm thu VPS.
 - **Rủi ro**: Lần đổi SSH/UFW đầu tiên và trạng thái Swarm sẵn có trên VPS. Dùng console của nhà cung cấp theo runbook.
-
-## 2026-12-02 18:13 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Đưa bản sửa lên PR #6 và xử lý lỗi lịch sử từ CI.
-- **Đã làm**: Push `4b81f81`. Bỏ lỗi tràn kiểu khi truy vấn lịch sử trang đầu bằng cách dùng tham số bigint. Thêm kiểm tra trang kế tiếp với cursor.
-- **Kiểm tra**: Lượt CI 46868412317 qua quality, CodeQL, kit hai hệ điều hành, NATS và outbox PostgreSQL. Suite settings dừng ở GET lịch sử trả 500. Turbo của settings 8/8 và kiểm tra kiến trúc đạt local sau khi sửa.
-- **Tiếp theo**: Chờ CI của bản sửa lịch sử và Claude review chéo trước khi chủ dự án merge PR #6.

@@ -16,6 +16,7 @@ export function startService(openDatabase: DatabaseFactory = openPostgres) {
       drainMs: options.SHUTDOWN_TIMEOUT_MS,
       create: (logger) =>
         createCommunityService(
+          options,
           openDatabase({
             connectionString: options.DATABASE_URL,
             maxConnections: options.DB_POOL_MAX,
@@ -25,6 +26,7 @@ export function startService(openDatabase: DatabaseFactory = openPostgres) {
             onConnectionError: () =>
               logger.log('warn', 'database.connectionLost'),
           }),
+          logger,
         ),
     };
   });

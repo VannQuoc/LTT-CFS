@@ -15,4 +15,6 @@ export const env = defineEnv({
   DB_POOL_MAX_WAITING: common.DB_POOL_MAX_WAITING,
   DB_POOL_TIMEOUT_MS: common.DB_POOL_TIMEOUT_MS,
   DB_POOL_IDLE_TIMEOUT_MS: common.DB_POOL_IDLE_TIMEOUT_MS,
+  NATS_URL: common.NATS_URL,
+  NATS_CREDS: { ...common.NATS_CREDS, required: true },
 });
