@@ -25,6 +25,13 @@ describe('registry', () => {
       ['community.invite.maxHours', 1, 8760, 720],
       ['community.invite.maxUses', 1, 10000, 1000],
       ['community.group.pageSize', 1, 100, 20],
+      ['community.role.maxPerGroup', 1, 250, 100],
+      ['community.space.maxPerGroup', 3, 100, 30],
+      ['community.tag.maxPerGroup', 1, 500, 200],
+      ['community.tag.maxPerMember', 1, 50, 20],
+      ['community.moderation.maxTimeoutMinutes', 1, 40320, 40320],
+      ['community.member.pageSize', 1, 100, 50],
+      ['community.audit.pageSize', 1, 100, 50],
     ] as const;
     for (const [key, min, max, defaultValue] of integers) {
       const definition = settingsRegistry[key];

@@ -262,3 +262,10 @@
 - **Vì sao**: Registry giữ phép gán quyền nhất quán. Khoá nhóm trước khi khoá đơn hoặc mã mời giữ nhất quán giữa duyệt đơn, rời nhóm và nhận mã đồng thời.
 - **Đừng đảo ngược khi**: Mã mời dùng 12 ký tự từ bảng chữ cái đã chốt, sinh bằng lấy mẫu loại bỏ để chia đều xác suất và chỉ lưu SHA-256. Mọi mã không dùng được trả cùng 404. Tham gia nhóm trường luôn qua duyệt hoặc mã mời theo Plan 4 §3.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §3, §4.3, §4.7, §14.2.
+
+## D-038 · Thứ bậc khi quản lý role, thành viên và nhật ký nhóm
+- **Ngày**: 2026-12-04
+- **Quyết định**: Chủ nhóm được quản lý mọi thứ bậc. Thành viên khác phải có role cao nhất cao hơn đối tượng khi quản lý thành viên và chỉ quản lý role dưới role cao nhất của mình. `ADMINISTRATOR` vẫn theo thứ bậc và cho phép chỉnh `@everyone`. Tạo role ở vị trí role cao nhất của người tạo và dịch các role từ vị trí đó trở lên. Chủ nhóm tạo role ở trên cùng.
+- **Vì sao**: Khoá nhóm trước khi đọc quyền và ghi nhật ký cùng giao dịch giữ cho thứ tự role, ghi đè, thành viên và lịch sử nhất quán khi có yêu cầu đồng thời.
+- **Đừng đảo ngược khi**: Áp dụng quyền ghi đè trong không gian và kiểm tra cả hai mặt nạ. Cấm thành viên xoá role, tag, timeout và huỷ đơn chờ. Tag và huy hiệu không cấp quyền. Trường chỉ cấp huy hiệu nhóm cho trang của nhóm thuộc trường. Nhật ký chỉ lưu chi tiết là ID, chuỗi quyền và số. Timeout vượt trần cấu hình trả `p1.invalid_request`.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.1, §4.5, §14.2.

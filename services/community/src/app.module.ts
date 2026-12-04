@@ -19,6 +19,10 @@ import { capabilities } from './modules/accounts/domain/account-types.js';
 import { Groups } from './modules/groups/application/groups.js';
 import { registerGroupRoutes } from './modules/groups/http/routes.js';
 import { PgGroups } from './modules/groups/infrastructure/pg-groups.js';
+import { Management } from './modules/management/application/management.js';
+import { registerManagementRoutes } from './modules/management/http/routes.js';
+import { PgManagement } from './modules/management/infrastructure/pg-management.js';
+import { managementPolicy } from './modules/management/infrastructure/policy.js';
 
 export const serviceName = 'community';
 
@@ -79,6 +83,16 @@ export function createCommunityService(
         },
       );
       registerGroupRoutes(server, { groups, verifyService, verifyAccess });
+      const management = new Management(
+        new PgManagement(database),
+        settings,
+        managementPolicy,
+      );
+      registerManagementRoutes(server, {
+        management,
+        verifyService,
+        verifyAccess,
+      });
     },
     async initialize() {
       await database.execute(sql`SELECT id FROM accounts LIMIT 0`);

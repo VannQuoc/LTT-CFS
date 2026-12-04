@@ -105,8 +105,7 @@ describe('hợp đồng tài khoản Community', () => {
       );
       expect(internalRoutes.allows('community', definition, 'web')).toBe(false);
       expect(definition.permission).toBe(
-        definition === communityRoutes.createPageAccount ||
-          definition === communityRoutes.createSchool
+        definition.path.startsWith('/internal/v1/admin/')
           ? 'SYSTEM_ADMIN'
           : 'OWN_SESSION',
       );

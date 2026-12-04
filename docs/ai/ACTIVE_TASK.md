@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.3 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Issue**: T12.4 theo đặc tả trong phiên trên nhánh của PR #36.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Nhóm, vai trò và không gian mặc định, tham gia, duyệt đơn, mã mời và chuyển chủ nhóm theo D-037.
-- **Tiêu chí xong**: Mười lăm tuyến nội bộ, kiểm tra quyền đúng phạm vi, migration 0002 và kiểm thử tích hợp PostgreSQL 18.
-- **Đã xong**: T12.3 chưa commit trên `9c725e7`. Turbo 28/28, kiến trúc, contracts và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 28/28.
-- **Còn lại**: Review T12.3 và xác minh Testcontainers trên CI. Proxy Gateway thuộc T12.7.
+- **Mục tiêu**: Quản lý role, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký nhóm theo D-038.
+- **Tiêu chí xong**: 32 tuyến nội bộ, bảy khoá cấu hình, migration 0003, kiểm tra thứ bậc và ghi nhật ký cùng giao dịch.
+- **Đã xong**: T12.4 chưa commit trên `993e9a7`. Turbo 28/28, kiến trúc, contracts và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 34/34.
+- **Còn lại**: Review T12.4 và xác minh bước khởi động Testcontainers trên CI. Proxy Gateway thuộc T12.7.
 - **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/community... --filter=@ltt/contracts --filter=@ltt/settings --filter=@ltt/gateway`.
-- **Cập nhật**: 2026-12-04 22:25 +07:00
+- **Cập nhật**: 2026-12-04 22:46 +07:00

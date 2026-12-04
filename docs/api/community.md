@@ -79,3 +79,33 @@ Các tuyến dưới đây dùng tiền tố nội bộ `/internal/v1` và do `g
 - Tạo lời mời nhận `maxUses` và `expiresInHours` tuỳ chọn với giới hạn từ cấu hình. Community chỉ lưu SHA-256 và trả mã 12 ký tự một lần. Tuyến nhận mã chuyển chữ hoa về chữ thường. Mã dùng được bỏ qua yêu cầu duyệt, tăng lượt dùng khi tạo tư cách thành viên và huỷ đơn chờ của người nhận. Thành viên hiện tại dùng mã còn hiệu lực không làm tăng lượt.
 - Mã sai, đã hết hạn, hết lượt, bị thu hồi hoặc thuộc nhóm lưu trữ đều trả cùng lỗi `p1.not_found` (404). Người bị cấm hoặc không đáp ứng `schoolOnly` nhận cùng lỗi khi dùng mã. Tuyến quản lý đơn dùng 404 cho người ngoài và 403 cho thành viên thiếu quyền.
 - Nhóm lưu trữ chỉ đọc. Chủ nhóm phải chuyển quyền trước khi rời. Tuyến chuyển quyền nhận `{ userId }` của thành viên đang hoạt động và không bị giới hạn thời gian.
+
+## Role, ghi đè, thành viên, tag, huy hiệu, nhật ký
+
+Các đường dẫn trong bảng dùng tiền tố `/internal/v1/community/groups/:id`. Gateway gọi các tuyến nội bộ. Contracts khai báo các đường dẫn tương ứng dưới `/api/community` và `/api/admin/community`. Proxy công khai thuộc T12.7.
+
+| Tuyến | Quyền | Thành công |
+|---|---|---|
+| `GET /roles`, `GET /tags` | Thành viên đang hoạt động | 200, `{ items }` |
+| `POST /roles`, `PUT /roles/:roleId` | `MANAGE_ROLES` | 201 khi tạo, 200 khi sửa |
+| `DELETE /roles/:roleId`, `PUT /role-order` | `MANAGE_ROLES` | 204 |
+| `PUT` / `DELETE /members/:userId/roles/:roleId` | `MANAGE_ROLES` và thứ bậc | 204 |
+| `GET /members` | Thành viên đang hoạt động | 200, `{ items, nextCursor }` |
+| `DELETE /members/:userId` | `KICK_MEMBERS` và thứ bậc | 204 |
+| `PUT` / `DELETE /bans/:userId`, `GET /bans` | `BAN_MEMBERS` | 204 khi ghi, 200 và `{ items, nextCursor }` khi đọc |
+| `PUT` / `DELETE /members/:userId/timeout` | `TIMEOUT_MEMBERS` và thứ bậc | 204 |
+| `POST /spaces`, `PUT` / `DELETE /spaces/:spaceId` | `MANAGE_SPACES` | 201 khi tạo, 200 khi sửa, 204 khi xoá |
+| `GET /spaces/:spaceId/overwrites` | `MANAGE_ROLES` tại không gian | 200, `{ items }` |
+| `PUT` / `DELETE /spaces/:spaceId/overwrites/:targetType/:targetId` | `MANAGE_ROLES` tại không gian và thứ bậc | 204 |
+| `POST /tags`, `PUT` / `DELETE /tags/:tagId` | `MANAGE_TAGS` | 201 khi tạo, 200 khi sửa, 204 khi xoá |
+| `PUT` / `DELETE /members/:userId/tags/:tagId` | `MANAGE_TAGS` hoặc chính thành viên với tag tự chọn | 204 |
+| `PUT` / `DELETE /badges/:accountId/:kind` | `GRANT_BADGES` tại nhóm trường của trang | 204 |
+| `GET /audit-log` | `VIEW_AUDIT_LOG` | 200, `{ items, nextCursor }` |
+
+- Role dùng `name`, `color` và chuỗi quyền `permissions`. Khi chủ nhóm tạo role, role mới đứng trên cùng. Người được phân quyền tạo ở vị trí role cao nhất của mình, đẩy các vị trí từ đó trở lên một bậc. `{ roleIds }` khi sắp xếp chứa toàn bộ role có thể sắp xếp, từ dưới lên. `@everyone` giữ vị trí 0, chỉ chủ nhóm hoặc quản trị viên được sửa quyền và màu. Xoá role dọn quyền đã gán, ghi đè liên quan và dồn các vị trí còn lại.
+- Thành viên chỉ quản lý người có role cao nhất thấp hơn mình. Chủ nhóm được quản lý các thành viên khác. Các thao tác đuổi, cấm hoặc hạn chế tương tác áp dụng cho người khác. Đuổi xoá tư cách thành viên. Cấm lưu trạng thái `banned`, xoá role và tag đã gán, xoá timeout và huỷ đơn tham gia đang chờ. Có thể cấm trước khi người đó tham gia. Gỡ cấm xoá hàng cấm.
+- Thân yêu cầu timeout nhận `{ minutes }` từ 1 đến `community.moderation.maxTimeoutMinutes`, mặc định 40.320 phút. Danh sách thành viên chỉ có thành viên đang hoạt động. `timeoutUntil` là `null` với người xem thiếu `TIMEOUT_MEMBERS`. Danh sách thành viên và danh sách cấm sắp theo UUID người dùng tăng dần, dùng UUID cuối trang làm `cursor`.
+- Không gian tạo thêm dùng `kind: 'custom'`. Khi cập nhật, `position` là chỉ số bắt đầu từ 0 và các không gian còn lại dịch vị trí. Ba loại mặc định được giữ lại. Ghi đè dùng mục tiêu `role` hoặc `member` và hai chuỗi quyền `allow`, `deny` không trùng bit. Cả hai mặt nạ đều phải nằm trong quyền người thao tác có thể cấp tại không gian. Việc đổi ghi đè không được làm tăng quyền của chính người thao tác.
+- Tag có `name` và `selfAssignable`. Tag và huy hiệu chỉ hiển thị thông tin nhận diện. Trường chỉ cấp hoặc thu hồi huy hiệu `official_group_page` do trường cấp cho trang có `group_id` thuộc trường. Nền tảng dùng `PUT` / `DELETE /internal/v1/admin/community/accounts/:id/badges/:kind` với `SYSTEM_ADMIN` cho cả ba loại. Tài khoản trang giữ tối đa một huy hiệu mỗi loại. `GET /internal/v1/community/accounts/:id/badges` yêu cầu phiên và trả `{ items }` với loại huy hiệu, nguồn cấp và thời điểm cấp.
+- Nhật ký sắp theo ID giảm dần. Mỗi thay đổi thuộc diện ghi nhật ký kèm một mục trong cùng giao dịch. Chi tiết chỉ gồm ID, chuỗi quyền và số. Gán hoặc gỡ lặp mà không đổi trạng thái trả thành công và giữ nguyên nhật ký. Tự gán hoặc tự gỡ tag và thao tác huy hiệu cấp nền tảng nằm ngoài nhật ký nhóm. Các danh sách phân trang nhận `limit` từ 1 đến 100. Mặc định lấy theo `community.member.pageSize` hoặc `community.audit.pageSize`.
+- `p1.not_found` (404) áp dụng cho tài nguyên ngoài phạm vi hoặc người gọi không phải thành viên đang hoạt động khi tuyến yêu cầu tư cách thành viên. `p1.forbidden` (403) áp dụng khi thiếu quyền hoặc thứ bậc. `p1.conflict` (409) áp dụng khi đạt giới hạn, thao tác bị chặn đối với chủ nhóm, nhóm đã lưu trữ hoặc tài nguyên mặc định được bảo vệ. Timeout vượt giới hạn cấu hình trả `p1.invalid_request` (400).

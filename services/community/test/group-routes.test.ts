@@ -1,4 +1,4 @@
-import { communityRoutes } from '@ltt/contracts';
+import { communityRoutes, managementRoutes } from '@ltt/contracts';
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import { Groups } from '../src/modules/groups/application/groups.js';
@@ -38,8 +38,14 @@ it('xác thực từng tuyến nhóm trước khi đọc hay ghi và kiểm tra 
     logger,
   );
   try {
-    const routes = Object.values(communityRoutes).filter(({ path }) =>
-      /\/(?:groups|schools|invites|join-requests)(?:\/|$)/u.test(path),
+    const routes = Object.values(communityRoutes).filter(
+      (route) =>
+        /\/(?:groups|schools|invites|join-requests)(?:\/|$)/u.test(
+          route.path,
+        ) &&
+        !Object.values(managementRoutes).some(
+          (definition) => definition === route,
+        ),
     );
     expect(routes).toHaveLength(15);
     for (const route of routes) {

@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 22:46 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.4 role, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký.
+- **Đã làm**: Migration 0003, 32 tuyến nội bộ, bảy khoá cấu hình, kiểm tra thứ bậc và ghi nhật ký cùng giao dịch. Thay đổi chưa commit trên `993e9a7`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 34/34 với fixture chỉ thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM.
+- **Quyết định**: D-038 ghi thứ bậc, phạm vi cấp huy hiệu và giới hạn chi tiết nhật ký. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
+- **Tiếp theo**: Review T12.4 và xác minh Testcontainers trên CI. Proxy Gateway thuộc T12.7. Bàn giao thủ công do hai script bàn giao gặp `spawnSync git EPERM`.
+
 ## 2026-12-04 22:25 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.3 nhóm, không gian mặc định, tham gia và lời mời.
 - **Đã làm**: Migration 0002, registry vai trò, mười lăm tuyến nhóm và sáu khoá cấu hình. Thay đổi chưa commit trên `9c725e7`.
@@ -229,11 +236,3 @@
 - **Kiểm tra**: turbo lint/typecheck/test/build, `test:arch`, kit, `check-stack` đạt trên Windows. Bước C chưa kiểm trên VPS.
 - **Tiếp theo**: Codex chạy `docs/tasks/readme.md` từ T01 khi có hạn mức lại (sau 22:44 ngày 02/12).
 - **Rủi ro**: Sandbox Windows của Codex không ghi được git; xem mục "Chạy Codex" trong `docs/tasks/readme.md`.
-
-## 2026-12-02 19:40 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Sửa review UFW bước A và triển khai phát hành, deploy agent, staging cho P0 bước B.
-- **Đã làm**: Dọn luật SSH ALLOW/LIMIT IPv4 và IPv6 sau khi xác minh Tailscale. GHCR build theo đầu vào thay đổi, kiểm chứng artifact và staging bằng digest. Agent xác minh tag ngoài repo, ghi tiến độ schema, giữ khoá chung và quay lui cả lượt nếu rollout/smoke lỗi.
-- **Kiểm tra**: Frozen install, Turbo 24/24 không cache, `test:arch`, kit, ShellCheck, YAML và render production M/L cùng staging M đạt. 9 ca Python đạt. Windows chặn OpenSSH tạo khóa trong sandbox và Git Bash không khởi động được. Máy thiếu daemon Docker.
-- **Quyết định**: D-013 ghi vòng đời manifest và fingerprint của schema. Chuyển digest PostgreSQL theo khung bảo trì.
-- **Tiếp theo**: Claude commit/review. Chạy workflow trên runner Linux và thử UFW qua Tailscale; thiết lập GHCR/ruleset, thử tag thật và đo RAM VPS, rồi nối hai hook bước C.
-- **Rủi ro**: Cần xác minh cả rollout và quay lui `start-first` dưới tải trên VPS M.

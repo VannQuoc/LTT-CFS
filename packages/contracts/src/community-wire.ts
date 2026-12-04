@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  managementPaths,
+  managementRoutes,
+} from './community-management-wire.js';
 import { internal, postId } from './p1-wire.js';
 import { permissionsWire } from './permissions.js';
 
@@ -169,7 +173,10 @@ export const groupParams = z.strictObject({ id: groupId });
 export const joinRequestParams = z.strictObject({ id: postId });
 export const inviteParams = z.strictObject({ id: groupId, inviteId: postId });
 
+export * from './community-management-wire.js';
+
 export const communityRoutes = {
+  ...managementRoutes,
   createSchool: internal(
     'community',
     'POST',
@@ -317,6 +324,7 @@ export const communityRoutes = {
 } as const;
 
 export const communityPaths = {
+  ...managementPaths,
   createSchool: '/api/admin/community/schools',
   createGroup: '/api/community/groups',
   group: '/api/community/groups/:id',
