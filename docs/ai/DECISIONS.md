@@ -234,3 +234,10 @@
 - **Vì sao**: Deploy agent cập nhật image. Service phải có khoá trước khi image C2 bắt đầu chạy. Image v0.2.0 bỏ qua biến chưa khai báo.
 - **Đừng đảo ngược khi**: Còn nâng cấp từ topology chưa gắn `content_cursor_key` qua deploy agent hiện tại.
 - **Nguồn**: Quyết định bổ sung C2 ngày 04/12/2026 và `ops/runbooks/content.md`.
+
+## D-034 · Đếm cảm xúc khi đọc thay vì gộp ghi qua Valkey
+- **Ngày**: 2026-12-04
+- **Quyết định**: Đếm cảm xúc khi đọc bằng `count(*)` và `GROUP BY kind`, dùng chỉ mục `(target_type, target_id, kind)`.
+- **Vì sao**: Content chưa có kết nối Valkey. Mỗi người ghi hàng cảm xúc riêng nên không có hàng số đếm bị tranh chấp.
+- **Đừng đảo ngược khi**: Chưa có số đo p95 vượt ngân sách. Khi vượt, thực hiện gộp ghi qua Valkey theo Plan 3 §5.1.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 3 §5.1, §5.2.

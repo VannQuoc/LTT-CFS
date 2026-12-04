@@ -23,6 +23,10 @@ import {
   p1Routes,
   postItem,
   postParams,
+  reactionQuery,
+  reactionSummaries,
+  reactionSummary,
+  setReaction,
 } from '@ltt/contracts';
 import type { identityGatewayRoutes } from '@ltt/contracts';
 import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
@@ -63,6 +67,52 @@ function upstreamRoute(path: string, route: Upstream) {
 }
 
 export function registerP1Proxies(expose: ExposeRoute) {
+  for (const [path, route] of [
+    [p1Paths.postReaction, p1Routes.setPostReaction],
+    [p1Paths.postReaction, p1Routes.clearPostReaction],
+    [p1Paths.commentReaction, p1Routes.setCommentReaction],
+    [p1Paths.commentReaction, p1Routes.clearCommentReaction],
+  ] as const) {
+    expose(
+      upstreamRoute(path, route),
+      async (request, reply, send) => {
+        const params = postParams.safeParse(request.params);
+        if (!params.success) return invalid(reply);
+        let response: Response;
+        if (route.method === 'PUT') {
+          const input = setReaction.safeParse(request.body);
+          if (!input.success) return invalid(reply);
+          response = await send({ id: params.data.id, body: input.data });
+        } else {
+          response = await send(params.data);
+        }
+        return response.ok
+          ? reply.send(reactionSummary.parse(await response.json()))
+          : reply;
+      },
+      true,
+    );
+  }
+
+  expose(
+    upstreamRoute(p1Paths.reactions, p1Routes.reactions),
+    async (request, reply, send) => {
+      const query = reactionQuery.safeParse(request.query);
+      if (!query.success) return invalid(reply);
+      const { posts, comments } = query.data;
+      const response = await send({
+        query: {
+          ...(posts && { posts: posts.join(',') }),
+          ...(comments && { comments: comments.join(',') }),
+        },
+      });
+      return response.ok
+        ? reply.send(reactionSummaries.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+
   for (const [path, route, params] of [
     [p1Paths.comments, p1Routes.comments, postParams],
     [p1Paths.commentReplies, p1Routes.commentReplies, commentParams],

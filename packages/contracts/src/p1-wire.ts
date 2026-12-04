@@ -164,7 +164,80 @@ function internal<
   } as const;
 }
 
+export const reactionKind = z.string().regex(/^[a-z][a-z_]{0,31}$/u);
+export const reactionTarget = z.enum(['post', 'comment']);
+export const setReaction = z.strictObject({ kind: reactionKind });
+export const reactionSummary = z
+  .strictObject({
+    target: reactionTarget,
+    id: publicPostId,
+    counts: z.record(reactionKind, z.int().positive()),
+    total: z.int().nonnegative(),
+    mine: reactionKind.nullable(),
+  })
+  .refine(
+    ({ counts, total, mine }) =>
+      total === Object.values(counts).reduce((sum, count) => sum + count, 0) &&
+      (mine === null || (counts[mine] ?? 0) >= 1),
+  );
+
+const reactionIds = z
+  .string()
+  .transform((value) => value.split(','))
+  .pipe(
+    z
+      .array(publicPostId)
+      .min(1)
+      .max(100)
+      .refine(
+        (ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length,
+      ),
+  );
+
+export const reactionQuery = z
+  .strictObject({
+    posts: reactionIds.optional(),
+    comments: reactionIds.optional(),
+  })
+  .refine(
+    ({ posts, comments }) => posts !== undefined || comments !== undefined,
+  );
+
+export const reactionSummaries = z.strictObject({
+  items: z.array(reactionSummary),
+});
+
 export const p1Routes = {
+  setPostReaction: internal(
+    'content',
+    'PUT',
+    '/internal/v1/content/posts/:id/reaction',
+    'OWN_SESSION',
+  ),
+  clearPostReaction: internal(
+    'content',
+    'DELETE',
+    '/internal/v1/content/posts/:id/reaction',
+    'OWN_SESSION',
+  ),
+  setCommentReaction: internal(
+    'content',
+    'PUT',
+    '/internal/v1/content/comments/:id/reaction',
+    'OWN_SESSION',
+  ),
+  clearCommentReaction: internal(
+    'content',
+    'DELETE',
+    '/internal/v1/content/comments/:id/reaction',
+    'OWN_SESSION',
+  ),
+  reactions: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/reactions',
+    'OWN_SESSION',
+  ),
   comments: internal(
     'content',
     'GET',
@@ -273,6 +346,9 @@ export const p1Routes = {
 } as const;
 
 export const p1Paths = {
+  postReaction: '/api/content/posts/:id/reaction',
+  commentReaction: '/api/content/comments/:id/reaction',
+  reactions: '/api/content/reactions',
   comments: '/api/content/posts/:id/comments',
   commentReplies: '/api/content/comments/:id/replies',
   deleteComment: '/api/content/comments/:id',

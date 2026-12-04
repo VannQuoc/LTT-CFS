@@ -32,6 +32,11 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway` |
+| `content` | `PUT /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `PUT /internal/v1/content/comments/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/comments/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/reactions` | `OWN_SESSION` | `gateway` |
 | `content` | `GET /internal/v1/content/posts/:id/comments` | `OWN_SESSION` | `gateway` |
 | `content` | `POST /internal/v1/content/posts/:id/comments` | `OWN_SESSION` | `gateway` |
 | `content` | `GET /internal/v1/content/comments/:id/replies` | `OWN_SESSION` | `gateway` |

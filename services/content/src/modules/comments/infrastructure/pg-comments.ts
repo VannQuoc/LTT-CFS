@@ -22,7 +22,7 @@ type CommentRow = Omit<Comment, 'author' | 'anonymousLabel'> & {
   positionCreatedAt: string;
 };
 
-function matchCommentId(id: string) {
+export function matchCommentId(id: string) {
   if (confessionId.safeParse(id).success)
     return sql`c.public_id = ${id} AND c.anonymous`;
   if (postId.safeParse(id).success)

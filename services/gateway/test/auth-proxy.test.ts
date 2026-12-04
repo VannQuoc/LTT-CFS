@@ -141,6 +141,105 @@ async function fixture(
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('chuyển tiếp các tuyến cảm xúc, kiểm đầu vào và kiểm lại phản hồi', async () => {
+    const { app, fetcher, issue } = await fixture();
+    const headers = { authorization: issue().authorization };
+    const post = '01900000-0000-7000-8000-000000000021';
+    const other = '01900000-0000-7000-8000-000000000022';
+    const comment = randomUUID();
+    const batchUrl = '/api/content/reactions';
+    const items = [
+      { target: 'post', id: post, counts: { like: 1 }, total: 1, mine: 'like' },
+      {
+        target: 'comment',
+        id: comment,
+        counts: { like: 1 },
+        total: 1,
+        mine: 'like',
+      },
+    ];
+    try {
+      for (const item of items) {
+        const resource = item.target === 'post' ? 'posts' : 'comments';
+        const url = `/api/content/${resource}/${item.id}/reaction`;
+        const upstream = `http://content.example/internal/v1/content/${resource}/${item.id}/reaction`;
+        fetcher.mockResolvedValueOnce(Response.json(item));
+        const set = await app.server.inject({
+          method: 'PUT',
+          url,
+          headers,
+          payload: { kind: 'like' },
+        });
+        expect(set.statusCode).toBe(200);
+        expect(set.headers['cache-control']).toBe('no-store');
+        expect(set.json()).toEqual(item);
+        expect(String(fetcher.mock.lastCall?.[0])).toBe(upstream);
+        expect(fetcher.mock.lastCall?.[1]).toMatchObject({
+          method: 'PUT',
+          body: '{"kind":"like"}',
+        });
+
+        const empty = { ...item, counts: {}, total: 0, mine: null };
+        fetcher.mockResolvedValueOnce(Response.json(empty));
+        const clear = await app.server.inject({
+          method: 'DELETE',
+          url,
+          headers,
+        });
+        expect(clear.statusCode).toBe(200);
+        expect(clear.json()).toEqual(empty);
+        expect(String(fetcher.mock.lastCall?.[0])).toBe(upstream);
+        expect(fetcher.mock.lastCall?.[1]?.method).toBe('DELETE');
+      }
+      fetcher.mockResolvedValueOnce(Response.json({ items }));
+      const batch = await app.server.inject({
+        url: `${batchUrl}?posts=${post},${other}&comments=${comment}`,
+        headers,
+      });
+      expect(batch.statusCode).toBe(200);
+      expect(batch.json()).toEqual({ items });
+      const forwarded = new URL(String(fetcher.mock.lastCall?.[0]));
+      expect(forwarded.pathname).toBe(p1Routes.reactions.path);
+      expect(Object.fromEntries(forwarded.searchParams)).toEqual({
+        posts: `${post},${other}`,
+        comments: comment,
+      });
+
+      fetcher.mockClear();
+      for (const input of [
+        {
+          method: 'PUT',
+          url: `/api/content/posts/${post}/reaction`,
+          payload: { kind: 'Like!' },
+        },
+        {
+          method: 'PUT',
+          url: '/api/content/comments/sai/reaction',
+          payload: { kind: 'like' },
+        },
+        { method: 'DELETE', url: '/api/content/posts/sai/reaction' },
+        { method: 'GET', url: `${batchUrl}?comments=sai` },
+      ] as const) {
+        expect(
+          (await app.server.inject({ ...input, headers })).statusCode,
+        ).toBe(400);
+      }
+      expect(fetcher).not.toHaveBeenCalled();
+
+      fetcher.mockResolvedValueOnce(
+        Response.json({ items: [{ ...items[0], total: 9 }] }),
+      );
+      const invalid = await app.server.inject({
+        url: `${batchUrl}?posts=${post}`,
+        headers,
+      });
+      expect(invalid.statusCode).toBe(503);
+      expect(invalid.json()).toMatchObject({ code: 'p1.unavailable' });
+    } finally {
+      await app.close();
+    }
+  });
+
   it('chuyển tiếp hai danh sách bình luận, tạo theo danh tính đã chọn và xoá', async () => {
     const { app, fetcher, issue } = await fixture();
     const actor = randomUUID();

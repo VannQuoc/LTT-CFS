@@ -1,0 +1,160 @@
+import { confessionId } from '@ltt/contracts';
+import { sql } from '@ltt/db-kit';
+import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
+import { matchCommentId } from '../../comments/infrastructure/pg-comments.js';
+import { matchPostId } from '../../posts/infrastructure/pg-posts.js';
+import type { ReactionStore } from '../application/reactions.js';
+import type { ReactionSummary, ReactionTarget } from '../domain/reaction.js';
+
+type Counts = Pick<ReactionSummary, 'counts' | 'mine'>;
+type ResolvedCounts = Counts & { request_id: string; public_id: string | null };
+
+function summary(
+  target: ReactionTarget,
+  id: string,
+  { counts, mine }: Counts,
+): ReactionSummary {
+  return {
+    target,
+    id,
+    counts,
+    total: Object.values(counts).reduce((sum, count) => sum + count, 0),
+    mine,
+  };
+}
+
+function aggregate(
+  target: ReactionTarget,
+  actor: string,
+  kinds: readonly string[],
+) {
+  return sql`
+    SELECT COALESCE(jsonb_object_agg(kind, tally), '{}'::jsonb) AS counts,
+      max(kind) FILTER (WHERE mine) AS mine
+    FROM (
+      SELECT kind, count(*) AS tally, bool_or(user_id = ${actor}) AS mine
+      FROM reactions
+      WHERE target_type = ${target} AND target_id = resolved.id
+        AND kind = ANY(${sql.param(kinds)}::text[])
+      GROUP BY kind
+    ) grouped`;
+}
+
+async function lockTarget(tx: DbSession, target: ReactionTarget, id: string) {
+  // Khóa chia sẻ chặn ẩn hoặc xóa đối tượng trong lúc ghi, đồng thời cho phép nhiều người thả cảm xúc.
+  if (target === 'post') {
+    const match = matchPostId(id);
+    if (!match) return undefined;
+    const [row] = await tx.execute<{ id: string }>(sql`
+      SELECT p.id FROM posts p WHERE ${match} AND p.status = 'visible' FOR SHARE`);
+    return row?.id;
+  }
+
+  const match = matchCommentId(id);
+  if (!match) return undefined;
+  // Khóa bài trước bình luận theo thứ tự xóa dây chuyền.
+  const [post] = await tx.execute<{ id: string }>(sql`
+    SELECT p.id FROM posts p
+    WHERE p.id = (SELECT c.post_id FROM comments c WHERE ${match})
+      AND p.status = 'visible'
+    FOR SHARE`);
+  if (!post) return undefined;
+  const [row] = await tx.execute<{ id: string }>(sql`
+    SELECT c.id FROM comments c
+    WHERE c.post_id = ${post.id} AND ${match} AND c.status = 'visible'
+    FOR SHARE`);
+  return row?.id;
+}
+
+export class PgReactions implements ReactionStore {
+  private readonly database: ServiceDatabase;
+
+  constructor(database: ServiceDatabase) {
+    this.database = database;
+  }
+
+  change(
+    actor: string,
+    target: ReactionTarget,
+    id: string,
+    kind: string | null,
+    allowedKinds: readonly string[],
+  ) {
+    return this.database.transaction(async (tx) => {
+      const internalId = await lockTarget(tx, target, id);
+      if (!internalId) return undefined;
+      if (kind === null) {
+        await tx.execute(sql`
+          DELETE FROM reactions WHERE target_type = ${target}
+            AND target_id = ${internalId} AND user_id = ${actor}`);
+      } else {
+        await tx.execute(sql`
+          INSERT INTO reactions (target_type, target_id, user_id, kind)
+          VALUES (${target}, ${internalId}, ${actor}, ${kind})
+          ON CONFLICT (target_type, target_id, user_id)
+          DO UPDATE SET kind = EXCLUDED.kind, updated_at = clock_timestamp()
+          WHERE reactions.kind <> EXCLUDED.kind`);
+      }
+      const [counts] = await tx.execute<Counts>(sql`
+        SELECT tally.* FROM (SELECT ${internalId}::uuid AS id) resolved
+        CROSS JOIN LATERAL (${aggregate(target, actor, allowedKinds)}) tally`);
+      if (!counts) throw new Error('Thiếu kết quả đếm cảm xúc.');
+      return summary(target, id, counts);
+    });
+  }
+
+  async list(
+    actor: string,
+    ids: Parameters<ReactionStore['list']>[1],
+    allowedKinds: readonly string[],
+  ) {
+    const [posts, comments] = await Promise.all([
+      this.listTargets(actor, 'post', ids.posts, allowedKinds),
+      this.listTargets(actor, 'comment', ids.comments, allowedKinds),
+    ]);
+    return [...posts, ...comments];
+  }
+
+  private async listTargets(
+    actor: string,
+    target: ReactionTarget,
+    ids: readonly string[] = [],
+    allowedKinds: readonly string[],
+  ) {
+    if (!ids.length) return [];
+    const publicIds = sql.param(
+      ids.filter((id) => confessionId.safeParse(id).success),
+    );
+    const internalIds = sql.param(
+      ids.filter((id) => !confessionId.safeParse(id).success),
+    );
+    const targets =
+      target === 'post'
+        ? sql`
+          SELECT p.id, p.id AS request_id, p.public_id FROM posts p
+          WHERE p.status = 'visible' AND (
+            p.id = ANY(${internalIds}::uuid[]) OR
+            (p.anonymous AND p.public_id = ANY(${publicIds}::uuid[]))
+          )`
+        : sql`
+          SELECT c.id, COALESCE(c.public_id, c.id) AS request_id, NULL::uuid AS public_id
+          FROM comments c JOIN posts p ON p.id = c.post_id
+          WHERE c.status = 'visible' AND p.status = 'visible' AND (
+            (NOT c.anonymous AND c.id = ANY(${internalIds}::uuid[])) OR
+            (c.anonymous AND c.public_id = ANY(${publicIds}::uuid[]))
+          )`;
+    const rows = await this.database.execute<ResolvedCounts>(sql`
+      SELECT resolved.request_id, resolved.public_id, tally.*
+      FROM (${targets}) resolved
+      CROSS JOIN LATERAL (${aggregate(target, actor, allowedKinds)}) tally`);
+    const byId = new Map<string, Counts>();
+    for (const row of rows) {
+      byId.set(row.request_id, row);
+      if (row.public_id) byId.set(row.public_id, row);
+    }
+    return ids.flatMap((id) => {
+      const counts = byId.get(id.toLowerCase());
+      return counts ? [summary(target, id, counts)] : [];
+    });
+  }
+}

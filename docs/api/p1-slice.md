@@ -94,6 +94,32 @@ type CommentItem = {
 - Xoá bình luận gỡ nội dung và giữ chỗ ở cấp 1 nếu còn trả lời hiển thị. Hàng giữ chỗ có `removed: true`, nội dung rỗng, `author` và `anonymousLabel` bằng `null`, `mine: false`. Bình luận ẩn qua kiểm duyệt không xuất hiện trong danh sách.
 - `400 p1.invalid_request` khi ID hoặc con trỏ sai, vượt giới hạn, nội dung trống hoặc yêu cầu ẩn danh trên bài công khai. `404 p1.not_found` khi bài không còn hiển thị, bình luận cha không hợp lệ, người gọi không sở hữu bình luận cần xoá hoặc bình luận cần xoá hay kiểm duyệt đã bị gỡ.
 
+## Cảm xúc
+
+| Phương thức | Đường dẫn | Vào | Ra |
+|---|---|---|---|
+| PUT | `/api/content/posts/:id/reaction` | `{ kind: string }` | `200` kèm `ReactionSummary` |
+| DELETE | `/api/content/posts/:id/reaction` | | `200` kèm `ReactionSummary` |
+| PUT | `/api/content/comments/:id/reaction` | `{ kind: string }` | `200` kèm `ReactionSummary` |
+| DELETE | `/api/content/comments/:id/reaction` | | `200` kèm `ReactionSummary` |
+| GET | `/api/content/reactions` | `posts`, `comments` là danh sách ID cách nhau bằng dấu phẩy. Cần ít nhất một danh sách. | `200` kèm `{ items: ReactionSummary[] }` |
+
+```ts
+type ReactionSummary = {
+  target: 'post' | 'comment';
+  id: string;
+  counts: Record<string, number>;
+  total: number;
+  mine: string | null;
+};
+```
+
+- Cần đăng nhập. Mỗi người có một cảm xúc trên mỗi đối tượng. Đổi loại cập nhật cảm xúc đang có. Gửi lại cùng loại hoặc xoá lặp đều thành công nếu đối tượng vẫn hiển thị.
+- ID phản hồi là ID đã gửi. Bình luận ẩn danh chỉ nhận UUID v4 công khai. Thả hoặc xoá cảm xúc trên đối tượng không còn hiển thị trả `404 p1.not_found`. Bình luận cũng cần có bài cha đang hiển thị.
+- `counts` chỉ có các loại được phép hiện tại với số lượng dương. `total` là tổng các số đếm này. `mine` là loại của người đọc hoặc `null` nếu chưa thả hoặc loại đó đã bị gỡ khỏi `content.reaction.kinds`.
+- Tổng số ID tối đa mỗi lô là `content.reaction.maxBatch` (mặc định 50). Bỏ qua ID không tìm thấy hoặc không xem được. Trả bài viết trước, bình luận sau, theo thứ tự trong từng danh sách.
+- `400 p1.invalid_request` khi yêu cầu dùng loại cảm xúc ngoài cấu hình, ID sai định dạng, danh sách có đoạn trống hoặc ID trùng, hoặc vượt giới hạn.
+
 ## Tuỳ chọn giao diện theo tài khoản
 
 | Phương thức | Đường dẫn | Vào | Ra |

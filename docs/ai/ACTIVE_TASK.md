@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: C3 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Issue**: C4 theo đặc tả trong phiên, chưa có issue GitHub riêng. C3 đang ở PR #35.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Bình luận hai cấp và bí danh ẩn danh theo từng confession.
-- **Tiêu chí xong**: Sáu tuyến Content và Gateway theo hợp đồng. Bí danh ổn định khi tạo đồng thời, ID bình luận ẩn danh là UUID v4 và con trỏ chỉ dùng được trong luồng sinh ra nó.
-- **Đã xong**: Triển khai migration, hợp đồng, cấu hình và các tuyến C3 trên `23537b0`. Tích hợp C3 và bài viết đạt 10/10 trên PostgreSQL 18.4 cục bộ. Thay đổi chưa commit.
-- **Còn lại**: Review C3 và chạy luồng Testcontainers trên CI. Trước khi phát hành vẫn cần gắn khóa C2 theo D-033 và xác minh Swarm, ký tag trên Linux. C1b chuyển ID bài confession và thêm `commentCount` ở task riêng.
+- **Mục tiêu**: Cảm xúc trên bài viết và bình luận, mỗi người một loại trên mỗi đối tượng.
+- **Tiêu chí xong**: Năm tuyến Content và Gateway, đọc theo lô, bảo vệ ID bình luận ẩn danh, đếm khi đọc theo D-034.
+- **Đã xong**: C4 chưa commit trên `7c2785f`. Turbo 28/28, kiến trúc và hợp đồng đạt. PostgreSQL 18.4 cục bộ đạt 16/16 cho C1, C3 và C4.
+- **Còn lại**: Review C4 và chạy Testcontainers trên CI. Trước khi phát hành vẫn cần gắn khóa C2 theo D-033 và xác minh Swarm, ký tag trên Linux. Số #CFS và C1b thuộc task riêng.
 - **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/content... --filter=@ltt/gateway --filter=@ltt/contracts --filter=@ltt/settings`.
-- **Cập nhật**: 2026-12-04 21:14 +07:00
+- **Cập nhật**: 2026-12-04 21:27 +07:00

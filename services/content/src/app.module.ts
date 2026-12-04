@@ -15,6 +15,8 @@ import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
 import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
+import { registerReactionRoutes } from './modules/reactions/http/routes.js';
+import { PgReactions } from './modules/reactions/infrastructure/pg-reactions.js';
 
 export const serviceName = 'content';
 
@@ -70,6 +72,15 @@ export function createContentService(
           maxBody: settings.get('content.comment.maxLength'),
           pageSize: settings.get('content.comment.pageSize'),
           maxPageSize: settings.get('content.comment.maxPageSize'),
+        }),
+      });
+      registerReactionRoutes(server, {
+        store: new PgReactions(database),
+        verifyService,
+        verifyAccess,
+        limits: () => ({
+          kinds: settings.get('content.reaction.kinds'),
+          maxBatch: settings.get('content.reaction.maxBatch'),
         }),
       });
     },

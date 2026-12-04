@@ -65,6 +65,31 @@ describe('registry', () => {
     expect(fonts.safeParse(['lexend', 'Invalid Font']).success).toBe(false);
   });
 
+  test('giới hạn danh sách loại cảm xúc và kích thước lô', () => {
+    const kinds = settingsRegistry['content.reaction.kinds'];
+    const maxBatch = settingsRegistry['content.reaction.maxBatch'];
+    expect(kinds.default).toEqual([
+      'like',
+      'love',
+      'haha',
+      'wow',
+      'sad',
+      'angry',
+    ]);
+    expect(kinds.readers).toEqual(['content', 'web']);
+    const options = Array.from({ length: 13 }, (_, i) =>
+      String.fromCharCode(97 + i),
+    );
+    expect(kinds.schema.parse(options.slice(0, 12))).toHaveLength(12);
+    for (const input of [[], ['like', 'like'], ['Like'], options])
+      expect(kinds.schema.safeParse(input).success).toBe(false);
+    expect(maxBatch.default).toBe(50);
+    expect(maxBatch.schema.parse(1)).toBe(1);
+    expect(maxBatch.schema.parse(100)).toBe(100);
+    for (const input of [0, 1.5, 101])
+      expect(maxBatch.schema.safeParse(input).success).toBe(false);
+  });
+
   test('từ chối khoá trùng giữa config và tính năng', () => {
     const definition = config(z.int(), 1, 'Nhãn', 'Mô tả', ['test']);
     const entries = { 'test.sample': definition };

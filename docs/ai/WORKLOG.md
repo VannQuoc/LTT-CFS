@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 21:27 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: C4 cảm xúc cho bài viết và bình luận.
+- **Đã làm**: Migration 0003, hai khoá cấu hình và năm tuyến Content/Gateway. Đọc theo lô bỏ qua đối tượng không còn hiển thị và các loại cảm xúc đã rút khỏi cấu hình. Thay đổi chưa commit.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ đạt 16/16 (6 C4, 9 C3, 1 C1). Thay bước khởi động Testcontainers do thiếu Docker. `npx` gặp EPERM nên dùng pnpm 10.32.1 từ cache. Script hai đầu phiên gặp `spawnSync git EPERM` nên bàn giao thủ công.
+- **Quyết định**: D-034 đếm cảm xúc khi đọc theo chỉ mục.
+- **Tiếp theo**: Review C4 và chạy Testcontainers trên CI. Số #CFS và C1b thuộc task riêng.
+
 ## 2026-12-04 21:14 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: C3 bình luận hai cấp và bí danh theo confession.
 - **Đã làm**: Thêm migration, cấu hình phân trang, hợp đồng và tuyến bình luận. Con trỏ cho URL UUID v4 xác thực lớp bọc theo ID công khai trước khi tra DB, còn vị trí và ID nội bộ được mã hoá. Thay đổi chưa commit.
@@ -231,11 +238,3 @@
 - **Quyết định**: D-011. Workflow chạy Testcontainers trên Draft để đáp ứng luồng CI xanh trước Ready trong Plan 6 §4.1.
 - **Tiếp theo**: Commit, push khi được phép, đợi CI tích hợp xanh và Claude review SHA mới trước khi chủ dự án duyệt merge.
 - **Rủi ro**: Migration `0001` phải chạy trước relay mới. Đo độ trễ settings, kiểm tra khóa đồng thời và relay trên PostgreSQL/NATS thật còn chờ CI.
-
-## 2026-12-02 17:15 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Nối PostgreSQL thật cho sample và settings trong P0.
-- **Đã làm**: Dùng Drizzle/node-postgres cho giao dịch, pool hữu hạn và LISTEN. Đăng ký hai suite Testcontainers, bật bước CI và kiểm tra cách ly role giữa hai database. Thay đổi đang ở worktree.
-- **Kiểm tra**: `pnpm install` và frozen install, Turbo lint/typecheck/test/build 24/24 không cache, `test:arch`, `test:generator`, kiểm tra kit và định dạng docs AI, sinh env catalog và phân tích YAML đạt. Hai suite được Vitest đăng ký và dừng ở Testcontainers vì thiếu container runtime. Script handoff gặp `spawnSync git EPERM`, cập nhật thủ công.
-- **Quyết định**: D-010. Đã tra Context7 cho Drizzle 0.45.4 và pg 8.23.1. Context7 trả tài liệu pg hiện hành, đã đối chiếu thêm mã nguồn pool đúng tag.
-- **Tiếp theo**: Review, commit rồi xác minh CI với Docker. Khai báo pool và URL riêng khi cấp database/role trên cụm triển khai.
-- **Rủi ro**: Độ trễ settings qua PostgreSQL outbox và JetStream KV cần xác nhận trong cửa sổ 2 giây.
