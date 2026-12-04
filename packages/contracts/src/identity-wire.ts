@@ -195,6 +195,25 @@ export const identitySessionRevokedEvent = eventEnvelope
     payload: identitySessionRevokedPayload,
   })
   .strict();
+export const erasureState = z.strictObject({
+  status: z.enum(['none', 'pending']),
+  dueAt: z.iso.datetime({ offset: true }).nullable(),
+});
+export const erasureEmptyInput = z.strictObject({});
+
+export const identityUserErased = 'identity.user.erased.v1';
+export const identityUserErasedPayload = z.strictObject({ userId: z.uuid() });
+export const identityErasureLogged = 'identity.erasure.logged.v1';
+export const identityErasureLoggedPayload = z
+  .strictObject({
+    userId: z.uuid(),
+    action: z.enum(['requested', 'cancelled', 'erased']),
+    at: z.iso.datetime({ offset: true }),
+    dueAt: z.iso.datetime({ offset: true }).nullable(),
+  })
+  .refine(({ action, dueAt }) => action !== 'requested' || dueAt !== null);
+export type ErasureLedgerEntry = z.output<typeof identityErasureLoggedPayload>;
+
 export const identityRevocationSnapshot = z.strictObject({
   items: z.array(
     identitySessionRevokedEvent.pick({ entity_id: true, payload: true }),

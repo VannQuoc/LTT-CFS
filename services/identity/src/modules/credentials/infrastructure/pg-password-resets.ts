@@ -28,7 +28,7 @@ async function readUsableReset(
     SELECT users.id AS "userId", resets.token_hash AS hash
     FROM password_resets AS resets JOIN users ON users.id = resets.user_id
     WHERE resets.selector = ${selector} AND resets.used_at IS NULL
-      AND resets.expires_at > clock_timestamp() AND users.status = 'active'
+      AND resets.expires_at > clock_timestamp() AND users.status IN ('active', 'pending_erasure')
       AND resets.credential_version = users.credential_version
   `);
   if (row && timingSafeEqual(row.hash, digest(key, secret))) return row.userId;
@@ -48,8 +48,9 @@ export class PgPasswordResets implements PasswordResetStore {
     await this.db.execute(sql`
       INSERT INTO password_reset_requests (user_id, credential_version, expires_at)
       SELECT id, credential_version, clock_timestamp() + ${ttlMinutes}::double precision * interval '1 minute'
-      FROM users WHERE email = ${email} AND status = 'active'
+      FROM users WHERE email = ${email} AND status IN ('active', 'pending_erasure')
         AND (password_hash IS NOT NULL OR email_verified_at IS NOT NULL)
+      FOR NO KEY UPDATE
       ON CONFLICT (user_id) DO UPDATE SET credential_version = excluded.credential_version,
         expires_at = excluded.expires_at
     `);
@@ -63,8 +64,9 @@ export class PgPasswordResets implements PasswordResetStore {
         expired: boolean;
       }>(sql`
         WITH next AS (
-          SELECT user_id FROM password_reset_requests
-          ORDER BY expires_at, user_id LIMIT 1 FOR UPDATE SKIP LOCKED
+          SELECT jobs.user_id FROM password_reset_requests AS jobs
+          JOIN users ON users.id = jobs.user_id
+          ORDER BY jobs.expires_at, jobs.user_id LIMIT 1 FOR NO KEY UPDATE OF users SKIP LOCKED
         )
         DELETE FROM password_reset_requests AS jobs USING next
         WHERE jobs.user_id = next.user_id
@@ -77,7 +79,8 @@ export class PgPasswordResets implements PasswordResetStore {
         googleOnly: boolean;
       }>(sql`
         SELECT email, password_hash IS NULL AS "googleOnly" FROM users
-        WHERE id = ${job.userId} AND credential_version = ${job.version} AND status = 'active'
+        WHERE id = ${job.userId} AND credential_version = ${job.version}
+          AND status IN ('active', 'pending_erasure')
           AND (password_hash IS NOT NULL OR email_verified_at IS NOT NULL)
         FOR NO KEY UPDATE
       `);

@@ -15,6 +15,19 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 03:52 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: Sửa ba nhận xét review T11.15a.
+- **Đã làm**: Cho phép đặt lại mật khẩu khi chờ xoá, giới hạn giao dịch của job ở hai lần kích thước lô, thêm test hồi quy và cập nhật D-042 cùng tài liệu API. Thay đổi chưa commit trên `8812f10`.
+- **Kiểm tra**: Turbo lint, typecheck, test và build đạt 24/24 với bộ lọc Identity và các phụ thuộc, Gateway, Contracts. Identity unit đạt 30/30, tích hợp đạt 33/33 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm tra định dạng bộ nhớ đạt.
+- **Tiếp theo**: Review bản sửa T11.15a. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.
+
+## 2026-12-05 03:44 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T11.15a xoá tài khoản trong Identity.
+- **Đã làm**: Migration 0008, ba tuyến tự phục vụ, thu hồi phiên, job xoá, outbox và CLI JSONL. Cập nhật registry, ma trận nội bộ, API và hàng đợi task. Thay đổi chưa commit trên `8812f10`.
+- **Kiểm tra**: Turbo 28/28, Gateway 55/55, Contracts 78/78, Identity unit 29/29, Identity tích hợp 32/32 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. CLI đã build chạy đúng hai lần. `test:arch`, `contracts:check` và ma trận nội bộ đạt. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm NATS gặp Docker EPERM.
+- **Quyết định**: D-042. Giữ DTO hiện có và dấu thu hồi phiên ngắn hạn sau khi xoá dữ liệu phiên. Chưa thêm CHECK cho trạng thái cũ của `users`.
+- **Tiếp theo**: Review T11.15a, sau đó bổ sung quyền NATS, consumer và nhật ký B2 trong T11.15b. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.
+
 ## 2026-12-05 03:26 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.7b mở API Community qua Gateway.
 - **Đã làm**: Bảng proxy cho 76 tuyến phiên người dùng và quản trị, kiểm hợp đồng hai chiều, origin Community và log lỗi theo tên sự kiện. Bổ sung tài liệu đường dẫn và giữ thay đổi chưa commit trên `80ed080`.
@@ -219,18 +232,3 @@
 - **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir .local/pnpm-store`, Turbo `lint typecheck test build --filter='!@ltt/web' --force` (36/36), `contracts:check`, `test:arch`, kit và định dạng đạt. Test tích hợp đạt với PostgreSQL 18.4 cục bộ. Testcontainers cần Docker. Build web toàn workspace dừng ở `spawn EPERM`.
 - **Tiếp theo**: Review chéo, commit `feat(identity): thêm lõi xác thực email và mật khẩu`, PR riêng trên `feat/gateway/t10-khung`. Chốt khóa ân hạn cho T11.2 rồi mới làm phần phiên và refresh.
 - **Rủi ro**: Script handoff gọi Git bị EPERM và Serena bị chính sách phê duyệt chặn; đã đối chiếu thủ công. CI cần xác nhận build web và luồng Testcontainers.
-
-## 2026-12-02 23:54 +07:00 · codex · feat/gateway/t10-ops
-- **Task**: T10.4, image, stack và Caddy cho gateway.
-- **Đã làm**: Thêm gateway vào Swarm, manifest theo digest và luồng rollback. Caddy proxy nguyên đường dẫn `/api/*`, gateway ở overlay `edge` và `app`. Hồ sơ M/L chỉ khác tài nguyên. Chưa commit.
-- **Kiểm tra**: `docker stack config` đạt production/staging × M/L, không publish cổng. Caddy 2.10.2 validate và smoke với gateway thật qua loopback đạt. ShellCheck, Turbo lọc gateway, `contracts:check`, kiến trúc và kit đạt. Deploy unit 11/12 do `ssh-keygen` bị sandbox chặn. Turbo toàn repo dừng ở web build do spawn EPERM.
-- **Tiếp theo**: Commit `feat(ops): triển khai gateway qua Caddy trong Swarm`, mở PR riêng vào `feat/gateway/t10-khung`, chạy CI image và staging trên Linux.
-- **Rủi ro**: Thiếu Docker daemon để build image và chạy Swarm staging. Handoff thủ công vì Node gọi Git lỗi EPERM. Nếu T03 đã chọn manifest P0, chủ dự án cần chốt lại bản bootstrap có digest gateway hoặc luồng chuyển tiếp.
-
-## 2026-12-02 23:42 +07:00 · codex · feat/gateway/t10-khung
-- **Task**: T10.2 và T10.3, hợp đồng tuyến và token dịch vụ.
-- **Đã làm**: Registry, ma trận sinh tự động, ký/xác minh Ed25519 theo audience và bên gọi, đọc JWKS từ NATS KV và ACL cho `settings`. T10.1 đã ở `34d7996`. Thay đổi mới nằm trong worktree theo yêu cầu.
-- **Kiểm tra**: pnpm 10.32.1 Turbo `lint typecheck test build --force` đạt 28/28. `contracts:check`, `test:arch`, kit và smoke xoay khóa, ACL trên NATS 2.12.4 chạy trực tiếp đạt. `test:integration` và `tools/check-nats.mjs` bị chặn bởi Docker trong sandbox.
-- **Quyết định**: D-015 giữ quy tắc `kid` của bootstrap và đọc đúng mục JWKS hiện hành.
-- **Tiếp theo**: Commit T10.2 và T10.3 vào cùng PR T10.1, chạy bộ Docker trên CI Linux.
-- **Rủi ro**: Script handoff gọi Git gặp EPERM, đã bàn giao thủ công. Tra Context7 NATS.js 3.5.0, đối chiếu mã package ghim khi cấu hình direct read.

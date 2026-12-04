@@ -18,7 +18,7 @@ export class PgMfa implements MfaStore {
     return this.#db.transaction(async (tx) => {
       const [user] = await tx.execute<{ platformAdmin: boolean }>(sql`
         SELECT platform_admin AS "platformAdmin" FROM users
-        WHERE id = ${userId} AND status = 'active' FOR UPDATE
+        WHERE id = ${userId} AND status IN ('active', 'pending_erasure') FOR UPDATE
       `);
       if (!user) return;
       const [session] = await tx.execute<{

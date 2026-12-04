@@ -51,6 +51,9 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `content` | `POST /internal/v1/admin/posts/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `GET /internal/v1/admin/post-counts` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/identity/me` | `OWN_SESSION` | `gateway` |
+| `identity` | `GET /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
+| `identity` | `DELETE /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
 | `identity` | `PUT /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/admin/access` | `OWN_SESSION` | `gateway` |

@@ -485,6 +485,71 @@ describe('Gateway HTTP theo contracts', () => {
     }
   });
 
+  it('chuyển tiếp ba thao tác xoá tài khoản, chặn đầu vào ngoài hợp đồng và kiểm phản hồi', async () => {
+    const { app, fetcher, issue, verifyService } = await fixture();
+    const headers = { authorization: issue().authorization };
+    const url = '/api/identity/me/erasure';
+    const none = { status: 'none', dueAt: null };
+    const pending = { status: 'pending', dueAt: '2027-01-01T00:00:00+07:00' };
+    const routes = {
+      GET: p1Routes.erasure,
+      POST: p1Routes.requestErasure,
+      DELETE: p1Routes.cancelErasure,
+    } as const;
+    try {
+      fetcher.mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        const route = routes[request.method as keyof typeof routes];
+        expect(request.url).toBe(identityOrigin + route.path);
+        expect(request.headers.get('authorization')).toBe(
+          headers.authorization,
+        );
+        expect(
+          await verifyService(
+            request.headers.get('x-service-token') ?? '',
+            route,
+          ),
+        ).toBe('gateway');
+        expect(request.body).toBeNull();
+        return Response.json(request.method === 'POST' ? pending : none);
+      });
+      for (const method of ['GET', 'POST', 'DELETE'] as const) {
+        expect(
+          (await app.server.inject({ method, url: url + '?userId=x', headers }))
+            .statusCode,
+        ).toBe(400);
+      }
+      for (const method of ['GET', 'POST', 'DELETE'] as const) {
+        expect(
+          (
+            await app.server.inject({
+              method,
+              url,
+              headers,
+              payload: { userId: 'other' },
+            })
+          ).statusCode,
+        ).toBe(400);
+      }
+      expect(fetcher).not.toHaveBeenCalled();
+      for (const method of ['GET', 'POST', 'DELETE'] as const) {
+        const response = await app.server.inject({ method, url, headers });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(method === 'POST' ? pending : none);
+        expect(response.headers['cache-control']).toBe('no-store');
+      }
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      fetcher.mockResolvedValueOnce(
+        Response.json({ ...pending, userId: 'unexpected' }),
+      );
+      const invalid = await app.server.inject({ method: 'GET', url, headers });
+      expect(invalid.statusCode).toBe(503);
+      expect(invalid.headers['cache-control']).toBe('no-store');
+    } finally {
+      await app.close();
+    }
+  });
+
   it('kiểm quyền và MFA hiện tại trước khi chuyển tiếp mọi thao tác quản trị', async () => {
     const { app, fetcher, issue } = await fixture();
     const headers = {

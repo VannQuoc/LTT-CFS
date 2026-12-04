@@ -50,7 +50,8 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ (đã đấu nối, chờ review và staging) |
 | T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ✓ trong worktree `feat/content/t13-feed-admin`, chờ review và staging |
 | T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
-| T11.15 | P1 | Yêu cầu, hủy và thực thi xóa tài khoản; nhật ký xóa | T11.6, T11.12 | ○ |
+| T11.15a | P1 | Yêu cầu, huỷ, xoá theo lịch, nhật ký và đối soát JSONL trong Identity | T11.6, T11.12 | ◐ đang review |
+| T11.15b | P1 | Consumer xoá, quyền JetStream, nhật ký B2 và quy trình khôi phục | T11.15a | ○ |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
 | T13 | P1 | `content` + confession + feed | T12 | ○ (đã làm lát cắt feed/bài đăng/quản trị, chờ review và staging) |
 | T14 | P1 | `media` | T13 | ○ |
@@ -140,7 +141,8 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
 - **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
   - Đã có lệnh cấp/thu qua Tailscale, thu hồi phiên khi cờ đổi, `/api/identity/me` và kiểm MFA trước các tuyến quản trị. Xem [runbook Content](../../ops/runbooks/content.md).
 - **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
-- **T11.15** · `services/identity/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, hủy, thực thi xóa và nhật ký ngoài bản sao lưu. Kiểm hết thời gian chờ, hủy đúng hạn, retry outbox và áp lại nhật ký sau khôi phục.
+- **T11.15a** · `services/identity/`, `services/gateway/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, huỷ, thực thi xoá, phát sự kiện qua outbox và đối soát JSONL sau khôi phục.
+- **T11.15b** · Consumer xoá trong Content, Community và Settings, consumer JetStream và quyền NATS. Ghi nhật ký vào B2 với Object Lock, đọc B2 để đối soát và thêm bước «sau khi phục hồi» vào runbook.
 
 **Khóa ân hạn cho T11.5.** Dùng `auth.session.refreshGraceSeconds` theo D-016.
 

@@ -13,6 +13,26 @@ import {
 import type { SettingValue } from '../src/index.js';
 
 describe('registry', () => {
+  test('kiểm giới hạn và mặc định của cấu hình xoá tài khoản', () => {
+    for (const [key, min, max, defaultValue] of [
+      ['identity.erasure.reauthMinutes', 1, 60, 15],
+      ['identity.erasure.jobIntervalMinutes', 5, 1440, 60],
+      ['identity.erasure.batchSize', 1, 500, 50],
+    ] as const) {
+      const definition = settingsRegistry[key];
+      expect(definition).toMatchObject({
+        default: defaultValue,
+        readers: ['identity'],
+        scopes: ['platform'],
+        apply: 'live',
+      });
+      for (const valid of [min, max])
+        expect(definition.schema.safeParse(valid).success).toBe(true);
+      for (const invalid of [min - 1, max + 1, min + 0.5])
+        expect(definition.schema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
   test('kiểm giới hạn và mặc định cho cấu hình tài khoản Community', () => {
     const integers = [
       ['community.handle.reserveDays', 1, 365, 30],
@@ -81,6 +101,7 @@ describe('registry', () => {
   test('gom đủ các mục trong plan và xác thực các giá trị khai báo', () => {
     expect(configSections.map(({ id }) => id)).toEqual([
       'auth',
+      'identity',
       'campus',
       'community',
       'content',

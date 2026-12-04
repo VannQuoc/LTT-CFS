@@ -2,6 +2,32 @@ import { z } from 'zod';
 import { maxAccessTokenTtlSeconds } from '../identity-wire.js';
 import { config, defineConfigSection } from './registry.js';
 
+export const identityConfig = defineConfigSection('identity', 'Xoá tài khoản', {
+  'identity.erasure.reauthMinutes': config(
+    z.int().min(1).max(60),
+    15,
+    'Hạn phiên để yêu cầu xoá tài khoản',
+    'Số phút từ lúc đăng nhập mà phiên còn đủ mới để yêu cầu xoá.',
+    ['identity'],
+    { unit: 'phút' },
+  ),
+  'identity.erasure.jobIntervalMinutes': config(
+    z.int().min(5).max(1440),
+    60,
+    'Chu kỳ xoá tài khoản',
+    'Số phút giữa hai lượt xử lý yêu cầu xoá đã đến hạn.',
+    ['identity'],
+    { unit: 'phút' },
+  ),
+  'identity.erasure.batchSize': config(
+    z.int().min(1).max(500),
+    50,
+    'Số tài khoản xoá mỗi lượt',
+    'Số yêu cầu đến hạn tối đa được xử lý trong một lượt.',
+    ['identity'],
+  ),
+});
+
 export const authConfig = defineConfigSection(
   'auth',
   'Tài khoản và đăng nhập',

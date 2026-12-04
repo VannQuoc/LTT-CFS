@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createRegistry } from './registry.js';
-import { authConfig } from './auth.config.js';
+import { authConfig, identityConfig } from './auth.config.js';
 import { campusConfig } from './campus.config.js';
 import { communityConfig } from './community.config.js';
 import { contentConfig } from './content.config.js';
@@ -30,6 +30,7 @@ export { scannerThresholds } from './media.config.js';
 
 export const configSections = [
   authConfig,
+  identityConfig,
   campusConfig,
   communityConfig,
   contentConfig,

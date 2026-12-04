@@ -12,6 +12,8 @@ import {
   commentPage,
   commentParams,
   commentQuery,
+  erasureEmptyInput,
+  erasureState,
   feedPage,
   feedQuery,
   identityMe,
@@ -72,6 +74,39 @@ function upstreamRoute(path: string, route: Upstream) {
 }
 
 export function registerP1Proxies(expose: ExposeRoute) {
+  for (const route of [
+    p1Routes.erasure,
+    p1Routes.requestErasure,
+    p1Routes.cancelErasure,
+  ]) {
+    expose(
+      upstreamRoute(p1Paths.erasure, route),
+      async (_request, reply, send) => {
+        const response = await send();
+        if (!response.ok) return reply;
+        if (response.status !== 200) {
+          await response.body?.cancel();
+          throw new Error('Status xoá tài khoản không hợp lệ.');
+        }
+        return reply.send(erasureState.parse(await response.json()));
+      },
+      true,
+      (request) => {
+        const { 'content-length': length, 'transfer-encoding': encoding } =
+          request.headers;
+        if (route.method === 'GET' && (encoding || (length && length !== '0')))
+          return;
+        if (
+          erasureEmptyInput.safeParse(request.query).success &&
+          erasureEmptyInput.safeParse(
+            request.body === undefined ? {} : request.body,
+          ).success
+        )
+          return {};
+      },
+    );
+  }
+
   for (const [path, route] of [
     [p1Paths.postReaction, p1Routes.setPostReaction],
     [p1Paths.postReaction, p1Routes.clearPostReaction],

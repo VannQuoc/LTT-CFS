@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import {
+  erasureState,
+  identityErasureLoggedPayload,
   identityGatewayRoutes,
+  identityUserErasedPayload,
   identityInternalOtpConfirmation,
   identityInternalPasswordReset,
   identityInternalLogin,
@@ -15,6 +18,43 @@ import {
   internalRoutes,
   settingsRegistry,
 } from '../src/index.js';
+
+it('kiểm trạng thái xoá và giới hạn dữ liệu sự kiện xoá tài khoản', () => {
+  const userId = 'c706db1b-f07c-4438-af5b-680cfe8f7f4c';
+  const at = '2026-12-05T12:00:00+07:00';
+  expect(erasureState.parse({ status: 'pending', dueAt: at })).toEqual({
+    status: 'pending',
+    dueAt: at,
+  });
+  expect(
+    erasureState.safeParse({ status: 'pending', dueAt: '2026-12-05' }).success,
+  ).toBe(false);
+  expect(identityUserErasedPayload.parse({ userId })).toEqual({ userId });
+  expect(
+    identityUserErasedPayload.safeParse({
+      userId,
+      email: 'private@example.test',
+    }).success,
+  ).toBe(false);
+  const logged = { userId, action: 'requested', at, dueAt: at };
+  expect(identityErasureLoggedPayload.parse(logged)).toEqual(logged);
+  expect(
+    identityErasureLoggedPayload.safeParse({ ...logged, dueAt: null }).success,
+  ).toBe(false);
+  expect(
+    identityErasureLoggedPayload.safeParse({
+      ...logged,
+      action: 'cancelled',
+      dueAt: null,
+    }).success,
+  ).toBe(true);
+  expect(
+    identityErasureLoggedPayload.safeParse({
+      ...logged,
+      email: 'private@example.test',
+    }).success,
+  ).toBe(false);
+});
 
 it('khai báo tuyến khôi phục công khai và chỉ nhận IP nguồn ở hợp đồng nội bộ', () => {
   const { verifyEmail, resendOtp, requestPasswordReset, confirmPasswordReset } =

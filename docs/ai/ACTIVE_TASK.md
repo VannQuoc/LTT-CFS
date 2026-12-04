@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.7b theo đặc tả trong phiên.
+- **Issue**: T11.15a theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Mở các tuyến Community cho phiên người dùng và quản trị qua Gateway.
-- **Tiêu chí xong**: Mỗi tuyến công khai đăng ký đúng phương thức một lần, giữ tuyến `SERVICE` nội bộ, kiểm hợp đồng hai chiều và dùng cổng admin/MFA chung.
-- **Đã xong**: Thay đổi chưa commit trên `80ed080`. Bảng proxy có 76 tuyến công khai, xác thực và giới hạn chung, origin Community, phản hồi không cache, log lỗi chỉ ghi tên sự kiện. Turbo 20/20, Gateway 54/54 (33 test mới), Contracts 76/76. Kiến trúc, registry, ma trận nội bộ, stack tĩnh và định dạng bộ nhớ đều đạt.
-- **Còn lại**: Review T12.7b. Xử lý `X-Act-As` trong task đăng bài với tư cách trang ở Content, và consumer cập nhật cache quyền, khoá người xem ở Gateway.
-- **Lệnh tiếp tục**: `git diff` và `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/gateway... --filter=@ltt/contracts`.
-- **Cập nhật**: 2026-12-05 03:26 +07:00
+- **Mục tiêu**: Yêu cầu, huỷ, thực thi xoá và áp lại nhật ký JSONL trong Identity.
+- **Tiêu chí xong**: Ba tuyến qua Gateway kiểm hợp đồng và trả no-store. Job dọn dữ liệu định danh, giữ ID gốc và ghi hai sự kiện qua outbox. Đối soát khôi phục trạng thái và không lặp sự kiện nhật ký.
+- **Đã xong**: Thay đổi chưa commit trên `8812f10`. Đã xử lý ba nhận xét của Claude về đặt lại mật khẩu khi chờ xoá, giới hạn lượt thử của job và tài liệu D-042/API. Sau sửa, Turbo đạt 24/24 và Identity tích hợp đạt 33/33 trên PostgreSQL 18.4. CLI đã build chạy hai lần ở phiên trước và chỉ ghi một sự kiện xoá.
+- **Còn lại**: Review T11.15a. T11.15b thêm quyền publish `evt.identity.user.erased.v1`, `evt.identity.erasure.logged.v1`, consumer, nhật ký B2 Object Lock và quy trình sau khôi phục. Kiểm NATS gặp Docker EPERM. Luồng Google ở runtime vẫn cần nguồn chính sách trường hiện có cho tài khoản đã liên kết.
+- **Lệnh tiếp tục**: `git diff` và `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/identity... --filter=@ltt/gateway --filter=@ltt/contracts --filter=@ltt/settings`.
+- **Cập nhật**: 2026-12-05 03:52 +07:00
