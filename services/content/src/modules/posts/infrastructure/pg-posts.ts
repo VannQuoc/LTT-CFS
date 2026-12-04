@@ -17,9 +17,13 @@ type ListedPostRow = PostRow & {
   positionCreatedAt: string;
 };
 
-function projection(roundingMinutes: number) {
+export function publicPostIdSql() {
   // C1b chuyển ID bài ẩn danh sang public_id khi mọi Gateway đang chạy đều nhận UUIDv4.
-  return sql`p.id, p.body, p.anonymous, p.status,
+  return sql`p.id`;
+}
+
+function projection(roundingMinutes: number) {
+  return sql`${publicPostIdSql()} AS id, p.body, p.anonymous, p.status,
     to_char((CASE WHEN p.anonymous THEN date_bin(
       make_interval(mins => ${roundingMinutes}::integer),
       p.created_at,
@@ -29,7 +33,7 @@ function projection(roundingMinutes: number) {
     CASE WHEN NOT p.anonymous THEN p.author_display_name END AS "authorDisplayName"`;
 }
 
-function matchPostId(id: string) {
+export function matchPostId(id: string) {
   if (confessionId.safeParse(id).success)
     return sql`p.public_id = ${id} AND p.anonymous`;
   if (postId.safeParse(id).success) return sql`p.id = ${id}`;

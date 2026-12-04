@@ -150,7 +150,8 @@ Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng l�
 ### T13 — `content` (P1)
 Plan 3 §5.1, §5.2, §5.3. Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính: không lộ người đăng ở API, sự kiện, thông báo, log), feed fan-out khi đọc + audience keys, số đếm gộp ghi. Test chống lộ danh tính ẩn danh.
 
-- Lát cắt [P1 feed và quản trị](../api/p1-slice.md) đã có trong worktree. Phần T13 còn lại theo plan gồm audience keys, bình luận, cảm xúc, confession theo lịch và luồng sự kiện.
+- Lát cắt [P1 feed và quản trị](../api/p1-slice.md) đã có trong worktree. Phần T13 còn lại theo plan gồm audience keys, cảm xúc, confession theo lịch và luồng sự kiện.
+- Bình luận 2 cấp và biệt danh ẩn danh (C3) đã có trên nhánh `claude/project-thread-jvl8wf`. Còn cảm xúc, số #CFS và C1b.
 
 ### T14 — `media` (P1)
 Plan 3 §5.11, §5.16. Upload trực tiếp R2 (cần chủ dự án tạo bucket R2 và nạp `r2_*`), hai bucket công khai/riêng tư, xử lý ảnh (sharp), xoá EXIF, quét ảnh nhạy cảm có code và test, **tắt trên production ở hồ sơ M**, xoá cache CDN khi xoá ảnh.

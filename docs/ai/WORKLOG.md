@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 21:14 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: C3 bình luận hai cấp và bí danh theo confession.
+- **Đã làm**: Thêm migration, cấu hình phân trang, hợp đồng và tuyến bình luận. Con trỏ cho URL UUID v4 xác thực lớp bọc theo ID công khai trước khi tra DB, còn vị trí và ID nội bộ được mã hoá. Thay đổi chưa commit.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ chạy 9 test bình luận và 1 test bài viết, thay bước khởi động Testcontainers do thiếu Docker. Hai script bàn giao gặp `spawnSync git EPERM`, đã bàn giao thủ công.
+- **Tiếp theo**: Review C3 và chạy Testcontainers trên CI. C1b xử lý ID công khai của bài confession và `commentCount`.
+
 ## 2026-12-04 20:51 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: C2 mã hóa con trỏ Content và cấp secret.
 - **Đã làm**: Mã hóa con trỏ feed và quản trị bằng AES-256-GCM. Cấp khóa qua bootstrap, stack và cập nhật service hiện hữu theo D-033. Cập nhật runbook và hợp đồng API.
@@ -233,10 +239,3 @@
 - **Quyết định**: D-010. Đã tra Context7 cho Drizzle 0.45.4 và pg 8.23.1. Context7 trả tài liệu pg hiện hành, đã đối chiếu thêm mã nguồn pool đúng tag.
 - **Tiếp theo**: Review, commit rồi xác minh CI với Docker. Khai báo pool và URL riêng khi cấp database/role trên cụm triển khai.
 - **Rủi ro**: Độ trễ settings qua PostgreSQL outbox và JetStream KV cần xác nhận trong cửa sổ 2 giây.
-
-## 2026-12-02 17:07 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: P0 nửa 1, bước 3/3, test kiến trúc và CI PR.
-- **Đã làm**: thêm `test:arch`, nối các job chất lượng, Testcontainers NATS và CodeQL JS/TS vào workflow có job agent-kit Linux/Windows. Ghi bước tích hợp PostgreSQL chờ driver và runbook cho thiết lập repo public. Thay đổi chờ Claude commit.
-- **Kiểm tra**: frozen install, Turbo 24/24 không cache, `test:arch` cùng thử nghiệm 9 dòng vi phạm, `contracts:check` (10/10), `test:generator`, `node tools/agent-kit/check.mjs`, phân tích YAML và kiểm tra SHA đạt. Máy thiếu actionlint và Docker. Test kit gặp `spawn EPERM`; chạy cùng tiến trình được 22/32. Hai script handoff gặp `spawnSync git EPERM`, bàn giao thủ công.
-- **Tiếp theo**: review và commit bước 3, xác minh job tích hợp và SARIF của CodeQL trên GitHub, đối chiếu Secret scanning, Push protection và Dependabot với runbook. Bật PostgreSQL sau khi driver được duyệt và có test entrypoint.
-- **Rủi ro**: NATS trên runner Ubuntu chưa được xác minh. Cổng tĩnh kiểm tra đường dẫn và phụ thuộc workspace, quyền kết nối PostgreSQL lúc chạy cần được kiểm chứng bằng role của từng service.

@@ -28,6 +28,20 @@ export const contentConfig = defineConfigSection(
       ['content'],
       { unit: 'ký tự' },
     ),
+    'content.comment.pageSize': config(
+      z.int().min(1).max(100),
+      20,
+      'Số bình luận mỗi trang',
+      'Số bình luận mặc định mỗi trang.',
+      ['content'],
+    ),
+    'content.comment.maxPageSize': config(
+      z.int().min(1).max(100),
+      50,
+      'Số bình luận tối đa mỗi trang',
+      'Số bình luận tối đa mỗi yêu cầu.',
+      ['content'],
+    ),
     'content.confession.roundingMinutes': config(
       z.int().min(1),
       60,

@@ -8,9 +8,15 @@ import {
   adminUserParams,
   adminUserQuery,
   appearancePreferences,
+  commentItem,
+  commentPage,
+  commentParams,
+  commentQuery,
   feedPage,
   feedQuery,
   identityMe,
+  internalNewComment,
+  newComment,
   newPost,
   p1Failure,
   p1Paths,
@@ -57,6 +63,56 @@ function upstreamRoute(path: string, route: Upstream) {
 }
 
 export function registerP1Proxies(expose: ExposeRoute) {
+  for (const [path, route, params] of [
+    [p1Paths.comments, p1Routes.comments, postParams],
+    [p1Paths.commentReplies, p1Routes.commentReplies, commentParams],
+  ] as const) {
+    expose(
+      upstreamRoute(path, route),
+      async (request, reply, send) => {
+        const input = params.safeParse(request.params);
+        const query = commentQuery.safeParse(request.query);
+        if (!input.success || !query.success) return invalid(reply);
+        const { cursor, limit } = query.data;
+        const response = await send({
+          id: input.data.id,
+          query: {
+            ...(cursor !== undefined && { cursor }),
+            ...(limit !== undefined && { limit: String(limit) }),
+          },
+        });
+        return response.ok
+          ? reply.send(commentPage.parse(await response.json()))
+          : reply;
+      },
+      true,
+    );
+  }
+  expose(
+    upstreamRoute(p1Paths.comments, p1Routes.createComment),
+    async (request, reply, send) => {
+      const params = postParams.safeParse(request.params);
+      const input = newComment.safeParse(request.body);
+      if (!params.success || !input.success) return invalid(reply);
+      let displayName: string | undefined;
+      if (!input.data.anonymous) {
+        const me = await send({}, p1Routes.me);
+        if (!me.ok) return reply;
+        displayName = identityMe.parse(await me.json()).displayName;
+      }
+      const response = await send({
+        id: params.data.id,
+        body: internalNewComment.parse({ ...input.data, displayName }),
+      });
+      if (!response.ok) return reply;
+      if (response.status !== 201) {
+        await response.body?.cancel();
+        throw new Error('Status tạo bình luận không hợp lệ.');
+      }
+      return reply.code(201).send(commentItem.parse(await response.json()));
+    },
+    true,
+  );
   expose(
     upstreamRoute(p1Paths.preferences, p1Routes.preferences),
     async (_request, reply, send) => {
@@ -195,6 +251,9 @@ export function registerP1Proxies(expose: ExposeRoute) {
     [p1Paths.deletePost, p1Routes.deletePost, postParams],
     [p1Paths.hide, p1Routes.hide, postParams],
     [p1Paths.restore, p1Routes.restore, postParams],
+    [p1Paths.deleteComment, p1Routes.deleteComment, commentParams],
+    [p1Paths.hideComment, p1Routes.hideComment, commentParams],
+    [p1Paths.restoreComment, p1Routes.restoreComment, commentParams],
     [p1Paths.revokeSessions, p1Routes.revokeSessions, adminUserParams],
   ] as const) {
     expose(

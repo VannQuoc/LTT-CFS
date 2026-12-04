@@ -19,6 +19,7 @@ export const postAuthor = z.strictObject({
 export const internalNewPost = newPost.extend({
   displayName: postAuthor.shape.displayName.optional(),
 });
+// TODO(C1b): Thêm commentCount cùng lúc chuyển bài ẩn danh sang public_id.
 const postFields = z.strictObject({
   id: publicPostId,
   body: z.string(),
@@ -50,6 +51,50 @@ export const feedQuery = z.strictObject({
     .regex(/^[1-9]\d{0,14}$/u)
     .transform(Number)
     .optional(),
+});
+export const commentId = publicPostId;
+export const anonymousLabel = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('post_author') }),
+  z.strictObject({ kind: z.literal('alias'), number: z.int().min(1) }),
+]);
+const commentFields = z.strictObject({
+  id: commentId,
+  postId: publicPostId,
+  parentId: commentId.nullable(),
+  replyToId: commentId.nullable(),
+  body: z.string(),
+  createdAt: dateTime,
+  anonymous: z.boolean(),
+  author: postAuthor.nullable(),
+  anonymousLabel: anonymousLabel.nullable(),
+  mine: z.boolean(),
+  removed: z.boolean(),
+  replyCount: z.int().nonnegative(),
+});
+export const commentItem = commentFields.refine((item) => {
+  const id = item.anonymous ? confessionId : postId;
+  if (!id.safeParse(item.id).success) return false;
+  if (item.removed)
+    return (
+      item.body === '' &&
+      item.author === null &&
+      item.anonymousLabel === null &&
+      !item.mine
+    );
+  return item.anonymous
+    ? item.author === null && item.anonymousLabel !== null
+    : item.author !== null && item.anonymousLabel === null;
+});
+export const commentPage = page(commentItem);
+export const commentQuery = feedQuery;
+export const commentParams = z.strictObject({ id: commentId });
+export const newComment = z.strictObject({
+  body: z.string().trim().min(1),
+  anonymous: z.boolean(),
+  parentId: commentId.optional(),
+});
+export const internalNewComment = newComment.extend({
+  displayName: postAuthor.shape.displayName.optional(),
 });
 export const adminPostQuery = z.strictObject({
   cursor: cursor.optional(),
@@ -120,6 +165,42 @@ function internal<
 }
 
 export const p1Routes = {
+  comments: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/posts/:id/comments',
+    'OWN_SESSION',
+  ),
+  createComment: internal(
+    'content',
+    'POST',
+    '/internal/v1/content/posts/:id/comments',
+    'OWN_SESSION',
+  ),
+  commentReplies: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/comments/:id/replies',
+    'OWN_SESSION',
+  ),
+  deleteComment: internal(
+    'content',
+    'DELETE',
+    '/internal/v1/content/comments/:id',
+    'OWN_SESSION',
+  ),
+  hideComment: internal(
+    'content',
+    'POST',
+    '/internal/v1/admin/comments/:id/hide',
+    'SYSTEM_ADMIN',
+  ),
+  restoreComment: internal(
+    'content',
+    'POST',
+    '/internal/v1/admin/comments/:id/restore',
+    'SYSTEM_ADMIN',
+  ),
   feed: internal('content', 'GET', '/internal/v1/content/feed', 'OWN_SESSION'),
   createPost: internal(
     'content',
@@ -192,6 +273,11 @@ export const p1Routes = {
 } as const;
 
 export const p1Paths = {
+  comments: '/api/content/posts/:id/comments',
+  commentReplies: '/api/content/comments/:id/replies',
+  deleteComment: '/api/content/comments/:id',
+  hideComment: '/api/admin/comments/:id/hide',
+  restoreComment: '/api/admin/comments/:id/restore',
   feed: '/api/content/feed',
   createPost: '/api/content/posts',
   deletePost: '/api/content/posts/:id',

@@ -32,6 +32,12 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/posts/:id/comments` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/content/posts/:id/comments` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/comments/:id/replies` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/comments/:id` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/admin/comments/:id/hide` | `SYSTEM_ADMIN` | `gateway` |
+| `content` | `POST /internal/v1/admin/comments/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `GET /internal/v1/content/feed` | `OWN_SESSION` | `gateway` |
 | `content` | `POST /internal/v1/content/posts` | `OWN_SESSION` | `gateway` |
 | `content` | `DELETE /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |

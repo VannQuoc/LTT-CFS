@@ -60,6 +60,40 @@ Quyền quản trị đầu tiên được cấp bằng lệnh vận hành chạ
 - Feed dùng `feed.pageSize` và `feed.maxPageSize`. Bỏ `status` để xem cả hai trạng thái ở danh sách quản trị. `postsToday` đếm từ đầu ngày theo giờ Việt Nam và gồm cả bài đã ẩn.
 - Tên hiển thị của bài công khai lấy từ Identity tại lúc tạo. Các tài khoản cũ chưa có tên hiển thị dùng “Thành viên”, và `createdAt` của họ ghi thời điểm migration vì dữ liệu cũ chưa lưu ngày đăng ký.
 
+## Bình luận
+
+| Phương thức | Đường dẫn | Vào | Ra |
+|---|---|---|---|
+| GET | `/api/content/posts/:id/comments` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 1 |
+| POST | `/api/content/posts/:id/comments` | `{ body: string; anonymous: boolean; parentId?: string }` | `201` kèm `CommentItem` |
+| GET | `/api/content/comments/:id/replies` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 2 |
+| DELETE | `/api/content/comments/:id` | chỉ chủ bình luận | `204` |
+| POST | `/api/admin/comments/:id/hide` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
+| POST | `/api/admin/comments/:id/restore` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
+
+```ts
+type CommentItem = {
+  id: string;
+  postId: string;
+  parentId: string | null;
+  replyToId: string | null;
+  body: string;
+  createdAt: string;
+  anonymous: boolean;
+  author: PostItem['author'];
+  anonymousLabel: { kind: 'post_author' } | { kind: 'alias'; number: number } | null;
+  mine: boolean;
+  removed: boolean;
+  replyCount: number;
+};
+```
+
+- Bình luận có hai cấp. Trả lời một bình luận cấp 2 vẫn nằm ở cấp 2, cùng `parentId` và có `replyToId` trỏ tới bình luận được trả lời.
+- Chỉ confession cho phép bình luận ẩn danh. Tác giả confession luôn hiện “Tác giả” trong luồng của mình. Người dùng khác chọn ẩn danh sẽ nhận bí danh “Ẩn danh N” cố định theo từng confession. `author` là `null` cho bình luận ẩn danh. ID bình luận ẩn danh là UUID v4, ID bình luận có tên là UUID v7. Thời gian bình luận ẩn danh làm tròn xuống theo `content.confession.roundingMinutes`.
+- Hai danh sách sắp xếp từ cũ đến mới. `content.comment.pageSize` mặc định là 20, `content.comment.maxPageSize` mặc định là 50. Con trỏ được mã hoá và gắn với luồng sinh ra nó. `replyCount` chỉ đếm trả lời đang hiển thị.
+- Xoá bình luận gỡ nội dung và giữ chỗ ở cấp 1 nếu còn trả lời hiển thị. Hàng giữ chỗ có `removed: true`, nội dung rỗng, `author` và `anonymousLabel` bằng `null`, `mine: false`. Bình luận ẩn qua kiểm duyệt không xuất hiện trong danh sách.
+- `400 p1.invalid_request` khi ID hoặc con trỏ sai, vượt giới hạn, nội dung trống hoặc yêu cầu ẩn danh trên bài công khai. `404 p1.not_found` khi bài không còn hiển thị, bình luận cha không hợp lệ, người gọi không sở hữu bình luận cần xoá hoặc bình luận cần xoá hay kiểm duyệt đã bị gỡ.
+
 ## Tuỳ chọn giao diện theo tài khoản
 
 | Phương thức | Đường dẫn | Vào | Ra |

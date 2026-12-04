@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: C2 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Issue**: C3 theo đặc tả trong phiên, chưa có issue GitHub riêng.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Mã hóa con trỏ feed và danh sách quản trị bằng AES-256-GCM, cấp khóa cho Content ở mọi môi trường.
-- **Tiêu chí xong**: Content từ chối con trỏ sai trước khi gọi store và đọc được khóa khi cài mới hoặc nâng từ v0.2.0.
-- **Đã xong**: Triển khai C2 trên C1 `58a6b83`. Codec và HTTP đã qua test. Bootstrap, stack và `provision-content` cấp khóa theo D-033. Thay đổi chưa commit.
-- **Còn lại**: Review và xác minh Swarm trên CI. Chạy lại test ký tag trên Linux vì `ssh-keygen` lỗi trong sandbox Windows. Trên VPS gắn khóa theo runbook trước khi đẩy tag C2. C1b chuyển phản hồi confession sang `public_id` UUID v4 ở task riêng.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/content... --filter=@ltt/gateway --filter=@ltt/contracts`.
-- **Cập nhật**: 2026-12-04 20:51 +07:00
+- **Mục tiêu**: Bình luận hai cấp và bí danh ẩn danh theo từng confession.
+- **Tiêu chí xong**: Sáu tuyến Content và Gateway theo hợp đồng. Bí danh ổn định khi tạo đồng thời, ID bình luận ẩn danh là UUID v4 và con trỏ chỉ dùng được trong luồng sinh ra nó.
+- **Đã xong**: Triển khai migration, hợp đồng, cấu hình và các tuyến C3 trên `23537b0`. Tích hợp C3 và bài viết đạt 10/10 trên PostgreSQL 18.4 cục bộ. Thay đổi chưa commit.
+- **Còn lại**: Review C3 và chạy luồng Testcontainers trên CI. Trước khi phát hành vẫn cần gắn khóa C2 theo D-033 và xác minh Swarm, ký tag trên Linux. C1b chuyển ID bài confession và thêm `commentCount` ở task riêng.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/content... --filter=@ltt/gateway --filter=@ltt/contracts --filter=@ltt/settings`.
+- **Cập nhật**: 2026-12-04 21:14 +07:00
