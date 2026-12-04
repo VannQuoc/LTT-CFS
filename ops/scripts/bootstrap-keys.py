@@ -13,7 +13,7 @@ import tempfile
 directory = Path(sys.argv[1])
 public_file = Path(sys.argv[2])
 os.umask(0o077)
-roles = ("admin", "sample", "settings", "gateway", "identity", "content")
+roles = ("admin", "sample", "settings", "gateway", "identity", "content", "community")
 ed25519_private_prefix = bytes.fromhex("302e020100300506032b657004220420")
 ed25519_public_prefix = bytes.fromhex("302a300506032b6570032100")
 
@@ -87,8 +87,13 @@ def main():
         save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
         print(nkey("content"))
         return
+    if sys.argv[3:] == ["--community-only"]:
+        for kind in ("database", "migrate"):
+            save(directory / f"community_{kind}", secrets.token_hex(32).encode())
+        print(nkey("community"))
+        return
     passwords = ["pg_admin", "operator_token", "backup_cipher_pass", "repo_cipher_pass"]
-    passwords += [f"{service}_{kind}" for service in ("sample", "settings", "identity", "content") for kind in ("database", "migrate")]
+    passwords += [f"{service}_{kind}" for service in ("sample", "settings", "identity", "content", "community") for kind in ("database", "migrate")]
     passwords += ["valkey_sample", "valkey_settings", "valkey_gateway"]
     for name in passwords:
         save(directory / name, secrets.token_hex(32).encode())

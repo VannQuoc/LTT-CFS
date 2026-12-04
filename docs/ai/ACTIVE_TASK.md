@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.6 theo đặc tả trong phiên, tiếp nối PR #36.
+- **Issue**: T12.7a theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Sự kiện đổi quyền và khoá người xem qua outbox, hai tuyến `SERVICE` tính theo yêu cầu theo D-040.
-- **Tiêu chí xong**: Đúng phiên bản và phạm vi sự kiện, truy vấn đúng quyền và tập khoá, kiểm tra tích hợp PostgreSQL 18.
-- **Đã xong**: T12.6 chưa commit trên `5c84683`. Migration 0005, hai subject, publisher, hai tuyến nội bộ, test và tài liệu. Turbo 28/28, Community tích hợp 50/50 trên PostgreSQL 18.4. Kiểm tra kiến trúc, contracts và ma trận tuyến đều đạt.
-- **Còn lại**: Claude review T12.6. CI xác minh Testcontainers và `check-nats.mjs`; máy hiện tại gặp `spawnSync docker EPERM`. T12.7 cấp quyền publish và cấu hình consumer `EVENTS`.
-- **Lệnh tiếp tục**: `git --no-optional-locks status --short` và `git diff` để review. Sau khi build, chạy `npx -y pnpm@10.32.1 --filter @ltt/community test:integration` trên máy có Docker.
-- **Cập nhật**: 2026-12-05 02:54 +07:00
+- **Mục tiêu**: Triển khai Community theo manifest, cấp quyền publish NATS và seed trường đầu tiên.
+- **Tiêu chí xong**: Provision lặp lại an toàn, hỗ trợ release cũ và quay lui, seed lặp lại giữ nguyên dữ liệu.
+- **Đã xong**: Thay đổi chưa commit trên `5133d9a`. Stack, secret, ACL, release, staging, seed CLI và runbook. Turbo 20/20, PostgreSQL 18.4 cục bộ 53/53, Python deploy 17/17 test không ghi Git. Kiến trúc, stack tĩnh và kit đạt.
+- **Còn lại**: Review T12.7a và CI chạy Docker, ShellCheck, Testcontainers và fixture ký tag. T12.7b còn Gateway proxy, `X-Act-As` và consumer.
+- **Lệnh tiếp tục**: `git diff`, `node tools/check-nats.mjs` và `npx -y pnpm@10.32.1 --filter @ltt/community test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-05 03:16 +07:00

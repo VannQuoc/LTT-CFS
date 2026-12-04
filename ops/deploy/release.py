@@ -13,10 +13,10 @@ import sys
 import time
 
 LEGACY_APPS = ("sample", "settings", "identity")
-APPS = (*LEGACY_APPS, "content")
+APPS = (*LEGACY_APPS, "content", "community")
 ROLLOUT_SERVICES = (*APPS, "gateway", "web")
 IMAGES = (*ROLLOUT_SERVICES, "postgres")
-LEGACY_IMAGES = tuple(name for name in IMAGES if name != "content")
+REQUIRED_IMAGES = set(IMAGES) - {"content", "community"}
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 DIGEST = r"[0-9a-f]{64}"
 OID = r"[0-9a-f]{40}"
@@ -78,9 +78,9 @@ def validate(data, registry):
     if not isinstance(data["source_commit"], str) or not re.fullmatch(OID, data["source_commit"]):
         raise Refused("Invalid source commit")
     images = data["images"]
-    if not isinstance(images, dict) or set(images) not in (set(IMAGES), set(LEGACY_IMAGES)):
+    if not isinstance(images, dict) or not REQUIRED_IMAGES <= images.keys() <= set(IMAGES):
         raise Refused("Invalid release image inventory")
-    apps = APPS if "content" in images else LEGACY_APPS
+    apps = [name for name in APPS if name in images]
     for service in images:
         prefix = re.escape(f"{registry}-{service}@sha256:")
         if not isinstance(images[service], str) or not re.fullmatch(prefix + DIGEST, images[service]):
@@ -240,23 +240,26 @@ class Swarm:
         except (Refused, subprocess.TimeoutExpired) as error:
             raise Refused(f"Unable to pull approved digest {image}") from error
 
-    def migrate(self, service, image, source, target):
+    def migrate(self, service, image, source, target, *, resources=None):
         # A local foreground container can attach to ltt_data but cannot consume
         # Swarm secrets. Use a Swarm task and remove it before releasing the host lock.
         job = f"ltt_release_migrate_{service}"
-        spec = self.inspect(service)["Spec"]["TaskTemplate"]
-        limit = spec["Resources"]["Limits"]["MemoryBytes"]
-        if limit <= 0:
-            raise Refused(f"{service}: missing migration RAM limit")
-        node = [value for value in spec["ContainerSpec"]["Env"] if value.startswith("NODE_OPTIONS=")]
-        if len(node) != 1:
-            raise Refused(f"{service}: missing migration Node heap limit")
+        if resources is None:
+            spec = self.inspect(service)["Spec"]["TaskTemplate"]
+            limit = spec["Resources"]["Limits"]["MemoryBytes"]
+            if limit <= 0:
+                raise Refused(f"{service}: missing migration RAM limit")
+            node = [value for value in spec["ContainerSpec"]["Env"] if value.startswith("NODE_OPTIONS=")]
+            if len(node) != 1:
+                raise Refused(f"{service}: missing migration Node heap limit")
+            resources = (str(limit), node[0])
+        limit, node = resources
         if job in run("docker", "service", "ls", "--format", "{{.Name}}").splitlines():
             self.remove_migration(job)
         try:
             run("docker", "service", "create", "--detach", "--name", job, "--network", "ltt_data",
                 "--restart-condition", "none", "--with-registry-auth", "--no-resolve-image",
-                "--limit-memory", str(limit), "--env", node[0],
+                "--limit-memory", limit, "--env", node,
                 "--secret", f"source={service}_migrate_url,target=database_url",
                 "--env", f"LTT_MIGRATION_SOURCE={source}", "--env", f"LTT_MIGRATION_TARGET={target}",
                 image, "node", "migrate.mjs")
@@ -286,7 +289,7 @@ class Swarm:
 
     def update(self, service, image):
         changed = self.image(service) != image
-        activate = service == "content" and self.replicas(service) == 0
+        activate = service in ("content", "community") and self.replicas(service) == 0
         if changed or activate:
             self.check_capacity(service)
             print(f"Updating {service} to {image}", flush=True)
@@ -314,6 +317,11 @@ class Swarm:
     def stop_content(self):
         if self.replicas("content"):
             run("docker", "service", "scale", "--detach=false", "ltt_content=0",
+                capture=False, timeout=self.wait_seconds)
+
+    def stop_community(self):
+        if self.replicas("community"):
+            run("docker", "service", "scale", "--detach=false", "ltt_community=0",
                 capture=False, timeout=self.wait_seconds)
 
     def smoke(self, images):
@@ -375,6 +383,30 @@ class Deployment:
                 self.swarm.migrate(service, image, EMPTY, data["target_schema"][service])
         self.require_schema(data["target_schema"])
 
+    def provision_community_schema(self, release, profile):
+        if self.state.get("pending"):
+            raise Refused("Finish the pending signed release before provisioning Community")
+        data = release["manifest"]
+        if "community" not in data["images"]:
+            raise Refused("Signed release has no Community image")
+        source = data["source_schema"]["community"]
+        target = data["target_schema"]["community"]
+        actual = self.swarm.schema("community")
+        if actual == target:
+            return
+        if source != EMPTY or actual != source:
+            raise Refused("First Community installation requires an empty source schema")
+        profile_file = Path(__file__).resolve().parents[1] / "env" / f"profile-{profile}.env"
+        settings = dict(line.split("=", 1) for line in profile_file.read_text().splitlines() if line)
+        resources = (
+            settings["COMMUNITY_MEMORY"],
+            f"NODE_OPTIONS=--max-old-space-size={settings['APP_NODE_HEAP']}",
+        )
+        image = data["images"]["community"]
+        self.swarm.pull(image)
+        self.swarm.migrate("community", image, source, target, resources=resources)
+        self.require_schema({"community": target})
+
     def seed(self, release):
         if self.state:
             if self.state.get("active") == release and "pending" not in self.state:
@@ -401,6 +433,8 @@ class Deployment:
         images = data["images"]
         if "content" in active_images and "content" not in images:
             raise Refused("A forward release cannot remove Content")
+        if "community" in active_images and "community" not in images:
+            raise Refused("A forward release cannot remove Community")
         rollout = [service for service in ROLLOUT_SERVICES if service in images]
         if data["images"]["postgres"] != postgres or self.swarm.image("postgres") != postgres:
             raise Refused("PostgreSQL digest change requires a maintenance window")
@@ -414,8 +448,19 @@ class Deployment:
         else:
             if version(release["tag"]) <= version(self.state["highest"]):
                 raise Refused("Release version already consumed; use a new signed version")
-            self.require_schema(data["source_schema"])
+            expected = dict(data["source_schema"])
+            preinstalled = (
+                "community" in images and "community" not in active_images
+                and self.swarm.replicas("community") == 1
+            )
+            if preinstalled:
+                if self.swarm.image("community") != images["community"]:
+                    raise Refused("community: provisioned digest differs from the signed release")
+                expected["community"] = data["target_schema"]["community"]
+            self.require_schema(expected)
             for service in rollout:
+                if service == "community" and preinstalled:
+                    continue
                 if service not in active_images:
                     if self.swarm.replicas(service) != 0:
                         raise Refused(f"{service}: new topology must be provisioned with zero replicas")
@@ -424,7 +469,9 @@ class Deployment:
                     raise Refused(f"{service}: running digest differs from the active signed release")
             for service in rollout:
                 self.swarm.pull(data["images"][service])
-            pending = {"release": release, "phase": "deploy", "migrated": [], "in_flight": None}
+            pending = {"release": release, "phase": "deploy",
+                       "migrated": ["community"] if preinstalled and "community" in data["migrations"] else [],
+                       "in_flight": None}
             self.state["pending"] = pending
             self.save()
 
@@ -488,7 +535,10 @@ class Deployment:
         for service in reversed(ROLLOUT_SERVICES):
             if service not in images:
                 if service in pending["release"]["manifest"]["images"]:
-                    self.swarm.stop_content()
+                    if service == "community":
+                        self.swarm.stop_community()
+                    else:
+                        self.swarm.stop_content()
                 continue
             if self.swarm.image(service) != images[service]:
                 self.swarm.pull(images[service])
@@ -505,7 +555,7 @@ class Deployment:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "seed", "deploy", "rollback", "status"))
+    parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "seed", "deploy", "rollback", "status"))
     parser.add_argument("tag", nargs="?")
     parser.add_argument("--repo", type=Path, default=Path("/var/lib/ltt/release/repo.git"))
     parser.add_argument("--signers", type=Path, default=Path("/etc/ltt/allowed_signers"))
@@ -513,9 +563,13 @@ def main():
     parser.add_argument("--registry", default="ghcr.io/vannquoc/ltt-cfs")
     parser.add_argument("--reserve-percent", type=int, default=os.environ.get("LTT_DEPLOY_RESERVE_PERCENT", "15"))
     parser.add_argument("--wait-seconds", type=int, default=os.environ.get("LTT_DEPLOY_WAIT_SECONDS", "180"))
+    parser.add_argument("--community-profile", choices=("m", "l"))
     args = parser.parse_args()
-    if (args.action in ("verify", "verify-schema", "bootstrap-schema", "seed", "deploy")) != bool(args.tag):
-        parser.error("verify, verify-schema, bootstrap-schema, seed and deploy take one release tag")
+    if (args.action in ("verify", "verify-schema", "bootstrap-schema", "provision-community-schema",
+                        "seed", "deploy")) != bool(args.tag):
+        parser.error(f"Unexpected number of release tags for {args.action}")
+    if (args.action == "provision-community-schema") != bool(args.community_profile):
+        parser.error("provision-community-schema requires --community-profile m|l")
     if not (0 <= args.reserve_percent < 100 and args.wait_seconds > 0):
         parser.error("Invalid RAM reserve or wait timeout")
 
@@ -527,8 +581,11 @@ def main():
     deployment = Deployment(args.state, Swarm(args.reserve_percent, args.wait_seconds))
     if args.action == "status":
         apps = list(LEGACY_APPS)
-        if "ltt_content" in run("docker", "service", "ls", "--format", "{{.Name}}").splitlines():
+        services = run("docker", "service", "ls", "--format", "{{.Name}}").splitlines()
+        if "ltt_content" in services:
             apps.append("content")
+        if "ltt_community" in services:
+            apps.append("community")
         print(json.dumps({
             "active": deployment.state.get("active", {}).get("tag"),
             "pending": deployment.state.get("pending"),
@@ -560,6 +617,9 @@ def main():
             return
         if args.action == "verify-schema":
             deployment.require_schema(release["manifest"]["target_schema"])
+            return
+        if args.action == "provision-community-schema":
+            deployment.provision_community_schema(release, args.community_profile)
             return
         repo.keep(release)
         if args.action == "seed":

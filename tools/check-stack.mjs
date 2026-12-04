@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const stacks = ['ops/stack/docker-stack.yml', 'ops/stack/content.yml'];
+const stacks = [
+  'ops/stack/docker-stack.yml',
+  'ops/stack/content.yml',
+  'ops/stack/community.yml',
+];
 const read = (name) => readFileSync(new URL(name, root), 'utf8');
 const ports = /^\s*ports\s*:/m;
 
@@ -42,9 +46,11 @@ if (process.argv.includes('--render')) {
     SETTINGS_IMAGE: 'ltt-settings:0.0.0',
     GATEWAY_IMAGE: 'ltt-gateway:0.0.0',
     IDENTITY_IMAGE: 'ltt-identity:0.0.0',
+    COMMUNITY_IMAGE: 'ltt-community:0.0.0',
     CONTENT_IMAGE: 'ltt-content:0.0.0',
     NATS_GATEWAY_PUB: 'example-gateway',
     NATS_IDENTITY_PUB: 'example-identity',
+    NATS_COMMUNITY_PUB: 'example-community',
     NATS_CONTENT_PUB: 'example-content',
     WEB_IMAGE: 'ltt-web:0.0.0',
     OPERATOR_ID: '01900000-0000-7000-8000-000000000001',

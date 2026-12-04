@@ -7,7 +7,7 @@ import tempfile
 import shutil
 import stat
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 import uuid
 
 from release import APPS, EMPTY, IMAGES, Deployment, Refused, Repository, RolloutFailed, Swarm, run, validate
@@ -58,6 +58,19 @@ class SignedManifestTest(unittest.TestCase):
                 del incomplete["images"][service]
                 with self.assertRaisesRegex(Refused, "image inventory"):
                     validate(incomplete, REGISTRY)
+
+    def test_optional_services_match_their_own_schema_inventory(self):
+        for absent in ((), ("community",), ("content",), ("content", "community")):
+            with self.subTest(absent=absent):
+                data = manifest("2")
+                for service in absent:
+                    for field in ("images", "source_schema", "target_schema"):
+                        del data[field][service]
+                self.assertEqual(validate(data, REGISTRY), data)
+                if "community" in absent:
+                    data["target_schema"]["community"] = EMPTY
+                    with self.assertRaisesRegex(Refused, "schema fingerprints"):
+                        validate(data, REGISTRY)
 
     def test_signature_and_repository(self):
         with temporary_directory() as path:
@@ -191,8 +204,77 @@ class DeploymentTest(unittest.TestCase):
         self.swarm.migrate.assert_not_called()
         self.assertEqual(self.images, self.new["manifest"]["images"])
 
+    def test_add_community_then_rollback_in_reverse_order(self):
+        for field in ("images", "source_schema", "target_schema"):
+            del self.old["manifest"][field]["community"]
+        self.deploy.save()
+        data = self.new["manifest"]
+        data["source_schema"]["community"] = EMPTY
+        data["migrations"] = ["community"]
+        schemas = dict(data["source_schema"])
+        self.swarm.schema.side_effect = schemas.__getitem__
+        self.swarm.replicas.return_value = 0
+
+        def migrate(service, image, source, target):
+            self.assertEqual((service, image, source), ("community", data["images"]["community"], EMPTY))
+            schemas[service] = target
+
+        self.swarm.migrate.side_effect = migrate
+        self.deploy.apply(self.new)
+        self.swarm.reset_mock()
+        self.deploy.rollback(manual=True)
+        self.swarm.assert_has_calls([
+            call.update("web", self.old["manifest"]["images"]["web"]),
+            call.image("gateway"),
+            call.pull(self.old["manifest"]["images"]["gateway"]),
+            call.update("gateway", self.old["manifest"]["images"]["gateway"]),
+            call.stop_community(),
+            call.image("content"),
+        ])
+        self.swarm.stop_content.assert_not_called()
+        self.swarm.migrate.assert_not_called()
+        self.assertEqual(schemas["community"], data["target_schema"]["community"])
+
+    def test_preinstalled_community_requires_signed_digest_and_target_schema(self):
+        for field in ("images", "source_schema", "target_schema"):
+            del self.old["manifest"][field]["community"]
+        self.deploy.save()
+        data = self.new["manifest"]
+        data["source_schema"]["community"] = EMPTY
+        data["migrations"] = ["community"]
+        self.swarm.replicas.return_value = 1
+        with self.assertRaisesRegex(Refused, "provisioned digest"):
+            self.deploy.apply(self.new)
+        self.images["community"] = data["images"]["community"]
+        self.swarm.schema.side_effect = data["source_schema"].__getitem__
+        with self.assertRaisesRegex(Refused, "community: schema mismatch"):
+            self.deploy.apply(self.new)
+        self.swarm.schema.side_effect = data["target_schema"].__getitem__
+        self.deploy.apply(self.new)
+        self.swarm.migrate.assert_not_called()
+        self.assertEqual(self.deploy.state["active"], self.new)
+
+    def test_provision_community_schema_retries_after_migration(self):
+        data = self.new["manifest"]
+        data["source_schema"]["community"] = EMPTY
+        schemas = dict(data["source_schema"])
+        self.swarm.schema.side_effect = schemas.__getitem__
+
+        def migrate(service, image, source, target, *, resources):
+            self.assertEqual((service, image, source), ("community", data["images"]["community"], EMPTY))
+            self.assertEqual(resources[0], "160M")
+            schemas[service] = target
+
+        self.swarm.migrate.side_effect = migrate
+        self.deploy.provision_community_schema(self.new, "m")
+        self.deploy.provision_community_schema(self.new, "m")
+        self.swarm.migrate.assert_called_once()
+
     def test_legacy_signed_baseline_can_add_content_and_rollback_with_schema_intact(self):
         baseline = self.old["manifest"]
+        for data in (baseline, self.new["manifest"]):
+            for field in ("images", "source_schema", "target_schema"):
+                del data[field]["community"]
         del baseline["images"]["content"]
         del baseline["source_schema"]["content"]
         del baseline["target_schema"]["content"]

@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 03:16 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.7a triển khai Community và seed trường đầu tiên.
+- **Đã làm**: Stack, secret, PostgreSQL, ACL JetStream, migration, rollout và quay lui, staging và CLI seed. Thay đổi chưa commit trên `5133d9a`.
+- **Kiểm tra**: Turbo 20/20 với pnpm 10.32.1 từ cache, kiến trúc, stack tĩnh và kit đạt. PostgreSQL 18.4 trên localhost đạt 53/53 với fixture thay phần khởi động Testcontainers. CLI đã build chạy đúng hai lần dưới role `community_app`. Python deploy đạt 17/17 test không ghi Git. Docker gặp EPERM. Git Bash gặp Win32 error 5 và thiếu ShellCheck.
+- **Quyết định**: D-041 ghi cách provision theo digest đã ký, seed lặp lại và quay lui về 0 replica.
+- **Tiếp theo**: Review, CI xác minh Docker, fixture ký tag và ShellCheck. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ lệnh trực tiếp.
+
 ## 2026-12-05 02:54 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.6 sự kiện quyền và khoá người xem, truy vấn cho service.
 - **Đã làm**: Migration 0005, hai subject và publisher outbox, tuyến tính quyền và khoá người xem, test và tài liệu. Thay đổi chưa commit trên `5c84683`.
@@ -228,11 +235,3 @@
 - **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir D:/.pnpm-store` đạt. Turbo `lint typecheck test build` đạt 28/28, gồm 6 test gateway. `contracts:check`, `test:generator`, `node tools/test-arch.mjs`, `node tools/agent-kit/check.mjs`, `node tools/agent-kit/ai-docs.mjs check` và `git diff --check` đạt. Smoke bản build trả 200/200/404, cấu hình cổng sai thoát mã 1.
 - **Tiếp theo**: Commit `feat(gateway): dựng khung HTTP và kiểm tra sức khỏe`, chạy CI Linux, sau đó làm T10.2.
 - **Rủi ro**: Ghi chú PR phải nêu nhánh nền `claude/project-thread-xito9a` tại `8257a985d941aad0ef3140aa75d6ff98b3fc8547` còn chờ merge vào main, chủ dự án đã cho phép làm tiếp. Script handoff lỗi khi Node gọi Git (EPERM), đã bàn giao thủ công. Test tích hợp Docker thuộc CI.
-
-## 2026-12-02 22:58 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: T01, soát nốt bước C.
-- **Đã làm**: Sửa Alloy staging và kiểm OTLP production với secret giả lập. Sửa cảnh báo timeout backup và WAL chờ, thêm tín hiệu Alloy, deploy và container. Kiểm luồng pgBackRest/B2, cập nhật bootstrap và runbook, giữ các thay đổi chưa commit.
-- **Kiểm tra**: Frozen install từ cache, Turbo 24/24 không cache, `test:arch`, `contracts:check`, `check-stack`, Docker CLI render M/L và staging M, ShellCheck, Alloy 1.12.2 validate cả hai cấu hình, fixture OTLP/header/sự kiện Docker, định dạng và kit đều đạt. Python deploy 9/10 vì `ssh-keygen`; test kit và script handoff lỗi tiến trình con trong sandbox.
-- **Quyết định**: D-014 ghi riêng smoke test và diễn tập khôi phục ban đầu. Bước 5 vẫn chạy backup đầu tiên.
-- **Tiếp theo**: Review và commit T01. Chạy CI Linux, sau đó nghiệm thu Grafana Cloud, Telegram và B2 ở T03.
-- **Rủi ro**: Máy thiếu Docker daemon/Linux để xác nhận runtime pgBackRest, sinh bí mật và Swarm. Diễn tập tạm hoãn theo chủ dự án.

@@ -173,7 +173,7 @@ def select(event, output):
     previous = next((data for _, data in history
                      if (dict.fromkeys(candidate["source_schema"], EMPTY) | data["target_schema"])
                      == candidate["source_schema"]), None)
-    if previous is None and candidate["source_schema"] != dict.fromkeys(APPS, EMPTY):
+    if previous is None and candidate["source_schema"] != dict.fromkeys(candidate["source_schema"], EMPTY):
         raise Refused("No baseline release matches candidate source_schema")
     if previous is None and history and event == "pull_request":
         raise Refused("A later release needs a committed source schema baseline")

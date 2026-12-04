@@ -84,6 +84,36 @@ async function verify(endpoint) {
         } finally {
           await content.close();
         }
+        const community = await dial('community');
+        try {
+          const kv = new Kvm(community);
+          const configuration = await kv.open('cfg');
+          await configuration.status();
+          const signing = await kv.open('keys', { allow_direct: true });
+          assert.deepEqual((await signing.get('signing')).json(), { keys: [] });
+          await assert.rejects(signing.get('other'), /permission/i);
+          for (const subject of [
+            'evt.community.permissions.changed.v1',
+            'evt.community.audience.changed.v1',
+          ]) {
+            assert.equal(
+              (await jetstream(community).publish(subject, '{}')).stream,
+              'EVENTS',
+            );
+          }
+          for (const subject of [
+            '$KV.cfg.probe',
+            'evt.identity.session.revoked.v1',
+            'evt.community.unapproved.v1',
+          ]) {
+            await assert.rejects(
+              community.request(subject, 'write', { timeout: 2000 }),
+              /permission/i,
+            );
+          }
+        } finally {
+          await community.close();
+        }
       } finally {
         await admin.close();
       }
@@ -145,6 +175,7 @@ try {
     'gateway',
     'identity',
     'content',
+    'community',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

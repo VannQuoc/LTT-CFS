@@ -81,6 +81,19 @@ async function view(
   };
 }
 
+export function createSchool(
+  tx: GroupTransaction,
+  input: { name: string; ownerUserId: string | null },
+) {
+  return tx.insertGroup({
+    ...input,
+    type: 'school',
+    parentId: null,
+    schoolId: null,
+    academicYear: null,
+  });
+}
+
 export class Groups {
   private readonly store: GroupStore;
   private readonly settings: GroupSettings;
@@ -126,13 +139,7 @@ export class Groups {
     input: { name: string; ownerUserId: string | null },
   ) {
     return this.store.transaction(async (tx) => {
-      const group = await tx.insertGroup({
-        ...input,
-        type: 'school',
-        parentId: null,
-        schoolId: null,
-        academicYear: null,
-      });
+      const group = await createSchool(tx, input);
       return view(tx, actor, group);
     });
   }

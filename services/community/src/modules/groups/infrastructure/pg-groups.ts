@@ -44,7 +44,7 @@ function invalidHierarchy(error: unknown): boolean {
   return 'cause' in error && invalidHierarchy(error.cause);
 }
 
-class PgGroupSession implements GroupTransaction {
+export class PgGroupSession implements GroupTransaction {
   private readonly snapshots: PgPermissionSnapshots;
 
   private readonly db: DbSession;

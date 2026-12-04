@@ -283,3 +283,10 @@
 - **Vì sao**: Ghi cùng giao dịch bảo đảm mọi đường ghi đều tạo sự kiện và việc hoàn tác gỡ cả thay đổi lẫn sự kiện. Community tính kết quả từ truy vấn có chỉ mục theo yêu cầu. Cache trong tiến trình và Valkey ở service tiêu thụ được hoãn so với Plan 4 §4.6.
 - **Đừng đảo ngược khi**: Community là nơi tính quyền và tập khoá. Phần cache ở service tiêu thụ đổi khi: gateway hoặc content bắt đầu gọi các truy vấn này.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.6, Plan 3 §5.1.
+
+## D-041 · Community là service tuỳ chọn theo manifest như Content; seed bằng CLI
+- **Ngày**: 2026-12-05
+- **Quyết định**: Bật Community khi manifest có digest tương ứng. Trên VPS hiện có, provision chạy migration bằng digest đã ký, chuyển NATS sang `ltt_nats_auth_p2` rồi bật một replica. Deploy agent xác minh fingerprint đích và digest Community đã provision. CLI seed trường, hai trang và hai huy hiệu trong một giao dịch. UUID nil là `granted_by` khi bỏ qua chủ trang.
+- **Vì sao**: Manifest cũ vẫn triển khai được. Cài lần đầu, chạy lại seed và quay lui về manifest cũ đều giữ được dữ liệu.
+- **Đừng đảo ngược khi**: Bản quay lui trước Community đưa service về 0 replica. Giữ schema, secret và quyền NATS để bản sau có thể dùng lại.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.4 bước 11.

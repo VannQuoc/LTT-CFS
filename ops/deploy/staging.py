@@ -67,10 +67,12 @@ def check(manifest, profile):
                 "settings": "SETTINGS", "identity": "IDENTITY", "gateway": "GATEWAY", "web": "WEB"}
     if "content" in manifest["images"]:
         services["content"] = "CONTENT"
+    if "community" in manifest["images"]:
+        services["community"] = "COMMUNITY"
     edge_networks = {"caddy": {"ltt_edge", "ltt_tunnel", "ltt_api-proxy"},
                      "gateway": {"ltt_api-proxy", "ltt_app", "ltt_data"},
                      "identity": {"ltt_app", "ltt_data"}, "content": {"ltt_app", "ltt_data"},
-                     "web": {"ltt_edge"}}
+                     "community": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]
@@ -96,6 +98,12 @@ def check(manifest, profile):
             assert any(secret["SecretName"] == "content_cursor_key"
                        and secret["File"]["Name"] == "content_cursor_key"
                        for secret in container["Secrets"])
+        if service == "community":
+            container = task["ContainerSpec"]
+            assert "DATABASE_URL_FILE=/run/secrets/database_url" in container["Env"]
+            assert "NATS_CREDS_FILE=/run/secrets/nats_creds" in container["Env"]
+            assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
+                ("community_database_url", "database_url"), ("nats_community", "nats_creds")}
         if service != "cloudflared":
             containers = swarm.containers(service)
             assert len(containers) == 1, service

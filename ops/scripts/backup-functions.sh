@@ -21,10 +21,11 @@ restore_container() {
 
 reset_outbox() {
   local since=$1 cid service
+  shift
   [[ $since =~ ^[1-7]\ days$ ]] || fail 'Use a replay window from 1 to 7 days.'
   cid=$(task_container postgres)
   [[ -n $cid ]] || fail 'No healthy PostgreSQL task for outbox replay.'
-  for service in sample settings identity; do
+  for service in sample settings identity "$@"; do
     docker exec -u postgres "$cid" psql -Xq -v ON_ERROR_STOP=1 -d "$service" -c \
       "UPDATE outbox SET published_at = NULL, retry_after = NULL WHERE published_at >= now() - interval '$since';" >/dev/null
   done
