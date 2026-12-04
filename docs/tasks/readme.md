@@ -151,7 +151,7 @@ Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng l�
 - **T12.2** (đang review) — tài khoản cá nhân/tổ chức, hồ sơ, `AccountTypeRegistry`, người quản lý trang.
 - **T12.3** — nhóm, không gian mặc định, tham gia, yêu cầu tham gia và lời mời (đang review).
 - **T12.4** — vai trò, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký theo thứ bậc (đang review).
-- **T12.5** — theo dõi, bạn bè, chặn và tắt tiếng.
+- **T12.5** — theo dõi, bạn bè, chặn và tắt tiếng (đang review).
 - **T12.6** — cache quyền Valkey, sự kiện `community.permissions.changed.v1`, audience keys và `X-Act-As` ở Gateway.
 - **T12.7** — stack, secret, deploy và seed bootstrap bước 11.
 

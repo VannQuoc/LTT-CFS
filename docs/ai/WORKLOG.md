@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 02:37 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.5 theo dõi, bạn bè, chặn và tắt tiếng.
+- **Đã làm**: Hoàn thiện migration 0004, 20 tuyến nội bộ, sáu khoá cấu hình, lọc chặn theo người xem ở byHandle và phân trang theo con trỏ. Thay đổi chưa commit trên `8caba89`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. Community tích hợp 43/43 trên PostgreSQL 18.4 cục bộ. Dùng fixture thay bước khởi động Testcontainers vì thiếu Docker và dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM.
+- **Quyết định**: D-039 ghi quy tắc quan hệ và quyền riêng tư. Tra Context7 cho giao dịch và khóa advisory của PostgreSQL 18.
+- **Tiếp theo**: Claude review. CI xác minh Testcontainers. Các script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ từ kết quả lệnh trực tiếp.
+
 ## 2026-12-04 22:46 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.4 role, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký.
 - **Đã làm**: Migration 0003, 32 tuyến nội bộ, bảy khoá cấu hình, kiểm tra thứ bậc và ghi nhật ký cùng giao dịch. Thay đổi chưa commit trên `993e9a7`.
@@ -229,10 +236,3 @@
 - **Kiểm tra**: turbo lint/typecheck/test/build 32/32, `test:arch`, kit đạt; xem bảng tham chiếu ở 375 px chế độ tối bằng trình duyệt.
 - **Tiếp theo**: chủ dự án duyệt ảnh chụp; T18 dựng màn hình P1 trên bộ component này.
 - **Rủi ro**: chưa có ESLint cho TSX.
-
-## 2026-12-02 20:50 +07:00 · claude · claude/project-thread-xito9a
-- **Task**: Điều phối P0 nửa hai; Codex hết hạn mức giữa bước C.
-- **Đã làm**: Review và commit bước A, B; lưu tạm bước C (`88c476a`). Đưa VPS vào tailnet. Viết hàng đợi task cho Codex P0 → P3 ở `docs/tasks/`.
-- **Kiểm tra**: turbo lint/typecheck/test/build, `test:arch`, kit, `check-stack` đạt trên Windows. Bước C chưa kiểm trên VPS.
-- **Tiếp theo**: Codex chạy `docs/tasks/readme.md` từ T01 khi có hạn mức lại (sau 22:44 ngày 02/12).
-- **Rủi ro**: Sandbox Windows của Codex không ghi được git; xem mục "Chạy Codex" trong `docs/tasks/readme.md`.

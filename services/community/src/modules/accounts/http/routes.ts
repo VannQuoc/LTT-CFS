@@ -39,10 +39,10 @@ export function registerAccountRoutes(
     const profile = input(updateMyAccount, request.body);
     return myAccount.parse(await accounts.updateMine(actor, profile, limits()));
   });
-  route(communityRoutes.accountByHandle, async (_actor, request) => {
+  route(communityRoutes.accountByHandle, async (actor, request) => {
     const params = input(handleParams, request.params);
     const normalised = input(handle, normaliseHandle(params.handle));
-    return accountItem.parse(await accounts.byHandle(normalised));
+    return accountItem.parse(await accounts.byHandle(normalised, actor));
   });
   route(communityRoutes.managers, async (actor, request) => {
     const { id } = input(accountParams, request.params);

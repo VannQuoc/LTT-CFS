@@ -40,6 +40,61 @@ export const updateMyAccount = z
   })
   .refine((input) => Object.values(input).some((value) => value !== undefined));
 export const accountParams = z.strictObject({ id: accountId });
+export const followStatus = z.enum(['none', 'pending', 'active']);
+export const friendStatus = z.enum(['none', 'outgoing', 'incoming', 'friends']);
+export const relationItem = z.strictObject({
+  accountId,
+  following: followStatus,
+  followsMe: z.boolean(),
+  friend: friendStatus,
+  blocked: z.boolean(),
+  muted: z.boolean(),
+});
+export const relationQuery = z.strictObject({
+  accounts: z
+    .string()
+    .max(3699)
+    .transform((value) => value.split(','))
+    .pipe(
+      z
+        .array(accountId.transform((id) => id.toLowerCase()))
+        .min(1)
+        .max(100),
+    )
+    .refine((ids) => new Set(ids).size === ids.length),
+});
+export const relationList = z.strictObject({ items: z.array(relationItem) });
+export const followResult = z.strictObject({
+  status: z.enum(['active', 'pending']),
+});
+export const friendResult = z.strictObject({
+  status: z.enum(['outgoing', 'friends']),
+});
+export const accountSummary = accountItem.pick({
+  id: true,
+  type: true,
+  handle: true,
+  displayName: true,
+});
+const relationCursor = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+export const accountPage = z.strictObject({
+  items: z.array(accountSummary),
+  nextCursor: relationCursor.nullable(),
+});
+export const relationPageQuery = z.strictObject({
+  cursor: relationCursor.optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d{0,2}$/u)
+    .transform(Number)
+    .pipe(z.int().min(1).max(100))
+    .optional(),
+});
+export const accountCounts = z.strictObject({
+  followers: z.int().min(0),
+  following: z.int().min(0),
+});
+export const relationUserParams = z.strictObject({ userId: z.uuid() });
 export const handleParams = z.strictObject({
   handle: z.string().min(1).max(64),
 });
@@ -176,6 +231,126 @@ export const inviteParams = z.strictObject({ id: groupId, inviteId: postId });
 export * from './community-management-wire.js';
 
 export const communityRoutes = {
+  follow: internal(
+    'community',
+    'PUT',
+    '/internal/v1/community/accounts/:id/follow',
+    'OWN_SESSION',
+  ),
+  unfollow: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/accounts/:id/follow',
+    'OWN_SESSION',
+  ),
+  followers: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/accounts/:id/followers',
+    'OWN_SESSION',
+  ),
+  following: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/accounts/:id/following',
+    'OWN_SESSION',
+  ),
+  accountCounts: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/accounts/:id/counts',
+    'OWN_SESSION',
+  ),
+  followRequests: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/follow-requests',
+    'OWN_SESSION',
+  ),
+  approveFollowRequest: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/me/follow-requests/:userId/approve',
+    'OWN_SESSION',
+  ),
+  rejectFollowRequest: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/me/follow-requests/:userId',
+    'OWN_SESSION',
+  ),
+  removeFollower: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/me/followers/:userId',
+    'OWN_SESSION',
+  ),
+  friend: internal(
+    'community',
+    'PUT',
+    '/internal/v1/community/accounts/:id/friend',
+    'OWN_SESSION',
+  ),
+  unfriend: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/accounts/:id/friend',
+    'OWN_SESSION',
+  ),
+  friendRequests: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/friend-requests',
+    'OWN_SESSION',
+  ),
+  friends: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/friends',
+    'OWN_SESSION',
+  ),
+  block: internal(
+    'community',
+    'PUT',
+    '/internal/v1/community/accounts/:id/block',
+    'OWN_SESSION',
+  ),
+  unblock: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/accounts/:id/block',
+    'OWN_SESSION',
+  ),
+  blocks: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/blocks',
+    'OWN_SESSION',
+  ),
+  mute: internal(
+    'community',
+    'PUT',
+    '/internal/v1/community/accounts/:id/mute',
+    'OWN_SESSION',
+  ),
+  unmute: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/accounts/:id/mute',
+    'OWN_SESSION',
+  ),
+  mutes: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/mutes',
+    'OWN_SESSION',
+  ),
+  relations: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/relations',
+    'OWN_SESSION',
+  ),
   ...managementRoutes,
   createSchool: internal(
     'community',
@@ -324,6 +499,26 @@ export const communityRoutes = {
 } as const;
 
 export const communityPaths = {
+  follow: '/api/community/accounts/:id/follow',
+  unfollow: '/api/community/accounts/:id/follow',
+  followers: '/api/community/accounts/:id/followers',
+  following: '/api/community/accounts/:id/following',
+  accountCounts: '/api/community/accounts/:id/counts',
+  followRequests: '/api/community/me/follow-requests',
+  approveFollowRequest: '/api/community/me/follow-requests/:userId/approve',
+  rejectFollowRequest: '/api/community/me/follow-requests/:userId',
+  removeFollower: '/api/community/me/followers/:userId',
+  friend: '/api/community/accounts/:id/friend',
+  unfriend: '/api/community/accounts/:id/friend',
+  friendRequests: '/api/community/me/friend-requests',
+  friends: '/api/community/me/friends',
+  block: '/api/community/accounts/:id/block',
+  unblock: '/api/community/accounts/:id/block',
+  blocks: '/api/community/me/blocks',
+  mute: '/api/community/accounts/:id/mute',
+  unmute: '/api/community/accounts/:id/mute',
+  mutes: '/api/community/me/mutes',
+  relations: '/api/community/relations',
   ...managementPaths,
   createSchool: '/api/admin/community/schools',
   createGroup: '/api/community/groups',

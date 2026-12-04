@@ -63,7 +63,7 @@ export interface AccountTransaction {
 export interface AccountStore {
   findMine(userId: string): Promise<Account | undefined>;
   tryCreateMine(userId: string, handle: string): Promise<Account | undefined>;
-  byHandle(handle: string): Promise<PublicAccount | undefined>;
+  byHandle(handle: string, viewer: string): Promise<PublicAccount | undefined>;
   transaction<T>(run: (tx: AccountTransaction) => Promise<T>): Promise<T>;
 }
 
@@ -164,8 +164,8 @@ export class Accounts {
     });
   }
 
-  async byHandle(handle: string) {
-    const account = await this.#store.byHandle(handle);
+  async byHandle(handle: string, viewer: string) {
+    const account = await this.#store.byHandle(handle, viewer);
     if (!account) throw new AccountFailure('p1.not_found');
     return account;
   }

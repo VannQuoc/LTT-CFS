@@ -109,3 +109,30 @@ Các đường dẫn trong bảng dùng tiền tố `/internal/v1/community/grou
 - Tag có `name` và `selfAssignable`. Tag và huy hiệu chỉ hiển thị thông tin nhận diện. Trường chỉ cấp hoặc thu hồi huy hiệu `official_group_page` do trường cấp cho trang có `group_id` thuộc trường. Nền tảng dùng `PUT` / `DELETE /internal/v1/admin/community/accounts/:id/badges/:kind` với `SYSTEM_ADMIN` cho cả ba loại. Tài khoản trang giữ tối đa một huy hiệu mỗi loại. `GET /internal/v1/community/accounts/:id/badges` yêu cầu phiên và trả `{ items }` với loại huy hiệu, nguồn cấp và thời điểm cấp.
 - Nhật ký sắp theo ID giảm dần. Mỗi thay đổi thuộc diện ghi nhật ký kèm một mục trong cùng giao dịch. Chi tiết chỉ gồm ID, chuỗi quyền và số. Gán hoặc gỡ lặp mà không đổi trạng thái trả thành công và giữ nguyên nhật ký. Tự gán hoặc tự gỡ tag và thao tác huy hiệu cấp nền tảng nằm ngoài nhật ký nhóm. Các danh sách phân trang nhận `limit` từ 1 đến 100. Mặc định lấy theo `community.member.pageSize` hoặc `community.audit.pageSize`.
 - `p1.not_found` (404) áp dụng cho tài nguyên ngoài phạm vi hoặc người gọi không phải thành viên đang hoạt động khi tuyến yêu cầu tư cách thành viên. `p1.forbidden` (403) áp dụng khi thiếu quyền hoặc thứ bậc. `p1.conflict` (409) áp dụng khi đạt giới hạn, thao tác bị chặn đối với chủ nhóm, nhóm đã lưu trữ hoặc tài nguyên mặc định được bảo vệ. Timeout vượt giới hạn cấu hình trả `p1.invalid_request` (400).
+
+## Theo dõi, bạn bè, chặn, tắt tiếng
+
+Gateway gọi các tuyến sau dưới `/internal/v1/community` với quyền `OWN_SESSION`. Contracts khai báo các đường dẫn tương ứng dưới `/api/community`. Proxy công khai thuộc T12.7.
+
+| Tuyến | Thành công |
+|---|---|
+| `PUT /accounts/:id/follow` | 200, `{ status }` với `active` hoặc `pending` |
+| `DELETE /accounts/:id/follow` | 204, gỡ lượt theo dõi hoặc hủy yêu cầu |
+| `GET /accounts/:id/followers`, `GET /accounts/:id/following` | 200, trang tài khoản |
+| `GET /accounts/:id/counts` | 200, `{ followers, following }` |
+| `GET /me/follow-requests` | 200, trang yêu cầu đến |
+| `POST /me/follow-requests/:userId/approve`, `DELETE /me/follow-requests/:userId` | 204, duyệt hoặc từ chối yêu cầu đến |
+| `DELETE /me/followers/:userId` | 204, gỡ người theo dõi đã duyệt |
+| `PUT /accounts/:id/friend` | 200, `{ status }` với `outgoing` hoặc `friends` |
+| `DELETE /accounts/:id/friend` | 204, hủy yêu cầu, từ chối hoặc hủy kết bạn |
+| `GET /me/friend-requests`, `GET /me/friends` | 200, trang yêu cầu đến hoặc bạn bè |
+| `PUT` / `DELETE /accounts/:id/block`, `GET /me/blocks` | 204 khi ghi, 200 và trang tài khoản đã chặn khi đọc |
+| `PUT` / `DELETE /accounts/:id/mute`, `GET /me/mutes` | 204 khi ghi, 200 và trang tài khoản đã tắt tiếng khi đọc |
+| `GET /relations?accounts=…` | 200, `{ items }` |
+
+- Chủ tài khoản cá nhân riêng tư duyệt lượt theo dõi mới. Lượt đang hoạt động được giữ khi bật riêng tư. Community xử lý như tài khoản riêng tư nếu không đọc được `privacy.privateAccount`. Trang luôn nhận lượt theo dõi trực tiếp. Hai yêu cầu kết bạn ngược chiều tự tạo một tình bạn.
+- Chặn chỉ áp dụng giữa hai người dùng. Khi chặn, Community gỡ lượt theo dõi, tình bạn và yêu cầu giữa hai người trong cùng giao dịch. Theo dõi hoặc kết bạn qua lượt chặn trả `p1.not_found` (404). Tra cứu theo handle của người chặn trả 404 cho người bị chặn. Tắt tiếng áp dụng cho mọi loại tài khoản và giữ nguyên quan hệ theo dõi.
+- Chỉ chủ tài khoản và người theo dõi đã được duyệt xem được danh sách theo dõi của tài khoản cá nhân riêng tư. Hai bên trong quan hệ chặn nhận 404 khi mở danh sách theo dõi của nhau. Các trang tài khoản lọc chặn hai chiều theo người xem. Mục `/me/blocks` hiển thị các tài khoản mà chính người xem đã chặn để họ có thể gỡ chặn. Mục yêu cầu chỉ hiển thị yêu cầu đến của người xem.
+- Trang trả `{ items, nextCursor }`, mỗi mục gồm `id`, `type`, `handle`, `displayName`. Gửi lại `nextCursor` làm `cursor` của trang tiếp theo. `limit` nhận từ 1 đến 100, mặc định theo `community.relation.pageSize`. Số đếm tính lượt theo dõi đang hoạt động khi đọc. `following` của trang luôn bằng 0.
+- Đọc lô nhận danh sách UUID tài khoản phân cách bằng dấu phẩy, không trùng và có tối đa `community.relation.maxBatch` mục trong giới hạn hợp đồng 100. Kết quả giữ thứ tự, bỏ tài khoản không tồn tại hoặc không hoạt động. Mỗi mục gồm `accountId`, `following`, `followsMe`, `friend`, `blocked`, `muted`. `followsMe` chỉ báo lượt theo dõi đã hoạt động. `blocked` chỉ báo chặn do người xem thực hiện.
+- Tự nhắm chính tài khoản cá nhân hoặc kết bạn, chặn trang trả `p1.invalid_request` (400). Đạt giới hạn theo dõi, bạn bè, chặn hoặc tắt tiếng trả `p1.conflict` (409). Gọi lặp thao tác đã áp dụng giữ nguyên trạng thái.

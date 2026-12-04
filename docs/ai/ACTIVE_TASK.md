@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.4 theo đặc tả trong phiên trên nhánh của PR #36.
+- **Issue**: T12.5 (theo dõi, bạn bè, chặn, tắt tiếng) theo đặc tả trong phiên; T12.3 và T12.4 ở PR #36.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Quản lý role, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký nhóm theo D-038.
-- **Tiêu chí xong**: 32 tuyến nội bộ, bảy khoá cấu hình, migration 0003, kiểm tra thứ bậc và ghi nhật ký cùng giao dịch.
-- **Đã xong**: T12.4 chưa commit trên `993e9a7`. Turbo 28/28, kiến trúc, contracts và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 34/34.
-- **Còn lại**: Review T12.4 và xác minh bước khởi động Testcontainers trên CI. Proxy Gateway thuộc T12.7.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/community... --filter=@ltt/contracts --filter=@ltt/settings --filter=@ltt/gateway`.
-- **Cập nhật**: 2026-12-04 22:46 +07:00
+- **Mục tiêu**: Quan hệ người dùng theo D-039 với migration 0004 và module `relations`.
+- **Tiêu chí xong**: Tuyến nội bộ, quy tắc chặn và tài khoản riêng tư, kiểm tra tích hợp đồng thời.
+- **Đã xong**: T12.5 chưa commit trên `8caba89`. Có 20 tuyến, sáu khoá cấu hình, migration 0004, kiểm tra byHandle, tài liệu và test. Turbo đạt 28/28, suite Community trên PostgreSQL 18.4 đạt 43/43. Kiểm tra kiến trúc, contracts và ma trận tuyến đều đạt.
+- **Còn lại**: Claude review T12.5, CI xác minh luồng Testcontainers. Sau đó T12.6 (cache quyền, sự kiện, audience keys) và T12.7 (gateway, ops).
+- **Lệnh tiếp tục**: `git diff` để review phần đã theo dõi, `git status --short` để tìm file mới. `npx -y pnpm@10.32.1 --filter @ltt/community test:integration` chạy với Docker sau khi build.
+- **Cập nhật**: 2026-12-05 02:37 +07:00

@@ -32,6 +32,12 @@ describe('registry', () => {
       ['community.moderation.maxTimeoutMinutes', 1, 40320, 40320],
       ['community.member.pageSize', 1, 100, 50],
       ['community.audit.pageSize', 1, 100, 50],
+      ['community.follow.maxFollowing', 1, 20000, 5000],
+      ['community.friend.max', 1, 20000, 5000],
+      ['community.block.max', 1, 50000, 10000],
+      ['community.mute.max', 1, 50000, 10000],
+      ['community.relation.pageSize', 1, 100, 30],
+      ['community.relation.maxBatch', 1, 100, 50],
     ] as const;
     for (const [key, min, max, defaultValue] of integers) {
       const definition = settingsRegistry[key];

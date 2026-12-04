@@ -223,7 +223,7 @@ it('tra handle chuẩn hoá và từ chối handle sai trước khi đọc', asy
     handle: '%20MY_HANDLE%20',
   });
   expect(response.statusCode).toBe(200);
-  expect(store.byHandle).toHaveBeenCalledExactlyOnceWith('my_handle');
+  expect(store.byHandle).toHaveBeenCalledExactlyOnceWith('my_handle', owner);
   expect(response.json()).toEqual(publicPage);
 });
 

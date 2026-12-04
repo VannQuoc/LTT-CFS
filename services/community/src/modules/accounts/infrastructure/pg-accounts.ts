@@ -170,9 +170,12 @@ export class PgAccounts implements AccountStore {
     });
   }
 
-  async byHandle(handle: string) {
+  async byHandle(handle: string, viewer: string) {
     const [row] = await this.#db.execute<PublicAccount>(sql`
-      SELECT ${publicColumns} FROM accounts WHERE handle = ${handle} AND status = 'active'
+      SELECT ${publicColumns} FROM accounts a WHERE handle = ${handle} AND status = 'active'
+        AND NOT EXISTS (
+          SELECT 1 FROM blocks WHERE blocker_user_id = a.user_id AND blocked_user_id = ${viewer}
+        )
     `);
     return row;
   }

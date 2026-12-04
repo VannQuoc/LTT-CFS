@@ -9,6 +9,7 @@ import type {
 import type { z } from 'zod';
 import { AccountFailure } from './modules/accounts/application/accounts.js';
 import { GroupFailure } from './modules/groups/application/group-failure.js';
+import { RelationFailure } from './modules/relations/domain/relation.js';
 
 type Route = (typeof communityRoutes)[keyof typeof communityRoutes];
 
@@ -71,7 +72,9 @@ export function communityRoute(
         } catch (error) {
           return failure(
             reply,
-            error instanceof GroupFailure || error instanceof AccountFailure
+            error instanceof GroupFailure ||
+              error instanceof AccountFailure ||
+              error instanceof RelationFailure
               ? error.code
               : 'p1.unavailable',
           );

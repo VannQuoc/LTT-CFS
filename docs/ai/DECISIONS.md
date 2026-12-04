@@ -269,3 +269,10 @@
 - **Vì sao**: Khoá nhóm trước khi đọc quyền và ghi nhật ký cùng giao dịch giữ cho thứ tự role, ghi đè, thành viên và lịch sử nhất quán khi có yêu cầu đồng thời.
 - **Đừng đảo ngược khi**: Áp dụng quyền ghi đè trong không gian và kiểm tra cả hai mặt nạ. Cấm thành viên xoá role, tag, timeout và huỷ đơn chờ. Tag và huy hiệu không cấp quyền. Trường chỉ cấp huy hiệu nhóm cho trang của nhóm thuộc trường. Nhật ký chỉ lưu chi tiết là ID, chuỗi quyền và số. Timeout vượt trần cấu hình trả `p1.invalid_request`.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.1, §4.5, §14.2.
+
+## D-039 · Quan hệ theo dõi, bạn bè, chặn và tắt tiếng
+- **Ngày**: 2026-12-04
+- **Quyết định**: Người dùng theo dõi tài khoản có năng lực nhận lượt theo dõi. Tài khoản cá nhân riêng tư duyệt lượt mới và giữ nguyên lượt đã hoạt động. Bạn bè lưu một hàng cho mỗi cặp người dùng, hai yêu cầu ngược chiều tự chấp nhận. Chặn gỡ cả lượt theo dõi, tình bạn và lời mời giữa hai người trong cùng giao dịch. Tắt tiếng áp dụng một chiều với mọi loại tài khoản.
+- **Vì sao**: Khóa giao dịch theo thứ tự cố định bảo vệ dữ liệu khi hai bên thao tác đồng thời. Số đếm tính khi đọc theo chỉ mục như D-034.
+- **Đừng đảo ngược khi**: Khi không đọc được `privacy.privateAccount`, xử lý như tài khoản riêng tư. Theo dõi hoặc kết bạn qua một lượt chặn trả 404. Tra cứu handle của người chặn trả 404 cho người bị chặn. API quan hệ chỉ trả cờ chặn của chính người xem. Danh sách theo dõi của tài khoản riêng tư chỉ mở cho chủ và người theo dõi đã được duyệt.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.2, §14.5.

@@ -23,6 +23,9 @@ import { Management } from './modules/management/application/management.js';
 import { registerManagementRoutes } from './modules/management/http/routes.js';
 import { PgManagement } from './modules/management/infrastructure/pg-management.js';
 import { managementPolicy } from './modules/management/infrastructure/policy.js';
+import { Relations } from './modules/relations/application/relations.js';
+import { registerRelationRoutes } from './modules/relations/http/routes.js';
+import { PgRelations } from './modules/relations/infrastructure/pg-relations.js';
 
 export const serviceName = 'community';
 
@@ -90,6 +93,16 @@ export function createCommunityService(
       );
       registerManagementRoutes(server, {
         management,
+        verifyService,
+        verifyAccess,
+      });
+      registerRelationRoutes(server, {
+        relations: new Relations(new PgRelations(database), settings, (actor) =>
+          accounts.getOrCreateMine(
+            actor,
+            settings.get('community.handle.reserved'),
+          ),
+        ),
         verifyService,
         verifyAccess,
       });
