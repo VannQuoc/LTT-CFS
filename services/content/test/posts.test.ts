@@ -1,6 +1,7 @@
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import type { PostStore } from '../src/modules/posts/application/posts.js';
+import { createCursorCodec } from '../src/modules/posts/http/cursor.js';
 import { registerPostRoutes } from '../src/modules/posts/http/routes.js';
 
 const owner = '01900000-0000-7000-8000-000000000011';
@@ -8,6 +9,8 @@ const admin = '01900000-0000-7000-8000-000000000012';
 const id = '01900000-0000-7000-8000-000000000021';
 const publicId = 'd6db6bd2-5d19-4b82-a123-092ae3028a14';
 const author = { id: owner, displayName: 'Tác giả riêng tư' };
+const cursors = createCursorCodec(Buffer.alloc(32, 1));
+const position = { id, createdAt: '2026-12-03T09:47:31.123Z' };
 const anonymous = {
   id,
   body: 'Bài ẩn danh',
@@ -28,7 +31,7 @@ async function fixture(confessionsEnabled = () => true) {
     list: vi.fn(async (actor) => [
       {
         post: { ...anonymous, mine: actor === owner },
-        position: { id, createdAt: '2026-12-03T09:47:31.123Z' },
+        position,
       },
     ]),
     remove: vi.fn(async (actor) => actor === owner),
@@ -40,6 +43,7 @@ async function fixture(confessionsEnabled = () => true) {
       routes(server) {
         registerPostRoutes(server, {
           store,
+          cursors,
           confessionsEnabled,
           verifyService: async (token) =>
             token === 'service-gateway' ? 'gateway' : undefined,
@@ -65,6 +69,86 @@ async function fixture(confessionsEnabled = () => true) {
 const headers = (actor: string) => ({
   'x-service-token': 'service-gateway',
   authorization: 'Bearer ' + actor,
+});
+
+it('đọc trang tiếp theo của feed bằng con trỏ do HTTP trả về', async () => {
+  const { app, store } = await fixture();
+  const older = {
+    id: '01900000-0000-7000-8000-000000000020',
+    createdAt: '2026-12-03T09:46:00.000Z',
+  };
+  const first = { post: { ...anonymous, mine: true }, position };
+  const second = {
+    post: { ...first.post, id: older.id },
+    position: older,
+  };
+  vi.mocked(store.list).mockResolvedValueOnce([first, second]);
+  vi.mocked(store.list).mockResolvedValueOnce([second]);
+  const request = {
+    url: '/internal/v1/content/feed?limit=1',
+    headers: headers(owner),
+  };
+  try {
+    const page1 = await app.server.inject(request);
+    expect(page1.statusCode).toBe(200);
+    const cursor = (page1.json() as { nextCursor: string }).nextCursor;
+    expect(cursor).toMatch(/^[A-Za-z0-9_-]{70}$/u);
+    expect(page1.json()).toMatchObject({ items: [{ id }] });
+    expect(store.list).toHaveBeenNthCalledWith(
+      1,
+      owner,
+      undefined,
+      2,
+      'visible',
+    );
+
+    const page2 = await app.server.inject({
+      ...request,
+      url: request.url + '&cursor=' + cursor,
+    });
+    expect(page2.statusCode).toBe(200);
+    expect(page2.json()).toMatchObject({
+      items: [{ id: older.id }],
+      nextCursor: null,
+    });
+    expect(store.list).toHaveBeenNthCalledWith(
+      2,
+      owner,
+      position,
+      2,
+      'visible',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+it('trả 400 trước khi truy vấn với con trỏ sai, bị sửa hoặc khác danh sách, bộ lọc', async () => {
+  const { app, store } = await fixture();
+  const feed = '/internal/v1/content/feed';
+  const posts = '/internal/v1/admin/posts';
+  const feedCursor = cursors.encode(position, 'feed.v1')!;
+  const tampered = (feedCursor[0] === 'A' ? 'B' : 'A') + feedCursor.slice(1);
+  try {
+    for (const url of [
+      feed + '?cursor=garbage',
+      feed + '?cursor=' + tampered,
+      posts + '?cursor=' + feedCursor,
+      posts +
+        '?status=visible&cursor=' +
+        cursors.encode(position, 'admin-posts.v1:hidden'),
+    ]) {
+      const response = await app.server.inject({
+        url,
+        headers: headers(admin),
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'p1.invalid_request' });
+    }
+    expect(store.list).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
 });
 
 it('che tác giả ở màn tạo, feed và quản trị ngay cả khi adapter trả nhầm tác giả', async () => {

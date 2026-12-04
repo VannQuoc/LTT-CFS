@@ -26,13 +26,27 @@ manifest=$(runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag
 CONTENT_IMAGE=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["images"]["content"])' <<< "$manifest")
 export CONTENT_IMAGE
 
+secrets=/etc/ltt/bootstrap-secrets
 if docker service inspect ltt_content >/dev/null 2>&1; then
-  wait_healthy nats
-  printf '%s\n' 'Topology Content đã được chuẩn bị.'
+  python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --content-only >/dev/null
+  install_content_secrets
+
+  attached=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Secrets}}{{println .SecretName}}{{end}}' ltt_content)
+  if grep -qx content_cursor_key <<< "$attached"; then
+    message='content_cursor_key đã có sẵn.'
+  else
+    docker service update --detach=false \
+      --secret-add source=content_cursor_key,target=content_cursor_key \
+      --env-add CONTENT_CURSOR_KEY_FILE=/run/secrets/content_cursor_key ltt_content >/dev/null
+    message='Đã gắn content_cursor_key cho Content.'
+  fi
+
+  replicas=$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_content)
+  if (( replicas >= 1 )); then wait_healthy content; fi
+  printf '%s\n' "$message"
   exit 0
 fi
 
-secrets=/etc/ltt/bootstrap-secrets
 key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --content-only)
 [[ $key =~ ^U[A-Z2-7]{55}$ ]] || fail 'NKey Content không hợp lệ.'
 install_content_secrets

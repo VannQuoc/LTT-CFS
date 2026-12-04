@@ -227,3 +227,10 @@
 - **Vì sao**: UUID nil giữ phép so sánh `author_id = actor` của v0.2.0 trả boolean khi triển khai start-first hoặc quay lui. Image cũ trả 404 khi chủ bài xoá confession trong giai đoạn này. Agent deploy cập nhật Content trước Gateway và quay lui theo thứ tự ngược lại. Tách hai bản phát hành để Gateway cũ vẫn đọc được phản hồi từ Content C1, còn Gateway C1 đọc được phản hồi từ Content v0.2.0. Bảng còn ít dữ liệu vì hệ thống mới chạy từ 03/12/2026, nên backfill trong cùng giao dịch.
 - **Đừng đảo ngược khi**: Chỉ bật phản hồi UUID v4 khi mọi Gateway có thể chạy đều đã nhận UUID v4. Chỉ đổi UUID nil thành NULL ở bản thu gọn sau khi không còn khả năng chạy image cũ hơn C1. Khi bảng `posts` đủ lớn, xem lại cách backfill theo lô theo Plan 4 §11.
 - **Nguồn**: Claude điều phối quyết định ngày 04/12/2026, chờ chủ dự án duyệt qua PR. Plan 3 §3 và §5.3, Plan 4 §5, §11 và §14.4.
+
+## D-033 · Gắn khoá con trỏ vào Content trước khi phát hành C2
+- **Ngày**: 2026-12-04
+- **Quyết định**: `provision-content` cấp và gắn secret cùng biến môi trường vào service hiện hữu trước khi đẩy tag C2. Dùng tag đã ký của bản đang chạy để qua bước xác minh. Stack khai báo cùng cấu hình cho cài mới và staging.
+- **Vì sao**: Deploy agent cập nhật image. Service phải có khoá trước khi image C2 bắt đầu chạy. Image v0.2.0 bỏ qua biến chưa khai báo.
+- **Đừng đảo ngược khi**: Còn nâng cấp từ topology chưa gắn `content_cursor_key` qua deploy agent hiện tại.
+- **Nguồn**: Quyết định bổ sung C2 ngày 04/12/2026 và `ops/runbooks/content.md`.

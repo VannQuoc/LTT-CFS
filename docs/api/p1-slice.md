@@ -24,6 +24,7 @@ type Page<T> = { items: T[]; nextCursor: string | null };
 
 `id` hiện vẫn là UUID v7 cho mọi bài. Ở bản sau, bài ẩn danh sẽ trả `public_id` là UUID v4 ngẫu nhiên. Client phải chấp nhận cả hai dạng UUID.
 `createdAt` của bài ẩn danh được làm tròn xuống theo khoá `content.confession.roundingMinutes` (mặc định 60 phút).
+`nextCursor` là chuỗi mờ được mã hoá bằng khoá máy chủ nên client không đọc được và chỉ dùng được cho danh sách và bộ lọc đã tạo ra nó.
 
 ## Người dùng đã đăng nhập
 

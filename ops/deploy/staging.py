@@ -90,6 +90,12 @@ def check(manifest, profile):
             swarm.ready(service, manifest["images"][service])
         if service in ROLLOUT_SERVICES:
             assert "APP_ENV=staging" in task["ContainerSpec"]["Env"], service
+        if service == "content":
+            container = task["ContainerSpec"]
+            assert "CONTENT_CURSOR_KEY_FILE=/run/secrets/content_cursor_key" in container["Env"]
+            assert any(secret["SecretName"] == "content_cursor_key"
+                       and secret["File"]["Name"] == "content_cursor_key"
+                       for secret in container["Secrets"])
         if service != "cloudflared":
             containers = swarm.containers(service)
             assert len(containers) == 1, service

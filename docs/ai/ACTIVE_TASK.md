@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: C1 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Issue**: C2 theo đặc tả trong phiên, chưa có issue GitHub riêng.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Hoàn tất bước mở rộng C1 gồm tách tác giả confession, lưu UUID v4 và làm tròn giờ đăng.
-- **Tiêu chí xong**: Content C1 che tác giả, làm tròn giờ đăng, giữ UUID v7 trong DTO và duy trì tương thích khi triển khai start-first hoặc quay lui.
-- **Đã xong**: C1 đã triển khai trong worktree. D-032 ghi quyết định UUID nil, trigger tương thích với image cũ và chuyển ID qua hai bản phát hành. Turbo 24/24, kiến trúc, contracts, tích hợp PostgreSQL 18.4 cục bộ và kiểm tra bốn cặp Gateway/Content đạt.
-- **Còn lại**: Claude review và commit. Chạy Testcontainers trên CI. C1b chuyển phản hồi confession sang `public_id` UUID v4 và ràng buộc phiên bản UUID theo loại bài.
+- **Mục tiêu**: Mã hóa con trỏ feed và danh sách quản trị bằng AES-256-GCM, cấp khóa cho Content ở mọi môi trường.
+- **Tiêu chí xong**: Content từ chối con trỏ sai trước khi gọi store và đọc được khóa khi cài mới hoặc nâng từ v0.2.0.
+- **Đã xong**: Triển khai C2 trên C1 `58a6b83`. Codec và HTTP đã qua test. Bootstrap, stack và `provision-content` cấp khóa theo D-033. Thay đổi chưa commit.
+- **Còn lại**: Review và xác minh Swarm trên CI. Chạy lại test ký tag trên Linux vì `ssh-keygen` lỗi trong sandbox Windows. Trên VPS gắn khóa theo runbook trước khi đẩy tag C2. C1b chuyển phản hồi confession sang `public_id` UUID v4 ở task riêng.
 - **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/content... --filter=@ltt/gateway --filter=@ltt/contracts`.
-- **Cập nhật**: 2026-12-04 20:41 +07:00
+- **Cập nhật**: 2026-12-04 20:51 +07:00

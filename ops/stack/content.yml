@@ -33,11 +33,13 @@ services:
       DB_POOL_IDLE_TIMEOUT_MS: '10000'
       NATS_URL: nats://nats:4222
       NATS_CREDS_FILE: /run/secrets/nats_creds
+      CONTENT_CURSOR_KEY_FILE: /run/secrets/content_cursor_key
     secrets:
       - source: content_database_url
         target: database_url
       - source: nats_content
         target: nats_creds
+      - content_cursor_key
     healthcheck:
       interval: 10s
       timeout: 5s
@@ -62,6 +64,8 @@ secrets:
   content_database_url:
     external: true
   nats_content:
+    external: true
+  content_cursor_key:
     external: true
 networks:
   app:

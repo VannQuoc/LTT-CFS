@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 20:51 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: C2 mã hóa con trỏ Content và cấp secret.
+- **Đã làm**: Mã hóa con trỏ feed và quản trị bằng AES-256-GCM. Cấp khóa qua bootstrap, stack và cập nhật service hiện hữu theo D-033. Cập nhật runbook và hợp đồng API.
+- **Kiểm tra**: Turbo 24/24 với pnpm 10.32.1 từ cache, 12 test Content, `test:arch`, `contracts:check` (2/2), `check-stack.mjs` và `agent-kit/check.mjs` đạt. Env đọc khóa từ file và từ chối khóa thiếu hoặc sai. Python 13/14, test ký tag lỗi ở `ssh-keygen`. Máy thiếu Docker và ShellCheck. Serena bị chặn khi tra symbol, script handoff gặp `spawnSync git EPERM` nên bàn giao thủ công.
+- **Tiếp theo**: Review thay đổi chưa commit và chạy cổng Swarm, ký tag trên CI. Gắn khóa trước khi đẩy tag C2 theo `ops/runbooks/content.md`.
+
 ## 2026-12-04 20:41 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: Hoàn tất bước mở rộng C1 cho confession.
 - **Đã làm**: Tách tác giả bằng migration và trigger, lưu UUID v4, làm tròn giờ đăng và thêm cờ bật confession. DTO giữ UUID v7 trong phản hồi. Content C1 hỗ trợ cả hai dạng ID khi xoá và kiểm duyệt. Thay đổi đang ở worktree, chưa commit.
