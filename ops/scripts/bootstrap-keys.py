@@ -84,6 +84,7 @@ def main():
     if sys.argv[3:] == ["--content-only"]:
         for kind in ("database", "migrate"):
             save(directory / f"content_{kind}", secrets.token_hex(32).encode())
+        save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
         print(nkey("content"))
         return
     passwords = ["pg_admin", "operator_token", "backup_cipher_pass", "repo_cipher_pass"]
@@ -93,6 +94,7 @@ def main():
         save(directory / name, secrets.token_hex(32).encode())
     for name in ("auth_hash", "refresh_encryption", "mfa_encryption"):
         save(directory / f"identity_{name}_key", secrets.token_urlsafe(32).encode())
+    save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
     keys = {"keys": [jwk(role) for role in ("jwt", "sample", "settings", "gateway")]}
     jwks = save(public_file, (json.dumps(keys) + "\n").encode())
     if json.loads(jwks) != keys:

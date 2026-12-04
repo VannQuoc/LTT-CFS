@@ -15,6 +15,20 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 20:51 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: C2 mã hóa con trỏ Content và cấp secret.
+- **Đã làm**: Mã hóa con trỏ feed và quản trị bằng AES-256-GCM. Cấp khóa qua bootstrap, stack và cập nhật service hiện hữu theo D-033. Cập nhật runbook và hợp đồng API.
+- **Kiểm tra**: Turbo 24/24 với pnpm 10.32.1 từ cache, 12 test Content, `test:arch`, `contracts:check` (2/2), `check-stack.mjs` và `agent-kit/check.mjs` đạt. Env đọc khóa từ file và từ chối khóa thiếu hoặc sai. Python 13/14, test ký tag lỗi ở `ssh-keygen`. Máy thiếu Docker và ShellCheck. Serena bị chặn khi tra symbol, script handoff gặp `spawnSync git EPERM` nên bàn giao thủ công.
+- **Tiếp theo**: Review thay đổi chưa commit và chạy cổng Swarm, ký tag trên CI. Gắn khóa trước khi đẩy tag C2 theo `ops/runbooks/content.md`.
+
+## 2026-12-04 20:41 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: Hoàn tất bước mở rộng C1 cho confession.
+- **Đã làm**: Tách tác giả bằng migration và trigger, lưu UUID v4, làm tròn giờ đăng và thêm cờ bật confession. DTO giữ UUID v7 trong phản hồi. Content C1 hỗ trợ cả hai dạng ID khi xoá và kiểm duyệt. Thay đổi đang ở worktree, chưa commit.
+- **Kiểm tra**: Turbo lint/typecheck/test/build 24/24, `test:arch`, `contracts:check` (Turbo 2/2) và `ai-docs.mjs check` đạt. Tích hợp đạt trên PostgreSQL 18.4 với fixture thay bước khởi động container. Bốn cặp handler Gateway/Content từ v0.2.0 và C1 chạy được với ID lấy từ API và role `content_app`. Tra Context7 cho Zod 4.6.7 và PostgreSQL 18.
+- **Quyết định**: D-032 giải quyết hai điểm chặn trước đó bằng UUID nil và lộ trình chuyển ID qua hai bản phát hành.
+- **Tiếp theo**: Claude review và commit. C1b sẽ trả UUID v4 cho bài ẩn danh và ràng buộc phiên bản ID theo loại bài.
+- **Rủi ro**: Content v0.2.0 trả 404 khi chủ bài xoá confession bằng UUID v7 và trả 400 khi nhận UUID v4 trực tiếp. API C1 chỉ phát UUID v7. Testcontainers thiếu Docker. Serena bị chặn khi tra symbol, hai script handoff gặp `spawnSync git EPERM`; đã bàn giao thủ công. Dùng pnpm 10.32.1 có sẵn vì `npx` gặp EPERM khi ghi cache npm.
+
 ## 2026-12-03 16:20 +07:00 · codex · feat/web/t19-redesign
 - **Task**: Sửa viên splash còn nằm ở đáy màn hình sau khi khởi động.
 - **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
@@ -226,18 +240,3 @@
 - **Kiểm tra**: frozen install, Turbo 24/24 không cache, `test:arch` cùng thử nghiệm 9 dòng vi phạm, `contracts:check` (10/10), `test:generator`, `node tools/agent-kit/check.mjs`, phân tích YAML và kiểm tra SHA đạt. Máy thiếu actionlint và Docker. Test kit gặp `spawn EPERM`; chạy cùng tiến trình được 22/32. Hai script handoff gặp `spawnSync git EPERM`, bàn giao thủ công.
 - **Tiếp theo**: review và commit bước 3, xác minh job tích hợp và SARIF của CodeQL trên GitHub, đối chiếu Secret scanning, Push protection và Dependabot với runbook. Bật PostgreSQL sau khi driver được duyệt và có test entrypoint.
 - **Rủi ro**: NATS trên runner Ubuntu chưa được xác minh. Cổng tĩnh kiểm tra đường dẫn và phụ thuộc workspace, quyền kết nối PostgreSQL lúc chạy cần được kiểm chứng bằng role của từng service.
-
-## 2026-12-02 16:59 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: P0 nửa 1, bước 2/3, mẫu vàng, settings, transport NATS KV và generator.
-- **Đã làm**: đưa quy tắc staging và drill vào registry, thêm transport NATS KV, bootstrap và trace HTTP/NATS, SQL ghi giá trị/lịch sử/outbox và consumer inbox, API nội bộ P0, generator và mẫu env. Hai service nhận `DatabaseFactory`; các kịch bản tích hợp PostgreSQL đã viết, chờ đăng ký với driver. Thay đổi nằm trong worktree vì Git bị từ chối tạo `index.lock`.
-- **Kiểm tra**: frozen install, Turbo 24/24, `test:generator`, sinh env catalog, `node tools/agent-kit/check.mjs` và `git diff --check` đạt. Test NATS gặp lỗi không có container runtime. Test kit và hai script handoff gặp `spawn EPERM`; bàn giao thủ công theo mẫu skill.
-- **Quyết định**: D-009 ghi cách nối snapshot với watch và giữ tombstone trong KV.
-- **Tiếp theo**: duyệt driver (đề xuất `pg` và `@types/pg` 8.23.1), nối hai điểm vào, đăng ký hai suite PostgreSQL và chạy các test Testcontainers trên máy có Docker.
-- **Rủi ro**: cần xác nhận trên NATS thật rằng watch mở trước lịch sử, CAS giữ version lớn nhất khi relay chạy đồng thời và client tải lại sau mất kết nối. API token vận hành P0 chỉ có quyền cấp hệ thống.
-
-## 2026-12-02 16:32 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: P0 nửa 1, bước 1/3, monorepo và các package nền.
-- **Đã làm**: pnpm qua Corepack cục bộ, Turbo, lockfile, registry Zod, tải env và sinh catalog, logger Pino, SettingsClient với transport giả, khung Drizzle và test. Toàn bộ thay đổi đang trong worktree, Git bị từ chối tạo `index.lock` ở metadata dùng chung.
-- **Kiểm tra**: frozen install đạt, Turbo 16/16 tác vụ và 33/33 test, `contracts:check` 10/10, `node tools/agent-kit/check.mjs` đạt. Bộ test kit và script handoff gặp `spawn EPERM` trên Windows. Chạy kit với `--test-isolation=none` đạt 22/32, 10 test cần tiến trình con vẫn lỗi. Đã bàn giao thủ công theo mẫu skill.
-- **Tiếp theo**: chạy `node --test "tools/agent-kit/test/*.test.mjs"` và commit trong phiên có quyền phù hợp. Bước 2 chọn driver PostgreSQL, nối NATS KV và xây service mẫu.
-- **Rủi ro**: transport phải bảo toàn mốc snapshot/watch, tombstone và phiên bản khi kết nối lại. Chờ chốt các mặc định plan chưa ghi và ngưỡng quét P1. `contracts:check` hiện kiểm tra registry, đối chiếu DTO/sự kiện và sinh client cần có hợp đồng đầu tiên.

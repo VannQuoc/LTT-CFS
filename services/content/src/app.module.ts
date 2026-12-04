@@ -10,6 +10,7 @@ import {
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
+import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
 
@@ -38,7 +39,11 @@ export function createContentService(
   return {
     routes(server) {
       registerPostRoutes(server, {
-        store: new PgPosts(database),
+        cursors: createCursorCodec(options.CONTENT_CURSOR_KEY),
+        store: new PgPosts(database, () =>
+          settings.get('content.confession.roundingMinutes'),
+        ),
+        confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService: createServiceTokenVerifier(serviceName, findKey),
         verifyAccess: createAccessTokenVerifier({
           keyFor: findKey,
