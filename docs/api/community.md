@@ -49,3 +49,33 @@ Các tuyến nội bộ nhận `X-Service-Token` của Gateway và `Authorizatio
 | Chuyển quyền và xoá trang | Có | — | — |
 
 T12.2 cung cấp bộ tính quyền cho các thao tác trong bảng. Các tuyến của task này phục vụ hồ sơ cá nhân, tạo trang và quản lý vai trò trên trang.
+
+## Nhóm, tham gia và mời
+
+Các tuyến dưới đây dùng tiền tố nội bộ `/internal/v1` và do `gateway` gọi. Hợp đồng đã khai báo đường dẫn tương ứng dưới `/api`. Proxy công khai thuộc T12.7.
+
+| Tuyến nội bộ sau tiền tố | Quyền trong nhóm hoặc trên hệ thống | Thành công |
+|---|---|---|
+| `POST /admin/community/schools` | `SYSTEM_ADMIN` | 201, nhóm trường |
+| `POST /community/groups` | `MANAGE_CHILD_GROUPS` tại nhóm trường của nhóm cha | 201, nhóm mới |
+| `GET /community/groups/:id` | Phiên người dùng | 200, nhóm và tư cách thành viên của mình |
+| `GET /community/groups/:id/spaces` | Phiên người dùng | 200, các không gian và quyền tương ứng |
+| `POST /community/groups/:id/join` | Tài khoản có năng lực tham gia | 200, `{ status: 'member' \| 'pending' }` |
+| `DELETE /community/groups/:id/membership` | Thành viên tự rời | 204 |
+| `DELETE /community/groups/:id/join-request` | Người gửi tự huỷ đơn chờ | 204 |
+| `GET /community/groups/:id/join-requests` | `APPROVE_JOIN_REQUESTS` | 200, `{ items, nextCursor }` |
+| `POST /community/join-requests/:id/approve` | `APPROVE_JOIN_REQUESTS` | 204 |
+| `POST /community/join-requests/:id/reject` | `APPROVE_JOIN_REQUESTS` | 204 |
+| `POST /community/groups/:id/invites` | `INVITE_MEMBERS` và bật mã mời | 201, lời mời kèm mã |
+| `GET /community/groups/:id/invites` | `INVITE_MEMBERS` | 200, lời mời còn dùng được |
+| `DELETE /community/groups/:id/invites/:inviteId` | Người tạo lời mời hoặc `MANAGE_GROUP` | 204 |
+| `POST /community/invites/:code/accept` | Tài khoản có năng lực tham gia và mã hợp lệ | 200, `{ status: 'member' }` |
+| `POST /community/groups/:id/owner` | Chủ nhóm | 204 |
+
+- Tạo nhóm con nhận `type`, `parentId`, `name`, cùng `academicYear` và `ownerUserId` tuỳ chọn. Năm học dành cho nhóm lớp và gồm hai năm liên tiếp. Chủ nhóm con mặc định là người tạo và có tư cách thành viên ngay. Tạo trường nhận `name` và `ownerUserId` tuỳ chọn, mặc định để trống.
+- Mỗi nhóm mới có ba không gian theo thứ tự Công khai, Thành viên, Thông báo. Vai trò mặc định tùy loại nhóm. Chỉ các vai trò được cấp quyền đăng thông báo và các trường hợp bỏ qua ghi đè trong D-035 mới có thể đăng bài hoặc tạo bình chọn tại đó. Quyền trong DTO là chuỗi thập phân. Quyền cấp nhóm trả `'0'` khi người gọi chưa là thành viên. Quyền từng không gian vẫn thể hiện quyền quản lý kế thừa.
+- `group.join.requireApproval` chọn luồng tham gia trực tiếp hoặc nộp đơn cho nhóm con. Thành viên trường vào qua duyệt đơn hoặc mã mời. `group.join.schoolOnly` yêu cầu tư cách thành viên đang hoạt động tại trường đối với nhóm con, kể cả khi dùng mã mời. Hồ sơ tự khai trường không cấp tư cách thành viên.
+- Danh sách đơn chờ nhận `cursor` là ID đơn cuối và `limit` từ 1 đến 100. Giới hạn mặc định từ `community.group.pageSize`. Sau 3 lần bị từ chối trong 7 ngày theo cấu hình mặc định, nộp đơn tiếp trả 409. Đơn chờ được giữ nguyên khi gọi tham gia lặp.
+- Tạo lời mời nhận `maxUses` và `expiresInHours` tuỳ chọn với giới hạn từ cấu hình. Community chỉ lưu SHA-256 và trả mã 12 ký tự một lần. Tuyến nhận mã chuyển chữ hoa về chữ thường. Mã dùng được bỏ qua yêu cầu duyệt, tăng lượt dùng khi tạo tư cách thành viên và huỷ đơn chờ của người nhận. Thành viên hiện tại dùng mã còn hiệu lực không làm tăng lượt.
+- Mã sai, đã hết hạn, hết lượt, bị thu hồi hoặc thuộc nhóm lưu trữ đều trả cùng lỗi `p1.not_found` (404). Người bị cấm hoặc không đáp ứng `schoolOnly` nhận cùng lỗi khi dùng mã. Tuyến quản lý đơn dùng 404 cho người ngoài và 403 cho thành viên thiếu quyền.
+- Nhóm lưu trữ chỉ đọc. Chủ nhóm phải chuyển quyền trước khi rời. Tuyến chuyển quyền nhận `{ userId }` của thành viên đang hoạt động và không bị giới hạn thời gian.

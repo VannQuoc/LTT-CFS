@@ -15,6 +15,10 @@ import { registerAccountRoutes } from './modules/accounts/http/routes.js';
 import { Accounts } from './modules/accounts/application/accounts.js';
 import { generateHandle } from './modules/accounts/domain/handles.js';
 import { PgAccounts } from './modules/accounts/infrastructure/pg-accounts.js';
+import { capabilities } from './modules/accounts/domain/account-types.js';
+import { Groups } from './modules/groups/application/groups.js';
+import { registerGroupRoutes } from './modules/groups/http/routes.js';
+import { PgGroups } from './modules/groups/infrastructure/pg-groups.js';
 
 export const serviceName = 'community';
 
@@ -46,10 +50,11 @@ export function createCommunityService(
         issuer: 'identity',
         audience: 'ltt',
       });
+      const accounts = new Accounts(new PgAccounts(database), () =>
+        generateHandle(randomBytes),
+      );
       registerAccountRoutes(server, {
-        accounts: new Accounts(new PgAccounts(database), () =>
-          generateHandle(randomBytes),
-        ),
+        accounts,
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -62,6 +67,18 @@ export function createCommunityService(
           maxManagers: settings.get('community.account.maxManagers'),
         }),
       });
+      const groups = new Groups(
+        new PgGroups(database),
+        settings,
+        async (actor) => {
+          const account = await accounts.getOrCreateMine(
+            actor,
+            settings.get('community.handle.reserved'),
+          );
+          return capabilities(account.type).canJoinGroups;
+        },
+      );
+      registerGroupRoutes(server, { groups, verifyService, verifyAccess });
     },
     async initialize() {
       await database.execute(sql`SELECT id FROM accounts LIMIT 0`);

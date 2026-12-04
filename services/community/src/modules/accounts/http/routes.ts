@@ -14,18 +14,13 @@ import {
   updateMyAccount,
 } from '@ltt/contracts';
 import type { ServiceDefinition } from '@ltt/service-kit';
-import type { z } from 'zod';
-import { communityRoute } from '../../../internal-route.js';
+import {
+  communityRoute,
+  routeInput as input,
+} from '../../../internal-route.js';
 import type { CommunityRouteAuth } from '../../../internal-route.js';
-import { AccountFailure } from '../application/accounts.js';
 import type { AccountLimits, Accounts } from '../application/accounts.js';
 import { normaliseHandle } from '../domain/handles.js';
-
-function input<T>(schema: z.ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new AccountFailure('p1.invalid_request');
-  return parsed.data;
-}
 
 export function registerAccountRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],

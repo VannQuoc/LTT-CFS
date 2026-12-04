@@ -255,3 +255,10 @@
 - **Vì sao**: Luồng tạo khi cần hoạt động trước khi có sự kiện Identity. Giữ tên cũ hạn chế mạo danh. Mention vẫn lưu ID.
 - **Đừng đảo ngược khi**: Giữ UUID tài khoản tách khỏi UUID người dùng và khóa giao dịch khi đổi handle hoặc chuyển chủ trang. UUID của người quản lý chưa được xác minh qua Identity. T12.2 dành quyền tạo trang cho quản trị hệ thống và luồng seed bootstrap. Chủ CLB có luồng riêng ở T12.3/T12.4.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.2, §14.1.
+
+## D-037 · Role mặc định, không gian mặc định và mã mời của nhóm
+- **Ngày**: 2026-12-04
+- **Quyết định**: Registry theo loại nhóm cấp vai trò mặc định và quyền đăng trong Thông báo. Nhóm mới có Công khai, Thành viên và Thông báo. Tra tính năng với ID trường, ID nhóm và loại nhóm, trong đó `custom` ánh xạ sang `independent`. Chủ nhóm con mặc định là người tạo hoặc UUID được chỉ định. Trường có thể chưa có chủ. Khởi tạo nhóm và tư cách thành viên của chủ trong cùng giao dịch.
+- **Vì sao**: Registry giữ phép gán quyền nhất quán. Khoá nhóm trước khi khoá đơn hoặc mã mời giữ nhất quán giữa duyệt đơn, rời nhóm và nhận mã đồng thời.
+- **Đừng đảo ngược khi**: Mã mời dùng 12 ký tự từ bảng chữ cái đã chốt, sinh bằng lấy mẫu loại bỏ để chia đều xác suất và chỉ lưu SHA-256. Mọi mã không dùng được trả cùng 404. Tham gia nhóm trường luôn qua duyệt hoặc mã mời theo Plan 4 §3.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §3, §4.3, §4.7, §14.2.

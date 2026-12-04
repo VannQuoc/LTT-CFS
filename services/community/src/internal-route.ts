@@ -6,13 +6,25 @@ import type {
   ServiceDefinition,
 } from '@ltt/service-kit';
 
+import type { z } from 'zod';
 import { AccountFailure } from './modules/accounts/application/accounts.js';
+import { GroupFailure } from './modules/groups/application/group-failure.js';
 
 type Route = (typeof communityRoutes)[keyof typeof communityRoutes];
 
 export function failure(reply: FastifyReply, code: P1ProblemCode) {
   const body = p1Failure(code);
   return reply.code(body.status).type('application/problem+json').send(body);
+}
+
+export function routeInput<T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  code: 'p1.invalid_request' | 'p1.not_found' = 'p1.invalid_request',
+): T {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new GroupFailure(code);
+  return parsed.data;
 }
 
 function singleHeader(request: FastifyRequest, name: string) {
@@ -59,7 +71,9 @@ export function communityRoute(
         } catch (error) {
           return failure(
             reply,
-            error instanceof AccountFailure ? error.code : 'p1.unavailable',
+            error instanceof GroupFailure || error instanceof AccountFailure
+              ? error.code
+              : 'p1.unavailable',
           );
         }
       },

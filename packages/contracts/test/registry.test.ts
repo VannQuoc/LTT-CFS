@@ -19,6 +19,12 @@ describe('registry', () => {
       ['community.profile.displayNameMaxLength', 1, 100, 64],
       ['community.profile.bioMaxLength', 0, 1000, 300],
       ['community.account.maxManagers', 1, 100, 20],
+      ['community.join.rejectionLimit', 1, 20, 3],
+      ['community.join.cooldownDays', 1, 90, 7],
+      ['community.invite.defaultHours', 1, 720, 168],
+      ['community.invite.maxHours', 1, 8760, 720],
+      ['community.invite.maxUses', 1, 10000, 1000],
+      ['community.group.pageSize', 1, 100, 20],
     ] as const;
     for (const [key, min, max, defaultValue] of integers) {
       const definition = settingsRegistry[key];

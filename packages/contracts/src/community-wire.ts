@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { internal, postId } from './p1-wire.js';
+import { permissionsWire } from './permissions.js';
 
 export const handle = z
   .string()
@@ -65,7 +66,200 @@ export const newPageAccount = z.strictObject({
   ownerUserId: z.uuid(),
 });
 
+export const groupId = postId;
+export const groupType = z.enum(['school', 'grade', 'class', 'club', 'custom']);
+export const permissionString = permissionsWire;
+const groupName = z.string().trim().min(1).max(100);
+const academicYear = z.string().regex(/^[0-9]{4}-[0-9]{4}$/u);
+const dateTime = z.iso.datetime({ offset: true });
+
+export const groupItem = z.strictObject({
+  id: groupId,
+  type: groupType,
+  name: groupName,
+  schoolId: groupId,
+  parentId: groupId.nullable(),
+  academicYear: academicYear.nullable(),
+  status: z.enum(['active', 'archived']),
+  membership: z
+    .strictObject({
+      status: z.enum(['active', 'banned']),
+      roles: z.array(
+        z.strictObject({ id: postId, name: z.string(), position: z.int() }),
+      ),
+    })
+    .nullable(),
+  permissions: permissionString,
+});
+export const spaceItem = z.strictObject({
+  id: postId,
+  kind: z.string(),
+  name: z.string(),
+  position: z.int(),
+  permissions: permissionString,
+});
+export const spaceList = z.strictObject({ items: z.array(spaceItem) });
+export const newGroup = z
+  .strictObject({
+    type: z.enum(['grade', 'class', 'club', 'custom']),
+    parentId: groupId,
+    name: groupName,
+    academicYear: academicYear.nullable().default(null),
+    ownerUserId: z.uuid().optional(),
+  })
+  .refine(
+    ({ type, academicYear }) =>
+      academicYear === null ||
+      (type === 'class' &&
+        Number(academicYear.slice(5)) === Number(academicYear.slice(0, 4)) + 1),
+  );
+export const newSchool = z.strictObject({
+  name: groupName,
+  ownerUserId: z.uuid().nullable().default(null),
+});
+export const joinResult = z.strictObject({
+  status: z.enum(['member', 'pending']),
+});
+export const joinRequestItem = z.strictObject({
+  id: postId,
+  userId: z.uuid(),
+  createdAt: dateTime,
+});
+export const joinRequestPage = z.strictObject({
+  items: z.array(joinRequestItem),
+  nextCursor: postId.nullable(),
+});
+export const joinRequestQuery = z.strictObject({
+  cursor: postId.optional(),
+  limit: z
+    .union([
+      z.int(),
+      z
+        .string()
+        .regex(/^[0-9]+$/u)
+        .transform(Number),
+    ])
+    .pipe(z.int().min(1).max(100))
+    .optional(),
+});
+export const newInvite = z.strictObject({
+  maxUses: z.int().min(1).optional(),
+  expiresInHours: z.int().min(1).optional(),
+});
+export const inviteCode = z.string().regex(/^[a-km-np-z2-9]{12}$/u);
+export const createdInvite = z.strictObject({
+  id: postId,
+  code: inviteCode,
+  expiresAt: dateTime,
+  maxUses: z.int().min(1),
+});
+export const inviteItem = z.strictObject({
+  id: postId,
+  createdBy: z.uuid(),
+  uses: z.int().min(0),
+  maxUses: z.int().min(1),
+  expiresAt: dateTime,
+});
+export const inviteList = z.strictObject({ items: z.array(inviteItem) });
+export const inviteCodeParams = z.strictObject({
+  code: z.string().min(1).max(64),
+});
+export const transferGroupOwner = z.strictObject({ userId: z.uuid() });
+export const groupParams = z.strictObject({ id: groupId });
+export const joinRequestParams = z.strictObject({ id: postId });
+export const inviteParams = z.strictObject({ id: groupId, inviteId: postId });
+
 export const communityRoutes = {
+  createSchool: internal(
+    'community',
+    'POST',
+    '/internal/v1/admin/community/schools',
+    'SYSTEM_ADMIN',
+  ),
+  createGroup: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/groups',
+    'OWN_SESSION',
+  ),
+  group: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/groups/:id',
+    'OWN_SESSION',
+  ),
+  groupSpaces: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/groups/:id/spaces',
+    'OWN_SESSION',
+  ),
+  joinGroup: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/groups/:id/join',
+    'OWN_SESSION',
+  ),
+  leaveGroup: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/groups/:id/membership',
+    'OWN_SESSION',
+  ),
+  cancelJoinRequest: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/groups/:id/join-request',
+    'OWN_SESSION',
+  ),
+  joinRequests: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/groups/:id/join-requests',
+    'OWN_SESSION',
+  ),
+  approveJoinRequest: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/join-requests/:id/approve',
+    'OWN_SESSION',
+  ),
+  rejectJoinRequest: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/join-requests/:id/reject',
+    'OWN_SESSION',
+  ),
+  createInvite: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/groups/:id/invites',
+    'OWN_SESSION',
+  ),
+  invites: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/groups/:id/invites',
+    'OWN_SESSION',
+  ),
+  revokeInvite: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/groups/:id/invites/:inviteId',
+    'OWN_SESSION',
+  ),
+  acceptInvite: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/invites/:code/accept',
+    'OWN_SESSION',
+  ),
+  transferGroupOwner: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/groups/:id/owner',
+    'OWN_SESSION',
+  ),
   myAccount: internal(
     'community',
     'GET',
@@ -123,6 +317,21 @@ export const communityRoutes = {
 } as const;
 
 export const communityPaths = {
+  createSchool: '/api/admin/community/schools',
+  createGroup: '/api/community/groups',
+  group: '/api/community/groups/:id',
+  groupSpaces: '/api/community/groups/:id/spaces',
+  joinGroup: '/api/community/groups/:id/join',
+  leaveGroup: '/api/community/groups/:id/membership',
+  cancelJoinRequest: '/api/community/groups/:id/join-request',
+  joinRequests: '/api/community/groups/:id/join-requests',
+  approveJoinRequest: '/api/community/join-requests/:id/approve',
+  rejectJoinRequest: '/api/community/join-requests/:id/reject',
+  createInvite: '/api/community/groups/:id/invites',
+  invites: '/api/community/groups/:id/invites',
+  revokeInvite: '/api/community/groups/:id/invites/:inviteId',
+  acceptInvite: '/api/community/invites/:code/accept',
+  transferGroupOwner: '/api/community/groups/:id/owner',
   myAccount: '/api/community/me/account',
   accountByHandle: '/api/community/accounts/by-handle/:handle',
   managers: '/api/community/accounts/:id/managers',

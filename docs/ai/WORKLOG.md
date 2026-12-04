@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-04 22:25 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.3 nhóm, không gian mặc định, tham gia và lời mời.
+- **Đã làm**: Migration 0002, registry vai trò, mười lăm tuyến nhóm và sáu khoá cấu hình. Thay đổi chưa commit trên `9c725e7`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 28/28 bằng fixture thay bước khởi động Testcontainers. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
+- **Quyết định**: D-037 ghi registry vai trò và không gian, băm mã mời và quy tắc duyệt thành viên trường. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
+- **Tiếp theo**: Review T12.3 và chạy Testcontainers trên CI. Proxy Gateway thuộc T12.7.
+
 ## 2026-12-04 22:06 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.2 tài khoản, hồ sơ và người quản lý trang Community.
 - **Đã làm**: Migration 0001, registry loại tài khoản, giữ handle cũ, quản lý trang, chín tuyến nội bộ, năm khóa cấu hình và tài liệu. Thay đổi chưa commit trên `8ab87ea`.
@@ -230,11 +237,3 @@
 - **Quyết định**: D-013 ghi vòng đời manifest và fingerprint của schema. Chuyển digest PostgreSQL theo khung bảo trì.
 - **Tiếp theo**: Claude commit/review. Chạy workflow trên runner Linux và thử UFW qua Tailscale; thiết lập GHCR/ruleset, thử tag thật và đo RAM VPS, rồi nối hai hook bước C.
 - **Rủi ro**: Cần xác minh cả rollout và quay lui `start-first` dưới tải trên VPS M.
-
-## 2026-12-02 19:16 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Triển khai bước A của P0 nửa hai sau khi PR #6 merge.
-- **Đã làm**: Image cho service và PostgreSQL, smoke native, stack/profile/RAM, bootstrap Linux/production, cấp quyền PostgreSQL/NATS, settings-cli và CI. Claude sẽ commit thay đổi trong worktree.
-- **Kiểm tra**: Frozen install, Turbo 24/24, `test:arch`, kit, ShellCheck, render M/L bằng Docker CLI, import hai gói deploy và nghiệm thu ACL JetStream trên NATS Windows đạt. Git Bash lỗi CreateFileMapping. Image Docker, Swarm runtime và Ubuntu VPS chờ kiểm tra.
-- **Quyết định**: PostgreSQL 18.1 tạm theo Plan 3. Chờ chủ dự án chốt 18 hay 19 trước dữ liệu thật. D-012 ghi cơ chế NKey của NATS.
-- **Tiếp theo**: Claude commit/review và chạy workflow `ops`; B ghim digest, C nối hook backup/restore rồi mới nghiệm thu VPS.
-- **Rủi ro**: Lần đổi SSH/UFW đầu tiên và trạng thái Swarm sẵn có trên VPS. Dùng console của nhà cung cấp theo runbook.
