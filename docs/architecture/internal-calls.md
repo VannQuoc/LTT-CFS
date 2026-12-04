@@ -2,7 +2,7 @@
 
 <!-- Sinh từ packages/contracts/src/internal-routes.ts bằng pnpm contracts:generate. -->
 
-Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm tra quyền của người dùng theo cờ quyền của tuyến.
+Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` chỉ cần token dịch vụ. Các tuyến khác kiểm tra quyền người dùng theo cờ của tuyến.
 
 | Service đích | Tuyến | Cờ quyền | Bên gọi được phép |
 |---|---|---|---|
@@ -57,6 +57,8 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content` |
+| `community` | `GET /internal/v1/community/audience-keys` | `SERVICE` | `gateway`, `content` |
 | `community` | `PUT /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
 | `community` | `DELETE /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
 | `community` | `GET /internal/v1/community/accounts/:id/followers` | `OWN_SESSION` | `gateway` |

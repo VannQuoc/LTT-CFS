@@ -276,3 +276,10 @@
 - **Vì sao**: Khóa giao dịch theo thứ tự cố định bảo vệ dữ liệu khi hai bên thao tác đồng thời. Số đếm tính khi đọc theo chỉ mục như D-034.
 - **Đừng đảo ngược khi**: Khi không đọc được `privacy.privateAccount`, xử lý như tài khoản riêng tư. Theo dõi hoặc kết bạn qua một lượt chặn trả 404. Tra cứu handle của người chặn trả 404 cho người bị chặn. API quan hệ chỉ trả cờ chặn của chính người xem. Danh sách theo dõi của tài khoản riêng tư chỉ mở cho chủ và người theo dõi đã được duyệt.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.2, §14.5.
+
+## D-040 · Sự kiện quyền và tập khoá người xem sinh bằng trigger
+- **Ngày**: 2026-12-05
+- **Quyết định**: Trigger sau câu lệnh lấy các hàng thay đổi, tăng phiên bản riêng theo nhóm hoặc người dùng và ghi outbox trong cùng giao dịch. Sự kiện quyền gộp mỗi nhóm, chia tối đa 500 người mỗi lô và dùng mảng rỗng cho phạm vi toàn nhóm. Hai tuyến `SERVICE` chỉ nhận token của Gateway hoặc Content.
+- **Vì sao**: Ghi cùng giao dịch bảo đảm mọi đường ghi đều tạo sự kiện và việc hoàn tác gỡ cả thay đổi lẫn sự kiện. Community tính kết quả từ truy vấn có chỉ mục theo yêu cầu. Cache trong tiến trình và Valkey ở service tiêu thụ được hoãn so với Plan 4 §4.6.
+- **Đừng đảo ngược khi**: Community là nơi tính quyền và tập khoá. Phần cache ở service tiêu thụ đổi khi: gateway hoặc content bắt đầu gọi các truy vấn này.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.6, Plan 3 §5.1.

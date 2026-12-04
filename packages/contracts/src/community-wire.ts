@@ -230,7 +230,42 @@ export const inviteParams = z.strictObject({ id: groupId, inviteId: postId });
 
 export * from './community-management-wire.js';
 
+export const permissionQuery = z.strictObject({
+  userId: z.uuid(),
+  groupId,
+  spaceId: z.uuid().optional(),
+});
+export const permissionResult = z.strictObject({
+  permissions: permissionsWire,
+  member: z.boolean(),
+});
+export const audienceQuery = z.strictObject({ userId: z.uuid() });
+export const maxAudienceKeys = 5000;
+export const audienceKeys = z.strictObject({
+  keys: z
+    .array(
+      z
+        .string()
+        .regex(
+          /^(public|school:[0-9a-f-]{36}|group:[0-9a-f-]{36}:(public|members)|followers:[0-9a-f-]{36})$/u,
+        ),
+    )
+    .max(maxAudienceKeys),
+});
+
 export const communityRoutes = {
+  permissionCheck: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/permissions',
+    'SERVICE',
+  ),
+  audienceKeys: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/audience-keys',
+    'SERVICE',
+  ),
   follow: internal(
     'community',
     'PUT',

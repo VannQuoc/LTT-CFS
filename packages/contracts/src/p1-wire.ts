@@ -154,14 +154,14 @@ export function internal<
   const Target extends 'identity' | 'content' | 'community',
   const Method extends 'GET' | 'PUT' | 'POST' | 'DELETE',
   const Path extends `/internal/${string}`,
-  const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN',
+  const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN' | 'SERVICE',
 >(target: Target, method: Method, path: Path, permission: Permission) {
   return {
     target,
     method,
     path,
     permission,
-    callers: ['gateway'],
+    callers: permission === 'SERVICE' ? ['gateway', 'content'] : ['gateway'],
   } as const;
 }
 

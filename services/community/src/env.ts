@@ -1,4 +1,4 @@
-import { commonServiceEnv, defineEnv } from '@ltt/service-kit';
+import { commonServiceEnv, defineEnv, outboxEnv } from '@ltt/service-kit';
 
 const common = commonServiceEnv;
 
@@ -17,4 +17,5 @@ export const env = defineEnv({
   DB_POOL_IDLE_TIMEOUT_MS: common.DB_POOL_IDLE_TIMEOUT_MS,
   NATS_URL: common.NATS_URL,
   NATS_CREDS: { ...common.NATS_CREDS, required: true },
+  ...outboxEnv,
 });

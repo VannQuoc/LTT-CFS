@@ -23,6 +23,22 @@ export async function effectivePermissions(
   spaceId?: string,
   now = new Date(),
 ): Promise<bigint | undefined> {
+  return (
+    await effectivePermissionDetails(store, userId, groupId, spaceId, now)
+  )?.permissions;
+}
+
+export async function effectivePermissionDetails(
+  store: PermissionSnapshotStore,
+  userId: string,
+  groupId: string,
+  spaceId?: string,
+  now = new Date(),
+) {
   const snapshot = await store.load(userId, groupId, spaceId);
-  return snapshot && computePermissions({ userId, ...snapshot, now });
+  if (!snapshot) return undefined;
+  return {
+    permissions: computePermissions({ userId, ...snapshot, now }),
+    member: snapshot.group.member?.status === 'active',
+  };
 }

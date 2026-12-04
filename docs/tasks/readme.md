@@ -152,8 +152,8 @@ Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng l�
 - **T12.3** — nhóm, không gian mặc định, tham gia, yêu cầu tham gia và lời mời (đang review).
 - **T12.4** — vai trò, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký theo thứ bậc (đang review).
 - **T12.5** — theo dõi, bạn bè, chặn và tắt tiếng (đang review).
-- **T12.6** — cache quyền Valkey, sự kiện `community.permissions.changed.v1`, audience keys và `X-Act-As` ở Gateway.
-- **T12.7** — stack, secret, deploy và seed bootstrap bước 11.
+- **T12.6** — đang review. Trigger ghi sự kiện đổi quyền và khoá người xem vào outbox. Community cung cấp hai tuyến `SERVICE` để tính quyền và khoá người xem theo yêu cầu.
+- **T12.7** — tích hợp Gateway, stack, secret, deploy và seed bootstrap bước 11. Cấp quyền publish hai subject Community và cấu hình consumer trên stream `EVENTS`.
 
 ### T13 — `content` (P1)
 Plan 3 §5.1, §5.2, §5.3. Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính: không lộ người đăng ở API, sự kiện, thông báo, log), feed fan-out khi đọc + audience keys, số đếm gộp ghi. Test chống lộ danh tính ẩn danh.

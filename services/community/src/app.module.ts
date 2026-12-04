@@ -1,16 +1,19 @@
 import { randomBytes } from 'node:crypto';
-import { sql } from '@ltt/db-kit';
+import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
   createAccessTokenVerifier,
+  createEventPublisher,
   createNatsConnector,
   createServiceTokenVerifier,
+  decodeOutboxEvent,
   NatsSettingsTransport,
   openNatsServiceTokenKeys,
   SettingsClient,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
+import { communityEventSender } from './change-events.js';
 import { registerAccountRoutes } from './modules/accounts/http/routes.js';
 import { Accounts } from './modules/accounts/application/accounts.js';
 import { generateHandle } from './modules/accounts/domain/handles.js';
@@ -26,6 +29,10 @@ import { managementPolicy } from './modules/management/infrastructure/policy.js'
 import { Relations } from './modules/relations/application/relations.js';
 import { registerRelationRoutes } from './modules/relations/http/routes.js';
 import { PgRelations } from './modules/relations/infrastructure/pg-relations.js';
+import { registerAudienceRoutes } from './modules/audience/http/routes.js';
+import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
+import { registerPermissionRoutes } from './modules/permissions/http/routes.js';
+import { PgPermissionSnapshots } from './modules/permissions/infrastructure/pg-permissions.js';
 
 export const serviceName = 'community';
 
@@ -44,6 +51,10 @@ export function createCommunityService(
     },
   );
   let connection: Awaited<ReturnType<typeof open>> | undefined;
+  const controller = new AbortController();
+  const failed = () => logger.log('error', 'service.backgroundFailed');
+  let outbox: Promise<void> | undefined;
+  let workerStopped = false;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
     if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
@@ -106,19 +117,46 @@ export function createCommunityService(
         verifyService,
         verifyAccess,
       });
+      registerPermissionRoutes(
+        server,
+        new PgPermissionSnapshots(database),
+        verifyService,
+      );
+      registerAudienceRoutes(server, new PgAudience(database), verifyService);
     },
     async initialize() {
-      await database.execute(sql`SELECT id FROM accounts LIMIT 0`);
+      await database.execute(sql`SELECT 1 FROM accounts, outbox LIMIT 0`);
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
+      outbox = runOutbox(database, {
+        signal: controller.signal,
+        batchSize: options.OUTBOX_BATCH_SIZE,
+        pollMs: options.OUTBOX_POLL_MS,
+        decode: decodeOutboxEvent,
+        send: communityEventSender(
+          createEventPublisher(connection, options.STARTUP_TIMEOUT_MS),
+        ),
+        failed,
+      }).catch(() => {
+        workerStopped = true;
+        failed();
+      });
     },
     async isReady() {
-      if (!settings.ready || !connection || connection.isClosed()) return false;
+      if (
+        !settings.ready ||
+        !connection ||
+        connection.isClosed() ||
+        workerStopped
+      )
+        return false;
       await database.execute(sql`SELECT 1`);
       return true;
     },
     async stop() {
+      controller.abort();
+      await outbox;
       settings.stop();
     },
     async close() {

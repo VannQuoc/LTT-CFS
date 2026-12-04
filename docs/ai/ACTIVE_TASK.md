@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.5 (theo dõi, bạn bè, chặn, tắt tiếng) theo đặc tả trong phiên; T12.3 và T12.4 ở PR #36.
+- **Issue**: T12.6 theo đặc tả trong phiên, tiếp nối PR #36.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Quan hệ người dùng theo D-039 với migration 0004 và module `relations`.
-- **Tiêu chí xong**: Tuyến nội bộ, quy tắc chặn và tài khoản riêng tư, kiểm tra tích hợp đồng thời.
-- **Đã xong**: T12.5 chưa commit trên `8caba89`. Có 20 tuyến, sáu khoá cấu hình, migration 0004, kiểm tra byHandle, tài liệu và test. Turbo đạt 28/28, suite Community trên PostgreSQL 18.4 đạt 43/43. Kiểm tra kiến trúc, contracts và ma trận tuyến đều đạt.
-- **Còn lại**: Claude review T12.5, CI xác minh luồng Testcontainers. Sau đó T12.6 (cache quyền, sự kiện, audience keys) và T12.7 (gateway, ops).
-- **Lệnh tiếp tục**: `git diff` để review phần đã theo dõi, `git status --short` để tìm file mới. `npx -y pnpm@10.32.1 --filter @ltt/community test:integration` chạy với Docker sau khi build.
-- **Cập nhật**: 2026-12-05 02:37 +07:00
+- **Mục tiêu**: Sự kiện đổi quyền và khoá người xem qua outbox, hai tuyến `SERVICE` tính theo yêu cầu theo D-040.
+- **Tiêu chí xong**: Đúng phiên bản và phạm vi sự kiện, truy vấn đúng quyền và tập khoá, kiểm tra tích hợp PostgreSQL 18.
+- **Đã xong**: T12.6 chưa commit trên `5c84683`. Migration 0005, hai subject, publisher, hai tuyến nội bộ, test và tài liệu. Turbo 28/28, Community tích hợp 50/50 trên PostgreSQL 18.4. Kiểm tra kiến trúc, contracts và ma trận tuyến đều đạt.
+- **Còn lại**: Claude review T12.6. CI xác minh Testcontainers và `check-nats.mjs`; máy hiện tại gặp `spawnSync docker EPERM`. T12.7 cấp quyền publish và cấu hình consumer `EVENTS`.
+- **Lệnh tiếp tục**: `git --no-optional-locks status --short` và `git diff` để review. Sau khi build, chạy `npx -y pnpm@10.32.1 --filter @ltt/community test:integration` trên máy có Docker.
+- **Cập nhật**: 2026-12-05 02:54 +07:00

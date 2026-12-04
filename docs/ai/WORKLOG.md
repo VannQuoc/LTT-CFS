@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 02:54 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.6 sự kiện quyền và khoá người xem, truy vấn cho service.
+- **Đã làm**: Migration 0005, hai subject và publisher outbox, tuyến tính quyền và khoá người xem, test và tài liệu. Thay đổi chưa commit trên `5c84683`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 50/50 bằng fixture chỉ thay bước khởi động Testcontainers. Xác minh trigger giao `NOTIFY` khi commit. `check-nats.mjs` gặp `spawnSync docker EPERM`. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM.
+- **Quyết định**: D-040 ghi trigger, bộ đếm, tuyến `SERVICE` và phần cache hoãn cho consumer. Đã tra Context7 về trigger PostgreSQL 18.
+- **Tiếp theo**: Claude review. CI xác minh Docker. T12.7 cấp quyền publish và cấu hình consumer trên stream `EVENTS`. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ kết quả lệnh trực tiếp.
+
 ## 2026-12-05 02:37 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.5 theo dõi, bạn bè, chặn và tắt tiếng.
 - **Đã làm**: Hoàn thiện migration 0004, 20 tuyến nội bộ, sáu khoá cấu hình, lọc chặn theo người xem ở byHandle và phân trang theo con trỏ. Thay đổi chưa commit trên `8caba89`.
@@ -229,10 +236,3 @@
 - **Quyết định**: D-014 ghi riêng smoke test và diễn tập khôi phục ban đầu. Bước 5 vẫn chạy backup đầu tiên.
 - **Tiếp theo**: Review và commit T01. Chạy CI Linux, sau đó nghiệm thu Grafana Cloud, Telegram và B2 ở T03.
 - **Rủi ro**: Máy thiếu Docker daemon/Linux để xác nhận runtime pgBackRest, sinh bí mật và Swarm. Diễn tập tạm hoãn theo chủ dự án.
-
-## 2026-12-02 21:40 +07:00 · claude · feat/ui/design-system
-- **Task**: T02, token thiết kế và Storybook, làm song song với Codex (Codex ở `ops/`, nhánh khác).
-- **Đã làm**: `packages/design-tokens` sinh `tokens.css`; `apps/web` Next.js 16.4.6, React 19.3.1, Tailwind 4.3.5, Storybook 11.0.1, Phosphor 2.1.10, Radix Slot 1.5.0; bảng tham chiếu và 6 component nền có story.
-- **Kiểm tra**: turbo lint/typecheck/test/build 32/32, `test:arch`, kit đạt; xem bảng tham chiếu ở 375 px chế độ tối bằng trình duyệt.
-- **Tiếp theo**: chủ dự án duyệt ảnh chụp; T18 dựng màn hình P1 trên bộ component này.
-- **Rủi ro**: chưa có ESLint cho TSX.

@@ -136,3 +136,23 @@ Gateway gọi các tuyến sau dưới `/internal/v1/community` với quyền `O
 - Trang trả `{ items, nextCursor }`, mỗi mục gồm `id`, `type`, `handle`, `displayName`. Gửi lại `nextCursor` làm `cursor` của trang tiếp theo. `limit` nhận từ 1 đến 100, mặc định theo `community.relation.pageSize`. Số đếm tính lượt theo dõi đang hoạt động khi đọc. `following` của trang luôn bằng 0.
 - Đọc lô nhận danh sách UUID tài khoản phân cách bằng dấu phẩy, không trùng và có tối đa `community.relation.maxBatch` mục trong giới hạn hợp đồng 100. Kết quả giữ thứ tự, bỏ tài khoản không tồn tại hoặc không hoạt động. Mỗi mục gồm `accountId`, `following`, `followsMe`, `friend`, `blocked`, `muted`. `followsMe` chỉ báo lượt theo dõi đã hoạt động. `blocked` chỉ báo chặn do người xem thực hiện.
 - Tự nhắm chính tài khoản cá nhân hoặc kết bạn, chặn trang trả `p1.invalid_request` (400). Đạt giới hạn theo dõi, bạn bè, chặn hoặc tắt tiếng trả `p1.conflict` (409). Gọi lặp thao tác đã áp dụng giữ nguyên trạng thái.
+
+## Sự kiện và truy vấn cho service khác
+
+Hai tuyến `SERVICE` nhận `x-service-token` của `gateway` hoặc `content`. Bên gọi truyền `userId` trực tiếp trong query. Phản hồi mang `Cache-Control: no-store`.
+
+| Tuyến | Query | Thành công |
+|---|---|---|
+| `GET /internal/v1/community/permissions` | `userId`, `groupId`, `spaceId` tuỳ chọn | `{ permissions, member }`. Quyền là chuỗi thập phân. `member` báo tư cách thành viên đang hoạt động trong chính nhóm được hỏi. |
+| `GET /internal/v1/community/audience-keys` | `userId` | `{ keys }`. Tập khoá đã sắp xếp và bỏ trùng. |
+
+Truy vấn quyền trả `p1.not_found` (404) nếu thiếu nhóm hoặc không gian yêu cầu không thuộc nhóm. Tập khoá luôn có `public`. Thành viên đang hoạt động nhận `school:{schoolId}` cho mỗi nhóm trường và hai khoá `group:{groupId}:public`, `group:{groupId}:members` cho mỗi nhóm khác. Lượt theo dõi đang hoạt động thêm `followers:{accountId}`. Content dùng khoá trường để bao phủ không gian công khai trong trường. Nếu tập khoá vượt 5.000 mục, tuyến trả `p1.unavailable` (503).
+
+| Subject | `entity_id` và bộ đếm `version` | Payload |
+|---|---|---|
+| `community.permissions.changed.v1` | ID nhóm, tăng theo nhóm | `{ groupId, schoolId, userIds }` với tối đa 500 UUID mỗi sự kiện. |
+| `community.audience.changed.v1` | ID người dùng, tăng theo người dùng | `{ userId }`. |
+
+Trigger ghi sự kiện vào outbox cùng giao dịch thay đổi dữ liệu. Sự kiện quyền theo người gồm thay đổi tư cách thành viên, timeout, vai trò được gán hoặc ghi đè cho thành viên. Mảng `userIds` rỗng biểu thị phạm vi toàn nhóm và nhóm con khi thay đổi vai trò, không gian, ghi đè vai trò, chủ nhóm, trạng thái hoặc nhóm cha. Xoá nhóm phát một sự kiện toàn nhóm. Sự kiện khoá người xem phát khi thêm hoặc xoá thành viên, đổi trạng thái thành viên, kích hoạt hoặc xoá lượt theo dõi đang hoạt động, và chặn hoặc bỏ chặn. Thay đổi chặn phát cho cả hai người.
+
+Consumer xoá cache trong tiến trình và các khoá Valkey `perm`, `aud`, `feed:{user}:first` cho người được liệt kê hoặc cho toàn nhóm và các nhóm con khi `userIds` rỗng. Sự kiện khoá người xem áp dụng cho `userId` trong payload. Consumer theo dõi phiên bản theo subject và thực thể, bỏ qua `version` nhỏ hơn hoặc bằng phiên bản đã xử lý. Nếu phiên bản quyền nhảy cóc, xoá cache cho toàn nhóm và nhóm con để bao phủ cả các lô đến muộn. Cache trong tiến trình giữ tối đa 5 giây. Thao tác ghi và đọc nhạy cảm hỏi lại Community nếu cache này cũ hơn 1 giây. Community tính trực tiếp khi nhận yêu cầu theo D-040.

@@ -8,6 +8,7 @@ const nats = vi.hoisted(() => ({
   close: vi.fn(async () => {}),
   startSettings: vi.fn(async () => {}),
   stopSettings: vi.fn(),
+  sendEvent: vi.fn(async () => {}),
 }));
 
 vi.mock('@ltt/service-kit', async (load) => {
@@ -15,6 +16,7 @@ vi.mock('@ltt/service-kit', async (load) => {
   return {
     ...actual,
     createNatsConnector: () => async () => nats,
+    createEventPublisher: () => nats.sendEvent,
     openNatsServiceTokenKeys: async () => () => undefined,
     SettingsClient: class {
       ready = true;
@@ -28,10 +30,8 @@ it('khởi tạo dịch vụ, kiểm tra DB qua health endpoint và đóng kết
   const database = {
     execute: vi.fn(async () => []),
     close: vi.fn(async () => {}),
-    async transaction() {
-      throw new Error('Health endpoint không mở giao dịch.');
-    },
-    listen: vi.fn<ServiceDatabase['listen']>(),
+    transaction: async (run) => run({ execute: async () => [] }),
+    listen: vi.fn<ServiceDatabase['listen']>(async () => async () => {}),
   } satisfies ServiceDatabase;
   const app = await createServiceApp(
     createCommunityService(
@@ -50,6 +50,8 @@ it('khởi tạo dịch vụ, kiểm tra DB qua health endpoint và đóng kết
         DB_POOL_IDLE_TIMEOUT_MS: 1000,
         NATS_URL: 'nats://localhost:4222',
         NATS_CREDS: 'test-only',
+        OUTBOX_BATCH_SIZE: 2,
+        OUTBOX_POLL_MS: 1000,
       },
       database,
       createLogger('silent'),
@@ -59,6 +61,13 @@ it('khởi tạo dịch vụ, kiểm tra DB qua health endpoint và đóng kết
   try {
     expect(database.execute).toHaveBeenCalledOnce();
     expect(nats.startSettings).toHaveBeenCalledOnce();
+    expect(database.listen).toHaveBeenCalledWith(
+      'outbox_ready',
+      expect.any(Function),
+    );
+    expect(nats.startSettings.mock.invocationCallOrder[0]).toBeLessThan(
+      database.listen.mock.invocationCallOrder[0]!,
+    );
     expect((await app.server.inject('/health/live')).statusCode).toBe(200);
     expect((await app.server.inject('/health/ready')).statusCode).toBe(200);
     expect(database.execute).toHaveBeenCalledTimes(2);
