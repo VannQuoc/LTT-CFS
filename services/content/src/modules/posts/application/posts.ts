@@ -7,7 +7,7 @@ export interface PostStore {
     cursor: PostPosition | undefined,
     limit: number,
     status?: PostStatus,
-  ): Promise<Post[]>;
+  ): Promise<{ post: Post; position: PostPosition }[]>;
   remove(actor: string, id: string): Promise<boolean>;
   moderate(actor: string, id: string, hidden: boolean): Promise<boolean>;
   counts(): Promise<{ posts: number; postsToday: number; hiddenPosts: number }>;
@@ -35,7 +35,7 @@ export async function listPage(
   const items = rows.slice(0, limit);
   const last = items.at(-1);
   return {
-    items,
-    next: rows.length > limit ? last : undefined,
+    items: items.map(({ post }) => post),
+    next: rows.length > limit ? last?.position : undefined,
   };
 }

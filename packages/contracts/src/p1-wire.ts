@@ -3,7 +3,9 @@ import { z } from 'zod';
 const dateTime = z.iso.datetime();
 const cursor = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 export const postId = z.uuidv7();
-export const postParams = z.strictObject({ id: postId });
+export const confessionId = z.uuidv4();
+export const publicPostId = z.union([postId, confessionId]);
+export const postParams = z.strictObject({ id: publicPostId });
 export const adminUserParams = z.strictObject({ id: z.uuid() });
 export const postStatus = z.enum(['visible', 'hidden']);
 export const newPost = z.strictObject({
@@ -18,7 +20,7 @@ export const internalNewPost = newPost.extend({
   displayName: postAuthor.shape.displayName.optional(),
 });
 const postFields = z.strictObject({
-  id: postId,
+  id: publicPostId,
   body: z.string(),
   createdAt: dateTime,
   anonymous: z.boolean(),

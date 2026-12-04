@@ -22,6 +22,9 @@ type PostItem = {
 type Page<T> = { items: T[]; nextCursor: string | null };
 ```
 
+`id` hiện vẫn là UUID v7 cho mọi bài. Ở bản sau, bài ẩn danh sẽ trả `public_id` là UUID v4 ngẫu nhiên. Client phải chấp nhận cả hai dạng UUID.
+`createdAt` của bài ẩn danh được làm tròn xuống theo khoá `content.confession.roundingMinutes` (mặc định 60 phút).
+
 ## Người dùng đã đăng nhập
 
 | Phương thức | Đường dẫn | Vào | Ra |
@@ -29,6 +32,8 @@ type Page<T> = { items: T[]; nextCursor: string | null };
 | GET | `/api/content/feed?cursor=&limit=` | `limit` mặc định 20, tối đa 50 (khoá config) | `Page<PostItem>`, mới nhất trước, chỉ bài `visible` |
 | POST | `/api/content/posts` | `{ body: string; anonymous: boolean }` | `201` kèm `PostItem` |
 | DELETE | `/api/content/posts/:id` | chỉ chủ bài | `204` |
+
+Khi tắt `content.confession.enabled`, yêu cầu `POST` tạo bài ẩn danh trả `403 p1.forbidden`.
 
 Phản hồi `GET /api/identity/me` (hoặc endpoint "tôi" hiện có của identity) có thêm trường `systemAdmin: boolean`.
 

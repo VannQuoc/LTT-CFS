@@ -62,3 +62,14 @@
 - **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
 - **Cập nhật**: 2026-12-03 16:20 +07:00
+
+## claude/project-thread-jvl8wf
+- **Issue**: C1 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Agent**: codex
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Hoàn tất bước mở rộng C1 gồm tách tác giả confession, lưu UUID v4 và làm tròn giờ đăng.
+- **Tiêu chí xong**: Content C1 che tác giả, làm tròn giờ đăng, giữ UUID v7 trong DTO và duy trì tương thích khi triển khai start-first hoặc quay lui.
+- **Đã xong**: C1 đã triển khai trong worktree. D-032 ghi quyết định UUID nil, trigger tương thích với image cũ và chuyển ID qua hai bản phát hành. Turbo 24/24, kiến trúc, contracts, tích hợp PostgreSQL 18.4 cục bộ và kiểm tra bốn cặp Gateway/Content đạt.
+- **Còn lại**: Claude review và commit. Chạy Testcontainers trên CI. C1b chuyển phản hồi confession sang `public_id` UUID v4 và ràng buộc phiên bản UUID theo loại bài.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/content... --filter=@ltt/gateway --filter=@ltt/contracts`.
+- **Cập nhật**: 2026-12-04 20:41 +07:00

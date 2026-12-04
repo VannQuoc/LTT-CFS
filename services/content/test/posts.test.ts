@@ -6,6 +6,7 @@ import { registerPostRoutes } from '../src/modules/posts/http/routes.js';
 const owner = '01900000-0000-7000-8000-000000000011';
 const admin = '01900000-0000-7000-8000-000000000012';
 const id = '01900000-0000-7000-8000-000000000021';
+const publicId = 'd6db6bd2-5d19-4b82-a123-092ae3028a14';
 const author = { id: owner, displayName: 'Tác giả riêng tư' };
 const anonymous = {
   id,
@@ -16,11 +17,20 @@ const anonymous = {
   status: 'visible',
 } as const;
 
-async function fixture() {
+async function fixture(confessionsEnabled = () => true) {
   let log = '';
   const store: PostStore = {
-    create: vi.fn(async () => ({ ...anonymous, mine: true })),
-    list: vi.fn(async (actor) => [{ ...anonymous, mine: actor === owner }]),
+    create: vi.fn(async (_actor, draft) => ({
+      ...anonymous,
+      ...draft,
+      mine: true,
+    })),
+    list: vi.fn(async (actor) => [
+      {
+        post: { ...anonymous, mine: actor === owner },
+        position: { id, createdAt: '2026-12-03T09:47:31.123Z' },
+      },
+    ]),
     remove: vi.fn(async (actor) => actor === owner),
     moderate: vi.fn(async () => true),
     counts: vi.fn(async () => ({ posts: 1, postsToday: 1, hiddenPosts: 0 })),
@@ -30,6 +40,7 @@ async function fixture() {
       routes(server) {
         registerPostRoutes(server, {
           store,
+          confessionsEnabled,
           verifyService: async (token) =>
             token === 'service-gateway' ? 'gateway' : undefined,
           verifyAccess: async (token) =>
@@ -97,10 +108,10 @@ it('che tác giả ở màn tạo, feed và quản trị ngay cả khi adapter t
       items: [{ ...expected, mine: false, status: 'visible' }],
       nextCursor: null,
     });
-    expect([create.body, feed.body, list.body, log()].join(' ')).not.toContain(
-      owner,
-    );
+    const output = [create.body, feed.body, list.body, log()].join(' ');
+    expect(output).not.toContain(owner);
     expect(log()).not.toContain(author.displayName);
+    expect(output).not.toContain(author.displayName);
   } finally {
     await app.close();
   }
@@ -127,17 +138,59 @@ it('chặn bên gọi lạ, xoá của người khác và vượt giới hạn c
     expect(tooLong.statusCode).toBe(400);
     expect(store.create).not.toHaveBeenCalled();
     expect(store.list).not.toHaveBeenCalled();
-    for (const [actor, statusCode] of [
-      [admin, 404],
-      [owner, 204],
-    ] as const) {
-      const deletePost = await app.server.inject({
-        method: 'DELETE',
-        url: '/internal/v1/content/posts/' + id,
-        headers: headers(actor),
-      });
-      expect(deletePost.statusCode).toBe(statusCode);
+    for (const postId of [id, publicId]) {
+      for (const [actor, statusCode] of [
+        [admin, 404],
+        [owner, 204],
+      ] as const) {
+        const deletePost = await app.server.inject({
+          method: 'DELETE',
+          url: '/internal/v1/content/posts/' + postId,
+          headers: headers(actor),
+        });
+        expect(deletePost.statusCode).toBe(statusCode);
+        expect(store.remove).toHaveBeenLastCalledWith(actor, postId);
+      }
     }
+    const invalid = await app.server.inject({
+      method: 'DELETE',
+      url: '/internal/v1/content/posts/khong-phai-uuid',
+      headers: headers(owner),
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(store.remove).toHaveBeenCalledTimes(4);
+  } finally {
+    await app.close();
+  }
+});
+
+it('chặn tạo confession qua cờ tính năng và vẫn tạo được bài công khai', async () => {
+  const { app, store } = await fixture(() => false);
+  try {
+    const request = {
+      method: 'POST',
+      url: '/internal/v1/content/posts',
+      headers: headers(owner),
+    } as const;
+    const secret = await app.server.inject({
+      ...request,
+      payload: { body: 'Riêng tư', anonymous: true },
+    });
+    expect(secret.statusCode).toBe(403);
+    expect(secret.json()).toMatchObject({ code: 'p1.forbidden' });
+    expect(store.create).not.toHaveBeenCalled();
+
+    const named = await app.server.inject({
+      ...request,
+      payload: {
+        body: 'Công khai',
+        anonymous: false,
+        displayName: author.displayName,
+      },
+    });
+    expect(named.statusCode).toBe(201);
+    expect(named.json()).toMatchObject({ id, anonymous: false, author });
+    expect(store.create).toHaveBeenCalledOnce();
   } finally {
     await app.close();
   }

@@ -44,11 +44,13 @@ export function registerPostRoutes(
     verifyService,
     verifyAccess,
     limits,
+    confessionsEnabled,
   }: {
     store: PostStore;
     verifyService(token: string, route: Route): Promise<string | undefined>;
     verifyAccess(token: string): Promise<{ userId: string } | undefined>;
     limits(): { maxBody: number; pageSize: number; maxPageSize: number };
+    confessionsEnabled(): boolean;
   },
 ) {
   function route(
@@ -88,6 +90,8 @@ export function registerPostRoutes(
     if (!input.success || [...input.data.body].length > limits().maxBody)
       return failure(reply, 'p1.invalid_request');
     const { anonymous, displayName } = input.data;
+    if (anonymous && !confessionsEnabled())
+      return failure(reply, 'p1.forbidden');
     if (!anonymous && !displayName) return failure(reply, 'p1.invalid_request');
     const post = await store.create(
       actor,

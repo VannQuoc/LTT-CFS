@@ -38,7 +38,10 @@ export function createContentService(
   return {
     routes(server) {
       registerPostRoutes(server, {
-        store: new PgPosts(database),
+        store: new PgPosts(database, () =>
+          settings.get('content.confession.roundingMinutes'),
+        ),
+        confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService: createServiceTokenVerifier(serviceName, findKey),
         verifyAccess: createAccessTokenVerifier({
           keyFor: findKey,

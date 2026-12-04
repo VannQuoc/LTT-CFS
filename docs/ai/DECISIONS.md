@@ -220,3 +220,10 @@
 - **Vì sao**: HTML cần đúng giao diện ngay từ lần tải đầu. Dùng cookie tránh thêm script nội tuyến và giữ Identity là nguồn chính thức giữa các thiết bị.
 - **Đừng đảo ngược khi**: Chưa có cơ chế render trước khi vẽ tương đương. Các trang HTML hiện render theo từng yêu cầu vì đọc cookie ở layout gốc.
 - **Nguồn**: Yêu cầu chủ dự án 03/12/2026, `docs/api/p1-slice.md`, Plan 2 §3.2 và §12.
+
+## D-032 · Trigger tách tác giả confession và backfill trong cùng migration
+- **Ngày**: 2026-12-04
+- **Quyết định**: Trigger BEFORE INSERT/UPDATE tách tác giả và cấp UUID v4 cho bài ẩn danh do image cũ ghi. Migration vừa backfill vừa thêm CHECK. C1 lưu UUID nil trong `posts.author_id` của bài ẩn danh và giữ UUID v7 trong phản hồi. Gateway C1 chấp nhận cả UUID v7 lẫn UUID v4. C1b mới trả `public_id` cho bài ẩn danh và ràng buộc phiên bản UUID theo loại bài.
+- **Vì sao**: UUID nil giữ phép so sánh `author_id = actor` của v0.2.0 trả boolean khi triển khai start-first hoặc quay lui. Image cũ trả 404 khi chủ bài xoá confession trong giai đoạn này. Agent deploy cập nhật Content trước Gateway và quay lui theo thứ tự ngược lại. Tách hai bản phát hành để Gateway cũ vẫn đọc được phản hồi từ Content C1, còn Gateway C1 đọc được phản hồi từ Content v0.2.0. Bảng còn ít dữ liệu vì hệ thống mới chạy từ 03/12/2026, nên backfill trong cùng giao dịch.
+- **Đừng đảo ngược khi**: Chỉ bật phản hồi UUID v4 khi mọi Gateway có thể chạy đều đã nhận UUID v4. Chỉ đổi UUID nil thành NULL ở bản thu gọn sau khi không còn khả năng chạy image cũ hơn C1. Khi bảng `posts` đủ lớn, xem lại cách backfill theo lô theo Plan 4 §11.
+- **Nguồn**: Claude điều phối quyết định ngày 04/12/2026, chờ chủ dự án duyệt qua PR. Plan 3 §3 và §5.3, Plan 4 §5, §11 và §14.4.
