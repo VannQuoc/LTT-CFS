@@ -1,0 +1,744 @@
+// LTT CFS: concept chính, vòng 3.
+// Mạng xã hội riêng của Lý Tự Trọng. Thanh 5 mục kiểu TikTok (Trang chủ, Khám phá, nút +, Tin nhắn, Tôi),
+// bảng tin gộp Confession và Tin trường thành tab, confession viết trên giấy note bằng chữ viết tay.
+// Mục Tôi xếp như menu Facebook, trang cá nhân tuỳ biến như Discord, cài đặt phân cấp, chuyển nhanh giữa các acc.
+import { boot, D, icon, esc, av, n, toast, reduced } from '../../shared/kit.js';
+import { reactBtn, rxSummary, installReactions } from '../../shared/rx.js';
+
+const TABS = [
+  ['home', 'Trang chủ', 'home'],
+  ['explore', 'Khám phá', 'compass'],
+  ['create', 'Đăng', 'plus'],
+  ['chat', 'Tin nhắn', 'chat'],
+  ['menu', 'Tôi', 'user'],
+];
+const TAB_OF = { tkb: 'explore', teachers: 'explore', food: 'explore', guestbook: 'explore', radio: 'explore', moments: 'explore', compose: 'create', post: 'home', dm: 'chat', profile: 'menu', customize: 'menu', settings: 'menu', privacy: 'menu', mod: 'menu' };
+const MOODS = { peach: 'var(--n-peach)', sky: 'var(--n-sky)', mint: 'var(--n-mint)', lilac: 'var(--n-lilac)', lemon: 'var(--n-lemon)' };
+const moodOf = (p) => p.mood ?? 'peach';
+// Chữ viết tay có đủ dấu tiếng Việt; người viết confession tự chọn.
+const HANDS = [['patrick', 'Patrick Hand', "'Patrick Hand'"], ['itim', 'Itim', 'Itim'], ['sriracha', 'Sriracha', 'Sriracha'], ['mali', 'Mali', 'Mali']];
+const handOf = (p) => HANDS[(typeof p.id === 'number' ? p.id : 0) % HANDS.length][2];
+
+// Các acc một người có thể dùng: cá nhân, acc lớp, trang CLB, vai kiểm duyệt.
+const ACCTS = [
+  { id: 'me', name: D.me.name, sub: `@${D.me.handle} · Cá nhân`, initials: D.me.initials, hue: D.me.hue, role: 'Acc cá nhân' },
+  { id: 'c11a3', name: '11A3 · Lớp mình', sub: 'Acc lớp · bạn là Quản trị viên', initials: '11', hue: 45, badge: 4, role: 'Quản trị viên' },
+  { id: 'music', name: 'CLB Âm nhạc', sub: 'Trang CLB · bạn là Biên tập viên', initials: 'ÂN', hue: 265, badge: 2, role: 'Biên tập viên' },
+  { id: 'doan', name: 'Đoàn trường', sub: 'Trang trường · bạn là Cộng tác viên', initials: 'ĐT', hue: 4, role: 'Cộng tác viên' },
+];
+
+// Dữ liệu riêng của concept (tính năng nâng cao chưa có trong data.js dùng chung).
+const X = {
+  guestbook: [
+    { from: 'u2', text: 'Ba năm ngồi sau lưng bà, nghe bà kể chuyện trong giờ Sử nhiều hơn nghe cô giảng. Sau này đi đâu cũng nhớ gửi tin nhắn cho tui nha.', sealed: false, date: '12/11' },
+    { from: 'u6', text: '', sealed: true, open: '31/05/2027', date: '02/12' },
+    { from: 'u1', text: 'Cảm ơn ông đã chỉ tui code cái web lớp. Lần sau thi Tin nhớ chia đề cương.', sealed: false, date: '28/11' },
+    { anon: true, text: '', sealed: true, open: '31/05/2027', date: '03/12' },
+  ],
+  radio: {
+    channels: [['88.1', 'Tâm sự'], ['92.5', 'Crush'], ['96.3', 'Học tập'], ['101.7', 'Góc vui'], ['104.2', 'Đêm khuya']],
+    onAir: { id: 1283, dj: 'DJ Mèo Mun', song: 'Ngày mai người ta lấy chồng (acoustic)', listeners: 312 },
+    queue: ['Mình muốn cảm ơn bạn lớp 10A4 đã nhặt giùm ví…', 'Gửi crush 11A1: thứ Sáu này mình sẽ nói…', 'Có ai cũng sợ thi HK1 như mình không?'],
+  },
+  moments: [
+    { user: 'u2', cap: 'Hoàng hôn dãy C', t: '5 phút', tone: 22 },
+    { user: 'u1', cap: 'Đề Lý khó xỉu', t: '18 phút', tone: 210 },
+    { user: 'u8', cap: 'Trà tắc +2k', t: '40 phút', tone: 95 },
+    { user: 'u6', cap: 'Tập văn nghệ', t: '1 giờ', tone: 280 },
+    { user: 'u5', cap: 'Sân bóng rổ', t: '2 giờ', tone: 12 },
+    { user: 'u3', cap: 'Bình nước xanh?', t: '3 giờ', tone: 160 },
+  ],
+  quests: [['Chụp 1 khoảnh khắc', 1, 1, 20], ['Bình luận 3 bài', 2, 3, 15], ['Đọc 5 confession', 5, 5, 10]],
+  badges: [['fire', 'Chuỗi 10 ngày'], ['pen', 'Cây bút'], ['heart', 'Được thương'], ['star', 'Người review'], ['radio', 'Thính giả'], ['trophy', 'Top lớp']],
+  visitors: ['u2', 'u6', 'u1', 'u8', 'u3'],
+};
+
+// Tuỳ biến trang cá nhân (lưu trong phiên xem thử).
+const THEMES = [['ink', '#2b2620', '#5f5446'], ['ocean', '#2f5fd0', '#5ac8fa'], ['sunset', '#ff7a59', '#ffcf5c'], ['grape', '#7b5cff', '#ff6bcb'], ['forest', '#1f7a55', '#a6e3a1'], ['rose', '#e0457b', '#ffb3c7']];
+const FRAMES = [['none', 'Không'], ['glow', 'Phát sáng'], ['tape', 'Băng dính'], ['spark', 'Lấp lánh']];
+const NAMEFONTS = [['lexend', 'Lexend', 'Lexend'], ['hand', 'Viết tay', "'Patrick Hand'"], ['serif', 'Báo', "'Playfair Display'"], ['round', 'Tròn', 'Nunito'], ['bold', 'Đậm', 'Unbounded']];
+const pf = { theme: 'grape', frame: 'spark', font: 'hand', status: 'Đang ôn thi HK1, nhắn chậm nha', song: 'Có hẹn với thanh xuân · MONSTAR', layout: 'cards', visitors: 'me', widgets: { about: true, music: true, badges: true, friends: true, tkb: false } };
+
+let acct = 'me';
+let feedTab = 0;
+let tkbDay = D.timetable.today;
+let foodFilter = 'Tất cả';
+let foodActive = 1;
+let chatSeg = 'msg';
+let profTab = 0;
+let authMode = 'in';
+let composeMood = 'peach';
+let composeHand = 'patrick';
+let composeType = 'cfs';
+let modSpace = 0;
+
+const cur = () => ACCTS.find((a) => a.id === acct);
+const acctAv = (a, cls = '') => `<span class="av ${a.id === 'me' ? '' : 'grp'} ${cls}" style="--h:${a.hue}">${esc(a.initials)}</span>`;
+
+/* ---------- Khung ---------- */
+
+function logo(small = false) {
+  return `<a class="logo ${small ? 'sm' : ''}" data-go="home" href="#" aria-label="LTT CFS"><span class="mark">LTT</span><span class="hand">cfs</span></a>`;
+}
+
+function tabbar(active) {
+  return `<nav class="tabbar" aria-label="Điều hướng chính">${TABS.map(([id, label, ic]) => {
+    if (id === 'create') return `<button class="tb-plus" data-toggle="open" data-target="#create" aria-label="Đăng bài mới" aria-haspopup="dialog"><span class="plus-btn"><i></i><i></i><span>${icon('plus')}</span></span></button>`;
+    const inner = id === 'menu' ? `<span class="tb-av">${acctAv(cur(), 'sm')}</span>` : icon(ic);
+    return `<button class="tb ${active === id ? 'on' : ''}" data-go="${id}" ${active === id ? 'aria-current="page"' : ''}>${inner}<em>${label}</em>${id === 'chat' ? '<span class="badge">3</span>' : ''}${id === 'menu' ? '<span class="badge dot-b"></span>' : ''}</button>`;
+  }).join('')}</nav>`;
+}
+
+function side(active) {
+  const items = [['home', 'Trang chủ', 'home'], ['explore', 'Khám phá', 'compass'], ['chat', 'Tin nhắn', 'chat'], ['menu', 'Tôi', 'user'], ['mod', 'Quản lý', 'shield']];
+  return `<aside class="side">
+    ${logo()}
+    <nav class="side-nav" aria-label="Điều hướng chính">${items.map(([id, label, ic]) => `<button class="sn ${active === id || (id === 'menu' && active === 'menu') ? 'on' : ''}" data-go="${id}">${icon(ic)}<span>${label}</span>${id === 'chat' ? '<span class="badge">3</span>' : id === 'mod' ? '<span class="badge">30</span>' : ''}</button>`).join('')}</nav>
+    <button class="btn wide" data-toggle="open" data-target="#create">${icon('plus')} Đăng bài</button>
+    <button class="side-me" data-toggle="open" data-target="#switch">${acctAv(cur())}<span><b>${esc(cur().name)}</b><em>${esc(cur().sub)}</em></span>${icon('repost', 'sw-ic')}</button>
+  </aside>`;
+}
+
+function rail() {
+  const t = D.timetable.next;
+  return `<aside class="rail">
+    <section class="r-card next" data-go="tkb"><p class="r-k">${icon('clock')} Tiết tiếp theo · còn ${t.inMin} phút</p><h3>${t.subject}</h3><p>${t.room} · ${t.teacher}</p></section>
+    <section class="r-card"><h4>Xu hướng trong trường</h4>${D.trending.map((h, i) => `<button class="trend" data-toast="${h}"><span>${i + 1}</span><b>${h}</b><em>${[312, 208, 164, 120, 88][i]} bài</em></button>`).join('')}</section>
+    <section class="r-card onair" data-go="radio"><span class="live">LIVE</span><div><b>LTT Radio · 88.1</b><em>${X.radio.onAir.listeners} người đang nghe</em></div><span class="eq"><i></i><i></i><i></i><i></i></span></section>
+    <section class="r-card"><h4>Quán đang mở gần trường</h4>${D.food.filter((f) => f.open).slice(0, 3).map((f) => `<button class="r-food" data-go="food">${icon('food')}<span><b>${esc(f.name)}</b><em>${f.dist} · ${f.price}</em></span><i>${f.rating}</i></button>`).join('')}</section>
+  </aside>`;
+}
+
+function top({ title, back, crumb, actions }) {
+  if (back) {
+    return `<header class="top sub"><button class="iconbtn" data-go="${back}" aria-label="Quay lại">${icon('back')}</button><div class="t-title">${crumb ? `<em>${crumb}</em>` : ''}<h1>${title}</h1></div><div class="t-act">${actions ?? ''}</div></header>`;
+  }
+  if (title) return `<header class="top"><h1 class="t-big">${title}</h1><div class="t-act">${actions ?? ''}</div></header>`;
+  return `<header class="top">${logo(true)}<div class="t-act">${actions ?? `<button class="iconbtn" data-go="explore" aria-label="Tìm kiếm">${icon('search')}</button><button class="iconbtn" data-go="chat" data-id="noti" aria-label="Thông báo">${icon('bell')}<span class="dot"></span></button>`}</div></header>`;
+}
+
+function acctBar() {
+  if (acct === 'me') return '';
+  return `<div class="acct-bar">${acctAv(cur(), 'sm')}<span>Đang dùng <b>${esc(cur().name)}</b> với vai ${esc(cur().role)}</span><button data-switch="me">Về acc của tôi</button></div>`;
+}
+
+function createSheet() {
+  const opts = [
+    ['cfs', 'pen', 'Confession', 'Viết lên giấy note, có thể giấu tên', 'peach'],
+    ['post', 'image', 'Bài viết', 'Chữ, ảnh, bình chọn', 'sky'],
+    ['moments', 'camera', 'Khoảnh khắc', 'Ảnh nhanh cho bạn thân, mất sau 24 giờ', 'lilac'],
+    ['story', 'sparkle', 'Tin', 'Hiện trên đầu bảng tin 24 giờ', 'mint'],
+    ['guestbook', 'book', 'Lưu bút', 'Viết cho một người bạn', 'lemon'],
+    ['radio', 'radio', 'Gửi lên Radio', 'DJ đọc lúc 21 giờ', 'lilac'],
+  ];
+  return `<div class="sheet-wrap" id="create"><div class="scrim" data-toggle="open" data-target="#create"></div><section class="sheet create" role="dialog" aria-label="Đăng bài mới">
+    <span class="grab"></span><div class="cs-head"><h3>Tạo mới</h3><span class="muted sm">Đăng với ${acctAv(cur(), 'xs')} <b>${esc(cur().name)}</b></span></div>
+    <div class="cs-grid">${opts.map(([k, ic, t, d, tone]) => `<button class="cs-opt" style="--note:var(--n-${tone})" ${k === 'cfs' || k === 'post' ? `data-create="${k}"` : k === 'story' ? 'data-toast="Mở máy ảnh tạo tin"' : `data-go="${k}"`}><span class="cs-ic">${icon(ic)}</span><b>${t}</b><em>${d}</em></button>`).join('')}</div>
+  </section></div>`;
+}
+
+function switchSheet() {
+  return `<div class="sheet-wrap" id="switch"><div class="scrim" data-toggle="open" data-target="#switch"></div><section class="sheet" role="dialog" aria-label="Chuyển acc">
+    <span class="grab"></span><h3>Chuyển acc</h3><p class="muted sm">Acc lớp và trang CLB nhiều người cùng quản lý. Chuyển ở đây, không cần đăng xuất.</p>
+    <ul class="accts">${ACCTS.map((a) => `<li><button class="acc ${a.id === acct ? 'on' : ''}" data-switch="${a.id}">${acctAv(a)}<span><b>${esc(a.name)}</b><em>${esc(a.sub)}</em></span>${a.badge ? `<span class="badge">${a.badge}</span>` : ''}<i class="radio-dot"></i></button></li>`).join('')}</ul>
+    <button class="btn ghost wide" data-toast="Thêm acc khác">${icon('plus')} Thêm acc</button>
+  </section></div>`;
+}
+
+function shell(screen, body, opts = {}) {
+  const tab = TAB_OF[screen] ?? screen;
+  return `<div class="app ${opts.wide ? 'wide' : ''} ${opts.skin ? `skin-${opts.skin}` : ''}" data-tab="${tab}">
+    ${side(tab)}
+    <div class="col">
+      ${opts.noTop ? '' : top(opts)}
+      ${acctBar()}
+      <main class="main" id="main">${body}</main>
+    </div>
+    ${opts.rail === false ? '' : rail()}
+    ${tabbar(tab)}
+    ${createSheet()}${switchSheet()}
+  </div>`;
+}
+
+/* ---------- Thẻ bài ---------- */
+
+function author(p) {
+  if (p.cfs) return `<span class="av anon">${icon('pen')}</span><div class="who"><b class="hand-b">Confession <span class="cfs-no">#${p.id}</span></b><em>${p.topic} · ${p.time}</em></div>`;
+  const u = D.user(p.author);
+  return `${av(p.author)}<div class="who"><b>${esc(u.name)}${u.verified ? `<span class="vf">${icon('verified')}</span>` : ''}</b><em>${esc(u.cls)} · ${p.time}${p.pinned ? ' · Đã ghim' : ''}</em></div>`;
+}
+
+function actions(p) {
+  return `<div class="acts">
+    ${reactBtn(p.likes, { label: 'Thích' })}
+    <button class="act" data-go="post" data-id="${p.id}">${icon('comment')}<b>${p.comments}</b></button>
+    <button class="act" data-toast="Đã sao chép liên kết">${icon('share')}<b>${p.shares}</b></button>
+    <button class="act save" data-like aria-label="Lưu">${icon('bookmark')}</button>
+  </div>`;
+}
+
+function poll(p) {
+  return `<div class="poll"><b>${esc(p.poll.q)}</b>${p.poll.options.map(([o, v], i) => `<button class="opt ${i === 0 ? 'mine' : ''}" style="--v:${v}%"><span>${o}</span><em>${v}%</em></button>`).join('')}<p class="muted sm">1.284 lượt bình chọn · còn 2 ngày</p></div>`;
+}
+
+function card(p, i = 0) {
+  if (p.cfs) {
+    return `<article class="post cfs" style="--note:${MOODS[moodOf(p)]};--hf:${handOf(p)};--i:${i};--r:${i % 2 ? .7 : -.6}deg">
+      <span class="tape" aria-hidden="true"></span>
+      <header>${author(p)}<button class="iconbtn sm" aria-label="Tuỳ chọn">${icon('more')}</button></header>
+      <p class="txt hand" data-go="post" data-id="${p.id}">${esc(p.text)}</p>
+      ${p.hot ? `<p class="hot">${icon('fire')} Đang hot trong khối 11</p>` : ''}
+      <div class="sumrow">${rxSummary(p.likes)}<span>${p.comments} bình luận</span></div>
+      ${actions(p)}
+    </article>`;
+  }
+  return `<article class="post" style="--i:${i}">
+    <header>${author(p)}<button class="iconbtn sm" aria-label="Tuỳ chọn">${icon('more')}</button></header>
+    <p class="txt" data-go="post" data-id="${p.id}">${esc(p.text)}</p>
+    ${p.image ? `<div class="media stage"><span>Đêm nhạc 20/11 · Sân trường</span></div>` : ''}
+    ${p.poll ? poll(p) : ''}
+    <div class="sumrow">${rxSummary(p.likes, ['heart', 'wow'])}<span>${p.comments} bình luận · ${p.shares} chia sẻ</span></div>
+    ${actions(p)}
+  </article>`;
+}
+
+function feedList() {
+  const sets = [
+    D.posts,
+    D.posts.filter((p) => !p.cfs && p.author !== 'u4'),
+    D.cfsOnly(),
+    D.posts.filter((p) => p.author === 'u4' || p.author === 'u7'),
+  ];
+  return sets[feedTab].slice(0, 8).map(card).join('');
+}
+
+/* ---------- Màn ---------- */
+
+const S = {
+  splash: () => `<div class="splash" data-go="auth">
+    <div class="sp-chat" aria-hidden="true">
+      <div class="sb s1">Ê</div><div class="sb s2 me">Gì đó</div><div class="sb s3">App riêng của trường mình nè</div><div class="sb s4 typing"><i></i><i></i><i></i></div>
+    </div>
+    <div class="sp-notes" aria-hidden="true"><span class="sn1"></span><span class="sn2"></span><span class="sn3"></span></div>
+    <div class="sp-brand">
+      <span class="sp-mark">LTT</span>
+      <h1><b>LTT</b> <span class="hand">cfs</span></h1>
+      <p class="hand">góc nhỏ của Lý Tự Trọng</p>
+      <svg class="sp-line" viewBox="0 0 220 14" aria-hidden="true"><path d="M3 9c40-6 80-7 120-3s64 4 94-2"/></svg>
+    </div>
+    <p class="sp-tap">Chạm để bắt đầu</p>
+  </div>`,
+
+  auth: () => `<div class="auth">
+    <section class="auth-art" aria-hidden="true">
+      ${logo()}
+      <div class="wall">${D.cfsOnly().slice(0, 4).map((p, i) => `<div class="note w${i}" style="--note:${MOODS[moodOf(p)]};--hf:${handOf(p)}"><span class="tape"></span><p class="hand">${esc(p.text.slice(0, 90))}…</p><em>#${p.id}</em></div>`).join('')}</div>
+      <p class="big">Bảng tin, confession, thời khoá biểu, quán quanh trường, lưu bút. Tất cả của riêng Lý Tự Trọng.</p>
+    </section>
+    <section class="auth-card" data-mode="${authMode}">
+      <div class="ac-head"><span class="mark lg">LTT</span><h1>${authMode === 'in' ? 'Chào mừng trở lại' : 'Tham gia LTT CFS'}</h1><p class="muted">${authMode === 'in' ? 'Đăng nhập để vào trường mình.' : 'Dành cho học sinh và cựu học sinh Lý Tự Trọng.'}</p></div>
+      <div class="seg2" role="tablist"><button role="tab" data-auth="in" aria-selected="${authMode === 'in'}">Đăng nhập</button><button role="tab" data-auth="up" aria-selected="${authMode === 'up'}">Đăng ký</button><i></i></div>
+      <button class="btn ghost wide big google" data-submit>${gLogo()} Tiếp tục với Google</button>
+      <div class="or"><span>hoặc</span></div>
+      ${authMode === 'in' ? `
+      <label class="fl">${icon('user')}<input id="id" value="quocvan" placeholder=" " autocomplete="username"><span>Tên đăng nhập hoặc email</span></label>
+      <label class="fl">${icon('lock')}<input id="pw" type="password" value="matkhau-thu" placeholder=" " autocomplete="current-password"><span>Mật khẩu</span><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu">${icon('eye')}</button></label>
+      <div class="row-sb"><label class="cb"><input type="checkbox" checked><i>${icon('check')}</i>Ghi nhớ đăng nhập</label><a href="#" data-toast="Đã gửi liên kết đặt lại mật khẩu tới email">Quên mật khẩu?</a></div>
+      <button class="btn wide big" data-submit>Đăng nhập</button>`
+    : `
+      <label class="fl ok">${icon('user')}<input id="un" value="quocvan" placeholder=" " autocomplete="username"><span>Tên đăng nhập</span><i class="chk">${icon('check')}</i></label>
+      <p class="hint" id="unHint">${icon('check')} @quocvan còn trống</p>
+      <label class="fl">${icon('mail')}<input type="email" value="" placeholder=" " autocomplete="email"><span>Email</span></label>
+      <label class="fl">${icon('lock')}<input id="pw" type="password" value="" placeholder=" " autocomplete="new-password"><span>Mật khẩu</span><button type="button" class="eye" data-eye aria-label="Hiện mật khẩu">${icon('eye')}</button></label>
+      <div class="strength" data-s="0"><i></i><i></i><i></i><i></i><em>Ít nhất 8 ký tự, có số</em></div>
+      <label class="cb terms"><input type="checkbox"><i>${icon('check')}</i>Tôi đồng ý với quy tắc cộng đồng LTT</label>
+      <button class="btn wide big" data-submit>Tạo tài khoản</button>`}
+    </section>
+  </div>`,
+
+  home: () => {
+    const t = D.timetable.next;
+    return shell('home', `
+      <div class="stories" role="list">
+        <button class="story add" data-toast="Mở máy ảnh tạo tin" role="listitem"><span class="ring">${av('me')}<i>${icon('plus')}</i></span><em>Tin của bạn</em></button>
+        ${D.stories.slice(1).map((s) => `<button class="story ${s.seen ? 'seen' : ''}" data-toast="Tin của ${esc(s.label)}" role="listitem"><span class="ring">${av(s.user)}</span><em>${esc(s.label)}</em></button>`).join('')}
+      </div>
+      <button class="nextbar" data-go="tkb"><span class="nb-ring" style="--p:${(45 - t.inMin) / 45}"><b>${t.inMin}'</b></span><span><b>Tiết 4 · ${t.subject}</b><em>${t.room} · ${t.teacher}</em></span>${icon('next')}</button>
+      <div class="ftabs" role="tablist" style="--at:${feedTab}">${['Dành cho bạn', 'Đang theo dõi', 'Confession', 'Tin trường'].map((x, i) => `<button role="tab" data-ftab="${i}" aria-selected="${i === feedTab}">${x}</button>`).join('')}<i></i></div>
+      ${feedTab === 2 ? `<button class="cfs-prompt" data-create="cfs" style="--hf:'Patrick Hand'"><span class="tape"></span><span class="hand">Có điều gì muốn nói mà chưa dám?</span>${icon('pen')}</button>` : ''}
+      <div class="feed">${feedList()}</div>`);
+  },
+
+  explore: () => shell('explore', `
+    <label class="search">${icon('search')}<input placeholder="Tìm bài, bạn bè, quán, thầy cô…" aria-label="Tìm kiếm"><kbd>/</kbd></label>
+    <div class="recent"><span class="muted sm">Gần đây</span><button class="chip" data-go="food">${icon('food')} Bản đồ ăn vặt</button><button class="chip" data-go="tkb">${icon('calendar')} TKB 11A3</button><button class="chip" data-go="teachers">${icon('teacher')} Thầy Tuấn</button></div>
+    ${group('Học tập', 'book', [
+      ['tkb', 'calendar', 'Thời khoá biểu', 'Tiết 4 · Hoá · còn 20 phút', 'sky'],
+      ['teachers', 'teacher', 'Đánh giá thầy cô', '58 thầy cô · 1.240 đánh giá', 'lilac'],
+      ['', 'clock', 'Lịch thi', 'HK1 từ 16/12', 'lemon', 'Lịch thi HK1: 16/12 – 22/12'],
+      ['', 'file', 'Tài liệu & đề cương', '312 tệp do bạn bè chia sẻ', 'mint', 'Thư viện tài liệu'],
+    ])}
+    ${group('Ăn uống & quanh trường', 'map', [
+      ['food', 'food', 'Bản đồ ăn vặt', '12 quán đang mở', 'peach'],
+      ['', 'pin', 'Gửi xe & lối đi', 'Bãi xe dãy C còn chỗ', 'sky', 'Bãi xe dãy C còn 40 chỗ'],
+    ])}
+    ${group('Cộng đồng', 'users', [
+      ['', 'users', 'Nhóm & CLB', '24 nhóm đang hoạt động', 'mint', 'Nhóm & CLB'],
+      ['', 'calendar', 'Sự kiện', 'Đêm nhạc 20/11', 'lemon', 'Sự kiện sắp tới'],
+    ])}
+    <section class="xgroup special">
+      <h2>${icon('sparkle')} Góc đặc biệt <em>mỗi góc một giao diện riêng</em></h2>
+      <div class="sp-grid">
+        <button class="sp-card moments" data-go="moments"><span class="spc-ic">${icon('camera')}</span><b>Khoảnh khắc</b><em>Ảnh nhanh cho bạn thân, tự xoá sau 24 giờ. Chuỗi ngày và nhiệm vụ.</em><span class="flame">${icon('fire')} ${D.me.streak} ngày</span></button>
+        <button class="sp-card radio" data-go="radio"><span class="spc-ic">${icon('radio')}</span><b>LTT Radio</b><em>Gửi tâm sự để DJ đọc lên sóng lúc 21 giờ.</em><span class="live">LIVE · 312</span></button>
+        <button class="sp-card guestbook" data-go="guestbook"><span class="spc-ic">${icon('book')}</span><b>Lưu bút</b><em>Viết cho nhau, niêm phong tới ngày tốt nghiệp.</em><span class="seal-sm">182 ngày</span></button>
+      </div>
+    </section>
+    <section class="xgroup"><h2>${icon('fire')} Xu hướng</h2><div class="tags">${D.trending.map((h) => `<button class="chip" data-toast="${h}">${h}</button>`).join('')}</div></section>
+  `),
+
+  tkb: () => {
+    const t = D.timetable;
+    const nowP = 4;
+    return shell('tkb', `
+      <section class="now-card">
+        <div><p class="k">${icon('clock')} Tiết tiếp theo · 09:40</p><h2>${t.next.subject}</h2><p>${t.next.room}</p><p class="muted">${t.next.teacher}</p>
+          <div class="nc-act"><button class="chip" data-toast="Đã bật nhắc trước 5 phút">${icon('bell')} Nhắc tôi</button><button class="chip" data-go="teachers">${icon('star')} Đánh giá cô</button></div></div>
+        <div class="count" style="--p:${(45 - t.next.inMin) / 45}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="p" cx="60" cy="60" r="52"/></svg><b>${t.next.inMin}<small>phút</small></b></div>
+      </section>
+      <div class="days" role="tablist">${D.days.map((d) => `<button role="tab" data-day="${d}" aria-selected="${d === tkbDay}">${d}${d === t.today ? '<i></i>' : ''}</button>`).join('')}</div>
+      <ol class="periods">${t.periods.map((p) => {
+        const sub = p[tkbDay];
+        const state = tkbDay === t.today ? (p.p < nowP - 1 ? 'done' : p.p === nowP - 1 ? 'now' : p.p === nowP ? 'next' : '') : '';
+        return `<li class="pd ${state} ${sub ? '' : 'empty'}"><span class="pt"><b>Tiết ${p.p}</b><em>${p.at}</em></span><span class="pdot"></span><div class="pc"><b>${sub || 'Nghỉ'}</b>${sub ? `<em>${state === 'now' ? 'Đang học · ' : state === 'next' ? 'Tiếp theo · ' : ''}P.${300 + p.p}</em>` : ''}</div></li>`;
+      }).join('')}</ol>
+      <details class="week"><summary>${icon('grid')} Xem cả tuần</summary>
+        <div class="wk"><table><thead><tr><th></th>${D.days.map((d) => `<th class="${d === t.today ? 'tod' : ''}">${d}</th>`).join('')}</tr></thead><tbody>${t.periods.map((p) => `<tr><th>${p.p}</th>${D.days.map((d) => `<td class="${d === t.today ? 'tod' : ''}">${p[d] || ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      </details>`, { title: 'Thời khoá biểu', back: 'explore', crumb: 'Khám phá · Học tập', actions: `<button class="chip sm" data-toast="Đổi lớp">11A3 ${icon('next')}</button>` });
+  },
+
+  teachers: () => shell('teachers', `
+    <label class="search">${icon('search')}<input placeholder="Tìm thầy cô hoặc môn" aria-label="Tìm thầy cô"></label>
+    <div class="chips">${['Tất cả', 'Toán', 'Lý', 'Hoá', 'Văn', 'Anh', 'Sinh'].map((x, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-toggle="on">${x}</button>`).join('')}</div>
+    <article class="t-hero">
+      <div class="th-top"><span class="t-av">LT</span><div><h2>${D.teachers[0].name}</h2><p class="muted">${D.teachers[0].subject} · dạy khối 11, 12</p></div></div>
+      <div class="th-score"><b>${D.teachers[0].rating}</b><div>${stars(D.teachers[0].rating)}<em>${D.teachers[0].reviews} đánh giá ẩn danh</em></div></div>
+      <div class="bars">${[[5, 78], [4, 16], [3, 4], [2, 1], [1, 1]].map(([s, v]) => `<div class="bar"><span>${s}</span><i style="--v:${v}%"></i><em>${v}%</em></div>`).join('')}</div>
+      <div class="tags">${D.teachers[0].tags.map((x) => `<span class="tag">${x}</span>`).join('')}</div>
+      <blockquote class="hand">“${D.teachers[0].quote}”</blockquote>
+      <button class="btn wide" data-toggle="open" data-target="#rate">${icon('star')} Viết đánh giá</button>
+    </article>
+    <ul class="t-list">${D.teachers.slice(1).map((t) => `<li><span class="t-av">${t.name.split(' ').slice(-2).map((w) => w[0]).join('')}</span><div><b>${t.name}</b><em>${t.subject} · ${t.reviews} đánh giá</em><div class="tags">${t.tags.map((x) => `<span class="tag sm">${x}</span>`).join('')}</div></div><span class="score">${icon('star')}${t.rating}</span></li>`).join('')}</ul>
+    <div class="sheet-wrap" id="rate"><div class="scrim" data-toggle="open" data-target="#rate"></div><section class="sheet" role="dialog" aria-label="Viết đánh giá">
+      <span class="grab"></span><h3>Đánh giá ${D.teachers[0].name}</h3><p class="muted sm">${icon('mask')} Đánh giá luôn ẩn danh và qua kiểm duyệt trước khi hiện.</p>
+      <div class="pick-stars" role="radiogroup" aria-label="Số sao">${[1, 2, 3, 4, 5].map((s) => `<button role="radio" data-star="${s}" aria-label="${s} sao" class="${s <= 4 ? 'on' : ''}">${icon('star')}</button>`).join('')}</div>
+      <div class="chips wrap">${['Dễ hiểu', 'Nhiều thí nghiệm', 'Chấm công bằng', 'Vui tính', 'Bài tập nhiều', 'Giảng nhanh'].map((x, i) => `<button class="chip ${i < 2 ? 'on' : ''}" data-toggle="on">${x}</button>`).join('')}</div>
+      <textarea placeholder="Điều bạn thích hoặc mong thầy cô thay đổi (không bắt buộc)"></textarea>
+      <button class="btn wide" data-toggle="open" data-target="#rate" data-toast="Đã gửi đánh giá · chờ duyệt">Gửi đánh giá</button>
+    </section></div>`, { title: 'Đánh giá thầy cô', back: 'explore', crumb: 'Khám phá · Học tập' }),
+
+  food: () => {
+    const kinds = ['Tất cả', 'Đang mở', 'Ăn sáng', 'Ăn trưa', 'Ăn vặt', 'Đồ uống'];
+    const list = D.food.map((f, i) => ({ ...f, i })).filter((f) => foodFilter === 'Tất cả' || (foodFilter === 'Đang mở' ? f.open : f.kind === foodFilter));
+    return shell('food', `
+      <div class="food">
+        <div class="map" role="img" aria-label="Bản đồ quanh trường">
+          <svg class="streets" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 48 H100 M46 0 V100 M0 82 C30 78 60 90 100 76 M78 0 C74 30 82 60 76 100" />
+            <path class="small" d="M0 20 H46 M46 66 H100 M18 48 V100 M62 0 V48" />
+          </svg>
+          <div class="school"><span>${icon('book')}</span>THPT Lý Tự Trọng</div>
+          <span class="me-dot" style="left:44%;top:52%"></span>
+          ${D.food.map((f, i) => `<button class="pin ${f.open ? '' : 'closed'} ${i === foodActive ? 'on' : ''} ${list.some((x) => x.i === i) ? '' : 'hide'}" style="left:${f.x}%;top:${f.y}%" data-food="${i}" aria-label="${esc(f.name)}"><span>${icon('food')}</span><em>${f.rating}</em></button>`).join('')}
+          <div class="map-ctl"><button class="iconbtn" aria-label="Vị trí của tôi" data-toast="Vị trí chỉ dùng trên máy bạn, không lưu lại">${icon('pin')}</button></div>
+        </div>
+        <div class="f-panel">
+          <div class="chips">${kinds.map((k) => `<button class="chip ${k === foodFilter ? 'on' : ''}" data-ffilter="${k}">${k}</button>`).join('')}</div>
+          <ul class="f-list">${list.map((f) => `<li class="fcard ${f.i === foodActive ? 'on' : ''}" data-food="${f.i}" tabindex="0">
+            <span class="f-thumb" style="--h:${[28, 95, 12, 330, 200][f.i]}">${icon('food')}</span>
+            <div><b>${esc(f.name)}</b><em>${f.kind} · ${f.price} · ${f.dist}</em><div class="tags">${f.tags.map((t) => `<span class="tag sm">${t}</span>`).join('')}</div></div>
+            <div class="f-r"><span class="score">${icon('star')}${f.rating}</span><em class="${f.open ? 'op' : 'cl'}">${f.open ? 'Đang mở' : 'Đã đóng'}</em><button class="mini" data-toast="Mở chỉ đường">${icon('arrow')}</button></div>
+          </li>`).join('') || '<li class="muted">Không có quán phù hợp.</li>'}</ul>
+        </div>
+      </div>`, { title: 'Bản đồ ăn vặt', back: 'explore', crumb: 'Khám phá · Ăn uống', rail: false, wide: true, actions: `<button class="chip sm" data-toast="Đã mở form thêm quán">${icon('plus')} Thêm quán</button>` });
+  },
+
+  guestbook: () => shell('guestbook', `
+    <div class="gb">
+      <header class="gb-mast"><p class="gb-k">Niên khoá 2024 – 2027 · Lớp 11A3</p><h2>Lưu bút</h2><p class="gb-sub"><i>Những điều viết hôm nay, đọc lại vào ngày bế giảng.</i></p>
+        <div class="gb-count"><span><b>182</b> ngày</span><span><b>14</b> trang đã nhận</span><span><b>6</b> đang niêm phong</span></div></header>
+      <div class="gb-tabs" role="tablist"><button role="tab" aria-selected="true">Trang của tôi</button><button role="tab" aria-selected="false" data-toast="Chọn bạn để viết">Viết cho bạn</button><button role="tab" aria-selected="false" data-toast="Lưu bút cả lớp">Cả lớp</button></div>
+      <div class="gb-cols">${X.guestbook.map((g, i) => g.sealed ? `
+        <article class="gb-entry sealed" style="--i:${i}"><span class="wax">${icon("heart")}</span><h3>Thư niêm phong</h3><p>Từ ${g.anon ? 'một người bạn giấu tên' : esc(D.user(g.from).name)}</p><em>Mở vào ${g.open}</em></article>` : `
+        <article class="gb-entry" style="--i:${i}"><p class="dropcap">${esc(g.text)}</p><footer>${av(g.from)}<span><b>${esc(D.user(g.from).name)}</b><em>${g.date}</em></span></footer></article>`).join('')}</div>
+      <section class="gb-write">
+        <h3>Viết cho <u>Ngọc Anh</u></h3>
+        <textarea aria-label="Nội dung lưu bút">Nhớ hồi lớp 10 tụi mình bị phạt trực nhật cả tuần vì nói chuyện…</textarea>
+        <div class="gb-opts"><label class="sw"><input type="checkbox" checked><i></i>Niêm phong tới ngày bế giảng</label><label class="sw"><input type="checkbox"><i></i>Giấu tên tới khi mở</label></div>
+        <button class="gb-btn" data-toast="Đã niêm phong · mở vào 31/05/2027">${icon('seal')} Niêm phong và gửi</button>
+      </section>
+    </div>`, { title: 'Lưu bút', back: 'explore', crumb: 'Khám phá · Góc đặc biệt', skin: 'paper', rail: false }),
+
+  radio: () => {
+    const r = X.radio;
+    const p = D.findPost(r.onAir.id);
+    return shell('radio', `
+      <div class="rd">
+        <section class="onair-card">
+          <div class="oa-top"><span class="live">ON AIR</span><span>${icon('users')} ${r.onAir.listeners} đang nghe</span></div>
+          <p class="oa-freq"><b>88.1</b> FM · Tâm sự</p>
+          <div class="viz" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--d:${(i * 37) % 11}"></i>`).join('')}</div>
+          <blockquote>${esc(p.text)}</blockquote>
+          <p class="oa-dj">${icon('music')} ${r.onAir.dj} đang đọc · ${esc(r.onAir.song)}</p>
+          <div class="oa-ctl"><button class="iconbtn" aria-label="Kênh trước">${icon('back')}</button><button class="play" data-toggle="paused" data-target=".rd" aria-label="Tạm dừng">${icon('volume')}</button><button class="iconbtn" aria-label="Kênh sau">${icon('next')}</button></div>
+        </section>
+        <div class="tuner" role="tablist" aria-label="Kênh">${r.channels.map(([f, l], i) => `<button role="tab" aria-selected="${i === 0}" data-toggle="on" class="${i === 0 ? 'on' : ''}"><b>${f}</b><em>${l}</em></button>`).join('')}</div>
+        <section class="rd-send">
+          <h3>Gửi tâm sự lên sóng</h3>
+          <textarea placeholder="Điều bạn muốn DJ đọc tối nay…" aria-label="Tâm sự"></textarea>
+          <div class="rd-row"><label class="sw"><input type="checkbox" checked><i></i>Ẩn danh</label><button class="chip" data-toast="Chọn bài hát đi kèm">${icon('music')} Kèm bài hát</button><button class="neon-btn" data-toast="Đã gửi · chờ DJ duyệt">${icon('send')} Gửi</button></div>
+        </section>
+        <section class="rd-queue"><h3>Hàng chờ tối nay</h3><ol>${r.queue.map((q, i) => `<li><span>${String(i + 2).padStart(2, '0')}</span><p>${esc(q)}</p></li>`).join('')}</ol></section>
+      </div>`, { title: 'LTT Radio', back: 'explore', crumb: 'Khám phá · Góc đặc biệt', skin: 'neon', rail: false });
+  },
+
+  moments: () => shell('moments', `
+    <div class="mo">
+      <section class="cam">
+        <div class="viewfinder"><span class="vf-c tl"></span><span class="vf-c tr"></span><span class="vf-c bl"></span><span class="vf-c br"></span><p>Chụp gì đó cho bạn thân</p></div>
+        <div class="cam-row"><button class="clay-sm" aria-label="Thư viện ảnh">${icon('image')}</button><button class="shutter" data-toast="Đã gửi tới 12 bạn thân · tự xoá sau 24 giờ" aria-label="Chụp"></button><button class="clay-sm" aria-label="Đổi camera">${icon('replay')}</button></div>
+        <p class="mo-note">${icon('hourglass')} Chỉ bạn thân thấy · tự xoá sau 24 giờ</p>
+      </section>
+      <section class="streak"><div class="flame-big">${icon('fire')}</div><div><b>${D.me.streak} ngày liên tiếp</b><em>Chụp hoặc đăng gì đó trước 23:59 để giữ chuỗi</em></div>
+        <div class="week7">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d, i) => `<span class="${i < 3 ? 'ok' : i === 3 ? 'today' : ''}">${d}</span>`).join('')}</div></section>
+      <section class="quests"><h3>Nhiệm vụ hôm nay <em>+45 XP</em></h3>${X.quests.map(([q, a, b, xp]) => `<div class="q ${a >= b ? 'done' : ''}"><span class="qi">${icon(a >= b ? 'check' : 'bolt')}</span><div><b>${q}</b><i style="--v:${(a / b) * 100}%"></i></div><em>${a}/${b} · +${xp}</em></div>`).join('')}</section>
+      <section class="mo-grid"><h3>Bạn thân vừa chụp</h3><div class="mg">${X.moments.map((m, i) => `<button class="mshot" style="--h:${m.tone};--i:${i}" data-toast="${esc(m.cap)}">${av(m.user, 'sm')}<span>${esc(m.cap)}</span><em>${m.t}</em></button>`).join('')}</div></section>
+    </div>`, { title: 'Khoảnh khắc', back: 'explore', crumb: 'Khám phá · Góc đặc biệt', skin: 'clay', rail: false }),
+
+
+  compose: () => `<div class="compose" data-type="${composeType}">
+    <header class="cp-head"><button class="txtbtn" data-go="home">Huỷ</button><div class="seg2 small type" role="tablist"><button role="tab" data-ctype="cfs" aria-selected="${composeType === 'cfs'}">Confession</button><button role="tab" data-ctype="post" aria-selected="${composeType === 'post'}">Bài viết</button><i></i></div><button class="btn sm" data-send>Đăng</button></header>
+    <div class="cp-body">
+      ${composeType === 'cfs' ? `
+      <div class="paper-wrap"><article class="note-edit" style="--note:${MOODS[composeMood]};--hf:${HANDS.find((h) => h[0] === composeHand)[2]}"><span class="tape"></span><p class="ne-k hand">#mới · <span id="topicLbl">Tâm sự</span></p><textarea class="hand" aria-label="Nội dung" maxlength="800">Gửi bạn hay ngồi bàn đầu dãy cửa sổ lớp 11A2: mình thích cách bạn cười mỗi khi thầy gọi lên bảng…</textarea><p class="ne-c"><span id="cnt">96</span>/800</p></article>
+        <div class="envelope" aria-hidden="true"><span class="flap"></span></div></div>
+      <div class="pick-row"><p class="lbl">Giấy</p><div class="moods" role="radiogroup" aria-label="Màu giấy">${Object.keys(MOODS).map((m) => `<button role="radio" aria-checked="${m === composeMood}" data-mood="${m}" style="--note:${MOODS[m]}" aria-label="Giấy ${m}"></button>`).join('')}</div></div>
+      <div class="pick-row"><p class="lbl">Nét chữ</p><div class="hands" role="radiogroup" aria-label="Nét chữ">${HANDS.map(([k, l, f]) => `<button role="radio" aria-checked="${k === composeHand}" data-hand="${k}" style="font-family:${f}">${l}</button>`).join('')}</div></div>
+      <p class="lbl">Chủ đề</p>
+      <div class="chips wrap">${D.topics.map((x, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-topic="${x}">${x}</button>`).join('')}</div>
+      <div class="opts">
+        <label class="row-sw"><span>${icon('mask')} Giấu tên khi đăng</span><span class="sw"><input type="checkbox" checked><i></i></span></label>
+        <label class="row-sw"><span>${icon('hourglass')} Tự xoá sau 7 ngày</span><span class="sw"><input type="checkbox"><i></i></span></label>
+        <label class="row-sw"><span>${icon('comment')} Cho phép bình luận</span><span class="sw"><input type="checkbox" checked><i></i></span></label>
+      </div>
+      <p class="muted sm note-mod">${icon('shield')} Confession được ban quản lý duyệt trước khi lên bảng tin, thường dưới 15 phút.</p>`
+    : `
+      <div class="pc-who">${acctAv(cur())}<div><b>${esc(cur().name)}</b><button class="chip sm" data-toast="Chọn người xem">${icon('users')} Toàn trường</button></div></div>
+      <textarea class="pc-ta" aria-label="Nội dung" placeholder="Bạn đang nghĩ gì?">Ai có lịch tập văn nghệ 20/11 không, cho mình xin với</textarea>
+      <div class="pc-tools">${[['image', 'Ảnh'], ['poll', 'Bình chọn'], ['users', 'Gắn thẻ'], ['pin', 'Địa điểm'], ['calendar', 'Sự kiện']].map(([i, l]) => `<button class="chip" data-toast="${l}">${icon(i)} ${l}</button>`).join('')}</div>`}
+    </div>
+  </div>`,
+
+  post: (ctx) => {
+    const p = D.findPost(ctx.state.params.id ?? 1286);
+    const c = D.comments[1286];
+    return shell('post', `
+      ${card({ ...p, comments: 47 })}
+      <div class="cm-head"><b>Bình luận</b><button class="chip sm" data-toast="Sắp xếp">Hay nhất ${icon('filter')}</button></div>
+      <ul class="cmts">
+        ${cmt(c[0])}
+        <li class="cm"><div class="cm-main">${anonAv(c[1])}<div class="cm-b"><p><b>${c[1].anon}</b> ${esc(c[1].text)}</p><span class="cm-meta">${c[1].time} · <button data-like class="lk">Thích <b>${c[1].likes}</b></button> · <button>Trả lời</button></span></div></div>
+          <ul class="replies">${cmt(c[2])}${cmt(c[3])}</ul></li>
+      </ul>
+      <div class="cbox"><button class="anon-t" data-toggle="on" aria-label="Bình luận ẩn danh">${icon('mask')}</button><input placeholder="Viết bình luận…" aria-label="Bình luận"><button class="iconbtn" data-toast="Đã gửi bình luận" aria-label="Gửi">${icon('send')}</button></div>`,
+      { title: p.cfs ? `Confession #${p.id}` : 'Bài viết', back: 'home' });
+  },
+
+  chat: (ctx) => {
+    if (ctx.state.params.id === 'noti') chatSeg = 'noti';
+    return shell('chat', `
+      <div class="chat-wrap">
+        <section class="inbox">
+          <div class="seg2 small" role="tablist"><button role="tab" data-seg="msg" aria-selected="${chatSeg === 'msg'}">Tin nhắn <span class="badge">3</span></button><button role="tab" data-seg="noti" aria-selected="${chatSeg === 'noti'}">Thông báo</button><i></i></div>
+          ${chatSeg === 'msg' ? `
+          <label class="search sm">${icon('search')}<input placeholder="Tìm cuộc trò chuyện" aria-label="Tìm"></label>
+          <div class="online">${['u2', 'u1', 'u6', 'u5', 'u3'].map((u) => `<button>${av(u)}<i></i><em>${esc(D.user(u).name.split(' ').pop())}</em></button>`).join('')}</div>
+          <ul class="threads">${D.chats.map((c, i) => `<li><button class="th ${i === 0 ? 'on' : ''}" data-go="dm">${c.user ? av(c.user) : `<span class="av grp" style="--h:${c.hue}">${c.initials}</span>`}<span class="th-m"><b>${esc(c.user ? D.user(c.user).name : c.group)}</b><em>${esc(c.last)}</em></span><span class="th-r"><em>${c.time}</em>${c.unread ? `<span class="badge">${c.unread}</span>` : ''}</span></button></li>`).join('')}</ul>`
+          : `<ul class="notis">${D.notifications.map((x) => `<li class="${x.unread ? 'unread' : ''}">${av(x.who)}<p><b>${esc(D.user(x.who).name)}</b> ${esc(x.text)}<em>${x.time}</em></p></li>`).join('')}</ul>`}
+        </section>
+        <section class="convo">${convo()}</section>
+      </div>`, { rail: false, wide: true, title: 'Tin nhắn', actions: `<button class="iconbtn" aria-label="Tin nhắn mới" data-toast="Tin nhắn mới">${icon('pen')}</button>` });
+  },
+
+  dm: () => shell('dm', `<section class="convo solo">${convo()}</section>`, { rail: false, title: 'Ngọc Anh', back: 'chat', crumb: 'Đang hoạt động' }),
+
+
+  // Tôi: xếp như menu của Facebook. Hồ sơ ở đầu, acc quản lý, lối tắt dạng lưới, các nhóm gập lại được.
+  menu: () => {
+    const shortcuts = [['moments', 'camera', 'Khoảnh khắc', 'lilac'], ['guestbook', 'book', 'Lưu bút', 'lemon'], ['tkb', 'calendar', 'Thời khoá biểu', 'sky'], ['', 'bookmark', 'Đã lưu', 'peach', 'Đã lưu'], ['', 'users', 'Nhóm & CLB', 'mint', 'Nhóm & CLB'], ['radio', 'radio', 'LTT Radio', 'lilac'], ['teachers', 'star', 'Đánh giá thầy cô', 'lemon'], ['food', 'food', 'Bản đồ ăn vặt', 'peach'], ['', 'clock', 'Kỷ niệm', 'sky', 'Ngày này năm trước'], ['', 'trophy', 'Huy hiệu', 'mint', 'Huy hiệu']];
+    return shell('menu', `
+      <section class="me-card">
+        <button class="me-main" data-go="profile">${acctAv(cur(), 'lg')}<span><b>${esc(cur().name)}</b><em>${acct === 'me' ? 'Xem trang cá nhân của bạn' : esc(cur().sub)}</em></span></button>
+        <button class="me-sw" data-toggle="open" data-target="#switch" aria-label="Chuyển acc">${icon('repost')}<span class="badge">6</span></button>
+      </section>
+      <section class="managed"><p class="sec-t">Acc bạn quản lý <button class="txtbtn" data-toggle="open" data-target="#switch">Xem tất cả</button></p>
+        <div class="mg-row">${ACCTS.filter((a) => a.id !== acct).map((a) => `<button class="mg-acc" data-switch="${a.id}">${acctAv(a)}${a.badge ? `<span class="badge">${a.badge}</span>` : ''}<b>${esc(a.name.split(' · ')[0])}</b><em>${esc(a.role)}</em></button>`).join('')}</div></section>
+      <button class="admin-card" data-go="mod"><span class="ad-ic">${icon('shield')}</span><span><b>Quản lý</b><em>23 bài chờ duyệt · 7 báo cáo · 3 không gian</em></span><span class="badge">30</span>${icon('next', 'chev')}</button>
+      <p class="sec-t">Lối tắt</p>
+      <div class="sc-grid">${shortcuts.map(([go, ic, l, tone, tst]) => `<button class="sc" ${go ? `data-go="${go}"` : `data-toast="${tst}"`} style="--note:var(--n-${tone})"><span class="sc-ic">${icon(ic)}</span><b>${l}</b></button>`).join('')}</div>
+      <div class="menu-groups">
+        <details class="mgp" open><summary>${icon('settings')}<b>Cài đặt và quyền riêng tư</b>${icon('next', 'chev')}</summary>
+          <button class="mrow" data-go="settings">${icon('settings')}<span>Cài đặt</span></button>
+          <button class="mrow" data-go="privacy">${icon('lock')}<span>Quyền riêng tư</span></button>
+          <button class="mrow" data-go="customize">${icon('sparkle')}<span>Tuỳ biến trang cá nhân</span></button>
+          <label class="mrow">${icon('moon')}<span>Chế độ tối</span><span class="sw"><input type="checkbox" data-darksw ${document.documentElement.classList.contains('dark') ? 'checked' : ''}><i></i></span></label>
+          <button class="mrow" data-toast="Nhật ký hoạt động">${icon('clock')}<span>Hoạt động của bạn</span></button>
+        </details>
+        <details class="mgp"><summary>${icon('help')}<b>Trợ giúp và hỗ trợ</b>${icon('next', 'chev')}</summary>
+          <button class="mrow" data-toast="Trung tâm trợ giúp">${icon('help')}<span>Trung tâm trợ giúp</span></button>
+          <button class="mrow" data-toast="Báo lỗi">${icon('flag')}<span>Báo lỗi</span></button>
+        </details>
+        <details class="mgp"><summary>${icon('book')}<b>Cộng đồng LTT</b>${icon('next', 'chev')}</summary>
+          <button class="mrow" data-toast="Quy tắc cộng đồng">${icon('shield')}<span>Quy tắc cộng đồng</span></button>
+          <button class="mrow" data-toast="Góp ý cho ban quản lý">${icon('chat')}<span>Góp ý</span></button>
+        </details>
+      </div>
+      <button class="logout" data-go="auth">${icon('logout')} Đăng xuất</button>`,
+    { title: 'Tôi', actions: `<button class="iconbtn" data-go="settings" aria-label="Cài đặt">${icon('settings')}</button><button class="iconbtn" data-go="explore" aria-label="Tìm kiếm">${icon('search')}</button>` });
+  },
+
+  // Trang cá nhân: tuỳ biến cao như Discord (màu chủ đề, khung avatar, phông tên, trạng thái, bài hát, widget).
+  profile: () => {
+    const th = THEMES.find((t) => t[0] === pf.theme);
+    return shell('profile', `
+      <section class="pf ${pf.layout}" style="--p1:${th[1]};--p2:${th[2]};--nf:${NAMEFONTS.find((f) => f[0] === pf.font)[2]}">
+        <div class="pf-banner"><span class="bn-n n1"></span><span class="bn-n n2"></span><button class="iconbtn" data-go="customize" aria-label="Đổi ảnh bìa">${icon('camera')}</button></div>
+        <div class="pf-head">
+          <span class="pf-av frame-${pf.frame}">${av('me', 'xl')}<i class="online"></i></span>
+          <div class="pf-status"><span>${esc(pf.status)}</span></div>
+        </div>
+        <div class="pf-id"><h1>${esc(D.me.name)}</h1><p>@${D.me.handle} · Lớp ${D.me.cls} · Khoá 2024–2027</p>
+          <div class="pf-badges">${X.badges.slice(0, 5).map(([ic, l]) => `<span title="${l}" aria-label="${l}">${icon(ic)}</span>`).join('')}<span class="lvl">Lv ${D.me.level}</span></div>
+          <p class="bio">${esc(D.me.bio)}</p>
+          <div class="pf-btns"><button class="btn sm" data-go="customize">${icon('sparkle')} Tuỳ biến</button><button class="btn sm ghost" data-toast="Sửa thông tin">${icon('pen')} Sửa hồ sơ</button><button class="iconbtn" data-toast="Đã sao chép liên kết" aria-label="Chia sẻ">${icon('share')}</button></div>
+        </div>
+        <div class="pf-stats"><button><b>${D.me.posts}</b><em>Bài viết</em></button><button><b>${D.me.followers}</b><em>Người theo dõi</em></button><button><b>${D.me.following}</b><em>Đang theo dõi</em></button><button data-go="moments"><b>${D.me.streak}${icon('fire')}</b><em>Chuỗi ngày</em></button></div>
+        ${pf.visitors !== 'off' ? `<div class="visits"><div class="vs-l">${icon('eye')}<span><b>1.284 lượt ghé</b><em>23 hôm nay · ${pf.visitors === 'me' ? 'chỉ bạn thấy số này' : 'mọi người thấy số này'}</em></span></div><span class="faces">${X.visitors.map((u) => av(u, 'sm')).join('')}</span><button class="txtbtn" data-go="privacy">Cài đặt</button></div>` : ''}
+        <div class="widgets">
+          ${pf.widgets.music ? `<div class="wg music"><span class="disc"></span><div><em>Đang nghe</em><b>${esc(pf.song)}</b></div><span class="eq"><i></i><i></i><i></i><i></i></span></div>` : ''}
+          ${pf.widgets.about ? `<div class="wg about"><h3>Giới thiệu</h3><ul><li>${icon('book')} Học lớp 11A3, THPT Lý Tự Trọng</li><li>${icon('gift')} Sinh nhật 14/03</li><li>${icon('pin')} Cần Thơ</li></ul><div class="tags">${['Code', 'Bóng rổ', 'Trà tắc', 'Lo-fi'].map((t) => `<span class="tag">${t}</span>`).join('')}</div></div>` : ''}
+          ${pf.widgets.badges ? `<div class="wg"><h3>Huy hiệu <em>6/24</em></h3><div class="bd-row">${X.badges.map(([ic, l], i) => `<span class="bd" style="--i:${i}"><i>${icon(ic)}</i><em>${l}</em></span>`).join('')}</div></div>` : ''}
+          ${pf.widgets.friends ? `<div class="wg"><h3>Bạn bè <em>312</em></h3><div class="fr-grid">${['u2', 'u1', 'u6', 'u5', 'u3', 'u8'].map((u) => `<button>${av(u)}<span>${esc(D.user(u).name)}</span></button>`).join('')}</div></div>` : ''}
+        </div>
+      </section>
+      <div class="ptabs" role="tablist" style="--at:${profTab}">${['Bài viết', 'Ảnh', 'Confession', 'Lưu bút'].map((x, i) => `<button role="tab" data-ptab="${i}" aria-selected="${i === profTab}">${x}</button>`).join('')}<i></i></div>
+      <div class="ptab-body">${profTab === 2 ? `<p class="private">${icon('lock')} Chỉ mình bạn thấy những confession này là của bạn.</p>${D.cfsOnly().slice(1, 3).map((p) => card(p)).join('')}`
+        : profTab === 1 ? `<div class="ph-grid">${X.moments.map((m) => `<span class="mshot" style="--h:${m.tone}"><span>${esc(m.cap)}</span></span>`).join('')}</div>`
+        : profTab === 3 ? `<p class="private">${icon('book')} 14 trang lưu bút · 6 thư đang niêm phong tới ngày bế giảng.</p><button class="btn ghost wide" data-go="guestbook">Mở sổ lưu bút</button>`
+        : D.posts.filter((p) => !p.cfs).slice(0, 2).map((p) => card({ ...p, author: 'me' })).join('')}</div>`,
+    { title: D.me.name, back: 'menu', crumb: 'Trang cá nhân' });
+  },
+
+  customize: () => {
+    const th = THEMES.find((t) => t[0] === pf.theme);
+    return shell('customize', `
+      <div class="cz">
+        <section class="cz-prev pf" style="--p1:${th[1]};--p2:${th[2]};--nf:${NAMEFONTS.find((f) => f[0] === pf.font)[2]}" aria-label="Xem trước">
+          <div class="pf-banner sm"></div>
+          <div class="pf-head"><span class="pf-av frame-${pf.frame}">${av('me', 'xl')}<i class="online"></i></span><div class="pf-status"><span>${esc(pf.status)}</span></div></div>
+          <div class="pf-id"><h1>${esc(D.me.name)}</h1><p>@${D.me.handle}</p></div>
+          ${pf.widgets.music ? `<div class="wg music sm"><span class="disc"></span><div><em>Đang nghe</em><b>${esc(pf.song)}</b></div></div>` : ''}
+        </section>
+        <section class="cz-ctl">
+          <div class="cz-g"><p class="lbl">Màu chủ đề</p><div class="sw-row">${THEMES.map(([k, a, b]) => `<button class="th-sw ${k === pf.theme ? 'on' : ''}" data-pf="theme" data-v="${k}" style="--a:${a};--b:${b}" aria-label="Màu ${k}"></button>`).join('')}<button class="th-sw custom" data-toast="Chọn màu bất kỳ" aria-label="Tự chọn màu">${icon('plus')}</button></div></div>
+          <div class="cz-g"><p class="lbl">Khung ảnh đại diện</p><div class="chips wrap">${FRAMES.map(([k, l]) => `<button class="chip ${k === pf.frame ? 'on' : ''}" data-pf="frame" data-v="${k}">${l}</button>`).join('')}</div></div>
+          <div class="cz-g"><p class="lbl">Phông chữ tên</p><div class="chips wrap">${NAMEFONTS.map(([k, l, f]) => `<button class="chip ${k === pf.font ? 'on' : ''}" data-pf="font" data-v="${k}" style="font-family:${f}">${l}</button>`).join('')}</div></div>
+          <div class="cz-g"><p class="lbl">Trạng thái</p><label class="fl solo">${icon('chat')}<input data-pfin="status" value="${esc(pf.status)}" placeholder=" " maxlength="60"><span>Hiện cạnh ảnh đại diện</span></label></div>
+          <div class="cz-g"><p class="lbl">Bài hát đang nghe</p><label class="fl solo">${icon('music')}<input data-pfin="song" value="${esc(pf.song)}" placeholder=" "><span>Tên bài · ca sĩ</span></label></div>
+          <div class="cz-g"><p class="lbl">Bố cục</p><div class="seg3">${[['cards', 'Thẻ'], ['minimal', 'Tối giản'], ['note', 'Giấy note']].map(([k, l]) => `<button class="${k === pf.layout ? 'on' : ''}" data-pf="layout" data-v="${k}">${l}</button>`).join('')}</div></div>
+          <div class="cz-g"><p class="lbl">Khối hiển thị trên trang <em>kéo để đổi thứ tự</em></p>
+            ${[['music', 'Đang nghe'], ['about', 'Giới thiệu'], ['badges', 'Huy hiệu'], ['friends', 'Bạn bè'], ['tkb', 'Thời khoá biểu chung']].map(([k, l]) => `<label class="row-sw drag"><span><i class="grip" aria-hidden="true">⋮⋮</i>${l}</span><span class="sw"><input type="checkbox" data-wg="${k}" ${pf.widgets[k] ? 'checked' : ''}><i></i></span></label>`).join('')}</div>
+          <div class="cz-g"><p class="lbl">Lượt khách ghé</p><div class="seg3">${[['all', 'Mọi người thấy'], ['me', 'Chỉ mình tôi'], ['off', 'Tắt']].map(([k, l]) => `<button class="${k === pf.visitors ? 'on' : ''}" data-pf="visitors" data-v="${k}">${l}</button>`).join('')}</div></div>
+          <button class="btn wide big" data-go="profile" data-toast="Đã lưu trang cá nhân">Lưu thay đổi</button>
+        </section>
+      </div>`, { title: 'Tuỳ biến trang cá nhân', back: 'profile', crumb: 'Trang cá nhân', rail: false, wide: true });
+  },
+
+  // Cài đặt: chia nhóm như Facebook. Máy tính hiện hai cột (danh mục và chi tiết).
+  settings: () => shell('settings', `
+    <div class="st-wrap">
+      <section class="st-nav">
+        <label class="search sm">${icon('search')}<input placeholder="Tìm cài đặt" aria-label="Tìm cài đặt"></label>
+        <button class="acc-center" data-toast="Trung tâm tài khoản"><span class="ac-ic">${icon('user')}</span><span><b>Trung tâm tài khoản</b><em>Mật khẩu, bảo mật, thông tin cá nhân, liên kết Google, acc quản lý</em></span>${icon('next', 'chev')}</button>
+        ${setGroup('Tuỳ chọn', [['bell', 'Thông báo', ''], ['sparkle', 'Giao diện và cá nhân hoá', ''], ['layers', 'Ngôn ngữ và cỡ chữ', 'Tiếng Việt'], ['eye', 'Trợ năng', '']])}
+        ${setGroup('Đối tượng và chế độ hiển thị', [['user', 'Trang cá nhân', 'Bạn bè', 'privacy'], ['eye', 'Lượt khách ghé', 'Chỉ mình tôi', 'privacy'], ['image', 'Bài viết và tin', 'Toàn trường', 'privacy'], ['users', 'Người theo dõi', '', 'privacy'], ['shield', 'Chặn', '2 người', 'privacy']])}
+        ${setGroup('Quyền và hoạt động', [['clock', 'Nhật ký hoạt động', ''], ['device', 'Thiết bị đăng nhập', '3 thiết bị'], ['file', 'Tải thông tin của bạn', '']])}
+        ${setGroup('Hỗ trợ', [['help', 'Trợ giúp', ''], ['flag', 'Báo lỗi', ''], ['book', 'Điều khoản và chính sách', '']])}
+      </section>
+      <section class="st-detail">${privacyBody()}</section>
+    </div>`, { title: 'Cài đặt', back: 'menu', crumb: 'Tôi', rail: false, wide: true }),
+
+  privacy: () => shell('privacy', `<div class="pv-solo">${privacyBody()}</div>`, { title: 'Quyền riêng tư', back: 'settings', crumb: 'Cài đặt · Đối tượng và chế độ hiển thị', rail: false }),
+
+  // Quản lý: một chỗ cho mọi vai (admin trang trường, mod khối, quản trị acc lớp).
+  mod: () => {
+    const spaces = [['Mod khối 11', 'shield', '23 chờ duyệt'], ['Acc 11A3', 'users', '4 thành viên quản trị'], ['Đoàn trường', 'flag', 'Cộng tác viên']];
+    return shell('mod', `
+      <div class="spaces" role="tablist">${spaces.map(([l, ic, s], i) => `<button role="tab" aria-selected="${i === modSpace}" data-space="${i}">${icon(ic)}<span><b>${l}</b><em>${s}</em></span></button>`).join('')}</div>
+      ${modSpace === 1 ? `
+        <section class="roles"><h3>Người quản trị acc 11A3</h3>${[['me', 'Quản trị viên'], ['u6', 'Quản trị viên'], ['u1', 'Biên tập viên'], ['u3', 'Kiểm duyệt bình luận']].map(([u, r]) => `<div class="role">${av(u)}<span><b>${esc(D.user(u).name)}</b><em>${r}</em></span><button class="chip sm" data-toast="Đổi vai">Đổi vai</button></div>`).join('')}<button class="btn ghost wide" data-toast="Mời bằng tên đăng nhập">${icon('plus')} Thêm người quản trị</button></section>
+        <p class="mod-note">${icon('repost')} Mọi người có vai đều chuyển sang acc lớp bằng nút chuyển acc ở mục Tôi, không dùng chung mật khẩu.</p>`
+      : `
+        <p class="mod-note">${icon('shield')} Người kiểm duyệt không thấy tên người đăng confession giấu tên. Mọi thao tác được ghi nhật ký.</p>
+        <div class="kpis">${D.admin.kpis.map((k) => `<div class="kpi ${k.warn ? 'warn' : ''}"><em>${k.label}</em><b>${k.value}</b><span>${k.delta}</span></div>`).join('')}</div>
+        <div class="chips">${['Chờ duyệt 23', 'Bị báo cáo 7', 'Đã xử lý'].map((x, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-toggle="on">${x}</button>`).join('')}</div>
+        <ul class="queue">${D.admin.queue.map((q) => `<li class="${q.risk ? 'risk' : ''}"><div class="q-top"><span class="tag sm">${q.kind} #${q.id}</span>${q.risk ? `<span class="tag sm red">${icon('flag')} ${q.flags} báo cáo · nêu tên người thật</span>` : ''}<em>${q.age}</em></div><p>${esc(q.text)}</p><div class="q-act"><button class="btn sm" data-toast="Đã duyệt">${icon('check')} Duyệt</button><button class="btn sm ghost" data-toast="Đã gỡ và báo người đăng">${icon('close')} Gỡ</button><button class="txtbtn" data-toast="Chuyển admin tổng">Chuyển lên</button></div></li>`).join('')}</ul>`}`,
+    { title: 'Quản lý', back: 'menu', crumb: 'Tôi', rail: false });
+  },
+};
+
+function privacyBody() {
+  const radio = (name, opts, at) => `<div class="radios" role="radiogroup">${opts.map((o, i) => `<label class="rd-opt"><input type="radio" name="${name}" ${i === at ? 'checked' : ''}><i></i>${o}</label>`).join('')}</div>`;
+  return `<h2 class="pv-h">Quyền riêng tư</h2>
+    <div class="sg"><p class="sg-t">Ai xem được trang cá nhân của bạn</p>${radio('pv1', ['Mọi người trong trường', 'Bạn bè', 'Chỉ mình tôi'], 1)}</div>
+    <div class="sg"><p class="sg-t">Lượt khách ghé</p>
+      <label class="srow">${icon('eye')}<span>Đếm lượt khách ghé trang của tôi</span><span class="sw"><input type="checkbox" ${pf.visitors !== 'off' ? 'checked' : ''} data-vis><i></i></span></label>
+      <label class="srow">${icon('users')}<span>Cho người khác thấy số lượt ghé</span><span class="sw"><input type="checkbox" ${pf.visitors === 'all' ? 'checked' : ''}><i></i></span></label>
+      <label class="srow">${icon('user')}<span>Hiện tôi trong danh sách khi ghé trang người khác</span><span class="sw"><input type="checkbox" checked><i></i></span></label></div>
+    <div class="sg"><p class="sg-t">Ai nhắn tin cho bạn</p>${radio('pv2', ['Mọi người trong trường', 'Bạn bè và bạn cùng lớp', 'Chỉ bạn bè'], 1)}</div>
+    <div class="sg"><p class="sg-t">Khác</p>
+      <label class="srow">${icon('bolt')}<span>Hiện trạng thái hoạt động</span><span class="sw"><input type="checkbox" checked><i></i></span></label>
+      <label class="srow">${icon('users')}<span>Cho phép gắn thẻ tôi</span><span class="sw"><input type="checkbox" checked><i></i></span></label>
+      <label class="srow">${icon('pen')}<span>Giấu tên mặc định khi viết confession</span><span class="sw"><input type="checkbox" checked><i></i></span></label></div>`;
+}
+
+function gLogo() {
+  return '<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5Z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5Z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3Z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.6 9 4.6 12 4.6Z"/></svg>';
+}
+
+function group(title, ic, items) {
+  return `<section class="xgroup"><h2>${icon(ic)} ${title}</h2><div class="xg">${items.map(([go, i2, t, s, tone, tst]) => `<button class="xt" ${go ? `data-go="${go}"` : `data-toast="${tst}"`} style="--note:var(--n-${tone})"><span class="xt-ic">${icon(i2)}</span><span><b>${t}</b><em>${s}</em></span>${icon('next', 'chev')}</button>`).join('')}</div></section>`;
+}
+
+function stars(v) {
+  return `<span class="stars" style="--v:${(v / 5) * 100}%" aria-label="${v} trên 5 sao">${icon('star').repeat(5)}<span class="fill">${icon('star').repeat(5)}</span></span>`;
+}
+
+function anonAv(c) { return c.op ? `<span class="av anon op">${icon('mask')}</span>` : `<span class="av anon">${icon('mask')}</span>`; }
+
+function cmt(c) {
+  const name = c.author ? esc(D.user(c.author).name) : esc(c.anon);
+  return `<li class="cm"><div class="cm-main">${c.author ? av(c.author) : anonAv(c)}<div class="cm-b"><p><b>${name}</b>${c.op ? ' <span class="opb">Tác giả</span>' : ''} ${esc(c.text)}</p><span class="cm-meta">${c.time} · <button data-like class="lk">Thích <b>${c.likes}</b></button> · <button>Trả lời</button></span></div></div></li>`;
+}
+
+function convo() {
+  return `<header class="cv-h">${av('u2')}<div><b>Ngọc Anh</b><em>Đang hoạt động</em></div><button class="iconbtn" aria-label="Thông tin" data-toast="Thông tin cuộc trò chuyện">${icon('more')}</button></header>
+    <div class="msgs">${D.thread.map((m, i, a) => `${m.time ? `<p class="mt">${m.time}</p>` : ''}<div class="msg ${m.from === 'me' ? 'me' : ''} ${a[i + 1]?.from === m.from ? 'grp' : ''}"><span>${esc(m.text)}</span></div>`).join('')}
+      <div class="msg"><span class="note-msg hand">Gửi lại tờ note ôn Văn nè, nhớ đọc trước nha</span></div>
+      <div class="msg typing"><span><i></i><i></i><i></i></span></div></div>
+    <div class="cbox"><button class="iconbtn" aria-label="Ảnh">${icon('image')}</button><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button class="iconbtn send" data-toast="Đã gửi" aria-label="Gửi">${icon('send')}</button></div>`;
+}
+
+function setGroup(title, rows) {
+  return `<div class="sg"><p class="sg-t">${title}</p>${rows.map(([ic, l, v, kind]) => {
+    if (kind === 'sw' || kind === 'sw-on') return `<label class="srow">${icon(ic)}<span>${l}</span><span class="sw"><input type="checkbox" ${kind === 'sw-on' ? 'checked' : ''}><i></i></span></label>`;
+    if (kind === 'dark') return `<label class="srow">${icon(ic)}<span>${l}</span><span class="sw"><input type="checkbox" data-darksw ${document.documentElement.classList.contains('dark') ? 'checked' : ''}><i></i></span></label>`;
+    return `<button class="srow" ${kind ? `data-go="${kind}"` : `data-toast="${l}"`}>${icon(ic)}<span>${l}</span><em>${v}</em>${icon('next', 'chev')}</button>`;
+  }).join('')}</div>`;
+}
+
+/* ---------- Tương tác riêng từng màn ---------- */
+
+function mount(screen, ctx) {
+  installReactions();
+  const $ = (s) => document.querySelector(s);
+  const on = (sel, ev, fn) => document.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, fn));
+  const rerender = () => ctx.render(false);
+
+  on('[data-ftab]', 'click', (e) => { feedTab = Number(e.currentTarget.dataset.ftab); rerender(); });
+  on('[data-ptab]', 'click', (e) => { profTab = Number(e.currentTarget.dataset.ptab); rerender(); });
+  on('[data-day]', 'click', (e) => { tkbDay = e.currentTarget.dataset.day; rerender(); });
+  on('[data-ffilter]', 'click', (e) => { foodFilter = e.currentTarget.dataset.ffilter; rerender(); });
+  on('[data-space]', 'click', (e) => { modSpace = Number(e.currentTarget.dataset.space); rerender(); });
+  on('[data-food]', 'click', (e) => {
+    foodActive = Number(e.currentTarget.dataset.food);
+    document.querySelectorAll('[data-food]').forEach((el) => el.classList.toggle('on', Number(el.dataset.food) === foodActive));
+    document.querySelector(`.fcard[data-food="${foodActive}"]`)?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+  });
+  on('[data-seg]', 'click', (e) => { chatSeg = e.currentTarget.dataset.seg; ctx.state.params = {}; rerender(); });
+  on('[data-darksw]', 'change', () => { ctx.state.dark = !ctx.state.dark; document.documentElement.classList.toggle('dark', ctx.state.dark); parent?.postMessage({ lab: 'dark', on: ctx.state.dark }, '*'); });
+  on('[data-create]', 'click', (e) => { composeType = e.currentTarget.dataset.create; ctx.go('compose'); });
+  on('[data-switch]', 'click', (e) => {
+    acct = e.currentTarget.dataset.switch;
+    toast(`Đã chuyển sang ${cur().name}`);
+    rerender();
+  });
+
+  // Tuỳ biến trang cá nhân: đổi là thấy ngay ở bản xem trước.
+  on('[data-pf]', 'click', (e) => { pf[e.currentTarget.dataset.pf] = e.currentTarget.dataset.v; rerender(); });
+  on('[data-pfin]', 'change', (e) => { pf[e.currentTarget.dataset.pfin] = e.currentTarget.value; rerender(); });
+  on('[data-wg]', 'change', (e) => { pf.widgets[e.currentTarget.dataset.wg] = e.currentTarget.checked; rerender(); });
+  on('[data-vis]', 'change', (e) => { pf.visitors = e.currentTarget.checked ? 'me' : 'off'; toast(e.currentTarget.checked ? 'Đã bật đếm lượt ghé' : 'Đã tắt đếm lượt ghé'); });
+
+  if (screen === 'auth') {
+    on('[data-auth]', 'click', (e) => { authMode = e.currentTarget.dataset.auth; rerender(); });
+    on('[data-eye]', 'click', (e) => { e.preventDefault(); const pw = $('#pw'); pw.type = pw.type === 'password' ? 'text' : 'password'; e.currentTarget.classList.toggle('on'); });
+    on('#un', 'input', (e) => {
+      const v = e.currentTarget.value.trim();
+      const ok = /^[a-z0-9._]{3,20}$/.test(v) && v !== 'admin';
+      e.currentTarget.closest('.fl').classList.toggle('ok', ok);
+      $('#unHint').className = `hint ${ok ? '' : 'bad'}`;
+      $('#unHint').innerHTML = ok ? `${icon('check')} @${esc(v)} còn trống` : `${icon('close')} Chỉ dùng chữ thường, số, dấu chấm, gạch dưới (3–20 ký tự)`;
+    });
+    on('#pw', 'input', (e) => {
+      const v = e.currentTarget.value;
+      const s = [v.length >= 8, /\d/.test(v), /[A-Z]/.test(v), /[^A-Za-z0-9]/.test(v)].filter(Boolean).length;
+      const el = $('.strength');
+      if (el) { el.dataset.s = s; el.querySelector('em').textContent = ['Ít nhất 8 ký tự, có số', 'Yếu', 'Tạm được', 'Khá', 'Mạnh'][s]; }
+    });
+    on('[data-submit]', 'click', (e) => { const b = e.currentTarget; b.classList.add('loading'); b.innerHTML = '<span class="spin"></span>'; setTimeout(() => ctx.go('home'), 700); });
+  }
+
+  if (screen === 'teachers') {
+    on('[data-star]', 'click', (e) => { const s = Number(e.currentTarget.dataset.star); document.querySelectorAll('[data-star]').forEach((b) => b.classList.toggle('on', Number(b.dataset.star) <= s)); });
+  }
+
+  if (screen === 'compose') {
+    on('[data-ctype]', 'click', (e) => { composeType = e.currentTarget.dataset.ctype; rerender(); });
+    const ta = $('.note-edit textarea');
+    ta?.addEventListener('input', () => { $('#cnt').textContent = ta.value.length; });
+    on('[data-mood]', 'click', (e) => {
+      composeMood = e.currentTarget.dataset.mood;
+      $('.note-edit').style.setProperty('--note', MOODS[composeMood]);
+      document.querySelectorAll('[data-mood]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mood === composeMood)));
+    });
+    on('[data-hand]', 'click', (e) => {
+      composeHand = e.currentTarget.dataset.hand;
+      $('.note-edit').style.setProperty('--hf', HANDS.find((h) => h[0] === composeHand)[2]);
+      document.querySelectorAll('[data-hand]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.hand === composeHand)));
+    });
+    on('[data-topic]', 'click', (e) => { document.querySelectorAll('[data-topic]').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); const l = $('#topicLbl'); if (l) l.textContent = e.currentTarget.dataset.topic; });
+    on('[data-send]', 'click', () => {
+      const c = $('.compose');
+      const done = () => { toast(composeType === 'cfs' ? 'Đã gửi · thường được duyệt trong 15 phút' : 'Đã đăng'); feedTab = composeType === 'cfs' ? 2 : 0; ctx.go('home'); };
+      if (reduced() || composeType !== 'cfs') { done(); return; }
+      c.classList.add('sending');
+      setTimeout(done, 1500);
+    });
+  }
+
+  if (screen === 'chat' || screen === 'dm') {
+    const m = $('.convo .msgs');
+    if (m) m.scrollTop = m.scrollHeight;
+  }
+}
+
+// Phím "/" mở tìm kiếm.
+addEventListener('keydown', (e) => {
+  if (e.key === '/' && !e.target.closest('input,textarea')) {
+    const s = document.querySelector('.search input');
+    if (s) { e.preventDefault(); s.focus(); }
+  }
+});
+
+boot({ screens: S, mount });

@@ -23,10 +23,10 @@ Mở http://localhost:4600. Đổi cổng bằng biến `PORT`.
 
 | Số | Mã | Tên | Ý chính |
 |---|---|---|---|
-| 01 | `hub` | LTT Hub | Hướng chính. Thanh 5 mục kiểu TikTok: Trang chủ, Khám phá, Confession, Tin nhắn, Tôi. Theme sổ tay (concept Sổ tay cũ), form đăng nhập theo Aurora kính, splash dạng motion theo Chat-first. Khám phá chia nhóm (Học tập, Ăn uống, Cộng đồng, Góc đặc biệt) rồi mới vào từng tiện ích. Confession cuộn dọc từng bài. Mục Tôi có hồ sơ, chuỗi ngày, huy hiệu, bài của tôi (confession chỉ mình thấy) và cài đặt đầy đủ. |
-| | `hub` › Lưu bút | Skin báo tường | Viết lưu bút, niêm phong tới ngày bế giảng. |
-| | `hub` › Radio | Skin neon | Gửi tâm sự để DJ đọc lên sóng. |
-| | `hub` › Khoảnh khắc | Skin đất sét | Ảnh nhanh cho bạn thân kiểu Locket, tự xoá sau 24 giờ, chuỗi ngày, nhiệm vụ. |
+| 01 | `cfs` | LTT CFS | Hướng chính, app riêng của Lý Tự Trọng (nhấn mạnh tính năng của trường, không nhấn mạnh ẩn danh). Thanh 5 mục: Trang chủ, Khám phá, nút + để đăng, Tin nhắn, Tôi. Bảng tin có tab Dành cho bạn, Đang theo dõi, Confession, Tin trường; confession viết trên giấy note bằng chữ viết tay (chọn được nét chữ). Đăng ký bằng Google hoặc tên đăng nhập, email, mật khẩu, không gắn tài khoản trường. Mục Tôi xếp như menu Facebook: hồ sơ, acc quản lý (chuyển acc lớp/CLB nhanh), thẻ Quản lý, lối tắt, nhóm cài đặt gập được. Trang cá nhân tuỳ biến kiểu Discord (màu, khung avatar, phông tên, trạng thái, bài hát, bố cục, khối hiển thị), đếm lượt khách ghé bật tắt được. Cài đặt chia nhóm kiểu Facebook. |
+| | `cfs` › Lưu bút | Skin báo tường | Viết lưu bút, niêm phong tới ngày bế giảng. |
+| | `cfs` › Radio | Skin neon | Gửi tâm sự để DJ đọc lên sóng. |
+| | `cfs` › Khoảnh khắc | Skin đất sét | Ảnh nhanh cho bạn thân kiểu Locket, tự xoá sau 24 giờ, chuỗi ngày, nhiệm vụ. |
 | 02 | `pulse` | Pulse | Phương án so sánh theo X, Threads, TikTok, Facebook: luồng, tin dạng thẻ, Confession toàn màn, ghi chú trên ảnh đại diện. |
 
 Tham khảo từ vòng 1: `notebook`, `glass`, `paper`, `clay`, `chat`, `neon`. Đã bỏ: Neo-brutal, Bento, Terminal, Swiss.
