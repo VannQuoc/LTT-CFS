@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { settingsRegistry } from '@ltt/contracts';
+import { openNatsUserPreferences } from '@ltt/service-kit';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
@@ -28,6 +30,7 @@ import { registerManagementRoutes } from './modules/management/http/routes.js';
 import { PgManagement } from './modules/management/infrastructure/pg-management.js';
 import { managementPolicy } from './modules/management/infrastructure/policy.js';
 import { Relations } from './modules/relations/application/relations.js';
+import type { RelationLimit } from './modules/relations/application/relations.js';
 import { registerRelationRoutes } from './modules/relations/http/routes.js';
 import { PgRelations } from './modules/relations/infrastructure/pg-relations.js';
 import { registerAudienceRoutes } from './modules/audience/http/routes.js';
@@ -62,11 +65,36 @@ export function createCommunityService(
   const failed = () => logger.log('error', 'service.backgroundFailed');
   let outbox: Promise<void> | undefined;
   let workerStopped = false;
+  let userPreferences:
+    Awaited<ReturnType<typeof openNatsUserPreferences>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
     if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
     return keyFor(kid);
   };
+  function relationSetting(key: RelationLimit): number;
+  function relationSetting(
+    key: 'privacy.privateAccount',
+    context: { user: string },
+  ): boolean | undefined | Promise<boolean | undefined>;
+  function relationSetting(
+    key: RelationLimit | 'privacy.privateAccount',
+    context?: { user: string },
+  ) {
+    if (key === 'privacy.privateAccount') {
+      const definition = settingsRegistry[key];
+      if (!userPreferences || !context) return definition.failClosedValue;
+      return userPreferences(context.user).then((values) => {
+        const value = definition.schema.safeParse(
+          values && Object.hasOwn(values, key)
+            ? values[key]
+            : definition.default,
+        );
+        return value.success ? value.data : definition.failClosedValue;
+      });
+    }
+    return settings.get(key);
+  }
   return {
     routes(server) {
       const verifyService = createServiceTokenVerifier(serviceName, findKey);
@@ -115,11 +143,14 @@ export function createCommunityService(
         verifyAccess,
       });
       registerRelationRoutes(server, {
-        relations: new Relations(new PgRelations(database), settings, (actor) =>
-          accounts.getOrCreateMine(
-            actor,
-            settings.get('community.handle.reserved'),
-          ),
+        relations: new Relations(
+          new PgRelations(database),
+          { get: relationSetting },
+          (actor) =>
+            accounts.getOrCreateMine(
+              actor,
+              settings.get('community.handle.reserved'),
+            ),
         ),
         verifyService,
         verifyAccess,
@@ -135,6 +166,7 @@ export function createCommunityService(
       await database.execute(sql`SELECT 1 FROM accounts, outbox LIMIT 0`);
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
+      userPreferences = await openNatsUserPreferences(connection);
       await settings.start();
       consumer = runDurableConsumer(connection, {
         signal: controller.signal,

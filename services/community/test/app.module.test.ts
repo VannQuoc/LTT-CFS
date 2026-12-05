@@ -19,6 +19,7 @@ vi.mock('@ltt/service-kit', async (load) => {
     createEventPublisher: () => nats.sendEvent,
     runDurableConsumer: async () => {},
     openNatsServiceTokenKeys: async () => () => undefined,
+    openNatsUserPreferences: async () => async () => undefined,
     SettingsClient: class {
       ready = true;
       start = nats.startSettings;

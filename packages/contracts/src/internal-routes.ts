@@ -1,3 +1,4 @@
+import { settingsHttpRoutes } from './settings-api.js';
 import { identityRoutes } from './identity-wire.js';
 import { communityRoutes } from './community-wire.js';
 import { p1Routes } from './p1-wire.js';
@@ -57,18 +58,6 @@ export function defineInternalRoutes(
   });
 }
 
-const settingsScopes = [
-  { path: '/internal/v1/settings/platform/:key', permission: 'PLATFORM_ADMIN' },
-  {
-    path: '/internal/v1/settings/school/:scopeId/:key',
-    permission: 'MANAGE_SCHOOL_SETTINGS',
-  },
-  {
-    path: '/internal/v1/settings/group/:scopeId/:key',
-    permission: 'MANAGE_GROUP',
-  },
-] as const;
-
 export const internalRoutes = defineInternalRoutes([
   {
     target: 'sample',
@@ -77,22 +66,15 @@ export const internalRoutes = defineInternalRoutes([
     permission: 'PLATFORM_ADMIN',
     callers: [],
   },
-  ...settingsScopes.flatMap(({ path, permission }) => [
-    {
-      target: 'settings',
-      method: 'PUT',
+  ...settingsHttpRoutes.map(
+    ({ method, path, target, permission, callers }) => ({
+      method,
       path,
+      target,
       permission,
-      callers: ['gateway'],
-    } as const,
-    {
-      target: 'settings',
-      method: 'GET',
-      path: `${path}/history`,
-      permission,
-      callers: ['gateway'],
-    } as const,
-  ]),
+      callers,
+    }),
+  ),
   ...identityRoutes.map((route) => ({ ...route, target: 'identity' })),
   ...Object.values(p1Routes),
   ...Object.values(communityRoutes),

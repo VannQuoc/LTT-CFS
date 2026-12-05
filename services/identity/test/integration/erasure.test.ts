@@ -745,7 +745,10 @@ it('phát lại theo khoảng chờ và dừng khi nhận đủ báo cáo hoàn 
   expect(await retry()).toBe(1);
   await complete(userId, 'community');
   advance(1440 * 60_000);
+  expect(await retry()).toBe(1);
+  await complete(userId, 'settings');
+  advance(1440 * 60_000);
   expect(await retry()).toBe(0);
-  expect(await emitted()).toHaveLength(3);
+  expect(await emitted()).toHaveLength(4);
   expect(ignored).toHaveBeenCalledOnce();
 });

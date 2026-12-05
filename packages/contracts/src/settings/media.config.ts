@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { config, defineConfigSection } from './registry.js';
 
-export const mediaConfig = defineConfigSection('media', 'Ảnh và media', {
+const mediaSection = defineConfigSection('media', 'Ảnh và media', {
   'media.upload.maxImageMB': config(
     z.int().min(1).max(25),
     10,
@@ -111,9 +111,9 @@ export const mediaConfig = defineConfigSection('media', 'Ảnh và media', {
 export const scannerThresholds = z
   .object({
     'media.scanner.sensitiveThreshold':
-      mediaConfig.entries['media.scanner.sensitiveThreshold'].schema,
+      mediaSection.entries['media.scanner.sensitiveThreshold'].schema,
     'media.scanner.restrictedThreshold':
-      mediaConfig.entries['media.scanner.restrictedThreshold'].schema,
+      mediaSection.entries['media.scanner.restrictedThreshold'].schema,
   })
   .refine(
     (values) =>
@@ -125,3 +125,8 @@ export const scannerThresholds = z
       path: ['media.scanner.restrictedThreshold'],
     },
   );
+
+export const mediaConfig = {
+  ...mediaSection,
+  constraint: { id: 'media.scanner.thresholds', schema: scannerThresholds },
+};

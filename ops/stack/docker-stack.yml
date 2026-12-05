@@ -308,6 +308,7 @@ services:
       OPERATOR_TOKEN_FILE: /run/secrets/operator_token
       OPERATOR_ID: "${OPERATOR_ID:?operator ID required}"
       SETTINGS_RECONCILE_MS: '30000'
+      SERVICE_SIGNING_KEY_FILE: /run/secrets/settings_signing_key
     secrets:
       - source: settings_database_url
         target: database_url
@@ -315,6 +316,7 @@ services:
         target: nats_creds
       - source: valkey_settings
         target: valkey_password
+      - settings_signing_key
       - operator_token
     deploy:
       <<: *stateless
@@ -412,7 +414,7 @@ services:
 
 configs:
   nats_auth:
-    name: ltt_nats_auth_p2
+    name: ltt_nats_auth_p3
     file: ../nats/server.conf
   # Swarm configs are immutable. Use a new name for the auth routing config.
   caddy_auth:
@@ -429,6 +431,8 @@ secrets:
   nats_identity:
     external: true
   valkey_gateway:
+    external: true
+  settings_signing_key:
     external: true
   gateway_signing_key:
     external: true

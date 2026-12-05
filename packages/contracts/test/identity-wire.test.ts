@@ -177,6 +177,7 @@ it('kiểm định danh, phiên bản và payload báo hoàn tất xoá', () => 
   ).toEqual([
     'content.user.erasure.completed.v1',
     'community.user.erasure.completed.v1',
+    'settings.user.erasure.completed.v1',
   ]);
   expect(erasureCompletedPayload.parse(event.payload)).toEqual({ userId });
   expect(erasureCompletedPayload.safeParse({ userId: 'abc' }).success).toBe(

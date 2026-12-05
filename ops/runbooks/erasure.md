@@ -20,7 +20,7 @@
 
    Script giữ khoá vận hành, xác minh tag và manifest, rồi lấy cấu hình NATS từ chính tag đó. Docker config có tên `ltt_nats_auth_<12 ký tự đầu của SHA-256>`. Script đổi cấu hình một lần, chờ NATS khoẻ rồi áp dụng stream và consumer. Chạy lại cùng tag giữ cấu hình và vị trí đọc JetStream. Nếu deploy image trước khi cập nhật ACL, outbox sẽ thử gửi lại khi quyền publish được cấp. Thứ tự đó làm chậm việc xoá xuyên service và các báo cáo hoàn tất, sự kiện vẫn được giữ trong outbox.
 
-4. Xác minh bốn consumer qua `nats consumer info`, qua đường dẫn dùng NKey quản trị hiện có.
+4. Xác minh năm consumer từ T17 qua `nats consumer info`, qua đường dẫn dùng NKey quản trị hiện có.
 
    ```sh
    sudo --preserve-env=SSH_CONNECTION bash -eu -c '
@@ -28,13 +28,13 @@
      secrets=/etc/ltt/bootstrap-secrets
      source ops/hosts/linux/common.sh
      source ops/scripts/bootstrap-functions.sh
-     for consumer in content-user-erasure community-user-erasure identity-erasure-completions identity-erasure-ledger; do
+     for consumer in content-user-erasure community-user-erasure settings-user-erasure identity-erasure-completions identity-erasure-ledger; do
        tar -cf - -C "$secrets" nats_admin | nats_batch consumer info EVENTS "$consumer"
      done
    '
    ```
 
-   Content và Community lọc `evt.identity.user.erased.v1` và đọc từ đầu phần còn giữ của stream. Identity có durable lọc hai subject báo hoàn tất và durable `identity-erasure-ledger` lọc `evt.identity.erasure.logged.v1`. Các durable dùng xác nhận tường minh, tối đa 32 sự kiện chưa xác nhận.
+   Content, Community và Settings lọc `evt.identity.user.erased.v1` và đọc từ đầu phần còn giữ của stream. Identity có durable lọc ba subject báo hoàn tất và durable `identity-erasure-ledger` lọc `evt.identity.erasure.logged.v1`. Các durable dùng xác nhận tường minh, tối đa 32 sự kiện chưa xác nhận.
 5. Deploy đúng tag, xác minh trạng thái và bật lại timer.
 
    ```sh

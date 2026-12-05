@@ -17,7 +17,7 @@ import { registerAudienceRoutes } from '../src/modules/audience/http/routes.js';
 import type { PermissionSnapshotStore } from '../src/modules/permissions/application/permissions.js';
 import { registerPermissionRoutes } from '../src/modules/permissions/http/routes.js';
 
-it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả hai tuyến', async () => {
+it('kiểm tra quyền token service trên tuyến quyền và khoá người xem', async () => {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
   const token = (caller: string, target = 'community') =>
@@ -64,7 +64,7 @@ it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả h
         { authorization: 'Bearer actor' },
         { 'x-service-token': 'invalid' },
         { 'x-service-token': token('gateway', 'identity') },
-        { 'x-service-token': token('settings') },
+        { 'x-service-token': token('identity') },
       ]) {
         const reply = await app.server.inject({ url, headers });
         expect(reply.statusCode).toBe(401);
@@ -94,6 +94,22 @@ it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả h
       expect(load).toHaveBeenLastCalledWith(userId, groupId, spaceId);
       expect(loadKeys).toHaveBeenLastCalledWith(userId);
     }
+
+    const settings = { 'x-service-token': token('settings') };
+    expect(
+      (await app.server.inject({ url: audienceUrl, headers: settings }))
+        .statusCode,
+    ).toBe(401);
+    const scoped = await app.server.inject({
+      url: permissionUrl + '&includeScope=true',
+      headers: settings,
+    });
+    expect(scoped.statusCode).toBe(200);
+    expect(permissionResult.parse(scoped.json())).toEqual({
+      permissions: '1',
+      member: true,
+      scope: { type: 'club', schoolId: null },
+    });
 
     const headers = { 'x-service-token': token('content') };
     const invalid = await app.server.inject({

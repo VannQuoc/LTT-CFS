@@ -23,7 +23,7 @@ export function registerPermissionRoutes(
     communityRoutes.permissionCheck,
     verifyService,
     async (request, reply) => {
-      const { userId, groupId, spaceId } = routeInput(
+      const { userId, groupId, spaceId, includeScope } = routeInput(
         permissionQuery,
         request.query,
       );
@@ -37,6 +37,7 @@ export function registerPermissionRoutes(
       return {
         permissions: toPermissionString(result.permissions),
         member: result.member,
+        ...(includeScope && { scope: result.scope }),
       };
     },
   );

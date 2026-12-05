@@ -30,7 +30,7 @@ it('lùi lịch sự kiện gửi lỗi, phát dòng kế tiếp và xác nhận
     close: async () => {},
   };
   const send = vi
-    .fn<(subject: string) => Promise<void>>()
+    .fn<(subject: string, transaction: DbSession) => Promise<void>>()
     .mockRejectedValueOnce(new Error('Tạm thời gửi thất bại.'));
   const afterPublish = vi.fn();
   const failed = vi.fn();
@@ -43,7 +43,11 @@ it('lùi lịch sự kiện gửi lỗi, phát dòng kế tiếp và xác nhận
     afterPublish,
     failed,
   });
-  expect(send.mock.calls).toEqual([['first'], ['second'], ['first']]);
+  expect(send.mock.calls).toEqual([
+    ['first', session],
+    ['second', session],
+    ['first', session],
+  ]);
   expect(failed).toHaveBeenCalledOnce();
   expect(afterPublish.mock.calls.map(([, event]) => event)).toEqual([
     'second',

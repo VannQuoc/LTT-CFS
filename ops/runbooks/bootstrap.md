@@ -34,16 +34,11 @@ Truyền UUID ổ dữ liệu làm đối số thứ năm nếu dùng ổ riêng
 
 Khi chủ dự án tiếp tục diễn tập, dùng đối số thứ bảy `--restore-drill` sau `m '' fresh` (hoặc thay `''` bằng UUID ổ dữ liệu). Chỉ dùng trên bootstrap ban đầu với dữ liệu tổng hợp. Script ghi bước `13-restore` riêng để có thể chạy sau smoke test. Xem [runbook khôi phục](recovery.md).
 
-## Gọi settings trong P0
+## Kiểm tra Settings sau bootstrap
 
-Từ phiên SSH qua Tailscale, chạy:
+Từ phiên SSH qua Tailscale, chạy `settings-cli history auth.passwordPolicy.minLength` theo quyền vận hành trên máy chủ. Token chỉ dùng cho đường đọc lịch sử qua loopback trong container. Dùng access JWT và MFA hiện hành cho thao tác ghi qua Gateway. [API cài đặt](../../docs/api/settings.md)
 
-```sh
-sudo --preserve-env=SSH_CONNECTION bash ops/scripts/settings-cli history auth.passwordPolicy.minLength
-sudo --preserve-env=SSH_CONNECTION bash ops/scripts/settings-cli put auth.passwordPolicy.minLength 0 mutation.json
-```
-
-Số sau tên khoá là phiên bản hiện tại để gửi trong `If-Match`. File JSON tuân theo hợp đồng `settingsMutation`. Token nằm trong container settings. Xoá token vận hành P0 khi identity và gateway tiếp quản.
+Trên cụm đã bootstrap trước T17, dùng quy trình [cập nhật NATS](erasure.md) và xác minh Docker secret `settings_signing_key` đã tồn tại. Trước khi deploy, gắn secret vào service Settings và đặt `SERVICE_SIGNING_KEY_FILE=/run/secrets/settings_signing_key`. Deploy agent cập nhật image và không tự gắn secret vào service đang chạy. Bản bootstrap mới làm bước này qua stack.
 
 ## Tài liệu cú pháp đã đối chiếu
 

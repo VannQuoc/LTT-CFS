@@ -64,6 +64,16 @@ async function verify(endpoint) {
           /permission/i,
         );
         assert.deepEqual((await keys.get('signing')).json(), { keys: [] });
+        const prefs = await new Kvm(settings).open('uprefs');
+        await prefs.status();
+        await prefs.put('probe', 'value');
+        const status = await new Kvm(settings).open('svcstat');
+        await status.put('svcstat.settings.probe', '{}');
+        const statusKeys = [];
+        for await (const key of await status.keys('svcstat.>'))
+          statusKeys.push(key);
+        assert.deepEqual(statusKeys, ['svcstat.settings.probe']);
+        assert.equal((await status.get(statusKeys[0])).string(), '{}');
         await verifyErasurePermissions(dial);
         const content = await dial('content');
         try {
@@ -93,6 +103,20 @@ async function verify(endpoint) {
           const signing = await kv.open('keys', { allow_direct: true });
           assert.deepEqual((await signing.get('signing')).json(), { keys: [] });
           await assert.rejects(signing.get('other'), /permission/i);
+          assert.equal(
+            (
+              await (
+                await kv.open('uprefs', { allow_direct: true })
+              ).get('probe')
+            ).string(),
+            'value',
+          );
+          await assert.rejects(
+            community.request('$KV.uprefs.probe', 'write', { timeout: 2000 }),
+            /permission/i,
+          );
+          await prefs.purge('probe');
+          assert.notEqual((await prefs.get('probe'))?.operation, 'PUT');
           for (const subject of [
             'evt.community.permissions.changed.v1',
             'evt.community.audience.changed.v1',
@@ -166,11 +190,16 @@ async function verifyErasurePermissions(dial) {
   const erased = 'evt.identity.user.erased.v1';
   const logged = 'evt.identity.erasure.logged.v1';
   const contentDone = 'evt.content.user.erasure.completed.v1';
+  const settingsDone = 'evt.settings.user.erasure.completed.v1';
   const communityDone = 'evt.community.user.erasure.completed.v1';
   const roles = {
     identity: {
       consumers: {
-        'identity-erasure-completions': [contentDone, communityDone],
+        'identity-erasure-completions': [
+          contentDone,
+          communityDone,
+          settingsDone,
+        ],
         'identity-erasure-ledger': [logged],
       },
       publishes: [erased, logged],
@@ -184,6 +213,10 @@ async function verifyErasurePermissions(dial) {
       publishes: [communityDone],
     },
   };
+  roles.settings = {
+    consumers: { 'settings-user-erasure': [erased] },
+    publishes: [settingsDone],
+  };
   const consumers = Object.values(roles).flatMap(({ consumers }) =>
     Object.keys(consumers),
   );
@@ -191,7 +224,13 @@ async function verifyErasurePermissions(dial) {
     const connection = await dial(role);
     try {
       const js = jetstream(connection);
-      for (const subject of [erased, logged, contentDone, communityDone]) {
+      for (const subject of [
+        erased,
+        logged,
+        contentDone,
+        communityDone,
+        settingsDone,
+      ]) {
         if (policy.publishes.includes(subject))
           assert.equal((await js.publish(subject, '{}')).stream, 'EVENTS');
         else

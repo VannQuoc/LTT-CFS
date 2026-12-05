@@ -15,6 +15,21 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 11:35 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: Bổ sung hồi quy T17 theo review Claude.
+- **Đã làm**: Thêm 20 ca xác thực và quyền HTTP, 22 ca PostgreSQL, tách Gateway thành 6 ca. Sửa kiểm đầu vào trước khi gọi upstream, truy vấn khoá cha để mở khoá trường, và thêm `effective` vào YAML định dạng 1. Thay đổi chưa commit trên `1b773d5`.
+- **Kiểm tra**: Turbo lint, typecheck, test và build đạt 15/15. Settings tích hợp 23/23 và Identity 35/35 trên PostgreSQL 18.4 cục bộ, smoke Settings dùng NATS 2.12.4. Kiến trúc, `ai-docs.mjs check` và `git diff --check` đạt. Bộ ca tích hợp dùng fixture cục bộ thay cho Docker.
+- **Tiếp theo**: Review lại và chạy bộ tích hợp mặc định qua Docker trên CI. Việc nhập YAML tiếp tục chờ duyệt phụ thuộc.
+- **Rủi ro**: Script bàn giao gặp `spawnSync git EPERM`, đã ghi bộ nhớ trực tiếp. Khoá hệ thống chặn nhóm được thử ở tầng lưu trữ vì registry chưa có khoá ghi được ở cả hai cấp.
+
+## 2026-12-05 11:20 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T17 Settings phần P1.
+- **Đã làm**: API JWT qua Gateway, quyền theo cấp, ghi lô, khoá, lịch sử, tình trạng, xuất YAML, cài đặt cá nhân và xoá xuyên service. Thay đổi chưa commit trên `1b773d5`.
+- **Kiểm tra**: Turbo lint, typecheck, test và build đạt 30/30. Settings tích hợp 1/1 và Identity 35/35 trên PostgreSQL 18.4, dùng NATS 2.12.4 cục bộ cho Settings. ACL và kiểm ACK khi áp lại consumer, kiến trúc, contracts, stack tĩnh và kit đạt. Docker gặp EPERM. Python đạt 18/19 do lỗi `ssh-keygen`.
+- **Quyết định**: D-044 ghi cơ chế quyền chính thức, loopback P0, đồng bộ và dấu xoá cài đặt cá nhân, định dạng file xuất. Tra Context7 cho NATS.js 3.5.0.
+- **Tiếp theo**: Chủ dự án duyệt phụ thuộc YAML đã khoá trước khi làm nhập YAML, `import_jobs` và test tương ứng. Chạy Docker/Swarm ở CI.
+- **Rủi ro**: Serena bị chặn phê duyệt khi tra symbol. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ trực tiếp.
+
 ## 2026-12-05 10:48 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T11.15c nhật ký xoá B2 Object Lock và đối soát sau khôi phục.
 - **Đã làm**: Package object-store, durable Identity, CLI đọc B2, cấu hình và cài secret, kiểm tra staging và runbook. Thay đổi chưa commit trên `13535eb`.
@@ -215,19 +230,3 @@
 - **Quyết định**: D-023 ghi yêu cầu mỗi tiến trình Gateway dùng durable riêng.
 - **Tiếp theo**: Review chéo, commit dự kiến `feat(gateway): xác thực phiên và chuyển tiếp theo hợp đồng`. Chốt phần đấu nối T10.4 và chạy staging sau khi có HTTP/outbox Identity ở T11.12.
 - **Rủi ro**: Cấu hình staging cần xác minh biên Tunnel/Caddy và tên durable khi cập nhật start-first.
-
-## 2026-12-03 00:48 +07:00 · codex · feat/identity/t11-phien
-- **Task**: T11.6–T11.7, thiết bị và nguồn xác thực phiên cho Gateway.
-- **Đã làm**: Liệt kê phiên theo chủ sở hữu, thu hồi nguyên tử với outbox và xử lý gọi lặp. Thêm snapshot, tra cứu trực tiếp, JWKS EdDSA theo revision và bộ nhớ thu hồi nhận được sự kiện phát lại. Thay đổi ở worktree trên `8974fa8`.
-- **Kiểm tra**: pnpm 10.32.1 `turbo run lint typecheck test build --filter=!@ltt/web --force` đạt 36/36, `contracts:check` và `node tools/test-arch.mjs` đạt. Dùng Vitest với fixture cục bộ, PostgreSQL 18.4 đạt 11 ca và NATS 2.12.4 đạt 2 ca. Tra Context7 cho NATS.js 3.5.0.
-- **Quyết định**: D-019 giữ khóa cũ và thời gian snapshot theo trần vòng đời access token.
-- **Tiếp theo**: Review chéo, tách commit theo T11.6/T11.7, chạy Testcontainers trên CI. T10.5 đấu nối Gateway, T11.12 đấu nối Identity và quyền NATS runtime.
-- **Rủi ro**: Thiếu Docker. Script handoff gọi Git gặp `EPERM` nên đối chiếu thủ công. Serena bị chặn phê duyệt khi tra symbol nên đọc file trực tiếp.
-
-## 2026-12-03 00:36 +07:00 · codex · feat/identity/t11-phien
-- **Task**: T11.4–T11.5, mở phiên, ký JWT EdDSA và xoay refresh token.
-- **Đã làm**: Thêm migration, khóa tài khoản/dòng phiên và outbox thu hồi. Refresh lưu bản băm SHA-256 và bản mã AES-256-GCM có hạn, thu hồi cả họ khi dùng lại quá hạn, xếp cảnh báo email và kiểm cookie/Origin ở biên HTTP. Thay đổi nằm trong worktree, trên `d3ee590`.
-- **Kiểm tra**: Turbo `lint typecheck test build --filter='!@ltt/web'` đạt 36/36. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Tám bài tích hợp phiên đạt trên PostgreSQL 18.4 cục bộ. Kiểm lockfile offline đạt.
-- **Quyết định**: D-018 chốt hạn bản mã tại lần xoay. Access JWT dùng `typ=access+jwt` với `sid` và `jti`.
-- **Tiếp theo**: Review chéo, tách commit T11.4/T11.5 và mở PR riêng. T11.12 đấu nối HTTP, lịch dọn và gửi mail thật.
-- **Rủi ro**: Testcontainers thiếu Docker. Build web, test kit và script handoff gặp `EPERM`. Serena bị chặn khi tra symbol nên đã đọc file trực tiếp. Cài đầy đủ offline bị pnpm từ chối vì store của modules hiện tại khác store trong worktree.

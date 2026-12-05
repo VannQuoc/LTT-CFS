@@ -7,7 +7,7 @@ import {
 
 const route = {
   method: 'PUT',
-  path: '/internal/v1/settings/platform/:key',
+  path: '/internal/v1/admin/settings/platform/values/:key',
 } as const;
 const gateway = generateKeyPairSync('ed25519');
 const sample = generateKeyPairSync('ed25519');

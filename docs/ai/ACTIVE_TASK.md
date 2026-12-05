@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T11.15c theo đặc tả trong phiên.
+- **Issue**: T17 theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Ghi nhật ký xoá trong B2 Object Lock và đối soát trước khi mở lại lưu lượng sau khôi phục.
-- **Tiêu chí xong**: Consumer chỉ ACK sau PUT. CLI xác thực và đọc đủ trang, đối soát trạng thái đã xoá, đang chờ và đã huỷ. Cập nhật NATS, secret, stack và quy trình khôi phục.
-- **Đã xong**: Thay đổi chưa commit trên `13535eb`. Turbo 19/19, Identity tích hợp 35/35 với PostgreSQL 18.4. Ma trận ACL và áp lại consumer giữ vị trí ACK đạt trên NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack tĩnh và kit đạt.
-- **Còn lại**: CI kiểm Docker/Swarm do môi trường Windows gặp EPERM. Python đạt 18/19, ca chữ ký gặp lỗi `ssh-keygen`. Chủ dự án tạo bucket, cấp khoá, thử ghi đọc trên B2 và diễn tập khôi phục thật.
-- **Lệnh tiếp tục**: `git diff` và `node tools/check-nats.mjs` trên máy có Docker. Trình tự triển khai ở `ops/runbooks/erasure.md`.
-- **Cập nhật**: 2026-12-05 10:48 +07:00
+- **Mục tiêu**: API quản trị Settings, tính năng bốn cấp, cài đặt cá nhân, YAML và xoá tài khoản.
+- **Tiêu chí xong**: Quyền theo cấp, thay đổi chống ghi đè, đồng bộ KV, nhập có bản xem trước và xác nhận, consumer báo xoá hoàn tất.
+- **Đã xong**: Thay đổi chưa commit trên `1b773d5`. JWT, registry, ghi lô, khoá, lịch sử, tình trạng, xuất YAML, cài đặt cá nhân và xoá. Đã bổ sung hồi quy theo review và sửa thứ tự kiểm đầu vào, mở khoá trường, cùng phần giá trị hiệu lực của YAML. Turbo 15/15 cho Settings, Gateway và Contracts. Settings tích hợp 23/23 và Identity 35/35 trên PostgreSQL 18.4, dùng NATS 2.12.4 cho smoke Settings.
+- **Còn lại**: Review lại T17 và chạy tích hợp qua Docker trên CI. Việc nhập YAML, `import_jobs` và test tương ứng chờ duyệt phụ thuộc `yaml@2.9.1`. Khi review định dạng xuất, đối chiếu phần `effective` mới với mô tả trong D-044.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/settings --filter=@ltt/gateway --filter=@ltt/contracts`. Sau khi build, chạy `test:integration` ở Settings và Identity trên máy có Docker.
+- **Cập nhật**: 2026-12-05 11:35 +07:00

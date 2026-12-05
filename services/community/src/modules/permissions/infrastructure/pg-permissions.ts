@@ -6,6 +6,7 @@ import type { GroupSnapshot, SpaceOverwrites } from '../domain/permissions.js';
 type Member = NonNullable<GroupSnapshot['member']>;
 type GroupRow = {
   type: GroupSnapshot['type'];
+  school_id: string | null;
   owner_user_id: string | null;
   everyone: string;
   status: Member['status'] | null;
@@ -55,7 +56,7 @@ async function loadGroups(session: DbSession, userId: string, groupId: string) {
         ON parent.id = child.parent_id AND parent.school_id = child.school_id
       WHERE child.depth < 2
     )
-    SELECT g.type, g.owner_user_id, COALESCE(everyone.permissions::text, '0') AS everyone,
+    SELECT g.type, g.school_id, g.owner_user_id, COALESCE(everyone.permissions::text, '0') AS everyone,
            m.status, to_json(m.timeout_until) #>> '{}' AS timeout_until,
            COALESCE(assigned.roles, '[]'::json) AS roles
     FROM lineage g
@@ -132,13 +133,14 @@ export class PgPermissionSnapshots implements PermissionSnapshotStore {
     groupId: string,
     spaceId?: string,
   ) {
-    const [group, ...ancestors] = (
-      await loadGroups(session, userId, groupId)
-    ).map(toSnapshot);
-    if (!group) return undefined;
-    if (spaceId === undefined) return { group, ancestors };
+    const [row, ...parents] = await loadGroups(session, userId, groupId);
+    if (!row) return undefined;
+    const group = toSnapshot(row);
+    const ancestors = parents.map(toSnapshot);
+    const schoolId = row.school_id;
+    if (spaceId === undefined) return { group, ancestors, schoolId };
 
     const space = await loadSpace(session, userId, groupId, spaceId);
-    return space && { group, space, ancestors };
+    return space && { group, space, ancestors, schoolId };
   }
 }

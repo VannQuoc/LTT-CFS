@@ -30,7 +30,11 @@ import {
   reactionSummary,
   setReaction,
 } from '@ltt/contracts';
-import type { communityRoutes, identityGatewayRoutes } from '@ltt/contracts';
+import type {
+  communityRoutes,
+  identityGatewayRoutes,
+  settingsHttpRoutes,
+} from '@ltt/contracts';
 import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
 
@@ -39,14 +43,15 @@ type CommunityUpstream = Exclude<
   (typeof communityRoutes)[keyof typeof communityRoutes],
   { permission: 'SERVICE' }
 >;
+type SettingsUpstream = (typeof settingsHttpRoutes)[number];
 type CallOptions = Parameters<ReturnType<typeof createInternalHttp>>[2];
 type ProxyDefinition =
   | (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes]
   | {
       path: string;
-      target: (Upstream | CommunityUpstream)['target'];
-      method: (Upstream | CommunityUpstream)['method'];
-      route: Upstream | CommunityUpstream;
+      target: (Upstream | CommunityUpstream | SettingsUpstream)['target'];
+      method: (Upstream | CommunityUpstream | SettingsUpstream)['method'];
+      route: Upstream | CommunityUpstream | SettingsUpstream;
     };
 
 export type ExposeRoute = (

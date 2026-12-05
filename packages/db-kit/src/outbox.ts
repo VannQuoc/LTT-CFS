@@ -45,7 +45,7 @@ export async function runOutbox<E>(
     batchSize: number;
     pollMs: number;
     decode: (subject: string, envelope: unknown, trace: unknown) => E;
-    send: (event: E) => Promise<void>;
+    send: (event: E, transaction: DbSession) => Promise<void>;
     afterPublish?: (transaction: DbSession, event: E) => Promise<void>;
     failed: () => void;
   },
@@ -77,7 +77,7 @@ export async function runOutbox<E>(
             let event: E;
             try {
               event = options.decode(row.subject, row.envelope, row.trace);
-              await options.send(event);
+              await options.send(event, session);
             } catch {
               if (options.signal.aborted) break;
               options.failed();

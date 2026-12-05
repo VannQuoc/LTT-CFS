@@ -234,10 +234,14 @@ export const permissionQuery = z.strictObject({
   userId: z.uuid(),
   groupId,
   spaceId: z.uuid().optional(),
+  includeScope: z.literal('true').optional(),
 });
 export const permissionResult = z.strictObject({
   permissions: permissionsWire,
   member: z.boolean(),
+  scope: z
+    .strictObject({ type: groupType, schoolId: z.uuid().nullable() })
+    .optional(),
 });
 export const audienceQuery = z.strictObject({ userId: z.uuid() });
 export const maxAudienceKeys = 5000;
@@ -254,12 +258,15 @@ export const audienceKeys = z.strictObject({
 });
 
 export const communityRoutes = {
-  permissionCheck: internal(
-    'community',
-    'GET',
-    '/internal/v1/community/permissions',
-    'SERVICE',
-  ),
+  permissionCheck: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/permissions',
+      'SERVICE',
+    ),
+    callers: ['gateway', 'content', 'settings'],
+  },
   audienceKeys: internal(
     'community',
     'GET',

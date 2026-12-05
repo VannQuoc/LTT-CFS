@@ -3,6 +3,7 @@ import {
   configSections,
   featureSections,
   settingsUpdate,
+  userPreferenceRow,
 } from '@ltt/contracts';
 import type { SettingScope, SettingsWireUpdate } from '@ltt/contracts';
 import { JetStreamApiCodes, JetStreamApiError } from '@nats-io/jetstream';
@@ -226,4 +227,18 @@ export class NatsSettingsTransport implements SettingsTransport {
       active = false;
     }
   }
+}
+
+export async function openNatsUserPreferences(connection: NatsConnection) {
+  const bucket = await new Kvm(connection).open('uprefs', {
+    allow_direct: true,
+  });
+  return async (userId: string) => {
+    const entry = await bucket.get(userId);
+    if (entry?.operation !== 'PUT') return;
+    const row = userPreferenceRow.parse(entry.json());
+    if (row.userId !== userId)
+      throw new Error('Chủ sở hữu cài đặt không khớp khoá KV.');
+    return row.values;
+  };
 }

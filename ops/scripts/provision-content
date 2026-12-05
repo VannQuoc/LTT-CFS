@@ -62,7 +62,7 @@ if [[ $current == ltt_nats_auth ]]; then
   docker service update --detach=false --config-rm "$current" \
     --config-add source=ltt_nats_auth_p1,target=/etc/nats/ltt.conf \
     --env-add "NATS_CONTENT_PUB=$key" --env-add "NATS_CONTENT_INBOX=_INBOX.$key.>" ltt_nats >/dev/null
-elif [[ $current != ltt_nats_auth_p1 ]]; then
+elif [[ $current != ltt_nats_auth_p1 && $current != ltt_nats_auth_p3 ]]; then
   fail 'Config NATS trên máy khác bản đã biết.'
 fi
 wait_healthy nats

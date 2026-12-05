@@ -305,3 +305,11 @@
 - **Vì sao**: Giữ nội dung ẩn danh và ngữ cảnh thảo luận, đồng thời dọn liên kết hồ sơ và quyền của tài khoản đã xoá. Giữ lịch sử lời mời và thu hồi lời mời còn hiệu lực. Giữ ID tác nhân và đối tượng trong nhật ký kiểm toán theo Plan 4 §15. Lần chuyển chủ do xoá dùng UUID nil làm tác nhân hệ thống. Các bộ đếm phiên bản Community được giữ để thứ tự sự kiện làm mất hiệu lực cache luôn tăng.
 - **Đừng đảo ngược khi**: Content và Community báo xong bằng sự kiện qua outbox trong giao dịch dọn dữ liệu. Identity phát lại theo lô sau khoảng cấu hình khi thiếu báo cáo. Settings tham gia khi có `user_prefs` (T17), rồi Media, Chat và Notification khi triển khai. `apply-nats` lấy ACL và cấu hình consumer từ tag đã xác minh và định danh Docker config bằng băm nội dung. Hiện chưa có tuyến quản trị gán lại chủ nhóm hoặc trang đang trống.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §14, §14.1 và §15.
+
+## D-044 · Quyền Settings, cài đặt cá nhân và xuất cấu hình
+
+- **Ngày**: 2026-12-05
+- **Quyết định**: Settings hỏi Identity về phiên và MFA hiện tại. Khi sửa cấp trường hoặc nhóm, Settings gọi tuyến quyền của Community với `includeScope=true` để lấy loại nhóm và trường cha từ nguồn có thẩm quyền. Tuyến đọc khoá người xem giữ các bên gọi như D-040. Đường đọc lịch sử P0 dùng token vận hành qua loopback để bootstrap và smoke test. API ghi dùng JWT và ghi phiên bản trong body, có thể gửi cùng `If-Match`.
+- **Vì sao**: Cùng danh tính và quyền được xác minh tại Gateway và service đích. Trường khác có khoá cùng tên vẫn không giới hạn nhóm ngoài trường đó. Một hàng cá nhân dùng chung cho các không gian, còn phản hồi có thể tính giá trị hiệu lực riêng từng không gian.
+- **Đừng đảo ngược khi**: Cài đặt cá nhân đi vào một khoá KV theo người dùng. Đường ghi thành công khi KV đã có phiên bản, còn outbox đối soát nếu chậm hoặc lỗi. Xoá dùng khoá giao dịch cùng đường đồng bộ, giữ dấu ID đã xoá và kiểm tra inbox để chạy lặp an toàn. Lịch sử giữ thay đổi quản trị. File xuất chỉ chứa giá trị ghi đè và trạng thái khoá hệ thống theo định dạng có phiên bản.
+- **Nguồn**: T17, Plan 3 §13, Plan 4 §14.9, D-040 và D-043. Đã tra Context7 cho `@nats-io/kv` 3.5.0. Việc khai báo trực tiếp `yaml@2.9.1` để nhập file chờ chủ dự án duyệt.

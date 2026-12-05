@@ -338,12 +338,10 @@ export const p1Routes = {
     '/internal/v1/identity/me/preferences',
     'OWN_SESSION',
   ),
-  adminAccess: internal(
-    'identity',
-    'GET',
-    '/internal/v1/admin/access',
-    'OWN_SESSION',
-  ),
+  adminAccess: {
+    ...internal('identity', 'GET', '/internal/v1/admin/access', 'OWN_SESSION'),
+    callers: ['gateway', 'settings'],
+  },
   users: internal(
     'identity',
     'GET',

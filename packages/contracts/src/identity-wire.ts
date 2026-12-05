@@ -201,13 +201,18 @@ export const erasureState = z.strictObject({
 });
 export const erasureEmptyInput = z.strictObject({});
 
-// Settings tham gia khi có user_prefs (T17). Media, Chat và Notification tham gia khi được triển khai.
-export const erasureParticipants = ['content', 'community'] as const;
+// Media, Chat và Notification tham gia khi được triển khai.
+export const erasureParticipants = [
+  'content',
+  'community',
+  'settings',
+] as const;
 export type ErasureParticipant = (typeof erasureParticipants)[number];
 
 export const erasureCompletionSubjects = {
   content: 'content.user.erasure.completed.v1',
   community: 'community.user.erasure.completed.v1',
+  settings: 'settings.user.erasure.completed.v1',
 } as const satisfies Record<ErasureParticipant, string>;
 export const erasureCompletedPayload = z.strictObject({ userId: z.uuid() });
 export const userErasureEnvelope = z

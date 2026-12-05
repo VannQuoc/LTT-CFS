@@ -27,6 +27,7 @@ import { safetyFeatures } from './safety.features.js';
 
 export * from './registry.js';
 export { scannerThresholds } from './media.config.js';
+export const configConstraints = [mediaConfig.constraint];
 
 export const configSections = [
   authConfig,

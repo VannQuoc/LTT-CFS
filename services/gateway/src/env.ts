@@ -40,6 +40,12 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ của Content.',
   },
+  SETTINGS_ORIGIN: {
+    schema: origin(/^https?$/u),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Settings.',
+  },
   COMMUNITY_ORIGIN: {
     schema: origin(/^https?$/u),
     required: false,

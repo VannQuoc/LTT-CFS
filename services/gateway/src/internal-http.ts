@@ -28,6 +28,7 @@ export function createInternalHttp({
       body?: object;
       requestId?: string;
       idempotencyKey?: string;
+      ifMatch?: string;
     } = {},
   ) => {
     const origin = origins.get(target);
@@ -69,6 +70,7 @@ export function createInternalHttp({
       headers.set('authorization', options.authorization);
     if (options.idempotencyKey)
       headers.set('idempotency-key', options.idempotencyKey);
+    if (options.ifMatch) headers.set('if-match', options.ifMatch);
     if (options.body) headers.set('content-type', 'application/json');
     return fetcher(url, {
       method: route.method,

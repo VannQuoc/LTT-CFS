@@ -7,12 +7,20 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | Service đích | Tuyến | Cờ quyền | Bên gọi được phép |
 |---|---|---|---|
 | `sample` | `PUT /internal/v1/records/:id` | `PLATFORM_ADMIN` | — |
-| `settings` | `PUT /internal/v1/settings/platform/:key` | `PLATFORM_ADMIN` | `gateway` |
-| `settings` | `GET /internal/v1/settings/platform/:key/history` | `PLATFORM_ADMIN` | `gateway` |
-| `settings` | `PUT /internal/v1/settings/school/:scopeId/:key` | `MANAGE_SCHOOL_SETTINGS` | `gateway` |
-| `settings` | `GET /internal/v1/settings/school/:scopeId/:key/history` | `MANAGE_SCHOOL_SETTINGS` | `gateway` |
-| `settings` | `PUT /internal/v1/settings/group/:scopeId/:key` | `MANAGE_GROUP` | `gateway` |
-| `settings` | `GET /internal/v1/settings/group/:scopeId/:key/history` | `MANAGE_GROUP` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/platform` | `SYSTEM_ADMIN` | `gateway` |
+| `settings` | `PUT /internal/v1/admin/settings/platform/values/:key` | `SYSTEM_ADMIN` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/platform/history` | `SYSTEM_ADMIN` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/platform/export` | `SYSTEM_ADMIN` | `gateway` |
+| `settings` | `POST /internal/v1/admin/settings/platform/values` | `SYSTEM_ADMIN` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/school/:scopeId` | `MANAGE_SCHOOL_SETTINGS` | `gateway` |
+| `settings` | `PUT /internal/v1/admin/settings/school/:scopeId/values/:key` | `MANAGE_SCHOOL_SETTINGS` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/school/:scopeId/history` | `MANAGE_SCHOOL_SETTINGS` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/group/:scopeId` | `MANAGE_GROUP` | `gateway` |
+| `settings` | `PUT /internal/v1/admin/settings/group/:scopeId/values/:key` | `MANAGE_GROUP` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/group/:scopeId/history` | `MANAGE_GROUP` | `gateway` |
+| `settings` | `GET /internal/v1/admin/settings/status` | `SYSTEM_ADMIN` | `gateway` |
+| `settings` | `GET /internal/v1/settings/me/preferences` | `OWN_SESSION` | `gateway` |
+| `settings` | `PUT /internal/v1/settings/me/preferences` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/register` | `PUBLIC` | `gateway` |
 | `identity` | `POST /internal/v1/auth/login` | `PUBLIC` | `gateway` |
 | `identity` | `POST /internal/v1/auth/refresh` | `REFRESH_SESSION` | `gateway` |
@@ -56,11 +64,11 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `DELETE /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
 | `identity` | `PUT /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
-| `identity` | `GET /internal/v1/admin/access` | `OWN_SESSION` | `gateway` |
+| `identity` | `GET /internal/v1/admin/access` | `OWN_SESSION` | `gateway`, `settings` |
 | `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
-| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content` |
+| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content`, `settings` |
 | `community` | `GET /internal/v1/community/audience-keys` | `SERVICE` | `gateway`, `content` |
 | `community` | `PUT /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
 | `community` | `DELETE /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |

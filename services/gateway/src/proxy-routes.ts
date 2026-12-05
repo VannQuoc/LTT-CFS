@@ -29,6 +29,7 @@ import {
   p1Failure,
   p1Problem,
   p1Routes,
+  settingsProblem,
 } from '@ltt/contracts';
 import type {
   FastifyReply,
@@ -36,6 +37,7 @@ import type {
   ServiceDefinition,
 } from '@ltt/service-kit';
 import type { createGatewayAuthentication } from './authentication.js';
+import { registerSettingsProxies } from './settings-proxy-routes.js';
 import { registerCommunityProxies } from './community-proxy-routes.js';
 import type { createInternalHttp } from './internal-http.js';
 import { registerP1Proxies } from './p1-proxy-routes.js';
@@ -186,6 +188,14 @@ export function registerProxyRoutes(
       },
       async handler(request, reply) {
         try {
+          const settings = definition.target === 'settings';
+          let prepared = settings ? prepare?.(request) : undefined;
+          const invalidInput = () =>
+            reply
+              .code(400)
+              .type('application/problem+json')
+              .send(p1Failure('p1.invalid_request'));
+          if (settings && prepare && !prepared) return invalidInput();
           const authorization = header(request, 'authorization');
           const token = accessRequired
             ? /^Bearer ([^\s,]+)$/iu.exec(authorization ?? '')?.[1]
@@ -201,12 +211,8 @@ export function registerProxyRoutes(
           );
           if (wait > 0) return rateLimited(reply, wait);
           if (accessRequired && !principal) return invalidSession(reply);
-          const prepared = prepare?.(request);
-          if (prepare && !prepared)
-            return reply
-              .code(400)
-              .type('application/problem+json')
-              .send(p1Failure('p1.invalid_request'));
+          if (!settings) prepared = prepare?.(request);
+          if (prepare && !prepared) return invalidInput();
           if (permission === 'SYSTEM_ADMIN' && authorization) {
             const access = await call('identity', p1Routes.adminAccess, {
               authorization,
@@ -247,9 +253,13 @@ export function registerProxyRoutes(
             });
             if (!response.ok) {
               const json: unknown = await response.json();
-              const body = p1
-                ? p1Problem.parse(json)
-                : identityProblem.parse(json);
+              const schema =
+                target === 'settings'
+                  ? settingsProblem
+                  : p1
+                    ? p1Problem
+                    : identityProblem;
+              const body = schema.parse(json);
               if (response.status !== body.status)
                 throw new Error('Status Identity không khớp hợp đồng.');
               if (
@@ -435,4 +445,5 @@ export function registerProxyRoutes(
 
   registerP1Proxies(expose);
   registerCommunityProxies(expose);
+  registerSettingsProxies(expose);
 }

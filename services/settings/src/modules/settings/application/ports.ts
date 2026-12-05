@@ -5,6 +5,7 @@ export type Address = {
   key: string;
   scope: 'platform' | 'school' | 'group';
   scopeId?: string | undefined;
+  schoolId?: string | undefined;
 };
 
 export type HistoryEntry = VersionedOverride & {
@@ -29,14 +30,6 @@ export interface SettingsStore {
   ): Promise<readonly HistoryEntry[]>;
 }
 
-export type Permission =
-  'PLATFORM_ADMIN' | 'MANAGE_SCHOOL_SETTINGS' | 'MANAGE_GROUP';
-export type Actor = { id: string };
-export type Authorize = (
-  actor: Actor,
-  permission: Permission,
-  scopeId: string | undefined,
-) => Promise<boolean>;
 export type Definition = {
   address: Address;
   lockable: boolean;

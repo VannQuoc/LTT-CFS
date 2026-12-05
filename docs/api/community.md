@@ -222,11 +222,11 @@ Các đường dẫn trong bảng dùng tiền tố `/api/community` và quyền
 
 Consumer cập nhật cache quyền và khoá người xem thuộc task Gateway tiếp theo. Xử lý `X-Act-As` thuộc task đăng bài với tư cách trang ở Content.
 
-Hai tuyến `SERVICE` nhận `x-service-token` của `gateway` hoặc `content`. Bên gọi truyền `userId` trực tiếp trong query. Phản hồi mang `Cache-Control: no-store`.
+Hai tuyến `SERVICE` nhận `x-service-token` của `gateway` hoặc `content`. Settings được gọi tuyến quyền. Bên gọi truyền `userId` trực tiếp trong query. Phản hồi mang `Cache-Control: no-store`.
 
 | Tuyến | Query | Thành công |
 |---|---|---|
-| `GET /internal/v1/community/permissions` | `userId`, `groupId`, `spaceId` tuỳ chọn | `{ permissions, member }`. Quyền là chuỗi thập phân. `member` báo tư cách thành viên đang hoạt động trong chính nhóm được hỏi. |
+| `GET /internal/v1/community/permissions` | `userId`, `groupId`, `spaceId` và `includeScope=true` tuỳ chọn | `{ permissions, member }` và `scope: { type, schoolId }` khi yêu cầu. Quyền là chuỗi thập phân. `member` báo tư cách thành viên đang hoạt động trong chính nhóm được hỏi. |
 | `GET /internal/v1/community/audience-keys` | `userId` | `{ keys }`. Tập khoá đã sắp xếp và bỏ trùng. |
 
 Truy vấn quyền trả `p1.not_found` (404) nếu thiếu nhóm hoặc không gian yêu cầu không thuộc nhóm. Tập khoá luôn có `public`. Thành viên đang hoạt động nhận `school:{schoolId}` cho mỗi nhóm trường và hai khoá `group:{groupId}:public`, `group:{groupId}:members` cho mỗi nhóm khác. Lượt theo dõi đang hoạt động thêm `followers:{accountId}`. Content dùng khoá trường để bao phủ không gian công khai trong trường. Nếu tập khoá vượt 5.000 mục, tuyến trả `p1.unavailable` (503).

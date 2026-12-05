@@ -32,7 +32,7 @@ name="ltt_nats_auth_${digest:0:12}"
 current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/nats/ltt.conf"}}{{.ConfigName}}{{end}}{{end}}' ltt_nats)
 case "$current" in
   ltt_nats_auth) fail 'Hãy chạy provision-content từ bản Content đã duyệt trước khi cài Community.' ;;
-  ltt_nats_auth_p1|ltt_nats_auth_p2) ;;
+  ltt_nats_auth_p1|ltt_nats_auth_p2|ltt_nats_auth_p3) ;;
   *) [[ $current =~ ^ltt_nats_auth_[0-9a-f]{12}$ ]] || fail 'Config NATS trên máy khác bản đã biết.' ;;
 esac
 
