@@ -293,10 +293,11 @@
 
 ## D-042 · Xoá tài khoản: chờ, huỷ, xoá theo lịch và đối soát sau khôi phục
 - **Ngày**: 2026-12-05
-- **Quyết định**: Dùng phiên mới để yêu cầu xoá và thu hồi toàn bộ phiên trong giao dịch. Người dùng có thể đăng nhập lại, đọc hạn qua tuyến riêng và huỷ khi còn chờ. Trong thời gian chờ, người dùng có thể đặt lại mật khẩu để đăng nhập lại, và quyền đặt lại mật khẩu chấm dứt khi tài khoản đã xoá. Job khoá tài khoản đến hạn bằng `SKIP LOCKED`, xoá dữ liệu định danh, giữ ID gốc và ghi sự kiện xoá cùng nhật ký có phiên bản qua outbox. Đối soát JSONL trước khi mở lại lưu lượng sau khi khôi phục.
+- **Quyết định**: Dùng phiên mới để yêu cầu xoá và thu hồi toàn bộ phiên trong giao dịch. Người dùng có thể đăng nhập lại, đọc hạn qua tuyến riêng và huỷ khi còn chờ. Trong thời gian chờ, người dùng có thể đặt lại mật khẩu để đăng nhập lại, và quyền đặt lại mật khẩu chấm dứt khi tài khoản đã xoá. Job khoá tài khoản đến hạn bằng `SKIP LOCKED`, xoá dữ liệu định danh, giữ ID gốc và ghi sự kiện xoá cùng nhật ký có phiên bản qua outbox. CLI đối soát trước khi mở lại lưu lượng sau khi khôi phục và hỗ trợ đầu vào JSONL.
 - **Vì sao**: Giữ hợp đồng đăng nhập và `GET me` hiện có. ID gốc cần cho các service đối soát và cho nhật ký xoá. Dấu thu hồi gồm ID phiên và thời điểm thu hồi giúp Gateway nhận biết token cũ sau khi hàng phiên đã xoá.
-- **Đừng đảo ngược khi**: Tiếp tục giữ khả năng đăng nhập trong trạng thái chờ. Khi đối soát, các mục đã có trong nhật ký ngoài cơ sở dữ liệu không phát lại sự kiện nhật ký. Consumer thuộc T11.15b. B2 Object Lock thuộc T11.15c.
+- **Đừng đảo ngược khi**: Tiếp tục giữ khả năng đăng nhập trong trạng thái chờ. Khi đối soát, các mục đã có trong nhật ký ngoài cơ sở dữ liệu không phát lại sự kiện nhật ký. Consumer xoá xuyên service theo D-043.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §14.1, §15, Plan 3 §5.18.
+- **Sổ nhật ký trên B2**: Identity ghi mỗi sự kiện nhật ký qua durable `identity-erasure-ledger` vào bucket `ops-erasure` (tên thật `ltt-ops-erasure-meomeo` vì tên bucket B2 duy nhất toàn cầu), dùng phiên bản trong khoá object và khoá COMPLIANCE tới thời điểm sự kiện cộng `identity.erasure.ledgerRetentionDays` (mặc định 120 ngày). Chỉ ACK sau khi PUT thành công. Khi khôi phục, CLI kiểm tra toàn bộ object, sắp theo thời điểm và phiên bản, rồi đối soát trước khi mở lưu lượng. Phiên bản đọc từ khoá giúp tiếp tục đếm đúng khi các object cũ đã hết hạn.
 
 ## D-043 · Xoá tài khoản xuyên service: ẩn danh hoá, chuyển quyền chủ, báo xong và phát lại
 - **Ngày**: 2026-12-05

@@ -4,6 +4,7 @@ import {
   defineEnv,
   outboxEnv,
 } from '@ltt/service-kit';
+import type { ObjectStoreOptions } from '@ltt/object-store';
 import { z } from 'zod';
 
 const key = z
@@ -88,6 +89,36 @@ export const env = defineEnv({
     required: false,
     secret: false,
   },
+  ERASURE_LEDGER_ENDPOINT: {
+    schema: redirect,
+    description: 'Điểm cuối HTTPS của kho nhật ký xoá.',
+    required: false,
+    secret: false,
+  },
+  ERASURE_LEDGER_REGION: {
+    schema: z.string().regex(/^[a-z0-9-]+$/u),
+    description: 'Vùng ký yêu cầu tới kho nhật ký xoá.',
+    required: false,
+    secret: false,
+  },
+  ERASURE_LEDGER_BUCKET: {
+    schema: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u),
+    description: 'Bucket nhật ký xoá.',
+    required: false,
+    secret: false,
+  },
+  ERASURE_LEDGER_KEY_ID: {
+    schema: z.string().min(1),
+    description: 'Mã khoá ứng dụng của bucket nhật ký xoá.',
+    required: false,
+    secret: true,
+  },
+  ERASURE_LEDGER_APP_KEY: {
+    schema: z.string().min(1),
+    description: 'Bí mật khoá ứng dụng của bucket nhật ký xoá.',
+    required: false,
+    secret: true,
+  },
   MFA_ENCRYPTION_KEY: {
     schema: key,
     description: 'Khóa AES-256-GCM mã hóa bí mật TOTP, dạng base64url.',
@@ -108,4 +139,21 @@ export function readAuthEnv(values: ReturnType<typeof env.read>) {
     google = { clientId, clientSecret, redirectUri };
   }
   return { google, mfaKey: values.MFA_ENCRYPTION_KEY };
+}
+
+export function readErasureLedgerEnv(
+  values: ReturnType<typeof env.read>,
+): ObjectStoreOptions | undefined {
+  const {
+    ERASURE_LEDGER_ENDPOINT: endpoint,
+    ERASURE_LEDGER_REGION: region,
+    ERASURE_LEDGER_BUCKET: bucket,
+    ERASURE_LEDGER_KEY_ID: accessKeyId,
+    ERASURE_LEDGER_APP_KEY: secretAccessKey,
+  } = values;
+  if (endpoint && region && bucket && accessKeyId && secretAccessKey)
+    return { endpoint, region, bucket, accessKeyId, secretAccessKey };
+  if (values.APP_ENV !== 'production' && !endpoint && !region && !bucket)
+    return undefined;
+  throw new Error('Thiếu cấu hình kho nhật ký xoá.');
 }

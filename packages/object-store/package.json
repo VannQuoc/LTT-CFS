@@ -1,0 +1,24 @@
+{
+  "name": "@ltt/object-store",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --pool=threads",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1185.0"
+  }
+}

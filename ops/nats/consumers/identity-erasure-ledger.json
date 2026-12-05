@@ -1,0 +1,11 @@
+{
+  "name": "identity-erasure-ledger",
+  "durable_name": "identity-erasure-ledger",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 32,
+  "deliver_policy": "all",
+  "replay_policy": "instant",
+  "filter_subject": "evt.identity.erasure.logged.v1"
+}

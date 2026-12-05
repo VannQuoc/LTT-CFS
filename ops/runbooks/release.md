@@ -59,6 +59,7 @@ Agent kiểm tra tag mới mỗi phút. Agent dùng lock `/var/lib/ltt/operation
 
 - Đầu vào thủ công gồm credential ký phát hành, token Tunnel, B2, Grafana và Telegram. Google và Turnstile dùng secret riêng khi bật. Bootstrap sinh khoá ký Gateway/Identity, seed NATS, mật khẩu DB/Valkey và ba khoá Identity. Nạp lại các khoá Identity khi khôi phục. [Danh sách file và chế độ quyền](bootstrap.md#đầu-vào-production)
 - Hai durable `gateway-revocations-a` và `gateway-revocations-b` do bootstrap cấp. Agent đổi slot cho task mới ở mỗi rollout hoặc rollback digest để task cũ vẫn nhận đủ sự kiện. Cấu hình này dùng một replica Gateway thường trực. Dùng cửa sổ bảo trì khi thay cấu hình stack để tránh hai task dùng chung slot.
+- Trước lần phát hành đầu tiên chứa T11.15c, cấp hai Docker secret nhật ký xoá, gắn cấu hình B2 vào Identity và áp cấu hình NATS từ tag đã ký. Deploy agent giữ cấu hình hiện có khi cập nhật image. Làm theo [runbook xoá tài khoản](erasure.md).
 - Nếu đã seed VPS từ manifest trước Identity, điều phối bước nâng topology, bổ sung DB, secrets và cập nhật release state trong cửa sổ bảo trì. Agent rollout digest làm việc với manifest có Identity từ lần bootstrap.
 - Với VPS đã chạy v0.1.1, chuẩn bị Content theo [runbook Content](content.md) trước lần rollout đầu tiên.
 

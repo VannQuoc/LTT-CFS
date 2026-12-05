@@ -39,6 +39,30 @@ if (
 if (stacks.some((stack) => ports.test(read(stack))))
   throw new Error('Swarm stack must publish zero ports.');
 
+const production = readEnv('ops/env/production.env');
+const staging = readEnv('ops/env/staging.env');
+const identity = read(stacks[0])
+  .split('\n  identity:\n')[1]
+  .split('\n  web:\n')[0];
+for (const key of ['ENDPOINT', 'REGION', 'BUCKET']) {
+  const name = 'ERASURE_LEDGER_' + key;
+  if (!production[name] || staging[name] || !identity.includes(name + ':'))
+    throw new Error('Invalid erasure ledger environment: ' + name);
+}
+for (const [key, secret] of [
+  ['KEY_ID', 'erasure_ledger_key_id'],
+  ['APP_KEY', 'erasure_ledger_app_key'],
+]) {
+  if (
+    !identity.includes(
+      'ERASURE_LEDGER_' + key + '_FILE: /run/secrets/' + secret,
+    ) ||
+    !identity.includes('      - ' + secret + '\n') ||
+    !read(stacks[0]).includes('  ' + secret + ':\n    external: true')
+  )
+    throw new Error('Missing erasure ledger secret: ' + secret);
+}
+
 if (process.argv.includes('--render')) {
   const examples = {
     POSTGRES_IMAGE: 'ltt-postgres:0.0.0',
@@ -58,8 +82,6 @@ if (process.argv.includes('--render')) {
     NATS_SAMPLE_PUB: 'example-sample',
     NATS_SETTINGS_PUB: 'example-settings',
   };
-  const production = readEnv('ops/env/production.env');
-  const staging = readEnv('ops/env/staging.env');
   for (const [deployment, profile] of [
     [production, profileM],
     [production, profileL],

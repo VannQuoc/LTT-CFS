@@ -8,6 +8,7 @@ import {
 import type { SettingKey } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
+import { ObjectStore } from '@ltt/object-store';
 import {
   accessTokenPublicJwk,
   createAccessTokenVerifier,
@@ -22,7 +23,7 @@ import {
   waitBetweenRuns,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
-import { readAuthEnv } from './env.js';
+import { readAuthEnv, readErasureLedgerEnv } from './env.js';
 import type { env } from './env.js';
 import {
   completionConsumer,
@@ -34,6 +35,10 @@ import {
 } from './modules/erasure/application/erasure.js';
 import { createErasureHandler } from './modules/erasure/http/routes.js';
 import { PgErasure } from './modules/erasure/infrastructure/pg-erasure.js';
+import {
+  ledgerConsumer,
+  writeLedgerEvent,
+} from './modules/erasure/infrastructure/object-ledger.js';
 import { registerIdentityRoutes } from './http/routes.js';
 import { createDirectoryHandlers } from './modules/admin/http/routes.js';
 import { PgDirectory } from './modules/admin/infrastructure/pg-directory.js';
@@ -76,6 +81,8 @@ export function createIdentityService(
   );
   const setting = <K extends SettingKey>(key: K) => settings.get(key);
   const { google: googleEnv, mfaKey } = readAuthEnv(options);
+  const ledgerOptions = readErasureLedgerEnv(options);
+  const ledger = ledgerOptions && new ObjectStore(ledgerOptions);
   const controller = new AbortController();
   const { signal } = controller;
   const workers: Promise<void>[] = [];
@@ -352,6 +359,27 @@ export function createIdentityService(
             ),
         }),
       );
+      if (ledger) {
+        track(
+          runDurableConsumer(nats, {
+            signal,
+            name: ledgerConsumer,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            // Giữ việc ghi đang lỗi trong durable để thử lại khi B2 hoạt động.
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed: () => logger.log('error', 'erasure.ledgerWriteFailed'),
+            handle: (event) =>
+              writeLedgerEvent(
+                ledger,
+                setting('identity.erasure.ledgerRetentionDays'),
+                event,
+              ),
+          }),
+        );
+      } else {
+        logger.log('info', 'erasure.ledgerDisabled');
+      }
       const send = createEventPublisher(nats, options.STARTUP_TIMEOUT_MS);
       track(
         runOutbox(db, {
@@ -434,6 +462,7 @@ export function createIdentityService(
       settings.stop();
     },
     async close() {
+      ledger?.close();
       try {
         await nats?.close();
       } finally {

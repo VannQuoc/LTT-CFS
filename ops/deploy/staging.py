@@ -92,6 +92,16 @@ def check(manifest, profile):
             swarm.ready(service, manifest["images"][service])
         if service in ROLLOUT_SERVICES:
             assert "APP_ENV=staging" in task["ContainerSpec"]["Env"], service
+        if service == "identity":
+            container = task["ContainerSpec"]
+            for env_name, secret_name in (("KEY_ID", "erasure_ledger_key_id"),
+                                          ("APP_KEY", "erasure_ledger_app_key")):
+                assert f"ERASURE_LEDGER_{env_name}_FILE=/run/secrets/{secret_name}" in container["Env"]
+                assert any(secret["SecretName"] == secret_name and secret["File"]["Name"] == secret_name
+                           for secret in container["Secrets"])
+            for env_name in ("ENDPOINT", "REGION", "BUCKET"):
+                assert not any(entry.startswith(f"ERASURE_LEDGER_{env_name}=")
+                               and not entry.endswith("=") for entry in container["Env"])
         if service == "content":
             container = task["ContainerSpec"]
             assert "CONTENT_CURSOR_KEY_FILE=/run/secrets/content_cursor_key" in container["Env"]

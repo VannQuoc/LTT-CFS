@@ -19,6 +19,7 @@ describe('registry', () => {
       ['identity.erasure.jobIntervalMinutes', 5, 1440, 60],
       ['identity.erasure.completionRetryMinutes', 15, 1440, 60],
       ['identity.erasure.batchSize', 1, 500, 50],
+      ['identity.erasure.ledgerRetentionDays', 30, 3650, 120],
     ] as const) {
       const definition = settingsRegistry[key];
       expect(definition).toMatchObject({

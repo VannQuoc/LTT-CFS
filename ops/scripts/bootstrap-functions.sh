@@ -85,6 +85,36 @@ install_community_secrets() {
   done
 }
 
+load_erasure_ledger_env() {
+  local name value
+  local -A seen=()
+  require_trusted_file "$1"
+  while IFS='=' read -r name value || [[ -n $name ]]; do
+    case "$name" in
+      ERASURE_LEDGER_ENDPOINT|ERASURE_LEDGER_REGION|ERASURE_LEDGER_BUCKET)
+        [[ ! -v seen[$name] ]] || fail "Duplicate bootstrap.env key: $name"
+        seen[$name]=1
+        export "$name=$value"
+        ;;
+    esac
+  done < "$1"
+  [[ ${ERASURE_LEDGER_REGION:-} =~ ^[a-z0-9]+(-[a-z0-9]+)+$ &&
+     ${ERASURE_LEDGER_REGION} != replace-region &&
+     ${ERASURE_LEDGER_ENDPOINT:-} == "https://s3.${ERASURE_LEDGER_REGION}.backblazeb2.com" &&
+     ${ERASURE_LEDGER_BUCKET:-} =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] ||
+    fail 'Điền endpoint, region và bucket B2 cho nhật ký xoá trong bootstrap.env.'
+}
+
+install_erasure_ledger_secrets() {
+  local name
+  for name in erasure_ledger_key_id erasure_ledger_app_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
 install_secrets() {
   local name service
   hex_password pg_admin
@@ -97,6 +127,7 @@ install_secrets() {
   done
   install_content_secrets
   install_community_secrets
+  install_erasure_ledger_secrets
   for name in identity_turnstile identity_google_client_secret; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
       printf '%s\n' disabled > "$secrets/$name"
@@ -111,6 +142,7 @@ install_secrets() {
   fi
   while IFS= read -r name; do
     [[ $name == \#* || -z $name ]] && continue
+    [[ $name == erasure_ledger_key_id || $name == erasure_ledger_app_key ]] && continue
     [[ $name =~ ^[a-z0-9_]+$ ]] || fail 'Invalid secret manifest entry.'
     if [[ $name == r2_* && ! -e $secrets/$name && ! -L $secrets/$name ]]; then continue; fi
     secret_file "$name"

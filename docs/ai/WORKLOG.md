@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 10:48 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T11.15c nhật ký xoá B2 Object Lock và đối soát sau khôi phục.
+- **Đã làm**: Package object-store, durable Identity, CLI đọc B2, cấu hình và cài secret, kiểm tra staging và runbook. Thay đổi chưa commit trên `13535eb`.
+- **Kiểm tra**: Turbo 19/19 với pnpm 10.32.1 từ cache, PostgreSQL 18.4 tích hợp Identity 35/35, ACL và áp lại durable giữ vị trí ACK trên NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack tĩnh, kit, ai-docs và ShellCheck đạt. Unit service-kit 32/32. Docker gặp EPERM, Python 18/19 vì lỗi `ssh-keygen`.
+- **Quyết định**: D-042 bổ sung B2 COMPLIANCE, 120 ngày mặc định. Tra API `@aws-sdk/client-s3` bằng Context7 và ghim bản stable `3.1185.0` theo npm registry. Context7 trả tài liệu hiện hành vì chưa có chỉ mục riêng cho phiên bản này. Đối chiếu tài liệu API S3 của Backblaze về đường dẫn và Object Lock.
+- **Tiếp theo**: Review, kiểm Swarm trên CI, cấp kho B2 và chạy diễn tập thật. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ trực tiếp.
+
 ## 2026-12-05 04:11 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T11.15b xoá tài khoản xuyên service.
 - **Đã làm**: Migration và consumer Content, Community, Identity. Báo hoàn tất qua outbox, phát lại có giới hạn, ACL JetStream, script `apply-nats` và runbook. Thay đổi chưa commit.
@@ -224,11 +231,3 @@
 - **Quyết định**: D-018 chốt hạn bản mã tại lần xoay. Access JWT dùng `typ=access+jwt` với `sid` và `jti`.
 - **Tiếp theo**: Review chéo, tách commit T11.4/T11.5 và mở PR riêng. T11.12 đấu nối HTTP, lịch dọn và gửi mail thật.
 - **Rủi ro**: Testcontainers thiếu Docker. Build web, test kit và script handoff gặp `EPERM`. Serena bị chặn khi tra symbol nên đã đọc file trực tiếp. Cài đầy đủ offline bị pnpm từ chối vì store của modules hiện tại khác store trong worktree.
-
-## 2026-12-03 00:21 +07:00 · codex · feat/identity/t11-loi
-- **Task**: T11.2–T11.3, hợp đồng Identity và chống dò mật khẩu.
-- **Đã làm**: Thêm DTO, quyền gọi, phản hồi đăng ký chung HTTP 202, sự kiện thu hồi và khóa registry. Thêm bộ đếm PostgreSQL, Turnstile và dọn theo lô. Tất cả trong worktree, trên T11.1 `ae6b47d`. Context7 đã tra `zod@4.6.7`.
-- **Kiểm tra**: Turbo `lint typecheck test build --filter='!@ltt/web'` 36/36, `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Hai bài tích hợp đạt với PostgreSQL 18.4 cục bộ. `--filter @ltt/identity test:integration` thiếu Docker. `--filter @ltt/web build` gặp `spawn EPERM`.
-- **Quyết định**: D-016 giữ khóa ân hạn trong registry. D-017 áp dụng Turnstile theo email và IP, thời gian chờ tăng dần theo IP.
-- **Tiếp theo**: Review chéo, hai commit T11.2 và T11.3 trong cùng PR T11.1, chạy lại Docker và build web trên CI. T11.12 đấu nối các adapter vào runtime.
-- **Rủi ro**: Turnstile đã kiểm bằng phản hồi Siteverify giả lập. Xác nhận widget và bí mật thật khi đấu nối. Script handoff gặp `EPERM` khi gọi Git, đã bàn giao thủ công. Serena bị chặn quyền khi tra symbol.

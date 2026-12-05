@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T11.15b theo đặc tả trong phiên.
+- **Issue**: T11.15c theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Xoá tài khoản ở Content và Community, báo hoàn tất và phát lại qua Identity.
-- **Tiêu chí xong**: Hai consumer xử lý idempotent và báo qua outbox. Identity phát lại theo lô khi thiếu báo cáo. Cập nhật ACL và durable JetStream từ tag đã ký.
-- **Đã xong**: Thay đổi chưa commit trên `4f6fb76`. Turbo đạt 32/32, PostgreSQL 18.4 đạt Identity 34/34, Content 17/17, Community 54/54. Ma trận ACL và việc áp lại consumer giữ vị trí ACK đạt trên NATS 2.12.4 cục bộ. ShellCheck, kiến trúc, contracts, ma trận nội bộ, stack tĩnh và kit đạt.
-- **Còn lại**: Review và kiểm Swarm trên CI vì Docker gặp EPERM. Python đạt 18/19 do ca ký tag lỗi `ssh-keygen`. T11.15c gồm nhật ký B2 Object Lock, đọc B2 để đối soát và diễn tập khôi phục sau khi chốt S3 client và tài khoản B2.
+- **Mục tiêu**: Ghi nhật ký xoá trong B2 Object Lock và đối soát trước khi mở lại lưu lượng sau khôi phục.
+- **Tiêu chí xong**: Consumer chỉ ACK sau PUT. CLI xác thực và đọc đủ trang, đối soát trạng thái đã xoá, đang chờ và đã huỷ. Cập nhật NATS, secret, stack và quy trình khôi phục.
+- **Đã xong**: Thay đổi chưa commit trên `13535eb`. Turbo 19/19, Identity tích hợp 35/35 với PostgreSQL 18.4. Ma trận ACL và áp lại consumer giữ vị trí ACK đạt trên NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack tĩnh và kit đạt.
+- **Còn lại**: CI kiểm Docker/Swarm do môi trường Windows gặp EPERM. Python đạt 18/19, ca chữ ký gặp lỗi `ssh-keygen`. Chủ dự án tạo bucket, cấp khoá, thử ghi đọc trên B2 và diễn tập khôi phục thật.
 - **Lệnh tiếp tục**: `git diff` và `node tools/check-nats.mjs` trên máy có Docker. Trình tự triển khai ở `ops/runbooks/erasure.md`.
-- **Cập nhật**: 2026-12-05 04:11 +07:00
+- **Cập nhật**: 2026-12-05 10:48 +07:00

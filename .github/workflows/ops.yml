@@ -50,7 +50,7 @@ jobs:
       - run: node tools/check-stack.mjs --render
       - name: Bash syntax and ShellCheck
         run: |
-          files=(ops/hosts/linux/*.sh ops/scripts/*.sh ops/scripts/bootstrap-production ops/scripts/settings-cli ops/scripts/grant-platform-admin ops/scripts/provision-content ops/scripts/provision-community ops/scripts/apply-nats ops/scripts/restore-drill ops/nats/apply.sh ops/deploy/*.sh ops/backup/*.sh ops/images/ltt-pgbackrest ops/images/ltt-restore)
+          files=(ops/hosts/linux/*.sh ops/scripts/*.sh ops/scripts/bootstrap-production ops/scripts/settings-cli ops/scripts/grant-platform-admin ops/scripts/provision-content ops/scripts/provision-community ops/scripts/provision-erasure-ledger ops/scripts/apply-nats ops/scripts/restore-drill ops/nats/apply.sh ops/deploy/*.sh ops/backup/*.sh ops/images/ltt-pgbackrest ops/images/ltt-restore)
           for file in "${files[@]}"; do bash -n "$file"; done
           shellcheck -x "${files[@]}"
       - name: Deploy agent rejection and rollback tests

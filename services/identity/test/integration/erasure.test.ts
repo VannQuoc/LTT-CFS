@@ -13,7 +13,10 @@ import { openPostgres, sql } from '@ltt/db-kit';
 import { decodeOutboxEvent } from '@ltt/service-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { reconcileErasureFile } from '../../src/erasure-reconcile-cli.js';
+import {
+  reconcileErasureFile,
+  reconcileErasureSource,
+} from '../../src/erasure-reconcile-cli.js';
 import { PasswordAccounts } from '../../src/modules/credentials/application/password-accounts.js';
 import { PasswordReset } from '../../src/modules/credentials/application/password-reset.js';
 import type { CredentialMailMessage } from '../../src/modules/credentials/application/credential-mail.js';
@@ -587,6 +590,99 @@ it('khôi phục trạng thái từ JSONL, giữ yêu cầu mới hơn và tiế
   await store.cancel(pendingActor);
   expect((await events()).at(-1)?.envelope).toMatchObject({
     version: 2,
+    payload: { action: 'cancelled' },
+  });
+});
+
+it('đối soát --from-ledger khi khôi phục DB cũ hơn sự kiện xoá', async () => {
+  const [erased, pending, cancelled] = await Promise.all([
+    user(),
+    user(),
+    user(),
+  ]);
+  const at = new Date(now.getTime() - 2_000).toISOString();
+  const finishedAt = new Date(now.getTime() - 1_000).toISOString();
+  const dueAt = new Date(now.getTime() + 86_400_000).toISOString();
+  const objects = new Map<string, Uint8Array>();
+  function object(
+    userId: string,
+    version: number,
+    action: ErasureLedgerEntry['action'],
+    time: string,
+  ) {
+    objects.set(
+      `ledger/${userId}/${String(version).padStart(12, '0')}-${action}.json`,
+      new TextEncoder().encode(
+        JSON.stringify({ userId, at: time, dueAt, action }),
+      ),
+    );
+  }
+  object(erased.userId, 40, 'erased', finishedAt);
+  object(erased.userId, 39, 'requested', at);
+  object(pending.userId, 24, 'requested', at);
+  object(cancelled.userId, 4, 'cancelled', at);
+  object(cancelled.userId, 3, 'requested', at);
+
+  const ledger = {
+    async *listKeys(prefix: string) {
+      expect(prefix).toBe('ledger/');
+      yield* objects.keys();
+    },
+    async getObject(key: string) {
+      const value = objects.get(key);
+      if (!value) throw new Error('Thiếu object thử.');
+      return value;
+    },
+  };
+  const getStates = async () =>
+    new Map(
+      (
+        await db.execute<{ id: string; status: string }>(
+          sql`SELECT id, status FROM users`,
+        )
+      ).map(({ id, status }) => [id, status]),
+    );
+  expect(await db.execute(sql`SELECT id FROM erasure_log`)).toEqual([]);
+  expect([...(await getStates())].map(([, status]) => status)).toEqual(
+    Array.from({ length: 3 }, () => 'active'),
+  );
+
+  const invalidKey = 'ledger/invalid.json';
+  objects.set(invalidKey, new TextEncoder().encode('{}'));
+  await expect(
+    reconcileErasureSource(store, '--from-ledger', ledger),
+  ).rejects.toThrow('Object nhật ký xoá không hợp lệ');
+  expect(await db.execute(sql`SELECT id FROM erasure_log`)).toEqual([]);
+  expect(await events()).toEqual([]);
+  objects.delete(invalidKey);
+
+  await reconcileErasureSource(store, '--from-ledger', ledger);
+  await reconcileErasureSource(store, '--from-ledger', ledger);
+  expect(await getStates()).toEqual(
+    new Map([
+      [erased.userId, 'erased'],
+      [pending.userId, 'pending_erasure'],
+      [cancelled.userId, 'active'],
+    ]),
+  );
+  const pendingActor = { ...pending, sessionId: await session(pending.userId) };
+  await expect(store.state(pendingActor)).resolves.toEqual({
+    status: 'pending',
+    dueAt,
+  });
+  expect(
+    (await events()).filter(({ subject }) => subject === identityUserErased),
+  ).toEqual([
+    expect.objectContaining({
+      envelope: expect.objectContaining({ entity_id: erased.userId }),
+    }),
+  ]);
+  expect(
+    (await events()).filter(({ subject }) => subject === identityErasureLogged),
+  ).toEqual([]);
+  await store.cancel(pendingActor);
+  expect((await events()).at(-1)?.envelope).toMatchObject({
+    version: 25,
     payload: { action: 'cancelled' },
   });
 });

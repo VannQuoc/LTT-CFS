@@ -362,6 +362,11 @@ services:
       AUTH_HASH_KEY_FILE: /run/secrets/identity_auth_hash_key
       REFRESH_ENCRYPTION_KEY_FILE: /run/secrets/identity_refresh_encryption_key
       MFA_ENCRYPTION_KEY_FILE: /run/secrets/identity_mfa_encryption_key
+      ERASURE_LEDGER_ENDPOINT: "${ERASURE_LEDGER_ENDPOINT:-}"
+      ERASURE_LEDGER_REGION: "${ERASURE_LEDGER_REGION:-}"
+      ERASURE_LEDGER_BUCKET: "${ERASURE_LEDGER_BUCKET:-}"
+      ERASURE_LEDGER_KEY_ID_FILE: /run/secrets/erasure_ledger_key_id
+      ERASURE_LEDGER_APP_KEY_FILE: /run/secrets/erasure_ledger_app_key
       TURNSTILE_SECRET_FILE: /run/secrets/identity_turnstile
       GOOGLE_CLIENT_SECRET_FILE: /run/secrets/identity_google_client_secret
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
@@ -375,6 +380,8 @@ services:
       - identity_auth_hash_key
       - identity_refresh_encryption_key
       - identity_mfa_encryption_key
+      - erasure_ledger_key_id
+      - erasure_ledger_app_key
       - identity_turnstile
       - identity_google_client_secret
     deploy:
@@ -434,6 +441,10 @@ secrets:
   identity_refresh_encryption_key:
     external: true
   identity_mfa_encryption_key:
+    external: true
+  erasure_ledger_key_id:
+    external: true
+  erasure_ledger_app_key:
     external: true
   identity_turnstile:
     external: true

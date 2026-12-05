@@ -121,6 +121,7 @@ load_stack_env() {
   # shellcheck source=/dev/null
   source "$ops/env/profile-$profile.env"
   set +a
+  load_erasure_ledger_env "$secure/bootstrap.env"
   if [[ $mode == drill ]]; then
     export APP_ENV=drill B2_REPO_PATH=/ltt/drill
   fi
@@ -135,6 +136,7 @@ load_stack_env() {
         [[ ! -v $name ]] || fail "Duplicate bootstrap.env key: $name"
         export "$name=$value"
         ;;
+      ERASURE_LEDGER_ENDPOINT|ERASURE_LEDGER_REGION|ERASURE_LEDGER_BUCKET) ;;
       NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|NATS_GATEWAY_PUB|NATS_IDENTITY_PUB|NATS_CONTENT_PUB|NATS_COMMUNITY_PUB)
         [[ $value == "${!name}" ]] || fail "Legacy $name does not match its seed."
         ;;

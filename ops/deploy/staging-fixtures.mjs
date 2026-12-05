@@ -13,6 +13,8 @@ for (const key of [
   'r2_secret_access_key',
   'b2_key_id',
   'b2_application_key',
+  'erasure_ledger_key_id',
+  'erasure_ledger_app_key',
   'telegram_bot_token',
 ]) {
   write(key, hex() + '\n');

@@ -27,6 +27,14 @@ export const identityConfig = defineConfigSection('identity', 'Xoá tài khoản
     ['identity'],
     { unit: 'phút' },
   ),
+  'identity.erasure.ledgerRetentionDays': config(
+    z.int().min(30).max(3650),
+    120,
+    'Thời hạn khoá nhật ký xoá trên B2',
+    'Số ngày khoá tính từ lúc ghi sự kiện. Vận hành giữ ít nhất thời hạn bản sao lưu dài nhất cộng 30 ngày.',
+    ['identity'],
+    { unit: 'ng?y' },
+  ),
   'identity.erasure.batchSize': config(
     z.int().min(1).max(500),
     50,

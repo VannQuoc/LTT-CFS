@@ -169,21 +169,24 @@ async function verifyErasurePermissions(dial) {
   const communityDone = 'evt.community.user.erasure.completed.v1';
   const roles = {
     identity: {
-      consumer: 'identity-erasure-completions',
+      consumers: {
+        'identity-erasure-completions': [contentDone, communityDone],
+        'identity-erasure-ledger': [logged],
+      },
       publishes: [erased, logged],
-      receives: [contentDone, communityDone],
     },
     content: {
-      consumer: 'content-user-erasure',
+      consumers: { 'content-user-erasure': [erased] },
       publishes: [contentDone],
-      receives: [erased],
     },
     community: {
-      consumer: 'community-user-erasure',
+      consumers: { 'community-user-erasure': [erased] },
       publishes: [communityDone],
-      receives: [erased],
     },
   };
+  const consumers = Object.values(roles).flatMap(({ consumers }) =>
+    Object.keys(consumers),
+  );
   for (const [role, policy] of Object.entries(roles)) {
     const connection = await dial(role);
     try {
@@ -197,8 +200,8 @@ async function verifyErasurePermissions(dial) {
             /permission/i,
           );
       }
-      for (const { consumer } of Object.values(roles)) {
-        if (consumer === policy.consumer) {
+      for (const consumer of consumers) {
+        if (Object.hasOwn(policy.consumers, consumer)) {
           await js.consumers.get('EVENTS', consumer);
         } else {
           for (const api of ['INFO', 'MSG.NEXT']) {
@@ -217,19 +220,21 @@ async function verifyErasurePermissions(dial) {
       await connection.close();
     }
   }
-  for (const [role, { consumer, receives }] of Object.entries(roles)) {
+  for (const [role, policy] of Object.entries(roles)) {
     const connection = await dial(role);
     try {
-      const durable = await jetstream(connection).consumers.get(
-        'EVENTS',
-        consumer,
-      );
-      for (const subject of receives) {
-        const message = await durable.next({ expires: 1000 });
-        assert.equal(message?.subject, subject);
-        assert.equal(await message.ackAck(), true);
+      for (const [consumer, receives] of Object.entries(policy.consumers)) {
+        const durable = await jetstream(connection).consumers.get(
+          'EVENTS',
+          consumer,
+        );
+        for (const subject of receives) {
+          const message = await durable.next({ expires: 1000 });
+          assert.equal(message?.subject, subject);
+          assert.equal(await message.ackAck(), true);
+        }
+        assert.equal(await durable.next({ expires: 1000 }), null);
       }
-      assert.equal(await durable.next({ expires: 1000 }), null);
     } finally {
       await connection.close();
     }

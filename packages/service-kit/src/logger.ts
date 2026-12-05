@@ -11,6 +11,8 @@ const events = [
   'settings.stale',
   'settings.unavailable',
   'erasure.completionIgnored',
+  'erasure.ledgerDisabled',
+  'erasure.ledgerWriteFailed',
   'identity.mail.preview.email_otp',
   'identity.mail.preview.password_reset',
   'identity.mail.preview.password_changed',

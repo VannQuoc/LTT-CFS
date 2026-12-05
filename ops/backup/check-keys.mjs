@@ -17,6 +17,11 @@ try {
   const run = () => execFileSync('python3', ['-B', script, root, jwksPath], { encoding: 'utf8' });
   const first = run();
   const names = readdirSync(root);
+  const manifest = readFileSync(new URL('../secrets.manifest', import.meta.url), 'utf8').split(/\r?\n/);
+  for (const name of ['erasure_ledger_key_id', 'erasure_ledger_app_key']) {
+    assert.equal(manifest.filter((secret) => secret === name).length, 1);
+    assert.ok(!names.includes(name), 'Bootstrap chỉ cài khoá nhật ký do chủ dự án cấp.');
+  }
   const initial = names.map((name) => {
     const path = join(root, name);
     assert.equal(statSync(path).mode & 0o777, 0o600);

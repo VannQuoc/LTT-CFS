@@ -342,7 +342,9 @@ export class PgErasure {
     });
   }
 
-  async reconcile(entries: readonly ErasureLedgerEntry[]) {
+  async reconcile(
+    entries: readonly (ErasureLedgerEntry & { version?: number })[],
+  ) {
     for (const { entry, request, version } of latestErasureEntries(entries)) {
       const { userId, action } = entry;
       const at = new Date(entry.at);
