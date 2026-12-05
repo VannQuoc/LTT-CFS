@@ -1,6 +1,6 @@
 # Phòng mẫu giao diện LTT Confession
 
-Mười concept giao diện khác nhau về cách điều hướng, cách đọc và chuyển động, dựng để chủ dự án chọn hướng trước khi làm lại `apps/web`. Đây là bản mẫu, không phải code sản phẩm: không có package.json, không cài thư viện, chỉ HTML, CSS và ES module. Font tải từ Google Fonts nên máy cần có mạng.
+Các concept giao diện để chủ dự án chọn hướng trước khi làm lại `apps/web`. Đây là bản mẫu, không phải code sản phẩm: không có package.json, không cài thư viện, chỉ HTML, CSS và ES module. Font tải từ Google Fonts nên máy cần có mạng.
 
 ## Chạy
 
@@ -12,26 +12,24 @@ Mở http://localhost:4600. Đổi cổng bằng biến `PORT`.
 
 ## Dùng
 
-- Trang đầu là thư viện 10 concept, mỗi ô là bản chạy thật thu nhỏ. Bấm một ô để mở trình xem.
-- Trình xem có 10 màn cho mỗi concept: Splash, Trang chủ, Đăng nhập, Bảng tin, Soạn bài, Chi tiết bài, Tin nhắn, Tiện ích trường, Hồ sơ, Quản trị.
-- Phím tắt: `←` `→` đổi concept, `1` đến `0` đổi màn, `D` đổi điện thoại hoặc máy tính, `R` phát lại chuyển động, `Esc` về thư viện.
+- Trang đầu chia hai nhóm: **Đề xuất** (LTT Hub, Pulse) và **Tham khảo từ vòng 1** (sáu concept cũ, chỉ giữ phần chủ dự án khen). Bấm một ô để mở trình xem.
+- Mỗi concept có danh sách màn riêng ở thanh dưới trình xem. Concept cũ dùng 10 màn chung: Splash, Trang chủ, Đăng nhập, Bảng tin, Soạn bài, Chi tiết bài, Tin nhắn, Tiện ích trường, Hồ sơ, Quản trị.
+- Phím tắt: `←` `→` đổi concept, `1` đến `0` đổi tới 10 màn đầu, `D` đổi điện thoại hoặc máy tính, `R` phát lại chuyển động, `Esc` về thư viện.
 - Đường dẫn chia sẻ được: `?c=<concept>&s=<màn>&d=m|d&dark=1`.
 - Mở thẳng một concept toàn màn hình: `/concepts/<concept>/?s=<màn>`.
+- Thả cảm xúc (dùng chung ở `shared/rx.js`): chạm để thích, nhấn giữ hoặc rê chuột một nhịp để mở bảng 6 cảm xúc, kéo ngón tay qua rồi thả để chọn. Bàn phím: `Shift+Enter` trên nút để mở bảng, `Tab` để chuyển, `Esc` để đóng.
 
-## Mười concept
+## Vòng 2 (05/12/2026)
 
-| Số | Mã | Tên | Điểm khác biệt về trải nghiệm |
+| Số | Mã | Tên | Ý chính |
 |---|---|---|---|
-| 01 | `notebook` | Sổ tay học trò | Mở như cuốn sổ, bảng ghim giấy note, viết trên thẻ rồi gấp thành phong thư khi ẩn danh |
-| 02 | `brutal` | Neo-brutal | Băng chữ chạy, bảng tin xếp hạng, soạn bài như in poster |
-| 03 | `glass` | Aurora kính | Lướt chồng thẻ confession, thanh tab nổi, mọi thứ mở bằng sheet |
-| 04 | `bento` | Bento | Màn chính là bảng điều khiển ô, bấm ô nào ô đó nở thành màn |
-| 05 | `paper` | Báo tường | Đọc như tờ báo, bài chi tiết là bài báo, bình luận là thư bạn đọc |
-| 06 | `terminal` | Terminal | Điều khiển bằng lệnh và phím, chia khung như tmux |
-| 07 | `clay` | Clay | Trò chơi hoá: chuỗi ngày, XP, nhiệm vụ, huy hiệu, soạn bài theo từng bước |
-| 08 | `chat` | Chat-first | Mọi thứ là hộp thư: kênh confession là nhóm chat, tiện ích là bot |
-| 09 | `swiss` | Swiss | Mỗi confession một màn, cuộn dọc từng bài, chữ khổng lồ, một màu đỏ |
-| 10 | `neon` | Neon Y2K | Đài phát thanh: vặn núm đổi kênh, confession lên sóng, sticker và neon |
+| 01 | `hub` | LTT Hub | Hướng chính. Thanh 5 mục kiểu TikTok: Trang chủ, Khám phá, Confession, Tin nhắn, Tôi. Theme sổ tay (concept Sổ tay cũ), form đăng nhập theo Aurora kính, splash dạng motion theo Chat-first. Khám phá chia nhóm (Học tập, Ăn uống, Cộng đồng, Góc đặc biệt) rồi mới vào từng tiện ích. Confession cuộn dọc từng bài. Mục Tôi có hồ sơ, chuỗi ngày, huy hiệu, bài của tôi (confession chỉ mình thấy) và cài đặt đầy đủ. |
+| | `hub` › Lưu bút | Skin báo tường | Viết lưu bút, niêm phong tới ngày bế giảng. |
+| | `hub` › Radio | Skin neon | Gửi tâm sự để DJ đọc lên sóng. |
+| | `hub` › Khoảnh khắc | Skin đất sét | Ảnh nhanh cho bạn thân kiểu Locket, tự xoá sau 24 giờ, chuỗi ngày, nhiệm vụ. |
+| 02 | `pulse` | Pulse | Phương án so sánh theo X, Threads, TikTok, Facebook: luồng, tin dạng thẻ, Confession toàn màn, ghi chú trên ảnh đại diện. |
+
+Tham khảo từ vòng 1: `notebook`, `glass`, `paper`, `clay`, `chat`, `neon`. Đã bỏ: Neo-brutal, Bento, Terminal, Swiss.
 
 ## Cấu trúc
 
@@ -39,8 +37,9 @@ Mở http://localhost:4600. Đổi cổng bằng biến `PORT`.
 server.mjs            máy chủ tĩnh, chặn đường dẫn ra ngoài thư mục và file ẩn
 index.html lab.*      thư viện và trình xem
 shared/kit.js         khung chung: icon, điều hướng giữa các màn, trao đổi với trình xem
+shared/rx.js rx.css   nút thả cảm xúc nhấn giữ dùng chung
 shared/data.js        dữ liệu giả như app đã đủ tính năng (bài ẩn danh không có author)
-shared/concepts.js    danh sách concept
+shared/concepts.js    danh sách concept, nhóm và danh sách màn riêng
 concepts/<mã>/        index.html, style.css, app.js riêng của từng concept
 ```
 
