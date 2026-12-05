@@ -67,9 +67,9 @@
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
 - **Agent**: claude
 - **Trạng thái**: tạm dừng
-- **Mục tiêu**: Phòng mẫu 10 concept giao diện khác nhau về UX để chủ dự án chọn.
-- **Tiêu chí xong**: 10 concept, mỗi concept 10 màn có tương tác, ảnh Playwright ở 390 px và 1440 px, chạy được bằng Node trên Windows.
-- **Đã xong**: `prototypes/design-lab/` đủ 10 concept × 10 màn, trình xem, readme. Quét tự động 200 màn (2 cỡ × 10 concept × 10 màn): không lỗi JS, không tràn ngang sau khi sửa.
-- **Còn lại**: (1) chờ chủ dự án chọn concept; (2) làm lại `apps/web` bám concept đã chọn và `docs/design/explorations/brand-explorer.html`, review đặt hai bản cạnh nhau.
+- **Mục tiêu**: Chốt hướng giao diện bằng phòng mẫu chạy được, rồi làm lại `apps/web` theo hướng đã chốt.
+- **Tiêu chí xong**: Chủ dự án chọn một concept; ảnh Playwright 390 px và 1440 px không lỗi JS, không tràn ngang.
+- **Đã xong**: Vòng 1 (10 concept) đã được nhận xét. Vòng 2: concept chính `hub` (thanh 5 mục kiểu TikTok, Khám phá phân cấp, mục Tôi chi tiết, Confession cuộn dọc, skin riêng cho Lưu bút, Radio, Khoảnh khắc, 17 màn), concept so sánh `pulse` (X/Threads/TikTok/Facebook, 9 màn), nút thả cảm xúc nhấn giữ dùng chung `shared/rx.js`; bỏ brutal, bento, terminal, swiss; thư viện chia Đề xuất và Tham khảo. Quét 52 màn (hub 17 và pulse 9, mỗi màn hai cỡ): không lỗi JS, không tràn ngang.
+- **Còn lại**: (1) chờ chủ dự án nhận xét vòng 2; (2) làm lại `apps/web` theo hướng đã chốt và `docs/design/explorations/brand-explorer.html`, review đặt hai bản cạnh nhau; (3) trang quản trị và mod làm kỹ sau.
 - **Lệnh tiếp tục**: `node prototypes/design-lab/server.mjs` rồi mở http://localhost:4600.
-- **Cập nhật**: 2026-12-03 18:35 +07:00
+- **Cập nhật**: 2026-12-05 14:45 +07:00

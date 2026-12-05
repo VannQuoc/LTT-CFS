@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 14:45 +07:00 · claude · chore/web/design-lab
+- **Task**: Vòng 2 phòng mẫu giao diện theo nhận xét của chủ dự án.
+- **Đã làm**: Thêm `concepts/hub` (hướng chính) và `concepts/pulse` (so sánh), `shared/rx.js` + `rx.css` (thả cảm xúc nhấn giữ), màn riêng theo concept trong trình xem, thư viện chia Đề xuất và Tham khảo; xoá brutal, bento, terminal, swiss.
+- **Kiểm tra**: `node --check` mọi file JS → đạt; Playwright 390 px và 1440 px cho 26 màn mới → 0 lỗi JS, 0 tràn ngang; thử nhấn giữ chọn "Haha" → đổi đúng nút và số đếm.
+- **Quyết định**: Hướng UI tạm theo nhận xét vòng 2, chưa chốt; ghi trong project memory, chưa vào DECISIONS.
+- **Tiếp theo**: Chờ chủ dự án nhận xét `hub` và `pulse`, rồi làm lại `apps/web`.
+
 ## 2026-12-03 18:35 +07:00 · claude · chore/web/design-lab
 - **Task**: Phòng mẫu 10 concept giao diện để chủ dự án chọn hướng.
 - **Đã làm**: `prototypes/design-lab/` không phụ thuộc thư viện: server tĩnh, trình xem (phím ←/→, 1–0, D, R, Esc), dữ liệu giả đủ tính năng, 10 concept × 10 màn (notebook, brutal, glass, bento, paper, terminal, clay, chat, swiss, neon), readme.
@@ -233,11 +240,3 @@
 - **Kiểm tra**: frozen install, Turbo 24/24 không cache, `test:arch` cùng thử nghiệm 9 dòng vi phạm, `contracts:check` (10/10), `test:generator`, `node tools/agent-kit/check.mjs`, phân tích YAML và kiểm tra SHA đạt. Máy thiếu actionlint và Docker. Test kit gặp `spawn EPERM`; chạy cùng tiến trình được 22/32. Hai script handoff gặp `spawnSync git EPERM`, bàn giao thủ công.
 - **Tiếp theo**: review và commit bước 3, xác minh job tích hợp và SARIF của CodeQL trên GitHub, đối chiếu Secret scanning, Push protection và Dependabot với runbook. Bật PostgreSQL sau khi driver được duyệt và có test entrypoint.
 - **Rủi ro**: NATS trên runner Ubuntu chưa được xác minh. Cổng tĩnh kiểm tra đường dẫn và phụ thuộc workspace, quyền kết nối PostgreSQL lúc chạy cần được kiểm chứng bằng role của từng service.
-
-## 2026-12-02 16:59 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: P0 nửa 1, bước 2/3, mẫu vàng, settings, transport NATS KV và generator.
-- **Đã làm**: đưa quy tắc staging và drill vào registry, thêm transport NATS KV, bootstrap và trace HTTP/NATS, SQL ghi giá trị/lịch sử/outbox và consumer inbox, API nội bộ P0, generator và mẫu env. Hai service nhận `DatabaseFactory`; các kịch bản tích hợp PostgreSQL đã viết, chờ đăng ký với driver. Thay đổi nằm trong worktree vì Git bị từ chối tạo `index.lock`.
-- **Kiểm tra**: frozen install, Turbo 24/24, `test:generator`, sinh env catalog, `node tools/agent-kit/check.mjs` và `git diff --check` đạt. Test NATS gặp lỗi không có container runtime. Test kit và hai script handoff gặp `spawn EPERM`; bàn giao thủ công theo mẫu skill.
-- **Quyết định**: D-009 ghi cách nối snapshot với watch và giữ tombstone trong KV.
-- **Tiếp theo**: duyệt driver (đề xuất `pg` và `@types/pg` 8.23.1), nối hai điểm vào, đăng ký hai suite PostgreSQL và chạy các test Testcontainers trên máy có Docker.
-- **Rủi ro**: cần xác nhận trên NATS thật rằng watch mở trước lịch sử, CAS giữ version lớn nhất khi relay chạy đồng thời và client tải lại sau mất kết nối. API token vận hành P0 chỉ có quyền cấp hệ thống.
