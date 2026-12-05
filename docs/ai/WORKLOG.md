@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 16:30 +07:00 · claude · chore/web/design-lab
+- **Task**: Vòng 3 phòng mẫu giao diện theo nhận xét vòng 2 của chủ dự án.
+- **Đã làm**: Đổi `concepts/hub` thành `concepts/cfs` (LTT CFS): nút + ở giữa thanh dưới, bỏ tab Confession riêng, confession giấy note chọn nét chữ tay, đăng ký Google hoặc tên đăng nhập/email/mật khẩu, mục Tôi kiểu menu Facebook (acc quản lý, thẻ Quản lý, lối tắt, nhóm gập), sheet chuyển acc lớp/CLB, trang cá nhân và màn tuỳ biến kiểu Discord, lượt khách ghé bật tắt, cài đặt hai cột. Commit d43ee2c.
+- **Kiểm tra**: `node --check concepts/cfs/app.js` → đạt; Playwright 20 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; thử chuyển acc, nút +, đổi màu/khung/bố cục ở màn tuỳ biến, độ mạnh mật khẩu → đúng.
+- **Tiếp theo**: Chờ chủ dự án nhận xét `cfs`, rồi làm lại `apps/web`.
+
 ## 2026-12-05 14:45 +07:00 · claude · chore/web/design-lab
 - **Task**: Vòng 2 phòng mẫu giao diện theo nhận xét của chủ dự án.
 - **Đã làm**: Thêm `concepts/hub` (hướng chính) và `concepts/pulse` (so sánh), `shared/rx.js` + `rx.css` (thả cảm xúc nhấn giữ), màn riêng theo concept trong trình xem, thư viện chia Đề xuất và Tham khảo; xoá brutal, bento, terminal, swiss.
@@ -233,10 +239,3 @@
 - **Quyết định**: D-010. Đã tra Context7 cho Drizzle 0.45.4 và pg 8.23.1. Context7 trả tài liệu pg hiện hành, đã đối chiếu thêm mã nguồn pool đúng tag.
 - **Tiếp theo**: Review, commit rồi xác minh CI với Docker. Khai báo pool và URL riêng khi cấp database/role trên cụm triển khai.
 - **Rủi ro**: Độ trễ settings qua PostgreSQL outbox và JetStream KV cần xác nhận trong cửa sổ 2 giây.
-
-## 2026-12-02 17:07 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: P0 nửa 1, bước 3/3, test kiến trúc và CI PR.
-- **Đã làm**: thêm `test:arch`, nối các job chất lượng, Testcontainers NATS và CodeQL JS/TS vào workflow có job agent-kit Linux/Windows. Ghi bước tích hợp PostgreSQL chờ driver và runbook cho thiết lập repo public. Thay đổi chờ Claude commit.
-- **Kiểm tra**: frozen install, Turbo 24/24 không cache, `test:arch` cùng thử nghiệm 9 dòng vi phạm, `contracts:check` (10/10), `test:generator`, `node tools/agent-kit/check.mjs`, phân tích YAML và kiểm tra SHA đạt. Máy thiếu actionlint và Docker. Test kit gặp `spawn EPERM`; chạy cùng tiến trình được 22/32. Hai script handoff gặp `spawnSync git EPERM`, bàn giao thủ công.
-- **Tiếp theo**: review và commit bước 3, xác minh job tích hợp và SARIF của CodeQL trên GitHub, đối chiếu Secret scanning, Push protection và Dependabot với runbook. Bật PostgreSQL sau khi driver được duyệt và có test entrypoint.
-- **Rủi ro**: NATS trên runner Ubuntu chưa được xác minh. Cổng tĩnh kiểm tra đường dẫn và phụ thuộc workspace, quyền kết nối PostgreSQL lúc chạy cần được kiểm chứng bằng role của từng service.
