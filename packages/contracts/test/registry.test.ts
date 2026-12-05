@@ -13,12 +13,52 @@ import {
 import type { SettingValue } from '../src/index.js';
 
 describe('registry', () => {
+  test('kiểm giới hạn và mặc định của cấu hình xoá tài khoản', () => {
+    for (const [key, min, max, defaultValue] of [
+      ['identity.erasure.reauthMinutes', 1, 60, 15],
+      ['identity.erasure.jobIntervalMinutes', 5, 1440, 60],
+      ['identity.erasure.completionRetryMinutes', 15, 1440, 60],
+      ['identity.erasure.batchSize', 1, 500, 50],
+    ] as const) {
+      const definition = settingsRegistry[key];
+      expect(definition).toMatchObject({
+        default: defaultValue,
+        readers: ['identity'],
+        scopes: ['platform'],
+        apply: 'live',
+      });
+      for (const valid of [min, max])
+        expect(definition.schema.safeParse(valid).success).toBe(true);
+      for (const invalid of [min - 1, max + 1, min + 0.5])
+        expect(definition.schema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
   test('kiểm giới hạn và mặc định cho cấu hình tài khoản Community', () => {
     const integers = [
       ['community.handle.reserveDays', 1, 365, 30],
       ['community.profile.displayNameMaxLength', 1, 100, 64],
       ['community.profile.bioMaxLength', 0, 1000, 300],
       ['community.account.maxManagers', 1, 100, 20],
+      ['community.join.rejectionLimit', 1, 20, 3],
+      ['community.join.cooldownDays', 1, 90, 7],
+      ['community.invite.defaultHours', 1, 720, 168],
+      ['community.invite.maxHours', 1, 8760, 720],
+      ['community.invite.maxUses', 1, 10000, 1000],
+      ['community.group.pageSize', 1, 100, 20],
+      ['community.role.maxPerGroup', 1, 250, 100],
+      ['community.space.maxPerGroup', 3, 100, 30],
+      ['community.tag.maxPerGroup', 1, 500, 200],
+      ['community.tag.maxPerMember', 1, 50, 20],
+      ['community.moderation.maxTimeoutMinutes', 1, 40320, 40320],
+      ['community.member.pageSize', 1, 100, 50],
+      ['community.audit.pageSize', 1, 100, 50],
+      ['community.follow.maxFollowing', 1, 20000, 5000],
+      ['community.friend.max', 1, 20000, 5000],
+      ['community.block.max', 1, 50000, 10000],
+      ['community.mute.max', 1, 50000, 10000],
+      ['community.relation.pageSize', 1, 100, 30],
+      ['community.relation.maxBatch', 1, 100, 50],
     ] as const;
     for (const [key, min, max, defaultValue] of integers) {
       const definition = settingsRegistry[key];
@@ -62,6 +102,7 @@ describe('registry', () => {
   test('gom đủ các mục trong plan và xác thực các giá trị khai báo', () => {
     expect(configSections.map(({ id }) => id)).toEqual([
       'auth',
+      'identity',
       'campus',
       'community',
       'content',

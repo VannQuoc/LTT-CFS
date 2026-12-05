@@ -1,20 +1,44 @@
 import { randomBytes } from 'node:crypto';
-import { sql } from '@ltt/db-kit';
+import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
   createAccessTokenVerifier,
+  createEventPublisher,
   createNatsConnector,
   createServiceTokenVerifier,
+  decodeOutboxEvent,
   NatsSettingsTransport,
   openNatsServiceTokenKeys,
+  runDurableConsumer,
   SettingsClient,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
+import { communityEventSender } from './change-events.js';
 import { registerAccountRoutes } from './modules/accounts/http/routes.js';
 import { Accounts } from './modules/accounts/application/accounts.js';
 import { generateHandle } from './modules/accounts/domain/handles.js';
 import { PgAccounts } from './modules/accounts/infrastructure/pg-accounts.js';
+import { capabilities } from './modules/accounts/domain/account-types.js';
+import { Groups } from './modules/groups/application/groups.js';
+import { registerGroupRoutes } from './modules/groups/http/routes.js';
+import { PgGroups } from './modules/groups/infrastructure/pg-groups.js';
+import { Management } from './modules/management/application/management.js';
+import { registerManagementRoutes } from './modules/management/http/routes.js';
+import { PgManagement } from './modules/management/infrastructure/pg-management.js';
+import { managementPolicy } from './modules/management/infrastructure/policy.js';
+import { Relations } from './modules/relations/application/relations.js';
+import { registerRelationRoutes } from './modules/relations/http/routes.js';
+import { PgRelations } from './modules/relations/infrastructure/pg-relations.js';
+import { registerAudienceRoutes } from './modules/audience/http/routes.js';
+import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
+import { registerPermissionRoutes } from './modules/permissions/http/routes.js';
+import { PgPermissionSnapshots } from './modules/permissions/infrastructure/pg-permissions.js';
+
+import {
+  eraseUser,
+  erasureConsumer,
+} from './modules/erasure/infrastructure/pg-erasure.js';
 
 export const serviceName = 'community';
 
@@ -32,7 +56,12 @@ export function createCommunityService(
       warn: (event) => logger.log('warn', event),
     },
   );
+  let consumer: Promise<void> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
+  const controller = new AbortController();
+  const failed = () => logger.log('error', 'service.backgroundFailed');
+  let outbox: Promise<void> | undefined;
+  let workerStopped = false;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
     if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
@@ -46,10 +75,11 @@ export function createCommunityService(
         issuer: 'identity',
         audience: 'ltt',
       });
+      const accounts = new Accounts(new PgAccounts(database), () =>
+        generateHandle(randomBytes),
+      );
       registerAccountRoutes(server, {
-        accounts: new Accounts(new PgAccounts(database), () =>
-          generateHandle(randomBytes),
-        ),
+        accounts,
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -62,19 +92,87 @@ export function createCommunityService(
           maxManagers: settings.get('community.account.maxManagers'),
         }),
       });
+      const groups = new Groups(
+        new PgGroups(database),
+        settings,
+        async (actor) => {
+          const account = await accounts.getOrCreateMine(
+            actor,
+            settings.get('community.handle.reserved'),
+          );
+          return capabilities(account.type).canJoinGroups;
+        },
+      );
+      registerGroupRoutes(server, { groups, verifyService, verifyAccess });
+      const management = new Management(
+        new PgManagement(database),
+        settings,
+        managementPolicy,
+      );
+      registerManagementRoutes(server, {
+        management,
+        verifyService,
+        verifyAccess,
+      });
+      registerRelationRoutes(server, {
+        relations: new Relations(new PgRelations(database), settings, (actor) =>
+          accounts.getOrCreateMine(
+            actor,
+            settings.get('community.handle.reserved'),
+          ),
+        ),
+        verifyService,
+        verifyAccess,
+      });
+      registerPermissionRoutes(
+        server,
+        new PgPermissionSnapshots(database),
+        verifyService,
+      );
+      registerAudienceRoutes(server, new PgAudience(database), verifyService);
     },
     async initialize() {
-      await database.execute(sql`SELECT id FROM accounts LIMIT 0`);
+      await database.execute(sql`SELECT 1 FROM accounts, outbox LIMIT 0`);
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
+      consumer = runDurableConsumer(connection, {
+        signal: controller.signal,
+        name: erasureConsumer,
+        timeout: options.STARTUP_TIMEOUT_MS,
+        maxDeliver: options.CONSUMER_MAX_DELIVER,
+        retryMs: options.CONSUMER_RETRY_MS,
+        failed,
+        handle: (event) => eraseUser(database, event),
+      });
+      outbox = runOutbox(database, {
+        signal: controller.signal,
+        batchSize: options.OUTBOX_BATCH_SIZE,
+        pollMs: options.OUTBOX_POLL_MS,
+        decode: decodeOutboxEvent,
+        send: communityEventSender(
+          createEventPublisher(connection, options.STARTUP_TIMEOUT_MS),
+        ),
+        failed,
+      }).catch(() => {
+        workerStopped = true;
+        failed();
+      });
     },
     async isReady() {
-      if (!settings.ready || !connection || connection.isClosed()) return false;
+      if (
+        !settings.ready ||
+        !connection ||
+        connection.isClosed() ||
+        workerStopped
+      )
+        return false;
       await database.execute(sql`SELECT 1`);
       return true;
     },
     async stop() {
+      controller.abort();
+      await Promise.all([outbox, consumer]);
       settings.stop();
     },
     async close() {

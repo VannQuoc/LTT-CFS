@@ -18,7 +18,7 @@ export class PgDirectory {
     const [user] = await this.#db.execute<z.infer<typeof identityMe>>(sql`
       SELECT users.id, display_name AS "displayName", platform_admin AS "systemAdmin"
       FROM users JOIN sessions ON sessions.user_id = users.id
-      WHERE users.id = ${actor.userId} AND users.status = 'active'
+      WHERE users.id = ${actor.userId} AND users.status IN ('active', 'pending_erasure')
         AND sessions.id = ${actor.sessionId} AND sessions.revoked_at IS NULL
         AND sessions.expires_at > statement_timestamp()
     `);

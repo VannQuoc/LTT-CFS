@@ -38,6 +38,20 @@ Khi tắt `content.confession.enabled`, yêu cầu `POST` tạo bài ẩn danh t
 
 Phản hồi `GET /api/identity/me` (hoặc endpoint "tôi" hiện có của identity) có thêm trường `systemAdmin: boolean`.
 
+## Xoá tài khoản
+
+Cả ba phương thức dùng access token của chính người dùng tại `/api/identity/me/erasure`, không nhận tham số truy vấn và trả `Cache-Control: no-store`. POST và DELETE chấp nhận thân trống hoặc `{}`.
+
+| Phương thức | Kết quả |
+|---|---|
+| GET | `200` với `{ status: 'none', dueAt: null }` hoặc `{ status: 'pending', dueAt }`. `dueAt` là hạn xoá theo ISO 8601. |
+| POST | `200` với trạng thái chờ và hạn xoá. Yêu cầu đầu tiên thu hồi tất cả phiên, kể cả phiên gửi yêu cầu. Gửi lại bằng một phiên hợp lệ khi đang chờ sẽ nhận cùng hạn xoá. |
+| DELETE | `200` với `{ status: 'none', dueAt: null }` sau khi huỷ. Tài khoản chưa yêu cầu xoá trả `404 p1.not_found`. |
+
+POST yêu cầu phiên đăng nhập mới trong `identity.erasure.reauthMinutes` (mặc định 15 phút). Phiên cũ trả `403 p1.reauth_required`. Tài khoản còn quyền quản trị hệ thống trả `409 p1.conflict` cho đến khi quyền được thu hồi qua CLI.
+
+Thời gian chờ lấy từ `retention.accountErasureDelayDays` (mặc định 30 ngày). Trong thời gian chờ, người dùng đăng nhập lại, gọi GET để kiểm tra hạn và gọi DELETE để huỷ. Nếu quên mật khẩu trong thời gian chờ, người dùng có thể đặt lại mật khẩu để đăng nhập. Đến hạn, Identity xoá dữ liệu định danh và gửi sự kiện `identity.user.erased.v1` qua outbox. Sau khi tài khoản đã xoá, yêu cầu đặt lại mật khẩu trả cùng phản hồi như với email không tồn tại và không gửi thư.
+
 ## Quản trị hệ thống (quyền `system_admin`, cần xác thực lại như T11.11 nếu identity đã có)
 
 | Phương thức | Đường dẫn | Ra |
@@ -139,3 +153,7 @@ type Appearance = {
 Server kiểm `accent` và `font` theo danh sách id cho phép (khoá config), sai thì trả `400`. Dữ liệu này không nhạy cảm.
 
 Hai khoá là `display.appearance.allowedAccents` và `display.appearance.allowedFonts`. Danh sách khởi điểm khớp với web: màu `uniform-blue`, `chalk-green`, `lagoon-teal`, `ink-purple`, `courtyard-amber`, `letter-rose` (nguồn màu là `accentPresets` trong `packages/design-tokens`); font `lexend`, `system`, `nunito`, `patrick-hand`, `fraunces` (áp dụng cho tiêu đề, thân bài dùng font hệ thống). `PUT` thay toàn bộ lựa chọn giao diện. Khi một preset bị rút khỏi danh sách cho phép, `GET` vẫn trả giá trị đã lưu và `PUT` kiểm theo danh sách hiện tại.
+
+### Nội dung sau khi xoá tài khoản
+
+Content xoá bài công khai của người dùng và giữ nội dung ẩn danh sau khi gỡ liên kết tác giả. Bình luận công khai còn lại hiển thị «Người dùng đã xoá», có `author.id` là UUID nil `00000000-0000-0000-0000-000000000000` và `mine` là `false`. ID này không dẫn tới hồ sơ. Tra cứu hồ sơ cá nhân đã xoá trả 404. Khi có tính năng mention, mention tới hồ sơ đã xoá hiển thị dưới dạng văn bản thường và không tạo thông báo.

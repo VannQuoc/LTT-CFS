@@ -27,7 +27,7 @@ Từ phiên SSH qua Tailscale, chạy:
 sudo --preserve-env=SSH_CONNECTION bash ops/scripts/bootstrap-production ADMIN PUBLIC_KEY_FILE SHA256:FINGERPRINT m
 ```
 
-Truyền UUID ổ dữ liệu làm đối số thứ năm nếu dùng ổ riêng. Script giữ khoá `/var/lib/ltt/operation.lock` và ghi trạng thái từng bước trong `/var/lib/ltt/bootstrap-state.json`. Bước 4 chỉ chạy PostgreSQL, NATS và Valkey. Bước 5 tạo stanza `main`, sao lưu full đầu tiên và chạy `ltt-pgbackrest check` để xác nhận WAL lên B2. Bước 8 chạy migration trong image service bằng role PostgreSQL riêng. Sau bước 10, agent ghi bản phát hành đã ký khi app khoẻ với Tunnel tắt. Bước 13 gọi API settings từ phiên SSH qua Tailscale, sau đó bootstrap bật timer sao lưu và quan sát.
+Truyền UUID ổ dữ liệu làm đối số thứ năm nếu dùng ổ riêng. Script giữ khoá `/var/lib/ltt/operation.lock` và ghi trạng thái từng bước trong `/var/lib/ltt/bootstrap-state.json`. Bước 4 chỉ chạy PostgreSQL, NATS và Valkey. Bước 5 tạo stanza `main`, sao lưu full đầu tiên và chạy `ltt-pgbackrest check` để xác nhận WAL lên B2. Bước 8 chạy migration trong image service bằng role PostgreSQL riêng. Bootstrap bật Content và Community khi manifest có image tương ứng. Bước 11 seed trường và hai trang chính thức nếu Community có mặt. Sau đó, agent ghi bản phát hành đã ký khi app khoẻ với Tunnel tắt. Bước 13 gọi API settings từ phiên SSH qua Tailscale, sau đó bootstrap bật timer sao lưu và quan sát.
 
 ### Diễn tập ban đầu đang tạm hoãn
 

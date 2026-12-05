@@ -17,16 +17,29 @@ export class PgCredentialRequestLimits implements CredentialRequestLimits {
     this.key = key;
   }
 
+  private hash(action: CredentialAction, value: string) {
+    return createHmac('sha256', this.key)
+      .update(action)
+      .update('\0')
+      .update(value)
+      .digest();
+  }
+
+  async clearAccount(userId: string, email: string) {
+    await this.db.execute(sql`
+      DELETE FROM credential_request_limits WHERE key_hash IN (
+        ${this.hash('mfa-start', userId)}, ${this.hash('mfa-confirm', userId)},
+        ${this.hash('mfa-verify', userId)}, ${this.hash('password_reset', `account:${email}`)}
+      )
+    `);
+  }
+
   async take(
     action: CredentialAction,
     value: string,
     { maxRequests, windowSeconds }: RequestLimit,
   ) {
-    const keyHash = createHmac('sha256', this.key)
-      .update(action)
-      .update('\0')
-      .update(value)
-      .digest();
+    const keyHash = this.hash(action, value);
     const expired = sql`credential_request_limits.expires_at <= clock_timestamp()`;
     const rows = await this.db.execute(sql`
       INSERT INTO credential_request_limits (key_hash, expires_at, hits)

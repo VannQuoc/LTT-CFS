@@ -22,6 +22,21 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Error && isUniqueViolation(error.cause);
 }
 
+export async function lockHandles(
+  db: DbSession,
+  handle: string,
+  other = handle,
+) {
+  await db.execute(sql`
+    SELECT pg_advisory_xact_lock(lock_key)
+    FROM (
+      SELECT DISTINCT hashtextextended('community.handle:' || value, 0) AS lock_key
+      FROM unnest(ARRAY[${handle}::text, ${other}::text]) AS names(value)
+      ORDER BY lock_key
+    ) AS locks
+  `);
+}
+
 class PgAccountTransaction implements AccountTransaction {
   readonly #db: DbSession;
 
@@ -53,14 +68,7 @@ class PgAccountTransaction implements AccountTransaction {
 
   async claimHandle(handle: string, previous?: Account) {
     // Khóa cả tên sắp nhả để lần nhận tên tiếp theo thấy bản giữ tên mới.
-    await this.#db.execute(sql`
-      SELECT pg_advisory_xact_lock(lock_key)
-      FROM (
-        SELECT DISTINCT hashtextextended('community.handle:' || value, 0) AS lock_key
-        FROM unnest(ARRAY[${handle}::text, ${previous?.handle ?? handle}::text]) AS names(value)
-        ORDER BY lock_key
-      ) AS locks
-    `);
+    await lockHandles(this.#db, handle, previous?.handle);
     await this.#db.execute(sql`
       DELETE FROM handle_reservations
       WHERE handle = ${handle} AND (
@@ -170,9 +178,12 @@ export class PgAccounts implements AccountStore {
     });
   }
 
-  async byHandle(handle: string) {
+  async byHandle(handle: string, viewer: string) {
     const [row] = await this.#db.execute<PublicAccount>(sql`
-      SELECT ${publicColumns} FROM accounts WHERE handle = ${handle} AND status = 'active'
+      SELECT ${publicColumns} FROM accounts a WHERE handle = ${handle} AND status = 'active'
+        AND NOT EXISTS (
+          SELECT 1 FROM blocks WHERE blocker_user_id = a.user_id AND blocked_user_id = ${viewer}
+        )
     `);
     return row;
   }

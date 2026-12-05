@@ -1,3 +1,5 @@
+import { fresh } from '../domain/fresh.js';
+
 type SessionActor = { userId: string; sessionId: string };
 
 export type Factor = {
@@ -84,7 +86,7 @@ export class Mfa {
       if (
         !(hasScopedStaffPermission || session.platformAdmin) ||
         session.factor?.enrollmentSessionId === null ||
-        !this.fresh(session.createdAt, session.now, policy.reauthMinutes)
+        !fresh(session.createdAt, session.now, policy.reauthMinutes)
       )
         return;
       const { secret, secretEnc } = this.#crypto.newFactor(actor.userId);
@@ -120,7 +122,7 @@ export class Mfa {
         factor?.enrollmentSessionId !== actor.sessionId ||
         !factor.enrollmentExpiresAt ||
         factor.enrollmentExpiresAt <= now ||
-        !this.fresh(session.createdAt, now, policy.reauthMinutes)
+        !fresh(session.createdAt, now, policy.reauthMinutes)
       )
         return;
       const counter = this.#crypto.counter(
@@ -190,8 +192,7 @@ export class Mfa {
         )
           return 'ordinary';
         const lastProof = session.verifiedAt ?? session.createdAt;
-        return sensitive &&
-          !this.fresh(lastProof, session.now, policy.reauthMinutes)
+        return sensitive && !fresh(lastProof, session.now, policy.reauthMinutes)
           ? 'reauth_required'
           : 'staff';
       })) ?? 'ordinary'
@@ -206,12 +207,7 @@ export class Mfa {
         session.platformAdmin &&
         session.factor?.enrollmentSessionId === null &&
         session.verifiedAt !== null &&
-        this.fresh(session.verifiedAt, session.now, reauthMinutes),
+        fresh(session.verifiedAt, session.now, reauthMinutes),
     }));
-  }
-
-  private fresh(proof: Date, now: Date, minutes: number) {
-    const age = now.getTime() - proof.getTime();
-    return age >= 0 && age < minutes * 60_000;
   }
 }

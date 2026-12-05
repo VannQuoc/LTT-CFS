@@ -34,7 +34,11 @@ beforeAll(async () => {
       idleTimeoutMs: 10000,
     });
     cleanup.defer(() => db.close());
-    for (const name of ['0000_groups_permissions.sql', '0001_accounts.sql']) {
+    for (const name of [
+      '0000_groups_permissions.sql',
+      '0001_accounts.sql',
+      '0004_relations.sql',
+    ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${name}`, import.meta.url),
         'utf8',
@@ -124,7 +128,7 @@ it('đổi handle giữ tên cũ theo config, cho chủ lấy lại và giữ ng
   expect(
     await accounts.updateMine(user, { handle: update.handle }, limits),
   ).toEqual(update);
-  await expect(accounts.byHandle(initial.handle)).rejects.toMatchObject({
+  await expect(accounts.byHandle(initial.handle, user)).rejects.toMatchObject({
     code: 'p1.not_found',
   });
   await expect(
@@ -192,7 +196,7 @@ it('giữ tên cũ khi yêu cầu đổi tên và nhận tên đến đồng th�
 
 it('tra cứu chỉ hiện tài khoản đang hoạt động và DTO công khai', async () => {
   const initial = await accounts.getOrCreateMine(randomUUID());
-  const found = await accounts.byHandle(initial.handle);
+  const found = await accounts.byHandle(initial.handle, randomUUID());
   expect(Object.keys(found).sort()).toEqual([
     'bio',
     'displayName',
@@ -204,7 +208,9 @@ it('tra cứu chỉ hiện tài khoản đang hoạt động và DTO công khai'
   await db.execute(
     sql`UPDATE accounts SET status = 'deactivated' WHERE id = ${initial.id}`,
   );
-  await expect(accounts.byHandle(initial.handle)).rejects.toMatchObject({
+  await expect(
+    accounts.byHandle(initial.handle, randomUUID()),
+  ).rejects.toMatchObject({
     code: 'p1.not_found',
   });
 });

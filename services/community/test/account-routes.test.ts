@@ -171,26 +171,33 @@ function expectNoStoreCalls() {
     expect(method).not.toHaveBeenCalled();
 }
 
-it.each(Object.keys(communityRoutes) as RouteName[])(
-  'xác thực hai token cho tuyến %s',
-  async (name) => {
-    for (const headers of [
-      { authorization: `Bearer ${owner}` },
-      { 'x-service-token': 'wrong', authorization: `Bearer ${owner}` },
-      { 'x-service-token': 'gateway-test' },
-      { 'x-service-token': 'gateway-test', authorization: 'Bearer wrong' },
-      { 'x-service-token': 'gateway-test', authorization: `Basic ${owner}` },
-    ]) {
-      const response = await request(name, {
-        headers: { ...headers } as Record<string, string>,
-      });
-      expect(response.statusCode).toBe(401);
-      expect(response.json()).toMatchObject({ code: 'p1.invalid_session' });
-      expect(response.headers['cache-control']).toBe('no-store');
-    }
-    expectNoStoreCalls();
-  },
-);
+it.each([
+  'myAccount',
+  'updateMyAccount',
+  'accountByHandle',
+  'managers',
+  'addManager',
+  'changeManagerRole',
+  'removeManager',
+  'transferOwnership',
+  'createPageAccount',
+] as const)('xác thực hai token cho tuyến %s', async (name) => {
+  for (const headers of [
+    { authorization: `Bearer ${owner}` },
+    { 'x-service-token': 'wrong', authorization: `Bearer ${owner}` },
+    { 'x-service-token': 'gateway-test' },
+    { 'x-service-token': 'gateway-test', authorization: 'Bearer wrong' },
+    { 'x-service-token': 'gateway-test', authorization: `Basic ${owner}` },
+  ]) {
+    const response = await request(name, {
+      headers: { ...headers } as Record<string, string>,
+    });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'p1.invalid_session' });
+    expect(response.headers['cache-control']).toBe('no-store');
+  }
+  expectNoStoreCalls();
+});
 
 it.each([
   ['updateMyAccount', {}],
@@ -216,7 +223,7 @@ it('tra handle chuẩn hoá và từ chối handle sai trước khi đọc', asy
     handle: '%20MY_HANDLE%20',
   });
   expect(response.statusCode).toBe(200);
-  expect(store.byHandle).toHaveBeenCalledExactlyOnceWith('my_handle');
+  expect(store.byHandle).toHaveBeenCalledExactlyOnceWith('my_handle', owner);
   expect(response.json()).toEqual(publicPage);
 });
 

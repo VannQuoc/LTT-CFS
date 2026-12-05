@@ -135,7 +135,7 @@ load_stack_env() {
         [[ ! -v $name ]] || fail "Duplicate bootstrap.env key: $name"
         export "$name=$value"
         ;;
-      NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|NATS_GATEWAY_PUB|NATS_IDENTITY_PUB|NATS_CONTENT_PUB)
+      NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|NATS_GATEWAY_PUB|NATS_IDENTITY_PUB|NATS_CONTENT_PUB|NATS_COMMUNITY_PUB)
         [[ $value == "${!name}" ]] || fail "Legacy $name does not match its seed."
         ;;
       ''|\#*) ;;
@@ -146,12 +146,14 @@ load_stack_env() {
     fail 'Each stateful service must have exactly one replica.'
   [[ ${RELEASE_TAG:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     fail 'Specify RELEASE_TAG in bootstrap.env.'
-  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE < "$state_dir/bootstrap-images"
-  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE
-  for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB; do
+  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE < "$state_dir/bootstrap-images"
+  CONTENT_IMAGE=${CONTENT_IMAGE#-}
+  COMMUNITY_IMAGE=${COMMUNITY_IMAGE#-}
+  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE
+  for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB; do
     [[ ${!name:-} =~ ^U[A-Z2-7]{55}$ ]] || fail "Invalid public NKey: $name"
   done
-  [[ $(printf '%s\n' "$NATS_ADMIN_PUB" "$NATS_SAMPLE_PUB" "$NATS_SETTINGS_PUB" "$NATS_GATEWAY_PUB" "$NATS_IDENTITY_PUB" "$NATS_CONTENT_PUB" | sort -u | wc -l) == 6 ]] ||
+  [[ $(printf '%s\n' "$NATS_ADMIN_PUB" "$NATS_SAMPLE_PUB" "$NATS_SETTINGS_PUB" "$NATS_GATEWAY_PUB" "$NATS_IDENTITY_PUB" "$NATS_CONTENT_PUB" "$NATS_COMMUNITY_PUB" | sort -u | wc -l) == 7 ]] ||
     fail 'Use a distinct NATS NKey for each identity.'
   [[ ${OPERATOR_ID:-} =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] ||
     fail 'Specify the P0 operator ID as a UUID.'
@@ -170,7 +172,12 @@ manifest = json.load(sys.stdin)
 if sys.argv[1] != "recover" and set(manifest["source_schema"].values()) != {hashlib.sha256(b"").hexdigest()}:
     raise SystemExit("Initial bootstrap requires an empty source schema")
 images = manifest["images"]
-print(*(images[service] for service in ["postgres", "sample", "settings", "identity", "gateway", "web", "content"] if service in images))
+print(*(images[service] for service in ("postgres", "sample", "settings", "identity", "gateway", "web")), end="")
+if "content" in images or "community" in images:
+    print(" " + images.get("content", "-"), end="")
+if "community" in images:
+    print(" " + images["community"], end="")
+print()
 ' "$mode" <<< "$release")
   if [[ -e $state_dir/bootstrap-images ]]; then
     [[ $(<"$state_dir/bootstrap-images") == "$images" ]] ||
@@ -203,6 +210,14 @@ deploy_stack() (
       wait_healthy content
     fi
   fi
+  if [[ -n $COMMUNITY_IMAGE ]]; then
+    if [[ $1 == infra ]]; then
+      COMMUNITY_REPLICAS=0 deploy_stack_file "$ops/stack/community.yml"
+    else
+      deploy_stack_file "$ops/stack/community.yml"
+      wait_healthy community
+    fi
+  fi
   if [[ $1 == apps ]]; then wait_healthy sample settings identity gateway web caddy alloy; fi
 )
 
@@ -217,8 +232,8 @@ generate_internal_secrets() {
   local keys
   keys=$(python3 -B "$here/bootstrap-keys.py" "$secrets" "$secure/public-keys.json") ||
     fail 'Internal secret generation failed.'
-  read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB <<< "${keys//$'\n'/ }"
-  export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB
+  read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB <<< "${keys//$'\n'/ }"
+  export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB
   printf '%s\n' 'Save backup_cipher_pass and repo_cipher_pass in the password manager.'
 }
 
@@ -252,12 +267,27 @@ verify_initial_backup() {
 restored_schema() (
   load_stack_env
   runuser -u deploy -- python3 "$ops/deploy/release.py" verify-schema "$RELEASE_TAG"
-  reset_outbox '7 days'
+  if [[ -n $COMMUNITY_IMAGE ]]; then
+    reset_outbox '7 days' community
+  else
+    reset_outbox '7 days'
+  fi
 )
 
 migrate_all() (
   load_stack_env
   runuser -u deploy -- python3 "$ops/deploy/release.py" bootstrap-schema "$RELEASE_TAG"
+)
+
+seed_community() (
+  load_stack_env
+  if [[ -n $COMMUNITY_IMAGE ]]; then
+    local container
+    container=$(task_container community)
+    [[ -n $container ]] || fail 'Không tìm thấy task Community đang hoạt động.'
+    docker exec "$container" node dist/seed-cli.js --school-name "THPT Lý Tự Trọng" \
+      --school-handle lytutrong --confession-handle lytutrongcfs
+  fi
 )
 
 smoke() {
@@ -292,6 +322,7 @@ else
 fi
 run_step 9 'Publish public signing keys' publish_public_keys "$secure/public-keys.json"
 run_step 10 'Application stack with tunnel disabled' deploy_stack apps
+run_step 11 'Khởi tạo trường và trang chính thức' seed_community
 seed_release
 run_step 13 'Tailscale smoke test' smoke
 if [[ $restore_option == --restore-drill ]]; then

@@ -79,6 +79,12 @@ export class PgAuthThrottle implements AuthThrottle {
     `);
   }
 
+  async clearAccount(email: string) {
+    await this.#database.execute(sql`
+      DELETE FROM auth_throttle WHERE scope = 'account' AND key_hash = ${this.#key('account', email)}
+    `);
+  }
+
   async pruneExpired(windowSeconds: number, limit: number) {
     const rows = await this.#database.execute(sql`
       WITH expired AS (

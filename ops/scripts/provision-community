@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+# shellcheck source=ops/scripts/stack-deploy.sh
+source "$here/stack-deploy.sh"
+require_root
+require_tailnet_ssh
+
+tag=${1:-}
+profile=${2:-}
+[[ $# -eq 2 && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $profile =~ ^[ml]$ ]] ||
+  fail 'Dùng: provision-community vX.Y.Z m|l'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+# Gọi trực tiếp trình xác minh vì thao tác này đã giữ khoá triển khai.
+manifest=$(runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag")
+COMMUNITY_IMAGE=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["images"].get("community", ""))' <<< "$manifest")
+[[ -n $COMMUNITY_IMAGE ]] || fail 'Manifest đã ký thiếu image Community.'
+export COMMUNITY_IMAGE
+
+secrets=/etc/ltt/bootstrap-secrets
+if docker service inspect ltt_community >/dev/null 2>&1; then
+  install_community_secrets
+  # Bản quay lui đưa Community về 0 replica; khi đó không chờ task khoẻ.
+  replicas=$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_community)
+  if (( replicas >= 1 )); then wait_healthy community; fi
+  printf '%s
+' 'Community đã có sẵn.'
+  exit 0
+fi
+
+current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/nats/ltt.conf"}}{{.ConfigName}}{{end}}{{end}}' ltt_nats)
+case "$current" in
+  ltt_nats_auth) fail 'Hãy chạy provision-content từ bản Content đã duyệt trước khi cài Community.' ;;
+  ltt_nats_auth_p1|ltt_nats_auth_p2) ;;
+  *) [[ $current =~ ^ltt_nats_auth_[0-9a-f]{12}$ ]] || fail 'Config NATS trên máy khác bản đã biết.' ;;
+esac
+
+key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --community-only)
+[[ $key =~ ^U[A-Z2-7]{55}$ ]] || fail 'NKey Community không hợp lệ.'
+install_community_secrets
+provision_database community
+verify_database_access community
+runuser -u deploy -- python3 -B "$ops/deploy/release.py" provision-community-schema "$tag" --community-profile "$profile"
+
+# Đổi config và biến môi trường cùng lượt để task NATS đọc được cả hai.
+if [[ $current == ltt_nats_auth_p1 ]]; then
+  if ! docker config inspect ltt_nats_auth_p2 >/dev/null 2>&1; then
+    docker config create ltt_nats_auth_p2 "$ops/nats/server.conf" >/dev/null
+  fi
+  docker service update --detach=false --config-rm "$current" \
+    --config-add source=ltt_nats_auth_p2,target=/etc/nats/ltt.conf \
+    --env-add "NATS_COMMUNITY_PUB=$key" --env-add "NATS_COMMUNITY_INBOX=_INBOX.$key.>" ltt_nats >/dev/null
+fi
+wait_healthy nats
+
+set -a
+# shellcheck source=ops/env/production.env
+source "$ops/env/production.env"
+# shellcheck source=/dev/null
+source "$ops/env/profile-$profile.env"
+set +a
+COMMUNITY_REPLICAS=1 deploy_stack_file "$ops/stack/community.yml"
+wait_healthy community
+printf '%s\n' 'Community đã sẵn sàng.'

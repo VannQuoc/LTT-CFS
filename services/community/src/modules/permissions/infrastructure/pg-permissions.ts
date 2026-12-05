@@ -102,13 +102,21 @@ async function loadSpace(
 export class PgPermissionSnapshots implements PermissionSnapshotStore {
   private readonly database: ServiceDatabase;
 
-  constructor(database: ServiceDatabase) {
+  private readonly session: DbSession | undefined;
+
+  constructor(database: ServiceDatabase, session?: DbSession) {
     this.database = database;
+    this.session = session;
   }
 
   async load(userId: string, groupId: string, spaceId?: string) {
-    if (spaceId === undefined)
-      return this.loadSnapshot(this.database, userId, groupId);
+    if (this.session || spaceId === undefined)
+      return this.loadSnapshot(
+        this.session ?? this.database,
+        userId,
+        groupId,
+        spaceId,
+      );
     return this.database.transaction(async (session) => {
       // Đọc vai trò và ghi đè trong cùng snapshot khi có cập nhật đồng thời.
       await session.execute(

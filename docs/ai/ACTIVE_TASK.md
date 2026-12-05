@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T12.2 theo đặc tả trong phiên, chưa có issue GitHub riêng.
+- **Issue**: T11.15b theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Tài khoản cá nhân và trang, hồ sơ, giữ handle cũ, quyền người quản lý theo D-036.
-- **Tiêu chí xong**: Chín tuyến nội bộ khai báo quyền, kiểm tra hồ sơ và chuyển chủ trang nhất quán, suite tích hợp Community đạt trên PostgreSQL 18.
-- **Đã xong**: T12.2 chưa commit trên `8ab87ea`. Turbo 28/28, kiến trúc, contracts và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 18/18 (12 tài khoản, 6 phân quyền).
-- **Còn lại**: Review T12.2 và xác minh Testcontainers trên CI. Proxy Gateway và triển khai thuộc T12.7.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/community... --filter=@ltt/contracts --filter=@ltt/settings --filter=@ltt/gateway`.
-- **Cập nhật**: 2026-12-04 22:06 +07:00
+- **Mục tiêu**: Xoá tài khoản ở Content và Community, báo hoàn tất và phát lại qua Identity.
+- **Tiêu chí xong**: Hai consumer xử lý idempotent và báo qua outbox. Identity phát lại theo lô khi thiếu báo cáo. Cập nhật ACL và durable JetStream từ tag đã ký.
+- **Đã xong**: Thay đổi chưa commit trên `4f6fb76`. Turbo đạt 32/32, PostgreSQL 18.4 đạt Identity 34/34, Content 17/17, Community 54/54. Ma trận ACL và việc áp lại consumer giữ vị trí ACK đạt trên NATS 2.12.4 cục bộ. ShellCheck, kiến trúc, contracts, ma trận nội bộ, stack tĩnh và kit đạt.
+- **Còn lại**: Review và kiểm Swarm trên CI vì Docker gặp EPERM. Python đạt 18/19 do ca ký tag lỗi `ssh-keygen`. T11.15c gồm nhật ký B2 Object Lock, đọc B2 để đối soát và diễn tập khôi phục sau khi chốt S3 client và tài khoản B2.
+- **Lệnh tiếp tục**: `git diff` và `node tools/check-nats.mjs` trên máy có Docker. Trình tự triển khai ở `ops/runbooks/erasure.md`.
+- **Cập nhật**: 2026-12-05 04:11 +07:00

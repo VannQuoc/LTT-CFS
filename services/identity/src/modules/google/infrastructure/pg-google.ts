@@ -86,13 +86,14 @@ export class PgGoogle implements GoogleStore {
       SELECT users.id AS "userId", credential_version AS "credentialVersion"
       FROM oauth_identities JOIN users ON users.id = user_id
       WHERE provider = 'google' AND subject = ${subject}
-        AND users.id = ${userId} AND users.status = 'active'
+        AND users.id = ${userId} AND users.status IN ('active', 'pending_erasure')
     `);
     return account;
   }
 
   create({ subject, email }: GoogleClaims) {
     return this.#db.transaction(async (tx) => {
+      if (email.endsWith('@erased.invalid')) return 'ownership_required';
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${'google:' + subject}, 0))`,
       );

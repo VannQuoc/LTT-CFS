@@ -16,7 +16,7 @@ const document = [
   '',
   '<!-- Sinh từ packages/contracts/src/internal-routes.ts bằng pnpm contracts:generate. -->',
   '',
-  'Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm tra quyền của người dùng theo cờ quyền của tuyến.',
+  'Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` chỉ cần token dịch vụ. Các tuyến khác kiểm tra quyền người dùng theo cờ của tuyến.',
   '',
   '| Service đích | Tuyến | Cờ quyền | Bên gọi được phép |',
   '|---|---|---|---|',

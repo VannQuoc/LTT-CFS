@@ -18,6 +18,7 @@ export class PgCredentials implements CredentialStore {
     passwordHash: string,
     displayName = 'Thành viên',
   ) {
+    if (email.endsWith('@erased.invalid')) return;
     const [created] = await this.#database.execute<{ id: string }>(sql`
       INSERT INTO users (id, email, password_hash, display_name)
       VALUES (${randomUUID()}, ${email}, ${passwordHash}, ${displayName})
@@ -34,7 +35,7 @@ export class PgCredentials implements CredentialStore {
       SELECT id AS "userId", credential_version AS "credentialVersion",
         password_hash AS "passwordHash"
       FROM users
-      WHERE email = ${email} AND status = 'active' AND password_hash IS NOT NULL
+      WHERE email = ${email} AND status IN ('active', 'pending_erasure') AND password_hash IS NOT NULL
     `);
     return credential;
   }

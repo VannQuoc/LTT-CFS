@@ -1,5 +1,10 @@
 import { createPublicKey } from 'node:crypto';
-import { identitySessionRevoked, p1Routes } from '@ltt/contracts';
+import {
+  identityErasureLogged,
+  identitySessionRevoked,
+  identityUserErased,
+  p1Routes,
+} from '@ltt/contracts';
 import type { SettingKey } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -12,12 +17,23 @@ import {
   decodeOutboxEvent,
   NatsSettingsTransport,
   openNatsServiceTokenKeys,
+  runDurableConsumer,
   SettingsClient,
   waitBetweenRuns,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { readAuthEnv } from './env.js';
 import type { env } from './env.js';
+import {
+  completionConsumer,
+  receiveCompletion,
+} from './modules/erasure/infrastructure/nats-completions.js';
+import {
+  runErasureBatch,
+  runErasureRetries,
+} from './modules/erasure/application/erasure.js';
+import { createErasureHandler } from './modules/erasure/http/routes.js';
+import { PgErasure } from './modules/erasure/infrastructure/pg-erasure.js';
 import { registerIdentityRoutes } from './http/routes.js';
 import { createDirectoryHandlers } from './modules/admin/http/routes.js';
 import { PgDirectory } from './modules/admin/infrastructure/pg-directory.js';
@@ -240,6 +256,27 @@ export function createIdentityService(
     }),
   });
 
+  const erasure = new PgErasure(db, options.AUTH_HASH_KEY);
+  const erasureHandler = createErasureHandler({
+    operations: {
+      GET: erasure.state,
+      POST: (actor) =>
+        erasure.request(
+          actor,
+          setting('identity.erasure.reauthMinutes'),
+          setting('retention.accountErasureDelayDays'),
+        ),
+      DELETE: erasure.cancel,
+    },
+    verifyAccess,
+    verifyService,
+  });
+  const eventSubjects = new Set<string>([
+    identitySessionRevoked,
+    identityUserErased,
+    identityErasureLogged,
+  ]);
+
   async function repeat(interval: () => number, work: () => Promise<void>) {
     while (!signal.aborted) {
       try {
@@ -255,6 +292,7 @@ export function createIdentityService(
     routes(server) {
       registerIdentityRoutes(server, {
         ...directoryRoutes,
+        [p1Routes.erasure.path]: erasureHandler,
         [p1Routes.preferences.path]: preferences,
         '/internal/v1/auth/register': passwords.register,
         '/internal/v1/auth/login': passwords.login,
@@ -291,12 +329,29 @@ export function createIdentityService(
     },
     async initialize() {
       // The release migrator applies the manifest schema before starting app tasks.
-      await db.execute(sql`SELECT id FROM sessions LIMIT 0`);
+      await db.execute(sql`SELECT id FROM erasure_log LIMIT 0`);
       nats = await open(true);
       keyFor = await openNatsServiceTokenKeys(nats);
       if (!(await keyFor(kid)))
         throw new Error('Access signing key absent from JWKS');
       await settings.start();
+      track(
+        runDurableConsumer(nats, {
+          signal,
+          name: completionConsumer,
+          timeout: options.STARTUP_TIMEOUT_MS,
+          maxDeliver: options.CONSUMER_MAX_DELIVER,
+          retryMs: options.CONSUMER_RETRY_MS,
+          failed,
+          handle: (event, subject) =>
+            receiveCompletion(
+              erasure,
+              () => logger.log('warn', 'erasure.completionIgnored'),
+              event,
+              subject,
+            ),
+        }),
+      );
       const send = createEventPublisher(nats, options.STARTUP_TIMEOUT_MS);
       track(
         runOutbox(db, {
@@ -305,12 +360,28 @@ export function createIdentityService(
           pollMs: options.OUTBOX_POLL_MS,
           decode: decodeOutboxEvent,
           async send(event) {
-            if (event.subject !== identitySessionRevoked)
+            if (!eventSubjects.has(event.subject))
               throw new Error('Unknown Identity event');
             await send(event);
           },
           failed,
         }),
+      );
+      track(
+        repeat(
+          () => setting('identity.erasure.jobIntervalMinutes') * 60,
+          async () => {
+            await runErasureBatch(
+              erasure,
+              setting('identity.erasure.batchSize'),
+            );
+            await runErasureRetries(
+              erasure,
+              setting('identity.erasure.batchSize'),
+              setting('identity.erasure.completionRetryMinutes'),
+            );
+          },
+        ),
       );
       track(
         repeat(

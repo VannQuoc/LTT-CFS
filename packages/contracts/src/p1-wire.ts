@@ -154,14 +154,14 @@ export function internal<
   const Target extends 'identity' | 'content' | 'community',
   const Method extends 'GET' | 'PUT' | 'POST' | 'DELETE',
   const Path extends `/internal/${string}`,
-  const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN',
+  const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN' | 'SERVICE',
 >(target: Target, method: Method, path: Path, permission: Permission) {
   return {
     target,
     method,
     path,
     permission,
-    callers: ['gateway'],
+    callers: permission === 'SERVICE' ? ['gateway', 'content'] : ['gateway'],
   } as const;
 }
 
@@ -308,6 +308,24 @@ export const p1Routes = {
     'SYSTEM_ADMIN',
   ),
   me: internal('identity', 'GET', '/internal/v1/identity/me', 'OWN_SESSION'),
+  erasure: internal(
+    'identity',
+    'GET',
+    '/internal/v1/identity/me/erasure',
+    'OWN_SESSION',
+  ),
+  requestErasure: internal(
+    'identity',
+    'POST',
+    '/internal/v1/identity/me/erasure',
+    'OWN_SESSION',
+  ),
+  cancelErasure: internal(
+    'identity',
+    'DELETE',
+    '/internal/v1/identity/me/erasure',
+    'OWN_SESSION',
+  ),
   preferences: internal(
     'identity',
     'GET',
@@ -363,6 +381,7 @@ export const p1Paths = {
   restore: '/api/admin/posts/:id/restore',
   stats: '/api/admin/stats',
   me: '/api/identity/me',
+  erasure: '/api/identity/me/erasure',
   preferences: '/api/identity/me/preferences',
   users: '/api/admin/users',
   revokeSessions: '/api/admin/users/:id/revoke-sessions',

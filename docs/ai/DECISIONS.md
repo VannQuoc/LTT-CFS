@@ -255,3 +255,52 @@
 - **Vì sao**: Luồng tạo khi cần hoạt động trước khi có sự kiện Identity. Giữ tên cũ hạn chế mạo danh. Mention vẫn lưu ID.
 - **Đừng đảo ngược khi**: Giữ UUID tài khoản tách khỏi UUID người dùng và khóa giao dịch khi đổi handle hoặc chuyển chủ trang. UUID của người quản lý chưa được xác minh qua Identity. T12.2 dành quyền tạo trang cho quản trị hệ thống và luồng seed bootstrap. Chủ CLB có luồng riêng ở T12.3/T12.4.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.2, §14.1.
+
+## D-037 · Role mặc định, không gian mặc định và mã mời của nhóm
+- **Ngày**: 2026-12-04
+- **Quyết định**: Registry theo loại nhóm cấp vai trò mặc định và quyền đăng trong Thông báo. Nhóm mới có Công khai, Thành viên và Thông báo. Tra tính năng với ID trường, ID nhóm và loại nhóm, trong đó `custom` ánh xạ sang `independent`. Chủ nhóm con mặc định là người tạo hoặc UUID được chỉ định. Trường có thể chưa có chủ. Khởi tạo nhóm và tư cách thành viên của chủ trong cùng giao dịch.
+- **Vì sao**: Registry giữ phép gán quyền nhất quán. Khoá nhóm trước khi khoá đơn hoặc mã mời giữ nhất quán giữa duyệt đơn, rời nhóm và nhận mã đồng thời.
+- **Đừng đảo ngược khi**: Mã mời dùng 12 ký tự từ bảng chữ cái đã chốt, sinh bằng lấy mẫu loại bỏ để chia đều xác suất và chỉ lưu SHA-256. Mọi mã không dùng được trả cùng 404. Tham gia nhóm trường luôn qua duyệt hoặc mã mời theo Plan 4 §3.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §3, §4.3, §4.7, §14.2.
+
+## D-038 · Thứ bậc khi quản lý role, thành viên và nhật ký nhóm
+- **Ngày**: 2026-12-04
+- **Quyết định**: Chủ nhóm được quản lý mọi thứ bậc. Thành viên khác phải có role cao nhất cao hơn đối tượng khi quản lý thành viên và chỉ quản lý role dưới role cao nhất của mình. `ADMINISTRATOR` vẫn theo thứ bậc và cho phép chỉnh `@everyone`. Tạo role ở vị trí role cao nhất của người tạo và dịch các role từ vị trí đó trở lên. Chủ nhóm tạo role ở trên cùng.
+- **Vì sao**: Khoá nhóm trước khi đọc quyền và ghi nhật ký cùng giao dịch giữ cho thứ tự role, ghi đè, thành viên và lịch sử nhất quán khi có yêu cầu đồng thời.
+- **Đừng đảo ngược khi**: Áp dụng quyền ghi đè trong không gian và kiểm tra cả hai mặt nạ. Cấm thành viên xoá role, tag, timeout và huỷ đơn chờ. Tag và huy hiệu không cấp quyền. Trường chỉ cấp huy hiệu nhóm cho trang của nhóm thuộc trường. Nhật ký chỉ lưu chi tiết là ID, chuỗi quyền và số. Timeout vượt trần cấu hình trả `p1.invalid_request`.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.1, §4.5, §14.2.
+
+## D-039 · Quan hệ theo dõi, bạn bè, chặn và tắt tiếng
+- **Ngày**: 2026-12-04
+- **Quyết định**: Người dùng theo dõi tài khoản có năng lực nhận lượt theo dõi. Tài khoản cá nhân riêng tư duyệt lượt mới và giữ nguyên lượt đã hoạt động. Bạn bè lưu một hàng cho mỗi cặp người dùng, hai yêu cầu ngược chiều tự chấp nhận. Chặn gỡ cả lượt theo dõi, tình bạn và lời mời giữa hai người trong cùng giao dịch. Tắt tiếng áp dụng một chiều với mọi loại tài khoản.
+- **Vì sao**: Khóa giao dịch theo thứ tự cố định bảo vệ dữ liệu khi hai bên thao tác đồng thời. Số đếm tính khi đọc theo chỉ mục như D-034.
+- **Đừng đảo ngược khi**: Khi không đọc được `privacy.privateAccount`, xử lý như tài khoản riêng tư. Theo dõi hoặc kết bạn qua một lượt chặn trả 404. Tra cứu handle của người chặn trả 404 cho người bị chặn. API quan hệ chỉ trả cờ chặn của chính người xem. Danh sách theo dõi của tài khoản riêng tư chỉ mở cho chủ và người theo dõi đã được duyệt.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.2, §14.5.
+
+## D-040 · Sự kiện quyền và tập khoá người xem sinh bằng trigger
+- **Ngày**: 2026-12-05
+- **Quyết định**: Trigger sau câu lệnh lấy các hàng thay đổi, tăng phiên bản riêng theo nhóm hoặc người dùng và ghi outbox trong cùng giao dịch. Sự kiện quyền gộp mỗi nhóm, chia tối đa 500 người mỗi lô và dùng mảng rỗng cho phạm vi toàn nhóm. Hai tuyến `SERVICE` chỉ nhận token của Gateway hoặc Content.
+- **Vì sao**: Ghi cùng giao dịch bảo đảm mọi đường ghi đều tạo sự kiện và việc hoàn tác gỡ cả thay đổi lẫn sự kiện. Community tính kết quả từ truy vấn có chỉ mục theo yêu cầu. Cache trong tiến trình và Valkey ở service tiêu thụ được hoãn so với Plan 4 §4.6.
+- **Đừng đảo ngược khi**: Community là nơi tính quyền và tập khoá. Phần cache ở service tiêu thụ đổi khi: gateway hoặc content bắt đầu gọi các truy vấn này.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.6, Plan 3 §5.1.
+
+## D-041 · Community là service tuỳ chọn theo manifest như Content; seed bằng CLI
+- **Ngày**: 2026-12-05
+- **Quyết định**: Bật Community khi manifest có digest tương ứng. Trên VPS hiện có, provision chạy migration bằng digest đã ký, chuyển NATS sang `ltt_nats_auth_p2` rồi bật một replica. Deploy agent xác minh fingerprint đích và digest Community đã provision. CLI seed trường, hai trang và hai huy hiệu trong một giao dịch. UUID nil là `granted_by` khi bỏ qua chủ trang.
+- **Vì sao**: Manifest cũ vẫn triển khai được. Cài lần đầu, chạy lại seed và quay lui về manifest cũ đều giữ được dữ liệu.
+- **Đừng đảo ngược khi**: Bản quay lui trước Community đưa service về 0 replica. Giữ schema, secret và quyền NATS để bản sau có thể dùng lại.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §4.4 bước 11.
+
+## D-042 · Xoá tài khoản: chờ, huỷ, xoá theo lịch và đối soát sau khôi phục
+- **Ngày**: 2026-12-05
+- **Quyết định**: Dùng phiên mới để yêu cầu xoá và thu hồi toàn bộ phiên trong giao dịch. Người dùng có thể đăng nhập lại, đọc hạn qua tuyến riêng và huỷ khi còn chờ. Trong thời gian chờ, người dùng có thể đặt lại mật khẩu để đăng nhập lại, và quyền đặt lại mật khẩu chấm dứt khi tài khoản đã xoá. Job khoá tài khoản đến hạn bằng `SKIP LOCKED`, xoá dữ liệu định danh, giữ ID gốc và ghi sự kiện xoá cùng nhật ký có phiên bản qua outbox. Đối soát JSONL trước khi mở lại lưu lượng sau khi khôi phục.
+- **Vì sao**: Giữ hợp đồng đăng nhập và `GET me` hiện có. ID gốc cần cho các service đối soát và cho nhật ký xoá. Dấu thu hồi gồm ID phiên và thời điểm thu hồi giúp Gateway nhận biết token cũ sau khi hàng phiên đã xoá.
+- **Đừng đảo ngược khi**: Tiếp tục giữ khả năng đăng nhập trong trạng thái chờ. Khi đối soát, các mục đã có trong nhật ký ngoài cơ sở dữ liệu không phát lại sự kiện nhật ký. Consumer thuộc T11.15b. B2 Object Lock thuộc T11.15c.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §14.1, §15, Plan 3 §5.18.
+
+## D-043 · Xoá tài khoản xuyên service: ẩn danh hoá, chuyển quyền chủ, báo xong và phát lại
+- **Ngày**: 2026-12-05
+- **Quyết định**: Content xoá bài công khai và reaction theo đích, giữ confession và bình luận ẩn danh sau khi xoá liên kết tác giả. Bình luận công khai còn lại dùng UUID nil với tên «Người dùng đã xoá» và không có quyền tác giả. Community chọn chủ nhóm theo vị trí cao nhất của vai trò có `ADMINISTRATOR`, rồi thời điểm gia nhập sớm nhất và UUID nhỏ nhất. Nếu không có, dùng chủ trường đủ điều kiện và thêm thành viên khi cần. Nếu vẫn không có, để chủ nhóm trống. Trang nâng người quản lý được thêm sớm nhất, rồi UUID nhỏ nhất, hoặc để trống toàn bộ quản lý.
+- **Vì sao**: Giữ nội dung ẩn danh và ngữ cảnh thảo luận, đồng thời dọn liên kết hồ sơ và quyền của tài khoản đã xoá. Giữ lịch sử lời mời và thu hồi lời mời còn hiệu lực. Giữ ID tác nhân và đối tượng trong nhật ký kiểm toán theo Plan 4 §15. Lần chuyển chủ do xoá dùng UUID nil làm tác nhân hệ thống. Các bộ đếm phiên bản Community được giữ để thứ tự sự kiện làm mất hiệu lực cache luôn tăng.
+- **Đừng đảo ngược khi**: Content và Community báo xong bằng sự kiện qua outbox trong giao dịch dọn dữ liệu. Identity phát lại theo lô sau khoảng cấu hình khi thiếu báo cáo. Settings tham gia khi có `user_prefs` (T17), rồi Media, Chat và Notification khi triển khai. `apply-nats` lấy ACL và cấu hình consumer từ tag đã xác minh và định danh Docker config bằng băm nội dung. Hiện chưa có tuyến quản trị gán lại chủ nhóm hoặc trang đang trống.
+- **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §14, §14.1 và §15.

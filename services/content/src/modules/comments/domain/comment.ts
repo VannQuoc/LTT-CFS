@@ -25,3 +25,5 @@ export type CommentDraft = {
 
 export type CommentPosition = { createdAt: string; id: string };
 export type CommentThread = 'comments' | 'replies';
+
+export const nilAuthorId = '00000000-0000-0000-0000-000000000000';

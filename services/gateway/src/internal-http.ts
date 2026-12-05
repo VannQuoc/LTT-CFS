@@ -21,6 +21,7 @@ export function createInternalHttp({
     options: {
       sessionId?: string;
       id?: string;
+      params?: Readonly<Record<string, string>>;
       cursor?: string;
       query?: Readonly<Record<string, string>>;
       authorization?: string;
@@ -34,12 +35,17 @@ export function createInternalHttp({
       throw new Error('Tuyến HTTP nội bộ chưa được cấp cho Gateway.');
 
     const path = route.path.replace(
-      /:(sessionId|id)(?=\/|$)/gu,
-      (_segment, name: 'sessionId' | 'id') => {
-        const id = options[name];
-        if (!id || !/^[0-9a-f-]+$/iu.test(id))
-          throw new Error('Thiếu mã phiên hợp lệ.');
-        return id;
+      /:([a-z][a-z0-9]*)(?=\/|$)/giu,
+      (_segment, name: string) => {
+        if (options.params && Object.hasOwn(options.params, name)) {
+          const value = options.params[name];
+          if (value && value !== '.' && value !== '..')
+            return encodeURIComponent(value);
+        } else if (name === 'id' || name === 'sessionId') {
+          const value = options[name];
+          if (value && /^[0-9a-f-]+$/iu.test(value)) return value;
+        }
+        throw new Error('Thiếu tham số hợp lệ của tuyến nội bộ.');
       },
     );
     if (path.includes(':'))

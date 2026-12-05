@@ -15,6 +15,67 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 04:11 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T11.15b xoá tài khoản xuyên service.
+- **Đã làm**: Migration và consumer Content, Community, Identity. Báo hoàn tất qua outbox, phát lại có giới hạn, ACL JetStream, script `apply-nats` và runbook. Thay đổi chưa commit.
+- **Kiểm tra**: Turbo 32/32, PostgreSQL 18.4 đạt 105/105, ma trận ACL và áp lại consumer giữ vị trí ACK đạt với NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack, ShellCheck và kit đạt. Docker gặp EPERM, Python đạt 18/19 do lỗi công cụ ký SSH.
+- **Quyết định**: D-043 ghi UUID nil, thứ tự chuyển chủ, giữ kiểm toán, danh sách service báo hoàn tất và cách cập nhật ACL.
+- **Tiếp theo**: Review T11.15b, chạy Docker/Swarm trên CI và thực hiện T11.15c sau khi duyệt đầu vào B2. Script bàn giao gặp `spawnSync git EPERM`, đã ghi bộ nhớ thủ công.
+
+## 2026-12-05 03:52 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: Sửa ba nhận xét review T11.15a.
+- **Đã làm**: Cho phép đặt lại mật khẩu khi chờ xoá, giới hạn giao dịch của job ở hai lần kích thước lô, thêm test hồi quy và cập nhật D-042 cùng tài liệu API. Thay đổi chưa commit trên `8812f10`.
+- **Kiểm tra**: Turbo lint, typecheck, test và build đạt 24/24 với bộ lọc Identity và các phụ thuộc, Gateway, Contracts. Identity unit đạt 30/30, tích hợp đạt 33/33 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm tra định dạng bộ nhớ đạt.
+- **Tiếp theo**: Review bản sửa T11.15a. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.
+
+## 2026-12-05 03:44 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T11.15a xoá tài khoản trong Identity.
+- **Đã làm**: Migration 0008, ba tuyến tự phục vụ, thu hồi phiên, job xoá, outbox và CLI JSONL. Cập nhật registry, ma trận nội bộ, API và hàng đợi task. Thay đổi chưa commit trên `8812f10`.
+- **Kiểm tra**: Turbo 28/28, Gateway 55/55, Contracts 78/78, Identity unit 29/29, Identity tích hợp 32/32 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. CLI đã build chạy đúng hai lần. `test:arch`, `contracts:check` và ma trận nội bộ đạt. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm NATS gặp Docker EPERM.
+- **Quyết định**: D-042. Giữ DTO hiện có và dấu thu hồi phiên ngắn hạn sau khi xoá dữ liệu phiên. Chưa thêm CHECK cho trạng thái cũ của `users`.
+- **Tiếp theo**: Review T11.15a, sau đó bổ sung quyền NATS, consumer và nhật ký B2 trong T11.15b. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.
+
+## 2026-12-05 03:26 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.7b mở API Community qua Gateway.
+- **Đã làm**: Bảng proxy cho 76 tuyến phiên người dùng và quản trị, kiểm hợp đồng hai chiều, origin Community và log lỗi theo tên sự kiện. Bổ sung tài liệu đường dẫn và giữ thay đổi chưa commit trên `80ed080`.
+- **Kiểm tra**: Turbo 20/20, Gateway 54/54, Contracts 76/76, `test:arch`, `contracts:check`, ma trận nội bộ, stack tĩnh và định dạng bộ nhớ đạt. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM. Context7 trả tài liệu Fastify 5.12.7 gần nhất, đã kiểm tra trên bản 5.12.8 cài trong repo.
+- **Tiếp theo**: Review T12.7b. `X-Act-As` thuộc task đăng bài với tư cách trang ở Content. Consumer cache quyền và khoá người xem thuộc task Gateway. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ thủ công.
+
+## 2026-12-05 03:16 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.7a triển khai Community và seed trường đầu tiên.
+- **Đã làm**: Stack, secret, PostgreSQL, ACL JetStream, migration, rollout và quay lui, staging và CLI seed. Thay đổi chưa commit trên `5133d9a`.
+- **Kiểm tra**: Turbo 20/20 với pnpm 10.32.1 từ cache, kiến trúc, stack tĩnh và kit đạt. PostgreSQL 18.4 trên localhost đạt 53/53 với fixture thay phần khởi động Testcontainers. CLI đã build chạy đúng hai lần dưới role `community_app`. Python deploy đạt 17/17 test không ghi Git. Docker gặp EPERM. Git Bash gặp Win32 error 5 và thiếu ShellCheck.
+- **Quyết định**: D-041 ghi cách provision theo digest đã ký, seed lặp lại và quay lui về 0 replica.
+- **Tiếp theo**: Review, CI xác minh Docker, fixture ký tag và ShellCheck. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ lệnh trực tiếp.
+
+## 2026-12-05 02:54 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.6 sự kiện quyền và khoá người xem, truy vấn cho service.
+- **Đã làm**: Migration 0005, hai subject và publisher outbox, tuyến tính quyền và khoá người xem, test và tài liệu. Thay đổi chưa commit trên `5c84683`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 50/50 bằng fixture chỉ thay bước khởi động Testcontainers. Xác minh trigger giao `NOTIFY` khi commit. `check-nats.mjs` gặp `spawnSync docker EPERM`. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM.
+- **Quyết định**: D-040 ghi trigger, bộ đếm, tuyến `SERVICE` và phần cache hoãn cho consumer. Đã tra Context7 về trigger PostgreSQL 18.
+- **Tiếp theo**: Claude review. CI xác minh Docker. T12.7 cấp quyền publish và cấu hình consumer trên stream `EVENTS`. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ kết quả lệnh trực tiếp.
+
+## 2026-12-05 02:37 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.5 theo dõi, bạn bè, chặn và tắt tiếng.
+- **Đã làm**: Hoàn thiện migration 0004, 20 tuyến nội bộ, sáu khoá cấu hình, lọc chặn theo người xem ở byHandle và phân trang theo con trỏ. Thay đổi chưa commit trên `8caba89`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. Community tích hợp 43/43 trên PostgreSQL 18.4 cục bộ. Dùng fixture thay bước khởi động Testcontainers vì thiếu Docker và dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM.
+- **Quyết định**: D-039 ghi quy tắc quan hệ và quyền riêng tư. Tra Context7 cho giao dịch và khóa advisory của PostgreSQL 18.
+- **Tiếp theo**: Claude review. CI xác minh Testcontainers. Các script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ từ kết quả lệnh trực tiếp.
+
+## 2026-12-04 22:46 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.4 role, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký.
+- **Đã làm**: Migration 0003, 32 tuyến nội bộ, bảy khoá cấu hình, kiểm tra thứ bậc và ghi nhật ký cùng giao dịch. Thay đổi chưa commit trên `993e9a7`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 34/34 với fixture chỉ thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM.
+- **Quyết định**: D-038 ghi thứ bậc, phạm vi cấp huy hiệu và giới hạn chi tiết nhật ký. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
+- **Tiếp theo**: Review T12.4 và xác minh Testcontainers trên CI. Proxy Gateway thuộc T12.7. Bàn giao thủ công do hai script bàn giao gặp `spawnSync git EPERM`.
+
+## 2026-12-04 22:25 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T12.3 nhóm, không gian mặc định, tham gia và lời mời.
+- **Đã làm**: Migration 0002, registry vai trò, mười lăm tuyến nhóm và sáu khoá cấu hình. Thay đổi chưa commit trên `9c725e7`.
+- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 28/28 bằng fixture thay bước khởi động Testcontainers. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
+- **Quyết định**: D-037 ghi registry vai trò và không gian, băm mã mời và quy tắc duyệt thành viên trường. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
+- **Tiếp theo**: Review T12.3 và chạy Testcontainers trên CI. Proxy Gateway thuộc T12.7.
+
 ## 2026-12-04 22:06 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T12.2 tài khoản, hồ sơ và người quản lý trang Community.
 - **Đã làm**: Migration 0001, registry loại tài khoản, giữ handle cũ, quản lý trang, chín tuyến nội bộ, năm khóa cấu hình và tài liệu. Thay đổi chưa commit trên `8ab87ea`.
@@ -171,70 +232,3 @@
 - **Quyết định**: D-016 giữ khóa ân hạn trong registry. D-017 áp dụng Turnstile theo email và IP, thời gian chờ tăng dần theo IP.
 - **Tiếp theo**: Review chéo, hai commit T11.2 và T11.3 trong cùng PR T11.1, chạy lại Docker và build web trên CI. T11.12 đấu nối các adapter vào runtime.
 - **Rủi ro**: Turnstile đã kiểm bằng phản hồi Siteverify giả lập. Xác nhận widget và bí mật thật khi đấu nối. Script handoff gặp `EPERM` khi gọi Git, đã bàn giao thủ công. Serena bị chặn quyền khi tra symbol.
-
-## 2026-12-03 00:10 +07:00 · codex · feat/identity/t11-loi
-- **Task**: T11.1, lõi đăng ký và xác minh thông tin xác thực email.
-- **Đã làm**: Chia T11, thêm migration tài khoản, adapter PostgreSQL, hàng đợi Argon2id và cổng chính sách. Thay đổi nằm trong worktree trên base Gateway `1aa6322`. Context7 đã tra `argon2@0.44.0`.
-- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir .local/pnpm-store`, Turbo `lint typecheck test build --filter='!@ltt/web' --force` (36/36), `contracts:check`, `test:arch`, kit và định dạng đạt. Test tích hợp đạt với PostgreSQL 18.4 cục bộ. Testcontainers cần Docker. Build web toàn workspace dừng ở `spawn EPERM`.
-- **Tiếp theo**: Review chéo, commit `feat(identity): thêm lõi xác thực email và mật khẩu`, PR riêng trên `feat/gateway/t10-khung`. Chốt khóa ân hạn cho T11.2 rồi mới làm phần phiên và refresh.
-- **Rủi ro**: Script handoff gọi Git bị EPERM và Serena bị chính sách phê duyệt chặn; đã đối chiếu thủ công. CI cần xác nhận build web và luồng Testcontainers.
-
-## 2026-12-02 23:54 +07:00 · codex · feat/gateway/t10-ops
-- **Task**: T10.4, image, stack và Caddy cho gateway.
-- **Đã làm**: Thêm gateway vào Swarm, manifest theo digest và luồng rollback. Caddy proxy nguyên đường dẫn `/api/*`, gateway ở overlay `edge` và `app`. Hồ sơ M/L chỉ khác tài nguyên. Chưa commit.
-- **Kiểm tra**: `docker stack config` đạt production/staging × M/L, không publish cổng. Caddy 2.10.2 validate và smoke với gateway thật qua loopback đạt. ShellCheck, Turbo lọc gateway, `contracts:check`, kiến trúc và kit đạt. Deploy unit 11/12 do `ssh-keygen` bị sandbox chặn. Turbo toàn repo dừng ở web build do spawn EPERM.
-- **Tiếp theo**: Commit `feat(ops): triển khai gateway qua Caddy trong Swarm`, mở PR riêng vào `feat/gateway/t10-khung`, chạy CI image và staging trên Linux.
-- **Rủi ro**: Thiếu Docker daemon để build image và chạy Swarm staging. Handoff thủ công vì Node gọi Git lỗi EPERM. Nếu T03 đã chọn manifest P0, chủ dự án cần chốt lại bản bootstrap có digest gateway hoặc luồng chuyển tiếp.
-
-## 2026-12-02 23:42 +07:00 · codex · feat/gateway/t10-khung
-- **Task**: T10.2 và T10.3, hợp đồng tuyến và token dịch vụ.
-- **Đã làm**: Registry, ma trận sinh tự động, ký/xác minh Ed25519 theo audience và bên gọi, đọc JWKS từ NATS KV và ACL cho `settings`. T10.1 đã ở `34d7996`. Thay đổi mới nằm trong worktree theo yêu cầu.
-- **Kiểm tra**: pnpm 10.32.1 Turbo `lint typecheck test build --force` đạt 28/28. `contracts:check`, `test:arch`, kit và smoke xoay khóa, ACL trên NATS 2.12.4 chạy trực tiếp đạt. `test:integration` và `tools/check-nats.mjs` bị chặn bởi Docker trong sandbox.
-- **Quyết định**: D-015 giữ quy tắc `kid` của bootstrap và đọc đúng mục JWKS hiện hành.
-- **Tiếp theo**: Commit T10.2 và T10.3 vào cùng PR T10.1, chạy bộ Docker trên CI Linux.
-- **Rủi ro**: Script handoff gọi Git gặp EPERM, đã bàn giao thủ công. Tra Context7 NATS.js 3.5.0, đối chiếu mã package ghim khi cấu hình direct read.
-
-## 2026-12-02 23:31 +07:00 · codex · feat/gateway/t10-khung
-- **Task**: T10.1, khung gateway và probe sức khỏe.
-- **Đã làm**: Chia T10 theo phụ thuộc. Sinh service bằng `node tools/generators/new-service.mjs gateway`, giữ bootstrap chung và cấu hình HTTP. Chưa commit.
-- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile --offline --store-dir D:/.pnpm-store` đạt. Turbo `lint typecheck test build` đạt 28/28, gồm 6 test gateway. `contracts:check`, `test:generator`, `node tools/test-arch.mjs`, `node tools/agent-kit/check.mjs`, `node tools/agent-kit/ai-docs.mjs check` và `git diff --check` đạt. Smoke bản build trả 200/200/404, cấu hình cổng sai thoát mã 1.
-- **Tiếp theo**: Commit `feat(gateway): dựng khung HTTP và kiểm tra sức khỏe`, chạy CI Linux, sau đó làm T10.2.
-- **Rủi ro**: Ghi chú PR phải nêu nhánh nền `claude/project-thread-xito9a` tại `8257a985d941aad0ef3140aa75d6ff98b3fc8547` còn chờ merge vào main, chủ dự án đã cho phép làm tiếp. Script handoff lỗi khi Node gọi Git (EPERM), đã bàn giao thủ công. Test tích hợp Docker thuộc CI.
-
-## 2026-12-02 22:58 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: T01, soát nốt bước C.
-- **Đã làm**: Sửa Alloy staging và kiểm OTLP production với secret giả lập. Sửa cảnh báo timeout backup và WAL chờ, thêm tín hiệu Alloy, deploy và container. Kiểm luồng pgBackRest/B2, cập nhật bootstrap và runbook, giữ các thay đổi chưa commit.
-- **Kiểm tra**: Frozen install từ cache, Turbo 24/24 không cache, `test:arch`, `contracts:check`, `check-stack`, Docker CLI render M/L và staging M, ShellCheck, Alloy 1.12.2 validate cả hai cấu hình, fixture OTLP/header/sự kiện Docker, định dạng và kit đều đạt. Python deploy 9/10 vì `ssh-keygen`; test kit và script handoff lỗi tiến trình con trong sandbox.
-- **Quyết định**: D-014 ghi riêng smoke test và diễn tập khôi phục ban đầu. Bước 5 vẫn chạy backup đầu tiên.
-- **Tiếp theo**: Review và commit T01. Chạy CI Linux, sau đó nghiệm thu Grafana Cloud, Telegram và B2 ở T03.
-- **Rủi ro**: Máy thiếu Docker daemon/Linux để xác nhận runtime pgBackRest, sinh bí mật và Swarm. Diễn tập tạm hoãn theo chủ dự án.
-
-## 2026-12-02 21:40 +07:00 · claude · feat/ui/design-system
-- **Task**: T02, token thiết kế và Storybook, làm song song với Codex (Codex ở `ops/`, nhánh khác).
-- **Đã làm**: `packages/design-tokens` sinh `tokens.css`; `apps/web` Next.js 16.4.6, React 19.3.1, Tailwind 4.3.5, Storybook 11.0.1, Phosphor 2.1.10, Radix Slot 1.5.0; bảng tham chiếu và 6 component nền có story.
-- **Kiểm tra**: turbo lint/typecheck/test/build 32/32, `test:arch`, kit đạt; xem bảng tham chiếu ở 375 px chế độ tối bằng trình duyệt.
-- **Tiếp theo**: chủ dự án duyệt ảnh chụp; T18 dựng màn hình P1 trên bộ component này.
-- **Rủi ro**: chưa có ESLint cho TSX.
-
-## 2026-12-02 20:50 +07:00 · claude · claude/project-thread-xito9a
-- **Task**: Điều phối P0 nửa hai; Codex hết hạn mức giữa bước C.
-- **Đã làm**: Review và commit bước A, B; lưu tạm bước C (`88c476a`). Đưa VPS vào tailnet. Viết hàng đợi task cho Codex P0 → P3 ở `docs/tasks/`.
-- **Kiểm tra**: turbo lint/typecheck/test/build, `test:arch`, kit, `check-stack` đạt trên Windows. Bước C chưa kiểm trên VPS.
-- **Tiếp theo**: Codex chạy `docs/tasks/readme.md` từ T01 khi có hạn mức lại (sau 22:44 ngày 02/12).
-- **Rủi ro**: Sandbox Windows của Codex không ghi được git; xem mục "Chạy Codex" trong `docs/tasks/readme.md`.
-
-## 2026-12-02 19:40 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Sửa review UFW bước A và triển khai phát hành, deploy agent, staging cho P0 bước B.
-- **Đã làm**: Dọn luật SSH ALLOW/LIMIT IPv4 và IPv6 sau khi xác minh Tailscale. GHCR build theo đầu vào thay đổi, kiểm chứng artifact và staging bằng digest. Agent xác minh tag ngoài repo, ghi tiến độ schema, giữ khoá chung và quay lui cả lượt nếu rollout/smoke lỗi.
-- **Kiểm tra**: Frozen install, Turbo 24/24 không cache, `test:arch`, kit, ShellCheck, YAML và render production M/L cùng staging M đạt. 9 ca Python đạt. Windows chặn OpenSSH tạo khóa trong sandbox và Git Bash không khởi động được. Máy thiếu daemon Docker.
-- **Quyết định**: D-013 ghi vòng đời manifest và fingerprint của schema. Chuyển digest PostgreSQL theo khung bảo trì.
-- **Tiếp theo**: Claude commit/review. Chạy workflow trên runner Linux và thử UFW qua Tailscale; thiết lập GHCR/ruleset, thử tag thật và đo RAM VPS, rồi nối hai hook bước C.
-- **Rủi ro**: Cần xác minh cả rollout và quay lui `start-first` dưới tải trên VPS M.
-
-## 2026-12-02 19:16 +07:00 · codex · claude/project-thread-xito9a
-- **Task**: Triển khai bước A của P0 nửa hai sau khi PR #6 merge.
-- **Đã làm**: Image cho service và PostgreSQL, smoke native, stack/profile/RAM, bootstrap Linux/production, cấp quyền PostgreSQL/NATS, settings-cli và CI. Claude sẽ commit thay đổi trong worktree.
-- **Kiểm tra**: Frozen install, Turbo 24/24, `test:arch`, kit, ShellCheck, render M/L bằng Docker CLI, import hai gói deploy và nghiệm thu ACL JetStream trên NATS Windows đạt. Git Bash lỗi CreateFileMapping. Image Docker, Swarm runtime và Ubuntu VPS chờ kiểm tra.
-- **Quyết định**: PostgreSQL 18.1 tạm theo Plan 3. Chờ chủ dự án chốt 18 hay 19 trước dữ liệu thật. D-012 ghi cơ chế NKey của NATS.
-- **Tiếp theo**: Claude commit/review và chạy workflow `ops`; B ghim digest, C nối hook backup/restore rồi mới nghiệm thu VPS.
-- **Rủi ro**: Lần đổi SSH/UFW đầu tiên và trạng thái Swarm sẵn có trên VPS. Dùng console của nhà cung cấp theo runbook.

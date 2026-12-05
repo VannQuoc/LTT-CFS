@@ -64,6 +64,7 @@ async function verify(endpoint) {
           /permission/i,
         );
         assert.deepEqual((await keys.get('signing')).json(), { keys: [] });
+        await verifyErasurePermissions(dial);
         const content = await dial('content');
         try {
           const kv = new Kvm(content);
@@ -83,6 +84,36 @@ async function verify(endpoint) {
           }
         } finally {
           await content.close();
+        }
+        const community = await dial('community');
+        try {
+          const kv = new Kvm(community);
+          const configuration = await kv.open('cfg');
+          await configuration.status();
+          const signing = await kv.open('keys', { allow_direct: true });
+          assert.deepEqual((await signing.get('signing')).json(), { keys: [] });
+          await assert.rejects(signing.get('other'), /permission/i);
+          for (const subject of [
+            'evt.community.permissions.changed.v1',
+            'evt.community.audience.changed.v1',
+          ]) {
+            assert.equal(
+              (await jetstream(community).publish(subject, '{}')).stream,
+              'EVENTS',
+            );
+          }
+          for (const subject of [
+            '$KV.cfg.probe',
+            'evt.identity.session.revoked.v1',
+            'evt.community.unapproved.v1',
+          ]) {
+            await assert.rejects(
+              community.request(subject, 'write', { timeout: 2000 }),
+              /permission/i,
+            );
+          }
+        } finally {
+          await community.close();
         }
       } finally {
         await admin.close();
@@ -131,6 +162,80 @@ async function verify(endpoint) {
   }
 }
 
+async function verifyErasurePermissions(dial) {
+  const erased = 'evt.identity.user.erased.v1';
+  const logged = 'evt.identity.erasure.logged.v1';
+  const contentDone = 'evt.content.user.erasure.completed.v1';
+  const communityDone = 'evt.community.user.erasure.completed.v1';
+  const roles = {
+    identity: {
+      consumer: 'identity-erasure-completions',
+      publishes: [erased, logged],
+      receives: [contentDone, communityDone],
+    },
+    content: {
+      consumer: 'content-user-erasure',
+      publishes: [contentDone],
+      receives: [erased],
+    },
+    community: {
+      consumer: 'community-user-erasure',
+      publishes: [communityDone],
+      receives: [erased],
+    },
+  };
+  for (const [role, policy] of Object.entries(roles)) {
+    const connection = await dial(role);
+    try {
+      const js = jetstream(connection);
+      for (const subject of [erased, logged, contentDone, communityDone]) {
+        if (policy.publishes.includes(subject))
+          assert.equal((await js.publish(subject, '{}')).stream, 'EVENTS');
+        else
+          await assert.rejects(
+            connection.request(subject, '{}', { timeout: 2000 }),
+            /permission/i,
+          );
+      }
+      for (const { consumer } of Object.values(roles)) {
+        if (consumer === policy.consumer) {
+          await js.consumers.get('EVENTS', consumer);
+        } else {
+          for (const api of ['INFO', 'MSG.NEXT']) {
+            await assert.rejects(
+              connection.request(
+                `$JS.API.CONSUMER.${api}.EVENTS.${consumer}`,
+                '',
+                { timeout: 2000 },
+              ),
+              /permission/i,
+            );
+          }
+        }
+      }
+    } finally {
+      await connection.close();
+    }
+  }
+  for (const [role, { consumer, receives }] of Object.entries(roles)) {
+    const connection = await dial(role);
+    try {
+      const durable = await jetstream(connection).consumers.get(
+        'EVENTS',
+        consumer,
+      );
+      for (const subject of receives) {
+        const message = await durable.next({ expires: 1000 });
+        assert.equal(message?.subject, subject);
+        assert.equal(await message.ackAck(), true);
+      }
+      assert.equal(await durable.next({ expires: 1000 }), null);
+    } finally {
+      await connection.close();
+    }
+  }
+}
+
 let networkCreated = false;
 let containerCreated = false;
 try {
@@ -145,6 +250,7 @@ try {
     'gateway',
     'identity',
     'content',
+    'community',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

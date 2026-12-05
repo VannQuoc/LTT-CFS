@@ -104,10 +104,18 @@ describe('hợp đồng tài khoản Community', () => {
         true,
       );
       expect(internalRoutes.allows('community', definition, 'web')).toBe(false);
+      const serviceOnly =
+        definition === communityRoutes.permissionCheck ||
+        definition === communityRoutes.audienceKeys;
+      expect(internalRoutes.allows('community', definition, 'content')).toBe(
+        serviceOnly,
+      );
       expect(definition.permission).toBe(
-        definition === communityRoutes.createPageAccount
-          ? 'SYSTEM_ADMIN'
-          : 'OWN_SESSION',
+        serviceOnly
+          ? 'SERVICE'
+          : definition.path.startsWith('/internal/v1/admin/')
+            ? 'SYSTEM_ADMIN'
+            : 'OWN_SESSION',
       );
     }
     expect(p1Problem.parse(p1Failure('p1.conflict')).status).toBe(409);
