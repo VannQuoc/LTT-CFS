@@ -61,8 +61,8 @@ class SignedManifestTest(unittest.TestCase):
                     validate(incomplete, REGISTRY)
 
     def test_optional_services_match_their_own_schema_inventory(self):
-        for absent in ((), ("moderation",), ("community",), ("content",),
-                       ("content", "community", "moderation")):
+        for absent in ((), ("notification",), ("moderation",), ("community",), ("content",),
+                       ("content", "community", "moderation", "notification")):
             with self.subTest(absent=absent):
                 data = manifest("2")
                 for service in absent:
@@ -230,6 +230,7 @@ class DeploymentTest(unittest.TestCase):
         for data in (self.old["manifest"], self.new["manifest"]):
             for field in ("images", "source_schema", "target_schema"):
                 del data[field]["moderation"]
+                del data[field]["notification"]
         for field in ("images", "source_schema", "target_schema"):
             del self.old["manifest"][field]["community"]
         self.deploy.save()
@@ -361,6 +362,44 @@ class DeploymentTest(unittest.TestCase):
         self.swarm.stop_community.assert_not_called()
         self.swarm.stop_content.assert_not_called()
         self.assertEqual(schemas["moderation"], data["target_schema"]["moderation"])
+        self.assertEqual(self.deploy.state["active"], self.old)
+        self.assertEqual(self.deploy.state["highest"], self.new["tag"])
+
+
+    def test_provision_notification_then_rollback_to_zero_replicas(self):
+        for field in ("images", "source_schema", "target_schema"):
+            del self.old["manifest"][field]["notification"]
+        self.deploy.save()
+        data = self.new["manifest"]
+        data["source_schema"]["notification"] = EMPTY
+        data["migrations"] = ["notification"]
+        schemas = dict(data["source_schema"])
+        self.swarm.schema.side_effect = schemas.__getitem__
+        self.swarm.replicas.return_value = 1
+
+        def migrate(service, image, source, target, *, resources):
+            self.assertEqual((service, image, source), ("notification", data["images"]["notification"], EMPTY))
+            self.assertEqual(resources[0], "160M")
+            schemas[service] = target
+
+        self.swarm.migrate.side_effect = migrate
+        self.deploy.provision_optional_schema("notification", self.new, "m")
+        self.deploy.provision_optional_schema("notification", self.new, "m")
+        with self.assertRaisesRegex(Refused, "notification: provisioned digest"):
+            self.deploy.apply(self.new)
+        self.images["notification"] = data["images"]["notification"]
+        self.deploy.apply(self.new)
+        self.swarm.migrate.assert_called_once()
+
+        swarm = Swarm(15, 180)
+        with patch.object(swarm, "replicas", return_value=1), patch("release.run") as docker:
+            self.swarm.stop_notification.side_effect = swarm.stop_notification
+            self.deploy.rollback(manual=True)
+            docker.assert_called_once_with("docker", "service", "scale", "--detach=false",
+                                           "ltt_notification=0", capture=False, timeout=180)
+        self.swarm.stop_community.assert_not_called()
+        self.swarm.stop_content.assert_not_called()
+        self.assertEqual(schemas["notification"], data["target_schema"]["notification"])
         self.assertEqual(self.deploy.state["active"], self.old)
         self.assertEqual(self.deploy.state["highest"], self.new["tag"])
 

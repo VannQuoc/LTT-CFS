@@ -7,6 +7,9 @@ import {
   moderationEvidence,
   moderationHoldResult,
   moderationRoutes,
+  moderationNotificationRoute,
+  moderationNotificationQuery,
+  moderationNotificationRecipients,
   moderationSanctionSubject,
   moderationScope,
   p1Failure,
@@ -23,6 +26,7 @@ import { PgCases, scopeOf } from '../infrastructure/pg-cases.js';
 import type { CaseRow, Effects } from '../infrastructure/pg-cases.js';
 import type { PgReports } from '../infrastructure/pg-reports.js';
 import type { Actor, createUpstream } from '../infrastructure/upstream.js';
+import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 
 function header(request: FastifyRequest, name: string) {
@@ -119,6 +123,48 @@ export function registerModerationRoutes(
   auth: ReturnType<typeof createUpstream>,
 ) {
   const { verifyService, authenticate } = auth;
+  server.route({
+    method: moderationNotificationRoute.method,
+    url: moderationNotificationRoute.path,
+    exposeHeadRoute: false,
+    config: {
+      permission: moderationNotificationRoute.permission,
+      logFailureContext: false,
+    },
+    async handler(request, reply) {
+      void reply.header('cache-control', 'no-store');
+      if (
+        (await verifyService(
+          header(request, 'x-service-token') ?? '',
+          moderationNotificationRoute,
+        )) !== 'notification'
+      ) {
+        const problem = p1Failure('p1.invalid_session');
+        return reply
+          .code(problem.status)
+          .type('application/problem+json')
+          .send(problem);
+      }
+      const query = moderationNotificationQuery.safeParse(request.query);
+      if (!query.success) {
+        const problem = p1Failure('p1.invalid_request');
+        return reply
+          .code(problem.status)
+          .type('application/problem+json')
+          .send(problem);
+      }
+      const { caseId, closedAt } = query.data;
+      const reports = await database.execute(sql`
+        SELECT r.reporter_id AS "recipientId", r.id AS "reportId"
+        FROM reports r JOIN cases c ON c.id = r.case_id
+        WHERE c.id = ${caseId} AND c.status = 'closed'
+          AND date_trunc('milliseconds', c.closed_at) = ${closedAt}::timestamptz
+          AND r.reporter_id IS NOT NULL
+        ORDER BY r.reporter_id
+      `);
+      return moderationNotificationRecipients.parse({ reports });
+    },
+  });
   const get = settings.get.bind(settings);
   function cases() {
     return new PgCases(database, {

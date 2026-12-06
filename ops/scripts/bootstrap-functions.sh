@@ -97,6 +97,18 @@ install_moderation_secrets() {
   done
 }
 
+install_notification_secrets() {
+  local name
+  database_url notification_database app
+  database_url notification_migrate migrate
+  for name in notification_database_url notification_migrate_url nats_notification notification_signing_key notification_vapid_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
 load_erasure_ledger_env() {
   local name value
   local -A seen=()
@@ -140,6 +152,7 @@ install_secrets() {
   install_content_secrets
   install_community_secrets
   install_moderation_secrets
+  install_notification_secrets
   install_erasure_ledger_secrets
   for name in identity_turnstile identity_google_client_secret; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
@@ -224,7 +237,7 @@ verify_database_access() {
     password_file="$secrets/${service}_migrate"
     if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
     psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-    for other in sample settings identity content community moderation; do
+    for other in sample settings identity content community moderation notification; do
       [[ $service != "$other" ]] || continue
       if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
         fail "Role ${service}_$role can connect to another database."
@@ -240,10 +253,10 @@ provision_databases() {
   # Chỉ postgres được mở các database bảo trì.
   docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
     'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
-  for service in sample settings identity content community moderation; do
+  for service in sample settings identity content community moderation notification; do
     provision_database "$service"
   done
-  for service in sample settings identity content community moderation; do
+  for service in sample settings identity content community moderation notification; do
     verify_database_access "$service"
   done
 }

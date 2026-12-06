@@ -11,6 +11,7 @@
     "evt.content.user.erasure.completed.v1",
     "evt.community.user.erasure.completed.v1",
     "evt.settings.user.erasure.completed.v1",
-    "evt.moderation.user.erasure.completed.v1"
+    "evt.moderation.user.erasure.completed.v1",
+    "evt.notification.user.erasure.completed.v1"
   ]
 }

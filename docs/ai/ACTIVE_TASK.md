@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T16b theo đặc tả trong phiên.
+- **Issue**: T15 theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Triển khai Moderation theo manifest đã ký và quay lui về 0 replica khi bản đích chưa có service.
-- **Tiêu chí xong**: Stack và hồ sơ M/L, DB và role riêng, bí mật và khoá ký, ACL NATS, consumer Content, migration, staging, CI và runbook.
-- **Đã xong**: Thay đổi chưa commit trên 4224b64. Turbo lint, typecheck, build đạt 10/10 tác vụ, test đạt 6/6 tác vụ (Moderation 2, Gateway 63 test). Check stack và agent kit đạt. Deploy Python đạt 19/20, ca chữ ký bị Windows OpenSSH chặn khi ghi khoá công khai.
-- **Còn lại**: Review T16b và chạy staging, check NATS, check khoá và ShellCheck trên CI Linux. Docker bị chặn trong phiên này. Xoá hai tệp thử OpenSSH có tên bắt đầu bằng ssh-test-0e78eb8d trước khi stage vì sandbox Windows từ chối xoá.
-- **Lệnh tiếp tục**: `python -B -m unittest discover -s ops/deploy` và `node tools/check-nats.mjs` trên Linux có Docker. Thứ tự chạy trên VPS xem `ops/runbooks/moderation.md`.
-- **Cập nhật**: 2026-12-07 02:41 +07:00
+- **Mục tiêu**: Thông báo trong app, Web Push cho kết quả báo cáo, xoá tài khoản và phát hành Notification.
+- **Tiêu chí xong**: Consumer, API theo chủ phiên, chống lộ định danh, gộp, erasure, manifest tuỳ chọn và rollback.
+- **Đã xong**: Thay đổi chưa commit trên bfb87c7. Turbo 32/32, contracts 79/79, tích hợp PostgreSQL 18.4/NATS 2.12.4 đạt 123/123, kiểm tra ACL NATS cục bộ đạt. Kiến trúc, bảng tuyến, stack tĩnh và agent kit đạt. Deploy Python đạt 20/21, OpenSSH Windows bị chặn ở ca chữ ký.
+- **Còn lại**: Review và nghiệm thu staging Swarm, ShellCheck và phát hành trên Linux. T15b cần producer liệt kê trong tài liệu API và email. WebSocket, presence và đồng bộ pts theo P2.
+- **Lệnh tiếp tục**: `python -B -m unittest discover -s ops/deploy`, `node tools/check-stack.mjs --render` và workflow release-staging trên Linux. Xem `docs/api/notification.md` và `ops/runbooks/notification.md`.
+- **Cập nhật**: 2026-12-07 03:06 +07:00

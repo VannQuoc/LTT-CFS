@@ -33,6 +33,7 @@ import { Relations } from './modules/relations/application/relations.js';
 import type { RelationLimit } from './modules/relations/application/relations.js';
 import { registerRelationRoutes } from './modules/relations/http/routes.js';
 import { PgRelations } from './modules/relations/infrastructure/pg-relations.js';
+import { registerNotificationRecipientRoute } from './modules/relations/http/notification-recipient.js';
 import { registerAudienceRoutes } from './modules/audience/http/routes.js';
 import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
 import { registerPermissionRoutes } from './modules/permissions/http/routes.js';
@@ -161,6 +162,7 @@ export function createCommunityService(
         verifyService,
       );
       registerAudienceRoutes(server, new PgAudience(database), verifyService);
+      registerNotificationRecipientRoute(server, database, verifyService);
     },
     async initialize() {
       await database.execute(sql`SELECT 1 FROM accounts, outbox LIMIT 0`);

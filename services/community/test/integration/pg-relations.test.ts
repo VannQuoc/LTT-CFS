@@ -1,3 +1,6 @@
+import { communityRoutes } from '@ltt/contracts';
+import { createLogger, createServiceApp } from '@ltt/service-kit';
+import { registerNotificationRecipientRoute } from '../../src/modules/relations/http/notification-recipient.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { openPostgres, sql } from '@ltt/db-kit';
@@ -424,4 +427,77 @@ it('chặn đồng thời với theo dõi không để lại lượt theo dõi',
     followers: 0,
     following: 0,
   });
+});
+
+it('tuyến SERVICE loại tài khoản thiếu, đã tắt, bị tắt tiếng, bị chặn và chính mình', async () => {
+  const [from, to] = await Promise.all([personal(), personal()]);
+  const app = await createServiceApp(
+    {
+      routes: (server) =>
+        registerNotificationRecipientRoute(
+          server,
+          db,
+          async (token) => token || undefined,
+        ),
+      initialize: async () => {},
+      isReady: async () => true,
+      stop: async () => {},
+      close: async () => {},
+    },
+    createLogger('silent'),
+  );
+  try {
+    const request = (
+      recipientId: string,
+      actorId?: string,
+      token = 'notification',
+    ) =>
+      app.server.inject({
+        url:
+          communityRoutes.notificationRecipient.path +
+          '?' +
+          new URLSearchParams({
+            recipientId,
+            ...(actorId && { actorId }),
+          }).toString(),
+        headers: { 'x-service-token': token },
+      });
+    expect((await request(to.user, from.user, 'gateway')).statusCode).toBe(401);
+    expect((await request(to.user)).json()).toEqual({ allowed: true });
+    expect((await request(to.user, from.user)).json()).toEqual({
+      allowed: true,
+    });
+    expect((await request(to.user, to.user)).json()).toEqual({
+      allowed: false,
+    });
+    expect((await request(randomUUID(), from.user)).json()).toEqual({
+      allowed: false,
+    });
+    expect((await request(to.user, randomUUID())).json()).toEqual({
+      allowed: false,
+    });
+    await db.execute(sql`INSERT INTO mutes (muter_user_id, account_id)
+      SELECT ${to.user}, id FROM accounts WHERE user_id = ${from.user}`);
+    expect((await request(to.user, from.user)).json()).toEqual({
+      allowed: false,
+    });
+    expect((await request(from.user, to.user)).json()).toEqual({
+      allowed: true,
+    });
+    await db.execute(
+      sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from.user}, ${to.user})`,
+    );
+    expect((await request(from.user, to.user)).json()).toEqual({
+      allowed: false,
+    });
+    expect((await request(to.user, from.user)).json()).toEqual({
+      allowed: false,
+    });
+    await db.execute(
+      sql`UPDATE accounts SET status = 'deactivated' WHERE user_id = ${to.user}`,
+    );
+    expect((await request(to.user)).json()).toEqual({ allowed: false });
+  } finally {
+    await app.close();
+  }
 });

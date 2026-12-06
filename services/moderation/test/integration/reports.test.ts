@@ -1,3 +1,9 @@
+import {
+  createLogger,
+  createServiceApp,
+  SettingsClient,
+} from '@ltt/service-kit';
+import { registerModerationRoutes } from '../../src/modules/cases/http/routes.js';
 import type { PermissionName } from '@ltt/contracts';
 import { PgCases } from '../../src/modules/cases/infrastructure/pg-cases.js';
 import type { Effects } from '../../src/modules/cases/infrastructure/pg-cases.js';
@@ -11,6 +17,7 @@ import { readFile } from 'node:fs/promises';
 import {
   erasureCompletionSubjects,
   moderationCaseOpened,
+  moderationNotificationRoute,
 } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -366,4 +373,61 @@ it('ẩn danh dữ liệu người báo, giữ hồ sơ và ghi nhận xoá lặ
   `),
   ).toHaveLength(1);
   expect(await reports.submit(userId, report(), limits, hold)).toBe('erased');
+});
+
+it('chỉ trả biên nhận còn người báo cáo cho Notification đúng phiên đóng hồ sơ', async () => {
+  const targetId = randomUUID();
+  const caseId = randomUUID();
+  const recipientId = randomUUID();
+  const reportId = randomUUID();
+  const closedAt = new Date().toISOString();
+  await db.execute(sql`
+    INSERT INTO cases (id, target_type, target_id, target_version, tier, status, outcome, closed_at)
+    VALUES (${caseId}, 'post', ${targetId}, 1, 'platform', 'closed', 'violation', ${closedAt})
+  `);
+  await db.execute(sql`
+    INSERT INTO reports (id, case_id, reporter_id, reason)
+    VALUES (${reportId}, ${caseId}, ${recipientId}, 'spam'),
+           (${randomUUID()}, ${caseId}, NULL, 'spam')
+  `);
+  const settings = new SettingsClient(
+    { connect: async () => [] },
+    { reader: 'moderation', appEnv: 'dev' },
+  );
+  const app = await createServiceApp(
+    {
+      routes(server) {
+        registerModerationRoutes(server, db, reports, settings, {
+          verifyService: async (token) => token || undefined,
+          authenticate: async () => {
+            throw new Error('Không cần access token.');
+          },
+        });
+      },
+      initialize: async () => {},
+      isReady: async () => true,
+      stop: async () => {},
+      close: async () => {},
+    },
+    createLogger('silent'),
+  );
+  try {
+    const request = (token: string, at = closedAt) =>
+      app.server.inject({
+        url:
+          moderationNotificationRoute.path +
+          '?' +
+          new URLSearchParams({ caseId, closedAt: at }).toString(),
+        headers: { 'x-service-token': token },
+      });
+    expect((await request('gateway')).statusCode).toBe(401);
+    expect(
+      (await request('notification', new Date(0).toISOString())).json(),
+    ).toEqual({ reports: [] });
+    const response = await request('notification');
+    expect(response.json()).toEqual({ reports: [{ recipientId, reportId }] });
+    expect(response.body).not.toContain(targetId);
+  } finally {
+    await app.close();
+  }
 });

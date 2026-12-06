@@ -258,6 +258,15 @@ export const audienceKeys = z.strictObject({
 });
 
 export const communityRoutes = {
+  notificationRecipient: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/notification-recipient',
+      'SERVICE',
+    ),
+    callers: ['notification'],
+  },
   moderationCommand: {
     ...internal(
       'community',

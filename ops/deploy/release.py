@@ -13,7 +13,7 @@ import sys
 import time
 
 LEGACY_APPS = ("sample", "settings", "identity")
-PREINSTALLED_APPS = ("community", "moderation")
+PREINSTALLED_APPS = ("community", "moderation", "notification")
 OPTIONAL_APPS = ("content", *PREINSTALLED_APPS)
 APPS = (*LEGACY_APPS, *OPTIONAL_APPS)
 ROLLOUT_SERVICES = (*APPS, "gateway", "web")
@@ -331,6 +331,11 @@ class Swarm:
             run("docker", "service", "scale", "--detach=false", "ltt_moderation=0",
                 capture=False, timeout=self.wait_seconds)
 
+    def stop_notification(self):
+        if self.replicas("notification"):
+            run("docker", "service", "scale", "--detach=false", "ltt_notification=0",
+                capture=False, timeout=self.wait_seconds)
+
     def smoke(self, images):
         for service in images:
             self.ready(service, images[service])
@@ -548,7 +553,9 @@ class Deployment:
         for service in reversed(ROLLOUT_SERVICES):
             if service not in images:
                 if service in pending["release"]["manifest"]["images"]:
-                    if service == "moderation":
+                    if service == "notification":
+                        self.swarm.stop_notification()
+                    elif service == "moderation":
                         self.swarm.stop_moderation()
                     elif service == "community":
                         self.swarm.stop_community()
@@ -570,7 +577,7 @@ class Deployment:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "provision-moderation-schema", "seed", "deploy", "rollback", "status"))
+    parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "provision-moderation-schema", "provision-notification-schema", "seed", "deploy", "rollback", "status"))
     parser.add_argument("tag", nargs="?")
     parser.add_argument("--print-oid", action="store_true")
     parser.add_argument("--repo", type=Path, default=Path("/var/lib/ltt/release/repo.git"))
@@ -581,8 +588,9 @@ def main():
     parser.add_argument("--wait-seconds", type=int, default=os.environ.get("LTT_DEPLOY_WAIT_SECONDS", "180"))
     parser.add_argument("--community-profile", choices=("m", "l"))
     parser.add_argument("--moderation-profile", choices=("m", "l"))
+    parser.add_argument("--notification-profile", choices=("m", "l"))
     args = parser.parse_args()
-    if (args.action in ("verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "provision-moderation-schema",
+    if (args.action in ("verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "provision-moderation-schema", "provision-notification-schema",
                         "seed", "deploy")) != bool(args.tag):
         parser.error(f"Unexpected number of release tags for {args.action}")
     if args.print_oid and args.action != "verify":
@@ -591,6 +599,8 @@ def main():
         parser.error("provision-community-schema requires --community-profile m|l")
     if (args.action == "provision-moderation-schema") != bool(args.moderation_profile):
         parser.error("provision-moderation-schema requires --moderation-profile m|l")
+    if (args.action == "provision-notification-schema") != bool(args.notification_profile):
+        parser.error("provision-notification-schema requires --notification-profile m|l")
     if not (0 <= args.reserve_percent < 100 and args.wait_seconds > 0):
         parser.error("Invalid RAM reserve or wait timeout")
 
@@ -641,6 +651,9 @@ def main():
             return
         if args.action == "provision-moderation-schema":
             deployment.provision_optional_schema("moderation", release, args.moderation_profile)
+            return
+        if args.action == "provision-notification-schema":
+            deployment.provision_optional_schema("notification", release, args.notification_profile)
             return
         repo.keep(release)
         if args.action == "seed":

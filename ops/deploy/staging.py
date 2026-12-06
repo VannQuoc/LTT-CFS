@@ -71,11 +71,13 @@ def check(manifest, profile):
         services["community"] = "COMMUNITY"
     if "moderation" in manifest["images"]:
         services["moderation"] = "MODERATION"
+    if "notification" in manifest["images"]:
+        services["notification"] = "NOTIFICATION"
     edge_networks = {"caddy": {"ltt_edge", "ltt_tunnel", "ltt_api-proxy"},
                      "gateway": {"ltt_api-proxy", "ltt_app", "ltt_data"},
                      "identity": {"ltt_app", "ltt_data"}, "content": {"ltt_app", "ltt_data"},
                      "community": {"ltt_app", "ltt_data"}, "moderation": {"ltt_app", "ltt_data"},
-                     "web": {"ltt_edge"}}
+                     "notification": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]
@@ -128,6 +130,16 @@ def check(manifest, profile):
             assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
                 ("moderation_database_url", "database_url"), ("nats_moderation", "nats_creds"),
                 ("moderation_signing_key", "moderation_signing_key")}
+        if service == "notification":
+            container = task["ContainerSpec"]
+            assert {"DATABASE_URL_FILE=/run/secrets/database_url",
+                    "NATS_CREDS_FILE=/run/secrets/nats_creds",
+                    "SERVICE_SIGNING_KEY_FILE=/run/secrets/notification_signing_key",
+                    "MODERATION_ORIGIN=http://moderation:3000",
+                    "COMMUNITY_ORIGIN=http://community:3000"} <= set(container["Env"])
+            assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
+                ("notification_database_url", "database_url"), ("nats_notification", "nats_creds"),
+                ("notification_signing_key", "notification_signing_key"), ("notification_vapid_key", "notification_vapid_key")}
         if service != "cloudflared":
             containers = swarm.containers(service)
             assert len(containers) == 1, service

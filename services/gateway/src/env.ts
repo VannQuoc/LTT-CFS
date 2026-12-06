@@ -40,6 +40,14 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ của Content.',
   },
+  NOTIFICATION_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https?$/u })
+      .refine((value) => new URL(value).origin === value),
+    description: 'Origin HTTP Notification.',
+    secret: false,
+    required: false,
+  },
   MODERATION_ORIGIN: {
     schema: z
       .url({ protocol: /^https?$/u })

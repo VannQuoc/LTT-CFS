@@ -8,6 +8,7 @@ const stacks = [
   'ops/stack/content.yml',
   'ops/stack/community.yml',
   'ops/stack/moderation.yml',
+  'ops/stack/notification.yml',
 ];
 const read = (name) => readFileSync(new URL(name, root), 'utf8');
 const ports = /^\s*ports\s*:/m;
@@ -73,11 +74,13 @@ if (process.argv.includes('--render')) {
     IDENTITY_IMAGE: 'ltt-identity:0.0.0',
     COMMUNITY_IMAGE: 'ltt-community:0.0.0',
     MODERATION_IMAGE: 'ltt-moderation:0.0.0',
+    NOTIFICATION_IMAGE: 'ltt-notification:0.0.0',
     CONTENT_IMAGE: 'ltt-content:0.0.0',
     NATS_GATEWAY_PUB: 'example-gateway',
     NATS_IDENTITY_PUB: 'example-identity',
     NATS_COMMUNITY_PUB: 'example-community',
     NATS_MODERATION_PUB: 'example-moderation',
+    NATS_NOTIFICATION_PUB: 'example-notification',
     NATS_CONTENT_PUB: 'example-content',
     WEB_IMAGE: 'ltt-web:0.0.0',
     OPERATOR_ID: '01900000-0000-7000-8000-000000000001',

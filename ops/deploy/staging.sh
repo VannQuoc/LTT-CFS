@@ -36,8 +36,8 @@ source "$ops/env/staging.env"
 source "$ops/env/profile-m.env"
 export OPERATOR_ID=01900000-0000-7000-8000-000000000001
 keys=$(python3 -B "$ops/scripts/bootstrap-keys.py" "$secrets" "$work/public-keys.json")
-read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB <<< "${keys//$'\n'/ }"
-export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB
+read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB <<< "${keys//$'\n'/ }"
+export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB
 set +a
 
 python3 -B "$here/staging.py" fixtures "$selection" "$work"
@@ -57,15 +57,16 @@ expect_refusal() {
 expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
 expect_refusal 'Unapproved image repository or digest' verify v0.0.4
 agent verify v0.0.1 > "$work/baseline.json"
-read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE < <(python3 -c '
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE < <(python3 -c '
 import json, sys
 data = json.load(open(sys.argv[1]))["images"]
-print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community", "moderation")))
+print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community", "moderation", "notification")))
 ' "$work/baseline.json")
 CONTENT_IMAGE=${CONTENT_IMAGE#-}
 COMMUNITY_IMAGE=${COMMUNITY_IMAGE#-}
 MODERATION_IMAGE=${MODERATION_IMAGE#-}
-export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE
+NOTIFICATION_IMAGE=${NOTIFICATION_IMAGE#-}
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE
 
 install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
@@ -84,6 +85,9 @@ if [[ -n $COMMUNITY_IMAGE ]]; then
 fi
 if [[ -n $MODERATION_IMAGE ]]; then
   MODERATION_REPLICAS=0 deploy_stack_file "$ops/stack/moderation.yml"
+fi
+if [[ -n $NOTIFICATION_IMAGE ]]; then
+  NOTIFICATION_REPLICAS=0 deploy_stack_file "$ops/stack/notification.yml"
 fi
 agent bootstrap-schema v0.0.1
 deploy_stack_file "$ops/stack/docker-stack.yml"
@@ -105,6 +109,10 @@ if [[ -n $MODERATION_IMAGE ]]; then
   deploy_stack_file "$ops/stack/moderation.yml"
   wait_healthy moderation
 fi
+if [[ -n $NOTIFICATION_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/notification.yml"
+  wait_healthy notification
+fi
 agent seed v0.0.1
 if [[ -z $COMMUNITY_IMAGE ]]; then
   candidate_community=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("community", ""))')
@@ -120,6 +128,14 @@ if [[ -z $MODERATION_IMAGE ]]; then
     agent provision-moderation-schema v0.0.5 --moderation-profile m
     MODERATION_IMAGE="$candidate_moderation" deploy_stack_file "$ops/stack/moderation.yml"
     wait_healthy moderation
+  fi
+fi
+if [[ -z $NOTIFICATION_IMAGE ]]; then
+  candidate_notification=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("notification", ""))')
+  if [[ -n $candidate_notification ]]; then
+    agent provision-notification-schema v0.0.5 --notification-profile m
+    NOTIFICATION_IMAGE="$candidate_notification" deploy_stack_file "$ops/stack/notification.yml"
+    wait_healthy notification
   fi
 fi
 
@@ -234,6 +250,9 @@ if [[ -n ${candidate_community:-} ]]; then
 fi
 if [[ -n ${candidate_moderation:-} ]]; then
   test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_moderation)" = 0
+fi
+if [[ -n ${candidate_notification:-} ]]; then
+  test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_notification)" = 0
 fi
 docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_gateway |
   grep -Fx 'REVOCATION_DURABLE=gateway-revocations-a' >/dev/null

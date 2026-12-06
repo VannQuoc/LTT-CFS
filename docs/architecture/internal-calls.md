@@ -74,6 +74,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `GET /internal/v1/community/notification-recipient` | `SERVICE` | `notification` |
 | `community` | `POST /internal/v1/community/moderation/command` | `SERVICE` | `moderation` |
 | `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content`, `settings`, `moderation` |
 | `community` | `GET /internal/v1/community/audience-keys` | `SERVICE` | `gateway`, `content` |
@@ -159,6 +160,14 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `content` | `POST /internal/holds/visibility` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/sanction-subject` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/version` | `SERVICE` | `moderation` |
+| `moderation` | `GET /internal/v1/moderation/notification-recipients` | `SERVICE` | `notification` |
+| `notification` | `GET /internal/v1/notifications/push/key` | `OWN_SESSION` | `gateway` |
+| `notification` | `POST /internal/v1/notifications/push/subscribe` | `OWN_SESSION` | `gateway` |
+| `notification` | `POST /internal/v1/notifications/push/unsubscribe` | `OWN_SESSION` | `gateway` |
+| `notification` | `GET /internal/v1/notifications` | `OWN_SESSION` | `gateway` |
+| `notification` | `GET /internal/v1/notifications/unread` | `OWN_SESSION` | `gateway` |
+| `notification` | `POST /internal/v1/notifications/:id/read` | `OWN_SESSION` | `gateway` |
+| `notification` | `POST /internal/v1/notifications/read-all` | `OWN_SESSION` | `gateway` |
 | `moderation` | `GET /internal/v1/moderation/version` | `OWN_SESSION` | `gateway` |
 | `moderation` | `POST /internal/v1/moderation/reports` | `OWN_SESSION` | `gateway` |
 | `moderation` | `GET /internal/v1/moderation/cases` | `MODERATE_REPORTS` | `gateway` |

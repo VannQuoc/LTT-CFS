@@ -137,7 +137,7 @@ load_stack_env() {
         export "$name=$value"
         ;;
       ERASURE_LEDGER_ENDPOINT|ERASURE_LEDGER_REGION|ERASURE_LEDGER_BUCKET) ;;
-      NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|NATS_GATEWAY_PUB|NATS_IDENTITY_PUB|NATS_CONTENT_PUB|NATS_COMMUNITY_PUB|NATS_MODERATION_PUB)
+      NATS_ADMIN_PUB|NATS_SAMPLE_PUB|NATS_SETTINGS_PUB|NATS_GATEWAY_PUB|NATS_IDENTITY_PUB|NATS_CONTENT_PUB|NATS_COMMUNITY_PUB|NATS_MODERATION_PUB|NATS_NOTIFICATION_PUB)
         [[ $value == "${!name}" ]] || fail "Legacy $name does not match its seed."
         ;;
       ''|\#*) ;;
@@ -148,15 +148,16 @@ load_stack_env() {
     fail 'Each stateful service must have exactly one replica.'
   [[ ${RELEASE_TAG:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     fail 'Specify RELEASE_TAG in bootstrap.env.'
-  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE < "$state_dir/bootstrap-images"
+  read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE < "$state_dir/bootstrap-images"
   CONTENT_IMAGE=${CONTENT_IMAGE#-}
   COMMUNITY_IMAGE=${COMMUNITY_IMAGE#-}
   MODERATION_IMAGE=${MODERATION_IMAGE#-}
-  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE
-  for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB; do
+  NOTIFICATION_IMAGE=${NOTIFICATION_IMAGE#-}
+  export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE
+  for name in NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB; do
     [[ ${!name:-} =~ ^U[A-Z2-7]{55}$ ]] || fail "Invalid public NKey: $name"
   done
-  [[ $(printf '%s\n' "$NATS_ADMIN_PUB" "$NATS_SAMPLE_PUB" "$NATS_SETTINGS_PUB" "$NATS_GATEWAY_PUB" "$NATS_IDENTITY_PUB" "$NATS_CONTENT_PUB" "$NATS_COMMUNITY_PUB" "$NATS_MODERATION_PUB" | sort -u | wc -l) == 8 ]] ||
+  [[ $(printf '%s\n' "$NATS_ADMIN_PUB" "$NATS_SAMPLE_PUB" "$NATS_SETTINGS_PUB" "$NATS_GATEWAY_PUB" "$NATS_IDENTITY_PUB" "$NATS_CONTENT_PUB" "$NATS_COMMUNITY_PUB" "$NATS_MODERATION_PUB" "$NATS_NOTIFICATION_PUB" | sort -u | wc -l) == 9 ]] ||
     fail 'Use a distinct NATS NKey for each identity.'
   [[ ${OPERATOR_ID:-} =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] ||
     fail 'Specify the P0 operator ID as a UUID.'
@@ -176,12 +177,8 @@ if sys.argv[1] != "recover" and set(manifest["source_schema"].values()) != {hash
     raise SystemExit("Initial bootstrap requires an empty source schema")
 images = manifest["images"]
 print(*(images[service] for service in ("postgres", "sample", "settings", "identity", "gateway", "web")), end="")
-if any(service in images for service in ("content", "community", "moderation")):
-    print(" " + images.get("content", "-"), end="")
-if "community" in images or "moderation" in images:
-    print(" " + images.get("community", "-"), end="")
-if "moderation" in images:
-    print(" " + images["moderation"], end="")
+print(" " + " ".join(images.get(service, "-") for service in
+                     ("content", "community", "moderation", "notification")), end="")
 print()
 ' "$mode" <<< "$release")
   if [[ -e $state_dir/bootstrap-images ]]; then
@@ -231,6 +228,14 @@ deploy_stack() (
       wait_healthy moderation
     fi
   fi
+  if [[ -n $NOTIFICATION_IMAGE ]]; then
+    if [[ $1 == infra ]]; then
+      NOTIFICATION_REPLICAS=0 deploy_stack_file "$ops/stack/notification.yml"
+    else
+      deploy_stack_file "$ops/stack/notification.yml"
+      wait_healthy notification
+    fi
+  fi
   if [[ $1 == apps ]]; then wait_healthy sample settings identity gateway web caddy alloy; fi
 )
 
@@ -245,8 +250,8 @@ generate_internal_secrets() {
   local keys
   keys=$(python3 -B "$here/bootstrap-keys.py" "$secrets" "$secure/public-keys.json") ||
     fail 'Internal secret generation failed.'
-  read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB <<< "${keys//$'\n'/ }"
-  export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB
+  read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB <<< "${keys//$'\n'/ }"
+  export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB
   printf '%s\n' 'Save backup_cipher_pass and repo_cipher_pass in the password manager.'
 }
 
@@ -283,6 +288,7 @@ restored_schema() (
   local optional=()
   if [[ -n $COMMUNITY_IMAGE ]]; then optional+=(community); fi
   if [[ -n $MODERATION_IMAGE ]]; then optional+=(moderation); fi
+  if [[ -n $NOTIFICATION_IMAGE ]]; then optional+=(notification); fi
   reset_outbox '7 days' "${optional[@]}"
 )
 

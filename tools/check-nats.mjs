@@ -192,6 +192,7 @@ async function verifyErasurePermissions(dial) {
   const contentDone = 'evt.content.user.erasure.completed.v1';
   const settingsDone = 'evt.settings.user.erasure.completed.v1';
   const communityDone = 'evt.community.user.erasure.completed.v1';
+  const notificationDone = 'evt.notification.user.erasure.completed.v1';
   const moderationDone = 'evt.moderation.user.erasure.completed.v1';
   const caseOpened = 'evt.moderation.case.opened.v1';
   const contentExpired = 'evt.content.item.expired.v1';
@@ -204,6 +205,7 @@ async function verifyErasurePermissions(dial) {
           communityDone,
           settingsDone,
           moderationDone,
+          notificationDone,
         ],
         'identity-erasure-ledger': [logged],
       },
@@ -229,6 +231,10 @@ async function verifyErasurePermissions(dial) {
     consumers: { 'moderation-user-erasure': [erased] },
     publishes: [moderationDone, caseOpened, caseClosed],
   };
+  roles.notification = {
+    consumers: { 'notification-events': [erased, caseClosed] },
+    publishes: [notificationDone],
+  };
   const consumers = Object.values(roles).flatMap(({ consumers }) =>
     Object.keys(consumers),
   );
@@ -243,6 +249,7 @@ async function verifyErasurePermissions(dial) {
         communityDone,
         settingsDone,
         moderationDone,
+        notificationDone,
         caseOpened,
         caseClosed,
         contentExpired,
@@ -312,6 +319,7 @@ try {
     'content',
     'community',
     'moderation',
+    'notification',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

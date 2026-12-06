@@ -748,6 +748,12 @@ it('phát lại theo khoảng chờ và dừng khi nhận đủ báo cáo hoàn 
   expect(await retry()).toBe(1);
   await complete(userId, 'settings');
   await complete(userId, 'moderation');
+  expect(
+    await db.execute(
+      sql`SELECT service FROM erasure_completions WHERE user_id = ${userId} AND service = 'notification'`,
+    ),
+  ).toEqual([]);
+  await complete(userId, 'notification');
   advance(1440 * 60_000);
   expect(await retry()).toBe(0);
   expect(await emitted()).toHaveLength(4);

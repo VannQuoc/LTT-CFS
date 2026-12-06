@@ -1,0 +1,86 @@
+version: '3.9'
+
+x-update: &update
+  order: start-first
+  failure_action: rollback
+  monitor: 30s
+  parallelism: 1
+
+services:
+  notification:
+    image: "${NOTIFICATION_IMAGE:?versioned image required}"
+    networks: [app, data]
+    read_only: true
+    stop_grace_period: 25s
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    environment:
+      APP_ENV: "${APP_ENV:?environment required}"
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: '3000'
+      LOG_LEVEL: info
+      OTLP_TRACES_URL: http://alloy:4318/v1/traces
+      SHUTDOWN_TIMEOUT_MS: '20000'
+      STARTUP_TIMEOUT_MS: '5000'
+      NODE_OPTIONS: "--max-old-space-size=${APP_NODE_HEAP:?profile required}"
+      DATABASE_URL_FILE: /run/secrets/database_url
+      VAPID_PRIVATE_KEY_FILE: /run/secrets/notification_vapid_key
+      VAPID_CONTACT: "${NOTIFICATION_VAPID_CONTACT:-}"
+      PUSH_ORIGINS: "${NOTIFICATION_PUSH_ORIGINS:-}"
+      SERVICE_SIGNING_KEY_FILE: /run/secrets/notification_signing_key
+      MODERATION_ORIGIN: http://moderation:3000
+      COMMUNITY_ORIGIN: http://community:3000
+      DB_POOL_MAX: "${DB_POOL_MAX:?profile required}"
+      DB_POOL_MAX_WAITING: '24'
+      DB_POOL_TIMEOUT_MS: '1500'
+      DB_POOL_IDLE_TIMEOUT_MS: '10000'
+      NATS_URL: nats://nats:4222
+      NATS_CREDS_FILE: /run/secrets/nats_creds
+      OUTBOX_BATCH_SIZE: '50'
+      OUTBOX_POLL_MS: '1000'
+    secrets:
+      - notification_signing_key
+      - notification_vapid_key
+      - source: notification_database_url
+        target: database_url
+      - source: nats_notification
+        target: nats_creds
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>{if(!r.ok)process.exitCode=1})"]
+    deploy:
+      replicas: ${NOTIFICATION_REPLICAS:-1}
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+        window: 60s
+      update_config: *update
+      rollback_config: *update
+      resources:
+        limits:
+          cpus: "${NOTIFICATION_CPU:?profile required}"
+          memory: "${NOTIFICATION_MEMORY:?profile required}"
+
+secrets:
+  notification_vapid_key:
+    external: true
+  notification_signing_key:
+    external: true
+  notification_database_url:
+    external: true
+  nats_notification:
+    external: true
+networks:
+  app:
+    external: true
+    name: ltt_app
+  data:
+    external: true
+    name: ltt_data

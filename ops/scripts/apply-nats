@@ -32,18 +32,19 @@ name="ltt_nats_auth_${digest:0:12}"
 current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/nats/ltt.conf"}}{{.ConfigName}}{{end}}{{end}}' ltt_nats)
 case "$current" in
   ltt_nats_auth) fail 'Hãy chạy provision-content từ bản Content đã duyệt trước khi cài Community.' ;;
-  ltt_nats_auth_p1|ltt_nats_auth_p2|ltt_nats_auth_p3|ltt_nats_auth_p4) ;;
+  ltt_nats_auth_p1|ltt_nats_auth_p2|ltt_nats_auth_p3|ltt_nats_auth_p4|ltt_nats_auth_p5) ;;
   *) [[ $current =~ ^ltt_nats_auth_[0-9a-f]{12}$ ]] || fail 'Config NATS trên máy khác bản đã biết.' ;;
 esac
 
 secrets=/etc/ltt/bootstrap-secrets
 extra=()
-moderation_key=''
-if grep -Eq '^[[:space:]]*nkey: \$NATS_MODERATION_PUB[[:space:]]*$' "$config"; then
-  moderation_key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --moderation-only)
-  [[ $moderation_key =~ ^U[A-Z2-7]{55}$ ]] || fail 'NKey Moderation không hợp lệ.'
-  extra+=(--env-add "NATS_MODERATION_PUB=$moderation_key" --env-add "NATS_MODERATION_INBOX=_INBOX.$moderation_key.>")
-fi
+for role in moderation notification; do
+  prefix="NATS_${role^^}"
+  grep -Eq '^[[:space:]]*nkey: \$'"${prefix}"'_PUB[[:space:]]*$' "$config" || continue
+  key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json "--${role}-only")
+  [[ $key =~ ^U[A-Z2-7]{55}$ ]] || fail "NKey $role không hợp lệ."
+  extra+=(--env-add "${prefix}_PUB=$key" --env-add "${prefix}_INBOX=_INBOX.$key.>")
+done
 if [[ $current != "$name" ]]; then
   if [[ $current == ltt_nats_auth_p1 ]]; then
     key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --community-only)
@@ -61,9 +62,10 @@ wait_healthy nats
   ops="$scratch/ops"
   nats_provision
 )
-if [[ -n $moderation_key ]]; then
+for role in moderation notification; do
+  grep -Eq '^[[:space:]]*nkey: \$NATS_'"${role^^}"'_PUB[[:space:]]*$' "$config" || continue
   # Giữ các khoá JWT đã xoay và từ chối ghi đè nếu JWKS vừa đổi.
-  jwk=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --moderation-jwk)
+  jwk=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json "--${role}-jwk")
   revision=$(tar -cf - -C "$secrets" nats_admin | nats_batch kv get keys signing |
     sed -n 's/^keys > signing revision: \([0-9][0-9]*\) created @ .*$/\1/p')
   [[ $revision =~ ^[0-9]+$ ]] || fail 'Không đọc được revision của JWKS trong NATS.'
@@ -78,9 +80,9 @@ if not existing:
     jwks["keys"].append(key)
     print(json.dumps(jwks))
 elif existing != [key]:
-    raise SystemExit("Khoá Moderation xung đột trong JWKS.")
+    raise SystemExit("Khoá dịch vụ xung đột trong JWKS.")
 ' "$jwk" <<< "$signing")
   if [[ -n $merged ]]; then
     tar -cf - -C "$secrets" nats_admin | nats_batch kv update keys signing "$merged" "$revision" >/dev/null
   fi
-fi
+done

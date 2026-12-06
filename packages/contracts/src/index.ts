@@ -9,3 +9,4 @@ export * from './community-wire.js';
 export * from './appearance-wire.js';
 export * from './permissions.js';
 export * from './moderation-wire.js';
+export * from './notification-wire.js';

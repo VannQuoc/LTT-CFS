@@ -70,3 +70,5 @@ export type SettingValue<K extends SettingKey> = z.output<
 export function isSettingKey(value: string): value is SettingKey {
   return Object.hasOwn(settingsRegistry, value);
 }
+
+export { notificationQuietHours } from './notification.features.js';

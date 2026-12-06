@@ -56,7 +56,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
 | T13 | P1 | `content` + confession + feed | T12 | ○ (đã làm lát cắt feed/bài đăng/quản trị, chờ review và staging) |
 | T14 | P1 | `media` | T13 | ○ |
-| T15 | P1 | `notification` | T13 | ○ |
+| T15 | P1 | `notification` | T13 | chờ review |
 | T16 | P1 | `moderation` | T13 | ○ |
 | T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ◐ đang review, nhập YAML chờ duyệt phụ thuộc |
 | T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ (lát cắt giao diện chờ review) |
@@ -172,6 +172,9 @@ Plan 3 §5.11, §5.16. Upload trực tiếp R2 (cần chủ dự án tạo bucke
 
 ### T15 — `notification` (P1)
 Plan 3 §5.12. Trong app, Web Push, email; cài đặt theo loại; email dội và List-Unsubscribe. Staging chỉ gửi tới danh sách cho phép (khoá `ops.outboundEmail`/`ops.outboundPush` đã ép tắt ở staging).
+
+- **T15a** — Trong app, Web Push VAPID cho kết quả báo cáo, xoá tài khoản và stack tuỳ chọn theo manifest. Xem [API Notification](../api/notification.md) và [runbook](../../ops/runbooks/notification.md).
+- **T15b** — Sự kiện còn thiếu, email và huỷ nhận. Đồng bộ `pts`, presence và WebSocket theo P2.
 
 ### T16 — `moderation` (P1)
 Plan 3 §5.17. Báo cáo gộp thành hồ sơ, giữ bằng chứng, hàng đợi, xử lý theo bậc, kháng nghị, hàng đợi ảnh nhạy cảm, nhật ký kiểm toán.

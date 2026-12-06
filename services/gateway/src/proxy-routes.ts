@@ -37,6 +37,7 @@ import type {
   ServiceDefinition,
 } from '@ltt/service-kit';
 import type { createGatewayAuthentication } from './authentication.js';
+import { registerNotificationProxies } from './notification-proxy-routes.js';
 import { registerModerationProxies } from './moderation-proxy-routes.js';
 import { registerSettingsProxies } from './settings-proxy-routes.js';
 import { registerCommunityProxies } from './community-proxy-routes.js';
@@ -448,4 +449,5 @@ export function registerProxyRoutes(
   registerCommunityProxies(expose);
   registerSettingsProxies(expose);
   registerModerationProxies(expose);
+  registerNotificationProxies(expose);
 }

@@ -37,7 +37,9 @@ it('mở mỗi tuyến Moderation đúng một lần, bỏ tuyến bằng chứn
   try {
     const expected = internalRoutes.routes
       .flatMap((route) =>
-        route.target === 'moderation' && 'path' in route
+        route.target === 'moderation' &&
+        'path' in route &&
+        route.callers.includes('gateway')
           ? [`${route.method} ${route.path.replace('/internal/', '/api/')}`]
           : [],
       )

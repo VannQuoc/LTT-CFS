@@ -46,6 +46,10 @@ export function createAuthRuntime(
   const call = createInternalHttp({
     origins: new Map([
       ['identity', options.IDENTITY_ORIGIN],
+      [
+        'notification',
+        options.NOTIFICATION_ORIGIN ?? 'http://notification:3000',
+      ],
       ['moderation', options.MODERATION_ORIGIN ?? 'http://moderation:3000'],
       ['settings', options.SETTINGS_ORIGIN ?? 'http://settings:3000'],
       ['content', options.CONTENT_ORIGIN ?? 'http://content:3000'],
