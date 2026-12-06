@@ -26,6 +26,7 @@
 | [visual-language.md](visual-language.md) | Token, font, giấy note, theme hồ sơ, chỗ lệch Plan 2 |
 | [screens.md](screens.md) | Bảng màn: id bản mẫu, route, tính năng, giai đoạn, trạng thái cần có |
 | [components.md](components.md) | Component dùng chung, props chính, nơi đặt |
+| [states.md](states.md) | Trạng thái chờ: nút đang xử lý, chống bấm lặp, skeleton, mạng chậm, offline, lỗi |
 | [interactions.md](interactions.md) | Nhấn giữ cảm xúc, sheet, chuyển acc, optimistic UI, bàn phím, giảm chuyển động |
 
 ## Ánh xạ bản mẫu sang code

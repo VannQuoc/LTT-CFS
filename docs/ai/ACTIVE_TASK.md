@@ -28,7 +28,7 @@
 - **Đã xong**: Vòng 1 (10 concept) đã được nhận xét. Vòng 2: concept chính `hub` (thanh 5 mục kiểu TikTok, Khám phá phân cấp, mục Tôi chi tiết, Confession cuộn dọc, skin riêng cho Lưu bút, Radio, Khoảnh khắc, 17 màn), concept so sánh `pulse` (X/Threads/TikTok/Facebook, 9 màn), nút thả cảm xúc nhấn giữ dùng chung `shared/rx.js`; bỏ brutal, bento, terminal, swiss; thư viện chia Đề xuất và Tham khảo. Quét 52 màn (hub 17 và pulse 9, mỗi màn hai cỡ): không lỗi JS, không tràn ngang. Vòng 3: đổi `hub` thành `cfs` (LTT CFS), nút + thay tab Confession, confession giấy note chữ tay, đăng ký Google hoặc tên đăng nhập/email/mật khẩu, mục Tôi kiểu menu Facebook có Quản lý và chuyển acc nhanh, trang cá nhân tuỳ biến kiểu Discord, lượt khách ghé bật tắt, cài đặt chia nhóm (20 màn). Quét 80 lượt (20 màn, 390 và 1440 px, sáng và tối): không lỗi JS, không tràn ngang. Vòng 4: khối và khoá, lưu bút làm lại, radio hằng tuần, GIF/sticker/emoji/nhạc, hashtag và gắn thẻ, xếp hạng và thành tựu, thích trang (22 màn); bộ đặc tả `docs/product/` và `docs/frontend/`.
 - **Còn lại**: (1) chờ chủ dự án nhận xét landing và chốt các câu còn mở ở `docs/product/open-questions.md`; (2) viết Feature RFC cho F05–F08; (3) làm lại `apps/web` theo `docs/frontend/` và `brand-explorer.html`, review đặt hai bản cạnh nhau; (4) trang quản trị và mod làm kỹ sau.
 - **Lệnh tiếp tục**: `node prototypes/design-lab/server.mjs` rồi mở http://localhost:4600.
-- **Cập nhật**: 2026-12-07 03:45 +07:00
+- **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
 - **Issue**: T11.15b theo đặc tả trong phiên.

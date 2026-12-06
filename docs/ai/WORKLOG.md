@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 04:10 +07:00 · claude · chore/web/design-lab
+- **Task**: Trạng thái chờ và phản hồi khi bấm theo yêu cầu chủ dự án.
+- **Đã làm**: `docs/frontend/states.md` (mốc thời gian là config, 7 trạng thái nút, chống gửi trùng ba lớp, optimistic, skeleton, mạng chậm, offline, splash); cập nhật readme, components, screens. Bản mẫu: màn `states`, nút gửi chính (lưu bút, radio, theo dõi, lưu hồ sơ, tham gia, đăng bài, đăng nhập) có trạng thái đang xử lý, chặn bấm lặp, `?net=slow` giả lập mạng chậm.
+- **Kiểm tra**: Playwright 25 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; bấm 3 lần liên tiếp → 1 yêu cầu, 2 lần bị chặn; nút lỗi → "Thử lại".
+- **Quyết định**: Q07 ghi chủ dự án yêu cầu lần hai đặc tả nguồn tải nhạc; agent không viết phần này.
+- **Tiếp theo**: Chủ dự án nhận xét; viết RFC F05–F08, F12; làm lại `apps/web`.
+
 ## 2026-12-07 03:45 +07:00 · claude · chore/web/design-lab
 - **Task**: Thêm trang giới thiệu (landing) và ghi quyết định nguồn nhạc radio.
 - **Đã làm**: Màn `landing` trong concept `cfs` (hero, con số, confession hot, 6 tính năng, radio, an toàn, kêu gọi đăng ký, footer); splash chuyển sang landing. Đặc tả F11 §1a, cập nhật screens, navigation, components. Q07 ghi lựa chọn của chủ dự án; agent không viết phần tải nhạc, pipeline nhận nguồn qua registry.
@@ -218,11 +225,3 @@
 - **Quyết định**: D-021 ràng buộc luồng OIDC và D-022 lưu mốc MFA theo phiên.
 - **Tiếp theo**: Claude review. T11.12 đấu nối runtime và callback Google. T10.8 dùng assurance khi kiểm quyền. Nếu cần passkey, duyệt SimpleWebAuthn trước.
 - **Rủi ro**: Chưa chạy Google thật và máy thiếu Docker. Serena bị chặn khi tra symbol. Hai script handoff gặp `spawnSync git EPERM` nên đã đối chiếu và ghi thủ công.
-
-## 2026-12-03 10:54 +07:00 · codex · feat/identity/t11-xac-minh
-- **Task**: T11.8 và T11.10, OTP email và đặt lại mật khẩu.
-- **Đã làm**: Thêm OTP HMAC, link reset dùng một lần, bộ đếm PostgreSQL, cổng gửi thư, tuyến Gateway trong contracts và thu hồi mọi phiên cùng giao dịch đổi mật khẩu. Thay đổi trong worktree trên `d17e2fc`.
-- **Kiểm tra**: Turbo `lint typecheck test build --filter=@ltt/identity --filter=@ltt/contracts` 10/10, `test:arch` và `contracts:check` đạt. Bảy ca tích hợp đạt trên PostgreSQL 18.4 cục bộ với fixture thay trình khởi động container. Context7 tra Zod 4.6.7.
-- **Quyết định**: D-020 tách gửi thư reset khỏi phản hồi HTTP, giữ link còn hạn đến khi đổi mật khẩu thành công.
-- **Tiếp theo**: Claude review và commit. T11.12 nối đăng ký và Gateway, cờ theo trường, lịch gửi/dọn, mail thật và che log của trang reset.
-- **Rủi ro**: Testcontainers thiếu runtime. Serena bị chặn khi tra symbol. Hai script handoff lỗi `spawnSync git EPERM`, đã đối chiếu và ghi bàn giao thủ công.

@@ -403,6 +403,64 @@ const S = {
     </div>`;
   },
 
+  // Tổng hợp trạng thái chờ, phản hồi khi bấm, lỗi (docs/frontend/states.md).
+  states: () => {
+    const skPost = `<div class="sk-post" aria-hidden="true"><div class="sk-row"><span class="sk c"></span><span class="sk-col"><span class="sk l w40"></span><span class="sk l w25"></span></span></div><span class="sk l"></span><span class="sk l"></span><span class="sk l w60"></span><div class="sk-row sk-acts"><span class="sk l w15"></span><span class="sk l w15"></span><span class="sk l w15"></span></div></div>`;
+    const skNote = `<div class="sk-note" aria-hidden="true"><span class="sk l w30"></span><span class="sk l"></span><span class="sk l"></span><span class="sk l w50"></span></div>`;
+    const btnStates = [
+      ['default', 'Mặc định', `<button class="btn sm">${icon('send')} Gửi</button>`],
+      ['pressed', 'Đang nhấn', `<button class="btn sm st-pressed">${icon('send')} Gửi</button>`],
+      ['pending', 'Đang xử lý', `<button class="btn sm is-pending" aria-busy="true"><span class="spin" aria-hidden="true"></span><span>Đang gửi…</span></button>`],
+      ['slow', 'Mạng chậm', `<button class="btn sm is-pending" aria-busy="true"><span class="spin" aria-hidden="true"></span><span>Vẫn đang gửi…</span></button>`],
+      ['success', 'Thành công', `<button class="btn sm is-done">${icon('check')} Đã gửi</button>`],
+      ['error', 'Lỗi', `<button class="btn sm is-error">${icon('replay')} Thử lại</button>`],
+      ['disabled', 'Chưa đủ điều kiện', `<button class="btn sm" aria-disabled="true" disabled>${icon('lock')} Gửi</button>`],
+    ];
+    return shell('states', `
+      <section class="st-sec">
+        <h2>Nút có 7 trạng thái</h2>
+        <p class="muted sm">Bấm là có phản hồi ngay. Chưa xong sau 0,3 giây thì hiện vòng quay và chữ đang làm gì. Trong lúc chờ, bấm thêm cũng không gửi lại.</p>
+        <div class="st-btns">${btnStates.map(([k, l, b]) => `<div class="st-b"><div class="st-bw">${b}</div><em>${l}</em></div>`).join('')}</div>
+      </section>
+      <section class="st-sec">
+        <h2>Bấm thử</h2>
+        <p class="muted sm">Cứ bấm liên tục để xem nút chặn bấm lặp. Đã chặn <b id="dup">0</b> lần bấm thừa.</p>
+        <div class="st-try">
+          <button class="btn" data-pending="Đang đăng…" data-done="Đã đăng" data-toast="Đã đăng bài">${icon('send')} Đăng bài</button>
+          <button class="btn ghost" data-pending="Đang gửi…" data-done="Đã gửi" data-slow="1" data-toast="Đã gửi, mạng chậm nhưng vẫn tới">${icon('send')} Gửi khi mạng chậm</button>
+          <button class="btn ghost" data-pending="Đang lưu…" data-done="Đã lưu" data-fail="1" data-toast="Đã lưu cài đặt">${icon('check')} Lưu (lần đầu lỗi)</button>
+        </div>
+      </section>
+      <section class="st-sec">
+        <h2>Thả cảm xúc, lưu bài: đổi ngay, lỗi thì hoàn tác</h2>
+        <div class="st-opt"><button class="act" data-optfail aria-pressed="false">${icon('heart')}<b>128</b></button><span class="muted sm">Bấm thử: số đổi ngay, 1 giây sau giả lập lỗi mạng nên quay về và báo.</span></div>
+      </section>
+      <section class="st-sec">
+        <h2>Bình luận đang gửi và chưa gửi được</h2>
+        <ul class="st-cm">
+          <li>${av('me', 'sm')}<p><b>Quốc Văn</b> Cho mình xin lịch tập với!<em class="sending"><span class="dots"><i></i><i></i><i></i></span> Đang gửi</em></p></li>
+          <li class="failed">${av('me', 'sm')}<p><b>Quốc Văn</b> Thứ 6 mình rảnh nha<em>${icon('flag')} Chưa gửi được · <button class="txtbtn" data-toast="Đang gửi lại">Thử lại</button></em></p></li>
+        </ul>
+      </section>
+      <section class="st-sec">
+        <h2>Đang tải: skeleton đúng hình nội dung</h2>
+        <div class="st-sk">${skPost}${skNote}</div>
+        <div class="sk-prof" aria-hidden="true"><span class="sk c xl"></span><span class="sk-col"><span class="sk l w50"></span><span class="sk l w30"></span><span class="sk l w70"></span></span></div>
+      </section>
+      <section class="st-sec">
+        <h2>Mạng và danh sách</h2>
+        <div class="nb slow">${icon('clock')} Mạng hơi chậm, vẫn đang tải…</div>
+        <div class="nb off">${icon('bolt')} Bạn đang offline · nội dung đã tải vẫn xem được, bình luận sẽ gửi khi có mạng</div>
+        <button class="new-pill" data-toast="Lên đầu bảng tin">${icon('up')} 3 bài mới</button>
+        <div class="more-err">Không tải thêm được · <button class="txtbtn" data-toast="Đang tải lại">Thử lại</button></div>
+        <div class="top-prog" aria-hidden="true"><i></i></div><p class="muted sm">Thanh mảnh ở mép trên khi chuyển trang, màn cũ giữ nguyên tới khi màn mới sẵn sàng.</p>
+      </section>
+      <section class="st-sec st-two">
+        <div class="empty-st">${icon('book')}<b>Chưa có lưu bút nào</b><em>Viết cho một người bạn, họ sẽ nhận ngay hoặc vào cuối khoá.</em><button class="btn sm" data-go="gbwrite">Viết lưu bút</button></div>
+        <div class="empty-st err">${icon('flag')}<b>Không tải được bảng tin</b><em>Kiểm tra mạng rồi thử lại. Bài bạn đang viết vẫn được giữ.</em><button class="btn sm ghost" data-toast="Đang tải lại">${icon('replay')} Thử lại</button></div>
+      </section>`, { title: 'Trạng thái', back: 'menu', crumb: 'Tải, chờ, lỗi, rỗng', rail: false });
+  },
+
   splash: () => `<div class="splash" data-go="landing">
     <div class="sp-chat" aria-hidden="true">
       <div class="sb s1">Ê</div><div class="sb s2 me">Gì đó</div><div class="sb s3">App riêng của trường mình nè</div><div class="sb s4 typing"><i></i><i></i><i></i></div>
@@ -593,7 +651,7 @@ const S = {
       <div class="when">${[['now', 'send', 'Gửi ngay', 'Ngọc Anh đọc được ngay bây giờ'], ['end', 'hourglass', 'Cuối khoá', 'Niêm phong tới 31/05/2027, ngày cả khoá cùng mở']].map(([k, ic, t, d]) => `<button role="radio" aria-checked="${k === gbWhen}" data-when="${k}"><span>${icon(ic)}</span><b>${t}</b><em>${d}</em></button>`).join('')}</div>
       <div class="opts"><label class="row-sw"><span>${icon('mask')} Giấu tên ${gbWhen === 'end' ? 'tới khi mở' : ''}</span><span class="sw"><input type="checkbox"><i></i></span></label>
         <label class="row-sw"><span>${icon('share')} Cho Ngọc Anh chia sẻ trang này</span><span class="sw"><input type="checkbox" checked><i></i></span></label></div>
-      <button class="btn wide big" data-go="guestbook" data-toast="${gbWhen === 'end' ? 'Đã niêm phong · mở vào 31/05/2027' : 'Đã gửi cho Ngọc Anh'}">${gbWhen === 'end' ? `${icon('lock')} Niêm phong và gửi` : `${icon('send')} Gửi ngay`}</button>
+      <button class="btn wide big" data-pending="${gbWhen === 'end' ? 'Đang niêm phong…' : 'Đang gửi…'}" data-done="Đã gửi" data-go="guestbook" data-toast="${gbWhen === 'end' ? 'Đã niêm phong · mở vào 31/05/2027' : 'Đã gửi cho Ngọc Anh'}">${gbWhen === 'end' ? `${icon('lock')} Niêm phong và gửi` : `${icon('send')} Gửi ngay`}</button>
     </section>`, { title: 'Viết lưu bút', back: 'guestbook', crumb: 'Lưu bút', rail: false }),
 
   // LTT Radio: một số mỗi Chủ nhật 20:00. Gửi lời nhắn kèm bài hát; ban biên tập (AI hỗ trợ) soạn kịch bản, giọng đọc, phát nhạc.
@@ -615,7 +673,7 @@ const S = {
           <p class="lbl">Bài hát muốn phát</p>
           ${track(r.track, 'neon')}
           <button class="chip" data-toggle="open" data-target="#music">${icon('search')} Đổi bài trên Spotify</button>
-          <div class="rd-row"><label class="sw"><input type="checkbox" checked><i></i>Đọc ẩn danh</label><button class="neon-btn" data-toast="Đã gửi · hạn chót ${r.deadline}">${icon('send')} Gửi</button></div>
+          <div class="rd-row"><label class="sw"><input type="checkbox" checked><i></i>Đọc ẩn danh</label><button class="neon-btn" data-pending="Đang gửi…" data-done="Đã gửi" data-toast="Đã gửi · hạn chót ${r.deadline}">${icon('send')} Gửi</button></div>
           <p class="rd-note">${icon('sparkle')} Hạn gửi ${r.deadline}. Cuối tuần ban biên tập chọn lời nhắn, AI soạn kịch bản và giọng đọc, người duyệt lại trước khi phát.</p>
         </section>
         <section class="rd-queue"><h3>Lời nhắn của bạn</h3>${r.mine.map((m) => `<div class="rd-mine"><p>${esc(m.text)}</p><em>${icon('music')} ${esc(m.song)}</em><span class="st ${m.status === 'Đã phát' ? 'done' : ''}">${m.status} · ${m.at}</span></div>`).join('')}</section>
@@ -644,7 +702,7 @@ const S = {
         <li class="me-rk"><span class="rk">27</span>${av('me')}<span class="who"><b>Bạn</b><em>${lbCat === 2 ? '248 lượt thích trang' : 'cần thêm 140 điểm để vào top 20'}</em></span></li></ol>
       <p class="muted sm lb-note">${icon('help')} Độ hot tính từ cảm xúc, bình luận, chia sẻ và lượt xem, giảm dần theo thời gian. Confession xếp theo số, không lộ người viết. Bạn tắt được việc hiện mình trên bảng trong Quyền riêng tư.</p>`
       : `
-      <section class="ev-open"><h3>Sự kiện đang mở</h3>${X.events.map((e) => `<div class="ev" style="--h:${e.hue}"><span class="ev-ic">${icon('calendar')}</span><span class="who"><b>${e.name}</b><em>${e.sub}</em></span><button class="btn sm" data-toast="Đã đăng ký · nhận thành tựu khi tham gia">Tham gia</button></div>`).join('')}</section>
+      <section class="ev-open"><h3>Sự kiện đang mở</h3>${X.events.map((e) => `<div class="ev" style="--h:${e.hue}"><span class="ev-ic">${icon('calendar')}</span><span class="who"><b>${e.name}</b><em>${e.sub}</em></span><button class="btn sm" data-pending="Đang đăng ký…" data-done="Đã tham gia" data-toast="Đã đăng ký · nhận thành tựu khi tham gia">Tham gia</button></div>`).join('')}</section>
       <section class="ach"><h3>Thành tựu của bạn <em>4/24</em></h3><div class="ach-grid">${X.achievements.map((a) => `<div class="ac ${a.got ? 'got' : ''}" style="--h:${a.hue}"><span class="ac-ic">${icon(a.ic)}</span><b>${a.name}</b><em>${a.sub}</em>${a.got ? '' : `<i style="--v:${a.p}%"></i>`}</div>`).join('')}</div></section>
       <p class="muted sm lb-note">${icon('shield')} Thành tựu sự kiện do ban tổ chức trao sau khi điểm danh, không tự nhận được.</p>`}`,
     { title: lbTab === 0 ? 'Bảng xếp hạng' : 'Thành tựu', back: 'explore', crumb: 'Khám phá', rail: false });
@@ -813,7 +871,7 @@ const S = {
           ${profView === 'me'
     ? `<div class="pf-btns"><button class="btn sm" data-go="customize">${icon('sparkle')} Tuỳ biến</button><button class="btn sm ghost" data-toast="Sửa thông tin">${icon('pen')} Sửa hồ sơ</button><button class="iconbtn" data-toast="Đã sao chép link hồ sơ · ai có link đều xem được, không cần đăng nhập" aria-label="Sao chép link hồ sơ">${icon('share')}</button></div>
        ${xpBar()}`
-    : `<div class="pf-btns"><button class="btn sm" data-toast="Đã theo dõi">${icon('plus')} Theo dõi</button><button class="btn sm ghost" data-go="dm">${icon('chat')} Nhắn tin</button><button class="pf-like ${profLiked ? 'on' : ''}" data-plike aria-pressed="${profLiked}" aria-label="Thích trang">${icon('heart')}<b>${248 + (profLiked ? 1 : 0)}</b></button></div>
+    : `<div class="pf-btns"><button class="btn sm" data-pending="Đang theo dõi…" data-done="Đã theo dõi">${icon('plus')} Theo dõi</button><button class="btn sm ghost" data-go="dm">${icon('chat')} Nhắn tin</button><button class="pf-like ${profLiked ? 'on' : ''}" data-plike aria-pressed="${profLiked}" aria-label="Thích trang">${icon('heart')}<b>${248 + (profLiked ? 1 : 0)}</b></button></div>
        <button class="gb-cta" data-go="gbwrite">${icon('book')} Viết lưu bút cho ${esc(D.me.name)}</button>`}
         </div>
         <div class="pf-stats"><button><b>${D.me.followers}</b><em>Người theo dõi</em></button><button><b>${D.me.following}</b><em>Đang theo dõi</em></button><button data-go="leaderboard"><b>${248 + (profLiked ? 1 : 0)}${icon('heart')}</b><em>Lượt thích trang</em></button><button data-go="moments"><b>${D.me.streak}${icon('fire')}</b><em>Chuỗi ngày</em></button></div>
@@ -854,7 +912,7 @@ const S = {
           <div class="cz-g"><p class="lbl">Khối hiển thị trên trang <em>kéo để đổi thứ tự</em></p>
             ${[['music', 'Đang nghe'], ['about', 'Giới thiệu'], ['achievements', 'Thành tựu'], ['badges', 'Huy hiệu'], ['friends', 'Bạn bè'], ['tkb', 'Thời khoá biểu chung']].map(([k, l]) => `<label class="row-sw drag"><span><i class="grip" aria-hidden="true">⋮⋮</i>${l}</span><span class="sw"><input type="checkbox" data-wg="${k}" ${pf.widgets[k] ? 'checked' : ''}><i></i></span></label>`).join('')}</div>
           <div class="cz-g"><p class="lbl">Lượt khách ghé</p><div class="seg3">${[['all', 'Mọi người thấy'], ['me', 'Chỉ mình tôi'], ['off', 'Tắt']].map(([k, l]) => `<button class="${k === pf.visitors ? 'on' : ''}" data-pf="visitors" data-v="${k}">${l}</button>`).join('')}</div></div>
-          <button class="btn wide big" data-go="profile" data-toast="Đã lưu trang cá nhân">Lưu thay đổi</button>
+          <button class="btn wide big" data-pending="Đang lưu…" data-done="Đã lưu" data-go="profile" data-toast="Đã lưu trang cá nhân">Lưu thay đổi</button>
         </section>
       </div>`, { title: 'Tuỳ biến trang cá nhân', back: 'profile', crumb: 'Trang cá nhân', rail: false, wide: true });
   },
@@ -969,6 +1027,36 @@ function mount(screen, ctx) {
   on('[data-lbtab]', 'click', (e) => { lbTab = Number(e.currentTarget.dataset.lbtab); rerender(); });
   on('[data-lbcat]', 'click', (e) => { lbCat = Number(e.currentTarget.dataset.lbcat); rerender(); });
   on('[data-lbrange]', 'click', (e) => { lbRange = Number(e.currentTarget.dataset.lbrange); rerender(); });
+  // Nút gửi: phản hồi ngay, spinner sau 300 ms, chặn bấm lặp, báo mạng chậm, thành công hoặc lỗi (states.md §2).
+  const slowNet = new URLSearchParams(location.search).get('net') === 'slow';
+  on('[data-pending]', 'click', (e) => {
+    const b = e.currentTarget;
+    e.preventDefault(); e.stopPropagation();
+    if (b.getAttribute('aria-busy') === 'true' || b.classList.contains('is-done')) { const d = document.getElementById('dup'); if (d) d.textContent = Number(d.textContent) + 1; return; }
+    const html = b.dataset.html ?? b.innerHTML; b.dataset.html = html;
+    b.style.minWidth = `${b.offsetWidth}px`;
+    b.classList.remove('is-error');
+    b.setAttribute('aria-busy', 'true'); b.classList.add('is-pending');
+    const slow = slowNet || b.dataset.slow;
+    const t1 = setTimeout(() => { b.innerHTML = `<span class="spin" aria-hidden="true"></span><span class="pl">${b.dataset.pending}</span>`; }, 300);
+    const t2 = slow ? setTimeout(() => { const pl = b.querySelector('.pl'); if (pl) pl.textContent = 'Mạng chậm, vẫn đang gửi…'; }, 4000) : 0;
+    setTimeout(() => {
+      clearTimeout(t1); clearTimeout(t2);
+      b.classList.remove('is-pending'); b.removeAttribute('aria-busy');
+      if (b.dataset.fail === '1') { b.dataset.fail = '0'; b.classList.add('is-error'); b.innerHTML = `${icon('replay')}<span>Thử lại</span>`; toast('Chưa lưu được vì mất kết nối. Dữ liệu vẫn còn, bấm Thử lại.'); return; }
+      b.classList.add('is-done'); b.innerHTML = `${icon('check')}<span>${b.dataset.done ?? 'Xong'}</span>`;
+      setTimeout(() => {
+        if (b.dataset.toast) toast(b.dataset.toast);
+        if (b.dataset.go) { ctx.go(b.dataset.go); return; }
+        b.classList.remove('is-done'); b.innerHTML = html; b.style.minWidth = '';
+      }, 800);
+    }, slow ? 5200 : 1300);
+  });
+  on('[data-optfail]', 'click', (e) => {
+    const b = e.currentTarget; const on = b.getAttribute('aria-pressed') !== 'true'; const c = b.querySelector('b');
+    b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); c.textContent = Number(c.textContent) + (on ? 1 : -1);
+    setTimeout(() => { b.setAttribute('aria-pressed', String(!on)); b.classList.toggle('on', !on); c.textContent = Number(c.textContent) + (on ? -1 : 1); toast('Chưa lưu được cảm xúc, đã hoàn tác'); }, 1000);
+  });
   on('[data-pbg]', 'click', (e) => { postBg = e.currentTarget.dataset.pbg; rerender(); });
   on('[data-gview]', 'click', (e) => { guestView = e.currentTarget.dataset.gview; rerender(); });
   if (screen === 'public') {
@@ -1019,7 +1107,7 @@ function mount(screen, ctx) {
       const el = $('.strength');
       if (el) { el.dataset.s = s; el.querySelector('em').textContent = ['Ít nhất 8 ký tự, có số', 'Yếu', 'Tạm được', 'Khá', 'Mạnh'][s]; }
     });
-    on('[data-submit]', 'click', (e) => { const b = e.currentTarget; b.classList.add('loading'); b.innerHTML = '<span class="spin"></span>'; setTimeout(() => ctx.go('home'), 700); });
+    on('[data-submit]', 'click', (e) => { const b = e.currentTarget; b.classList.add('loading'); b.style.minWidth = `${b.offsetWidth}px`; b.setAttribute('aria-busy', 'true'); b.innerHTML = '<span class="spin" aria-hidden="true"></span><span>Đang vào…</span>'; setTimeout(() => ctx.go('home'), slowNet ? 4500 : 900); });
   }
 
   if (screen === 'teachers') {
@@ -1035,10 +1123,14 @@ function mount(screen, ctx) {
       t.focus(); t.setRangeText(` ${e.currentTarget.dataset.ins}`, t.selectionEnd, t.selectionEnd, 'end');
     });
     on('[data-topic]', 'click', (e) => { document.querySelectorAll('[data-topic]').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); const l = $('#topicLbl'); if (l) l.textContent = e.currentTarget.dataset.topic; });
-    on('[data-send]', 'click', () => {
+    on('[data-send]', 'click', (e) => {
+      const sb = e.currentTarget;
+      if (sb.getAttribute('aria-busy') === 'true') return;
+      sb.style.minWidth = `${sb.offsetWidth}px`; sb.setAttribute('aria-busy', 'true'); sb.classList.add('is-pending');
+      setTimeout(() => { if (sb.isConnected) sb.innerHTML = '<span class="spin" aria-hidden="true"></span>'; }, 300);
       const c = $('.compose');
       const done = () => { toast(composeType === 'cfs' ? 'Đã gửi · thường được duyệt trong 15 phút' : 'Đã đăng'); feedTab = composeType === 'cfs' ? 2 : 0; ctx.go('home'); };
-      if (reduced() || composeType !== 'cfs') { done(); return; }
+      if (reduced() || composeType !== 'cfs') { setTimeout(done, slowNet ? 4500 : 1000); return; }
       c.classList.add('sending');
       setTimeout(done, 1500);
     });

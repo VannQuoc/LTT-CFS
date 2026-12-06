@@ -6,6 +6,9 @@
 
 | Component | Props chính | Ghi chú |
 |---|---|---|
+| `Button` | `variant`, `size`, `state` (`default`, `pending`, `success`, `error`), `pendingLabel` | 7 trạng thái theo states.md §2; giữ bề rộng khi pending |
+| `useMutationButton` (hook) | `mutate`, `labels` | Tự chuyển pending/success/error, gắn `Idempotency-Key`, chặn bấm lặp (states.md R1–R3) |
+| `TopProgress`, `NetworkBanner` | | Thanh tiến trình khi chuyển route; dải mạng chậm/offline |
 | `Sheet` | `open`, `onOpenChange`, `title`, `snap` | Sheet dưới ở 390 px, hộp thoại giữa ở ≥ 1024 px; khoá focus, Esc đóng |
 | `Tabs` | `value`, `items`, `onValueChange`, `syncToUrl` | Tab gạch chân; đồng bộ search param khi `syncToUrl` |
 | `Chip`, `ChipGroup` | `selected`, `onSelect` | Lọc khoảng thời gian, hạng mục, khối |

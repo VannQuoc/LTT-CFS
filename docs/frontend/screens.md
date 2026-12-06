@@ -1,6 +1,6 @@
 # Bảng màn
 
-> Mỗi dòng là một màn. "Bản mẫu" là `?s=<id>` của concept `cfs`. Mọi màn phải có đủ 4 trạng thái: **đang tải** (skeleton đúng hình), **rỗng** (câu chữ + hành động), **lỗi** (thử lại), **có dữ liệu**; và chụp 390/1440 px, sáng/tối.
+> Mỗi dòng là một màn. "Bản mẫu" là `?s=<id>` của concept `cfs`. Mọi màn phải có đủ 4 trạng thái theo [states.md](states.md): **đang tải** (skeleton đúng hình), **rỗng** (câu chữ + hành động), **lỗi** (thử lại), **có dữ liệu**; và chụp 390/1440 px, sáng/tối.
 
 | Bản mẫu | Route | Tính năng | Giai đoạn | Dữ liệu chính | Ghi chú riêng |
 |---|---|---|---|---|---|
@@ -27,6 +27,7 @@
 | `settings` | `/settings` | F09 | P1 | settings | Danh sách nhóm, ô tìm |
 | `privacy` | `/settings/privacy` | F09 | P1 | settings | Dựng từ registry |
 | `mod` | `/manage` | F10 | P1 | moderation, community | Thẻ lọc theo quyền |
+| `states` | (không có route, chỉ là trang tổng hợp trong Storybook) | states.md | P1 | — | Mẫu cho mọi trạng thái chờ, lỗi, rỗng |
 | `public` | `/u/[handle]`, `/p/[id]`, `/cfs/[school]/[number]` khi chưa đăng nhập | F11 | P1 | content, community | Khung khách, toast mời, sheet mời khi bấm tương tác |
 
 ## Trạng thái đặc biệt cần thiết kế riêng
