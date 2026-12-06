@@ -1,17 +1,31 @@
-import { sql } from '@ltt/db-kit';
+import { erasureCompletionSubjects } from '@ltt/contracts';
+import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
   createAccessTokenVerifier,
+  createEventPublisher,
   createNatsConnector,
   createServiceTokenVerifier,
+  decodeOutboxEvent,
   NatsSettingsTransport,
   openNatsServiceTokenKeys,
+  runDurableConsumer,
   SettingsClient,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
+import { contentOutboxDefaults } from './env.js';
 import type { env } from './env.js';
+import { registerCommentRoutes } from './modules/comments/http/routes.js';
+import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
+import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
+import { registerReactionRoutes } from './modules/reactions/http/routes.js';
+import { PgReactions } from './modules/reactions/infrastructure/pg-reactions.js';
+
+import { erasureConsumer } from './modules/erasure/application/erasure.js';
+import { receiveErasure } from './modules/erasure/infrastructure/nats-erasure.js';
+import { eraseUser } from './modules/erasure/infrastructure/pg-erasure.js';
 
 export const serviceName = 'content';
 
@@ -29,6 +43,11 @@ export function createContentService(
       warn: (event) => logger.log('warn', event),
     },
   );
+  const controller = new AbortController();
+  const failed = () => logger.log('error', 'service.backgroundFailed');
+  let outbox: Promise<void> | undefined;
+  let workerStopped = false;
+  let consumer: Promise<void> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
@@ -37,33 +56,98 @@ export function createContentService(
   };
   return {
     routes(server) {
+      const cursors = createCursorCodec(options.CONTENT_CURSOR_KEY);
+      const verifyService = createServiceTokenVerifier(serviceName, findKey);
+      const verifyAccess = createAccessTokenVerifier({
+        keyFor: findKey,
+        issuer: 'identity',
+        audience: 'ltt',
+      });
+      const roundingMinutes = () =>
+        settings.get('content.confession.roundingMinutes');
       registerPostRoutes(server, {
-        store: new PgPosts(database),
-        verifyService: createServiceTokenVerifier(serviceName, findKey),
-        verifyAccess: createAccessTokenVerifier({
-          keyFor: findKey,
-          issuer: 'identity',
-          audience: 'ltt',
-        }),
+        cursors,
+        store: new PgPosts(database, roundingMinutes),
+        confessionsEnabled: () => settings.get('content.confession.enabled'),
+        verifyService,
+        verifyAccess,
         limits: () => ({
           maxBody: settings.get('content.post.maxLength'),
           pageSize: settings.get('feed.pageSize'),
           maxPageSize: settings.get('feed.maxPageSize'),
         }),
       });
+      registerCommentRoutes(server, {
+        cursors,
+        store: new PgComments(database, roundingMinutes),
+        verifyService,
+        verifyAccess,
+        limits: () => ({
+          maxBody: settings.get('content.comment.maxLength'),
+          pageSize: settings.get('content.comment.pageSize'),
+          maxPageSize: settings.get('content.comment.maxPageSize'),
+        }),
+      });
+      registerReactionRoutes(server, {
+        store: new PgReactions(database),
+        verifyService,
+        verifyAccess,
+        limits: () => ({
+          kinds: settings.get('content.reaction.kinds'),
+          maxBatch: settings.get('content.reaction.maxBatch'),
+        }),
+      });
     },
     async initialize() {
-      await database.execute(sql`SELECT id FROM posts LIMIT 0`);
+      await database.execute(sql`SELECT 1 FROM posts, outbox LIMIT 0`);
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
+      consumer = runDurableConsumer(connection, {
+        signal: controller.signal,
+        name: erasureConsumer,
+        timeout: options.STARTUP_TIMEOUT_MS,
+        maxDeliver: options.CONSUMER_MAX_DELIVER,
+        retryMs: options.CONSUMER_RETRY_MS,
+        failed,
+        handle: (event) =>
+          receiveErasure(
+            (userId, eventId) => eraseUser(database, userId, eventId),
+            event,
+          ),
+      });
+      const send = createEventPublisher(connection, options.STARTUP_TIMEOUT_MS);
+      outbox = runOutbox(database, {
+        signal: controller.signal,
+        batchSize:
+          options.OUTBOX_BATCH_SIZE ?? contentOutboxDefaults.OUTBOX_BATCH_SIZE,
+        pollMs: options.OUTBOX_POLL_MS ?? contentOutboxDefaults.OUTBOX_POLL_MS,
+        decode: decodeOutboxEvent,
+        async send(event) {
+          if (event.subject !== erasureCompletionSubjects.content)
+            throw new Error('Chủ đề sự kiện Content không hợp lệ.');
+          await send(event);
+        },
+        failed,
+      }).catch(() => {
+        workerStopped = true;
+        failed();
+      });
     },
     async isReady() {
-      if (!settings.ready || !connection || connection.isClosed()) return false;
+      if (
+        !settings.ready ||
+        !connection ||
+        connection.isClosed() ||
+        workerStopped
+      )
+        return false;
       await database.execute(sql`SELECT 1`);
       return true;
     },
     async stop() {
+      controller.abort();
+      await Promise.all([outbox, consumer]);
       settings.stop();
     },
     async close() {

@@ -71,10 +71,16 @@ export function registerHttpTracing(
     if (reply.statusCode >= 500) {
       span?.setStatus({ code: SpanStatusCode.ERROR });
       const traceId = span?.spanContext().traceId;
-      logger.log('error', 'service.requestFailed', {
-        request_id: request.id,
-        ...(traceId && { trace_id: traceId }),
-      });
+      logger.log(
+        'error',
+        'service.requestFailed',
+        request.routeOptions.config.logFailureContext === false
+          ? undefined
+          : {
+              request_id: request.id,
+              ...(traceId && { trace_id: traceId }),
+            },
+      );
     }
     span?.end();
     done();

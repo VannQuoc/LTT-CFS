@@ -10,6 +10,7 @@ const events = [
   'settings.invalid',
   'settings.stale',
   'settings.unavailable',
+  'erasure.completionIgnored',
   'identity.mail.preview.email_otp',
   'identity.mail.preview.password_reset',
   'identity.mail.preview.password_changed',

@@ -141,6 +141,299 @@ async function fixture(
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('chuyển tiếp các tuyến cảm xúc, kiểm đầu vào và kiểm lại phản hồi', async () => {
+    const { app, fetcher, issue } = await fixture();
+    const headers = { authorization: issue().authorization };
+    const post = '01900000-0000-7000-8000-000000000021';
+    const other = '01900000-0000-7000-8000-000000000022';
+    const comment = randomUUID();
+    const batchUrl = '/api/content/reactions';
+    const items = [
+      { target: 'post', id: post, counts: { like: 1 }, total: 1, mine: 'like' },
+      {
+        target: 'comment',
+        id: comment,
+        counts: { like: 1 },
+        total: 1,
+        mine: 'like',
+      },
+    ];
+    try {
+      for (const item of items) {
+        const resource = item.target === 'post' ? 'posts' : 'comments';
+        const url = `/api/content/${resource}/${item.id}/reaction`;
+        const upstream = `http://content.example/internal/v1/content/${resource}/${item.id}/reaction`;
+        fetcher.mockResolvedValueOnce(Response.json(item));
+        const set = await app.server.inject({
+          method: 'PUT',
+          url,
+          headers,
+          payload: { kind: 'like' },
+        });
+        expect(set.statusCode).toBe(200);
+        expect(set.headers['cache-control']).toBe('no-store');
+        expect(set.json()).toEqual(item);
+        expect(String(fetcher.mock.lastCall?.[0])).toBe(upstream);
+        expect(fetcher.mock.lastCall?.[1]).toMatchObject({
+          method: 'PUT',
+          body: '{"kind":"like"}',
+        });
+
+        const empty = { ...item, counts: {}, total: 0, mine: null };
+        fetcher.mockResolvedValueOnce(Response.json(empty));
+        const clear = await app.server.inject({
+          method: 'DELETE',
+          url,
+          headers,
+        });
+        expect(clear.statusCode).toBe(200);
+        expect(clear.json()).toEqual(empty);
+        expect(String(fetcher.mock.lastCall?.[0])).toBe(upstream);
+        expect(fetcher.mock.lastCall?.[1]?.method).toBe('DELETE');
+      }
+      fetcher.mockResolvedValueOnce(Response.json({ items }));
+      const batch = await app.server.inject({
+        url: `${batchUrl}?posts=${post},${other}&comments=${comment}`,
+        headers,
+      });
+      expect(batch.statusCode).toBe(200);
+      expect(batch.json()).toEqual({ items });
+      const forwarded = new URL(String(fetcher.mock.lastCall?.[0]));
+      expect(forwarded.pathname).toBe(p1Routes.reactions.path);
+      expect(Object.fromEntries(forwarded.searchParams)).toEqual({
+        posts: `${post},${other}`,
+        comments: comment,
+      });
+
+      fetcher.mockClear();
+      for (const input of [
+        {
+          method: 'PUT',
+          url: `/api/content/posts/${post}/reaction`,
+          payload: { kind: 'Like!' },
+        },
+        {
+          method: 'PUT',
+          url: '/api/content/comments/sai/reaction',
+          payload: { kind: 'like' },
+        },
+        { method: 'DELETE', url: '/api/content/posts/sai/reaction' },
+        { method: 'GET', url: `${batchUrl}?comments=sai` },
+      ] as const) {
+        expect(
+          (await app.server.inject({ ...input, headers })).statusCode,
+        ).toBe(400);
+      }
+      expect(fetcher).not.toHaveBeenCalled();
+
+      fetcher.mockResolvedValueOnce(
+        Response.json({ items: [{ ...items[0], total: 9 }] }),
+      );
+      const invalid = await app.server.inject({
+        url: `${batchUrl}?posts=${post}`,
+        headers,
+      });
+      expect(invalid.statusCode).toBe(503);
+      expect(invalid.json()).toMatchObject({ code: 'p1.unavailable' });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('chuyển tiếp hai danh sách bình luận, tạo theo danh tính đã chọn và xoá', async () => {
+    const { app, fetcher, issue } = await fixture();
+    const actor = randomUUID();
+    const id = randomUUID();
+    const postId = '01900000-0000-7000-8000-000000000021';
+    const url = '/api/content/posts/' + postId + '/comments';
+    const headers = { authorization: issue(undefined, actor).authorization };
+    const namedAuthor = { id: actor, displayName: 'Tên thật' };
+    const named = {
+      id: postId,
+      postId,
+      parentId: null,
+      replyToId: null,
+      body: 'Bình luận',
+      createdAt: '2026-12-04T09:00:00.000Z',
+      anonymous: false,
+      author: namedAuthor,
+      anonymousLabel: null,
+      mine: true,
+      removed: false,
+      replyCount: 0,
+    };
+    const anonymous = {
+      ...named,
+      id,
+      anonymous: true,
+      author: null,
+      anonymousLabel: { kind: 'alias', number: 1 },
+    };
+    const commentPath = p1Routes.comments.path.replace(':id', postId);
+    const replyPath = p1Routes.commentReplies.path.replace(':id', id);
+    const deletePath = p1Routes.deleteComment.path.replace(':id', id);
+    const paths: string[] = [];
+    try {
+      fetcher.mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        const { pathname, searchParams } = new URL(request.url);
+        paths.push(pathname);
+        expect(request.headers.get('authorization')).toBe(
+          headers.authorization,
+        );
+        if (pathname === p1Routes.me.path)
+          return Response.json({ ...namedAuthor, systemAdmin: false });
+        if (pathname === deletePath && request.method === 'DELETE')
+          return new Response(null, { status: 204 });
+        if (pathname === commentPath && request.method === 'POST') {
+          const payload = await request.json();
+          expect(payload).toEqual(
+            payload.anonymous
+              ? { body: anonymous.body, anonymous: true, parentId: id }
+              : {
+                  body: named.body,
+                  anonymous: false,
+                  displayName: namedAuthor.displayName,
+                },
+          );
+          return Response.json(
+            payload.anonymous ? { ...anonymous, parentId: id } : named,
+            { status: 201 },
+          );
+        }
+        expect([commentPath, replyPath]).toContain(pathname);
+        expect(request.method).toBe('GET');
+        expect(Object.fromEntries(searchParams)).toEqual({
+          cursor: 'opaque',
+          limit: '2',
+        });
+        return Response.json({ items: [anonymous], nextCursor: null });
+      });
+      for (const path of [url, '/api/content/comments/' + id + '/replies']) {
+        const response = await app.server.inject({
+          url: path + '?cursor=opaque&limit=2',
+          headers,
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({
+          items: [anonymous],
+          nextCursor: null,
+        });
+      }
+      for (const item of [named, anonymous]) {
+        const response = await app.server.inject({
+          method: 'POST',
+          url,
+          headers,
+          payload: {
+            body: ' Bình luận ',
+            anonymous: item.anonymous,
+            ...(item.anonymous && { parentId: id }),
+          },
+        });
+        expect(response.statusCode).toBe(201);
+        expect(response.json()).toEqual(
+          item.anonymous ? { ...item, parentId: id } : item,
+        );
+      }
+      const removed = await app.server.inject({
+        method: 'DELETE',
+        url: '/api/content/comments/' + id,
+        headers,
+      });
+      expect(removed.statusCode).toBe(204);
+      for (const [method, badUrl] of [
+        ['GET', '/api/content/posts/sai/comments'],
+        ['POST', '/api/content/posts/sai/comments'],
+        ['GET', '/api/content/comments/sai/replies'],
+        ['DELETE', '/api/content/comments/sai'],
+      ] as const) {
+        const response = await app.server.inject({
+          method,
+          url: badUrl,
+          headers,
+          ...(method === 'POST' && {
+            payload: { body: named.body, anonymous: false },
+          }),
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json()).toMatchObject({ code: 'p1.invalid_request' });
+      }
+      expect(paths).toEqual([
+        commentPath,
+        replyPath,
+        p1Routes.me.path,
+        commentPath,
+        commentPath,
+        deletePath,
+      ]);
+      fetcher.mockResolvedValueOnce(
+        Response.json({
+          items: [{ ...anonymous, author: namedAuthor }],
+          nextCursor: null,
+        }),
+      );
+      const invalidResponse = await app.server.inject({ url, headers });
+      expect(invalidResponse.statusCode).toBe(503);
+      expect(invalidResponse.json()).toMatchObject({ code: 'p1.unavailable' });
+      expect(invalidResponse.body).not.toContain(actor);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('kiểm quyền và MFA trước khi ẩn hoặc hiện lại bình luận', async () => {
+    const { app, fetcher, issue } = await fixture();
+    const id = randomUUID();
+    const headers = { authorization: issue().authorization };
+    const paths: string[] = [];
+    let systemAdmin = false;
+    let verified = false;
+    fetcher.mockImplementation(async (input) => {
+      const path = new URL(input.toString()).pathname;
+      paths.push(path);
+      if (path === p1Routes.adminAccess.path)
+        return Response.json({ systemAdmin, verified });
+      return new Response(null, { status: 204 });
+    });
+    try {
+      const request = {
+        method: 'POST',
+        url: '/api/admin/comments/' + id + '/hide',
+        headers,
+      } as const;
+      expect((await app.server.inject(request)).json()).toMatchObject({
+        code: 'p1.forbidden',
+      });
+      systemAdmin = true;
+      expect((await app.server.inject(request)).json()).toMatchObject({
+        code: 'p1.reauth_required',
+      });
+      expect(paths).toEqual([
+        p1Routes.adminAccess.path,
+        p1Routes.adminAccess.path,
+      ]);
+      verified = true;
+      expect((await app.server.inject(request)).statusCode).toBe(204);
+      expect(
+        (
+          await app.server.inject({
+            ...request,
+            url: '/api/admin/comments/' + id + '/restore',
+          })
+        ).statusCode,
+      ).toBe(204);
+      expect(paths.slice(2)).toEqual([
+        p1Routes.adminAccess.path,
+        p1Routes.hideComment.path.replace(':id', id),
+        p1Routes.adminAccess.path,
+        p1Routes.restoreComment.path.replace(':id', id),
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('chuyển tiếp GET và PUT giao diện qua phiên của chính người dùng', async () => {
     const { app, fetcher, issue, verifyService } = await fixture();
     const { authorization } = issue();
@@ -187,6 +480,71 @@ describe('Gateway HTTP theo contracts', () => {
       expect(updated.statusCode).toBe(200);
       expect(updated.json()).toEqual(payload);
       expect(updated.headers['cache-control']).toBe('no-store');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('chuyển tiếp ba thao tác xoá tài khoản, chặn đầu vào ngoài hợp đồng và kiểm phản hồi', async () => {
+    const { app, fetcher, issue, verifyService } = await fixture();
+    const headers = { authorization: issue().authorization };
+    const url = '/api/identity/me/erasure';
+    const none = { status: 'none', dueAt: null };
+    const pending = { status: 'pending', dueAt: '2027-01-01T00:00:00+07:00' };
+    const routes = {
+      GET: p1Routes.erasure,
+      POST: p1Routes.requestErasure,
+      DELETE: p1Routes.cancelErasure,
+    } as const;
+    try {
+      fetcher.mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        const route = routes[request.method as keyof typeof routes];
+        expect(request.url).toBe(identityOrigin + route.path);
+        expect(request.headers.get('authorization')).toBe(
+          headers.authorization,
+        );
+        expect(
+          await verifyService(
+            request.headers.get('x-service-token') ?? '',
+            route,
+          ),
+        ).toBe('gateway');
+        expect(request.body).toBeNull();
+        return Response.json(request.method === 'POST' ? pending : none);
+      });
+      for (const method of ['GET', 'POST', 'DELETE'] as const) {
+        expect(
+          (await app.server.inject({ method, url: url + '?userId=x', headers }))
+            .statusCode,
+        ).toBe(400);
+      }
+      for (const method of ['GET', 'POST', 'DELETE'] as const) {
+        expect(
+          (
+            await app.server.inject({
+              method,
+              url,
+              headers,
+              payload: { userId: 'other' },
+            })
+          ).statusCode,
+        ).toBe(400);
+      }
+      expect(fetcher).not.toHaveBeenCalled();
+      for (const method of ['GET', 'POST', 'DELETE'] as const) {
+        const response = await app.server.inject({ method, url, headers });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(method === 'POST' ? pending : none);
+        expect(response.headers['cache-control']).toBe('no-store');
+      }
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      fetcher.mockResolvedValueOnce(
+        Response.json({ ...pending, userId: 'unexpected' }),
+      );
+      const invalid = await app.server.inject({ method: 'GET', url, headers });
+      expect(invalid.statusCode).toBe(503);
+      expect(invalid.headers['cache-control']).toBe('no-store');
     } finally {
       await app.close();
     }

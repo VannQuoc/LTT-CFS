@@ -20,7 +20,11 @@ export class PgSessionRevocations implements SessionRevocationStore {
     return this.#db.execute<RevocationPosition>(sql`
       SELECT id AS "sessionId",
         to_char(revoked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "revokedAt"
-      FROM sessions
+      FROM (
+        SELECT id, revoked_at FROM sessions WHERE revoked_at IS NOT NULL
+        UNION ALL
+        SELECT id, revoked_at FROM erased_session_revocations
+      ) AS revocations
       WHERE revoked_at IS NOT NULL AND revoked_at >= statement_timestamp()
         - ${maxAccessTokenTtlSeconds}::double precision * interval '1 second'
         ${before}

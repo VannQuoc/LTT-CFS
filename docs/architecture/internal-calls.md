@@ -2,7 +2,7 @@
 
 <!-- Sinh từ packages/contracts/src/internal-routes.ts bằng pnpm contracts:generate. -->
 
-Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm tra quyền của người dùng theo cờ quyền của tuyến.
+Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` chỉ cần token dịch vụ. Các tuyến khác kiểm tra quyền người dùng theo cờ của tuyến.
 
 | Service đích | Tuyến | Cờ quyền | Bên gọi được phép |
 |---|---|---|---|
@@ -32,6 +32,17 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway` |
+| `content` | `PUT /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `PUT /internal/v1/content/comments/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/comments/:id/reaction` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/reactions` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/posts/:id/comments` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/content/posts/:id/comments` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/comments/:id/replies` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/comments/:id` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/admin/comments/:id/hide` | `SYSTEM_ADMIN` | `gateway` |
+| `content` | `POST /internal/v1/admin/comments/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `GET /internal/v1/content/feed` | `OWN_SESSION` | `gateway` |
 | `content` | `POST /internal/v1/content/posts` | `OWN_SESSION` | `gateway` |
 | `content` | `DELETE /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |
@@ -40,9 +51,90 @@ Cột bên gọi áp dụng cho token dịch vụ. Service đích vẫn kiểm t
 | `content` | `POST /internal/v1/admin/posts/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `GET /internal/v1/admin/post-counts` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/identity/me` | `OWN_SESSION` | `gateway` |
+| `identity` | `GET /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
+| `identity` | `DELETE /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
 | `identity` | `PUT /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/admin/access` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content` |
+| `community` | `GET /internal/v1/community/audience-keys` | `SERVICE` | `gateway`, `content` |
+| `community` | `PUT /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/:id/followers` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/:id/following` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/:id/counts` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/me/follow-requests` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/me/follow-requests/:userId/approve` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/me/follow-requests/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/me/followers/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/accounts/:id/friend` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/accounts/:id/friend` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/me/friend-requests` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/me/friends` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/accounts/:id/block` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/accounts/:id/block` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/me/blocks` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/accounts/:id/mute` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/accounts/:id/mute` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/me/mutes` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/relations` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/roles` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/groups/:id/roles` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/roles/:roleId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/roles/:roleId` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/role-order` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/members/:userId/roles/:roleId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/members/:userId/roles/:roleId` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/members` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/members/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/bans/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/bans/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/bans` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/members/:userId/timeout` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/members/:userId/timeout` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/groups/:id/spaces` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/spaces/:spaceId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/spaces/:spaceId` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/spaces/:spaceId/overwrites` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/spaces/:spaceId/overwrites/:targetType/:targetId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/spaces/:spaceId/overwrites/:targetType/:targetId` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/tags` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/groups/:id/tags` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/tags/:tagId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/tags/:tagId` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/members/:userId/tags/:tagId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/members/:userId/tags/:tagId` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/:id/badges` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/groups/:id/badges/:accountId/:kind` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/badges/:accountId/:kind` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/admin/community/accounts/:id/badges/:kind` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `DELETE /internal/v1/admin/community/accounts/:id/badges/:kind` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/audit-log` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/admin/community/schools` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `POST /internal/v1/community/groups` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/spaces` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/groups/:id/join` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/membership` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/join-request` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/join-requests` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/join-requests/:id/approve` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/join-requests/:id/reject` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/groups/:id/invites` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/:id/invites` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/groups/:id/invites/:inviteId` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/invites/:code/accept` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/groups/:id/owner` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/me/account` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/me/account` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/by-handle/:handle` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/accounts/:id/managers` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/accounts/:id/managers` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/accounts/:id/owner` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/admin/community/accounts` | `SYSTEM_ADMIN` | `gateway` |

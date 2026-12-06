@@ -1,4 +1,8 @@
-import { eventEnvelope } from '@ltt/contracts';
+import {
+  erasureCompletionSubjects,
+  eventEnvelope,
+  userErasureEnvelope,
+} from '@ltt/contracts';
 import type { EventEnvelope } from '@ltt/contracts';
 import { headers } from '@nats-io/transport-node';
 import type { NatsConnection } from '@nats-io/transport-node';
@@ -6,6 +10,8 @@ import { jetstream } from '@nats-io/jetstream';
 import type { Consumer, JetStreamClient } from '@nats-io/jetstream';
 import { SpanKind } from '@opentelemetry/api';
 import { z } from 'zod';
+import { waitBetweenRuns } from './dependencies.js';
+import { consumerEnv } from './service-env.js';
 import { captureTrace, traceMessage, trustedRequestId } from './trace.js';
 import type { TraceCarrier } from './trace.js';
 
@@ -26,13 +32,21 @@ export function decodeOutboxEvent(
   envelope: unknown,
   carrier: unknown,
 ): OutboxEvent {
-  if (!/^[a-z][a-z0-9-]*\.[a-z]+\.[a-z]+\.v[1-9]\d*$/.test(subject)) {
+  const completion = Object.values(erasureCompletionSubjects).some(
+    (value) => value === subject,
+  );
+  if (
+    !completion &&
+    !/^[a-z][a-z0-9-]*\.[a-z]+\.[a-z]+\.v[1-9]\d*$/.test(subject)
+  ) {
     throw new Error('Tên sự kiện không hợp lệ.');
   }
   const parsed = traceCarrier.parse(carrier);
   return {
     subject,
-    envelope: eventEnvelope.parse(envelope),
+    envelope: completion
+      ? userErasureEnvelope.parse(envelope)
+      : eventEnvelope.parse(envelope),
     trace: {
       ...(parsed.request_id && { request_id: parsed.request_id }),
       ...(parsed.traceparent && { traceparent: parsed.traceparent }),
@@ -75,7 +89,7 @@ export async function runConsumer(
     maxDeliver: number;
     retryMs: number;
     failed: () => void;
-    handle: (event: EventEnvelope) => Promise<void>;
+    handle: (event: EventEnvelope, subject: string) => Promise<void>;
   },
 ) {
   const messages = await consumer.consume({ max_messages: 1 });
@@ -100,7 +114,11 @@ export async function runConsumer(
           `${options.name} process`,
           carrier,
           SpanKind.CONSUMER,
-          () => options.handle(eventEnvelope.parse(message.json())),
+          () =>
+            options.handle(
+              eventEnvelope.parse(message.json()),
+              message.subject,
+            ),
         );
         message.ack();
       } catch {
@@ -125,5 +143,31 @@ export async function runConsumer(
   } finally {
     options.signal.removeEventListener('abort', stop);
     await messages.close();
+  }
+}
+
+export async function runDurableConsumer(
+  connection: NatsConnection,
+  options: Omit<Parameters<typeof runConsumer>[2], 'retryMs' | 'maxDeliver'> & {
+    timeout: number;
+    retryMs: number | undefined;
+    maxDeliver: number | undefined;
+  },
+) {
+  const js = jetstream(connection, { timeout: options.timeout });
+  const retryMs =
+    options.retryMs ?? consumerEnv.CONSUMER_RETRY_MS.schema.parse(undefined);
+  const maxDeliver =
+    options.maxDeliver ??
+    consumerEnv.CONSUMER_MAX_DELIVER.schema.parse(undefined);
+  while (!options.signal.aborted) {
+    try {
+      const consumer = await js.consumers.get('EVENTS', options.name);
+      await runConsumer(js, consumer, { ...options, retryMs, maxDeliver });
+    } catch {
+      if (options.signal.aborted) return;
+      options.failed();
+      await waitBetweenRuns(retryMs, options.signal);
+    }
   }
 }

@@ -16,3 +16,14 @@ export function recordChangedEvent(service: string) {
 export const sampleRecordPayload = z.object({
   label: z.string().trim().min(1).max(120),
 });
+
+export const communityPermissionsChanged = 'community.permissions.changed.v1';
+export const communityAudienceChanged = 'community.audience.changed.v1';
+
+export const permissionsChangedPayload = z.strictObject({
+  groupId: z.uuid(),
+  schoolId: z.uuid(),
+  userIds: z.array(z.uuid()).max(500),
+});
+
+export const audienceChangedPayload = z.strictObject({ userId: z.uuid() });

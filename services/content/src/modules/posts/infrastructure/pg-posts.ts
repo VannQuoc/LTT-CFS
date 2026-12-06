@@ -1,19 +1,43 @@
+import { confessionId, postId } from '@ltt/contracts';
 import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import type { PostStore } from '../application/posts.js';
-import type { Post, PostPosition, PostStatus } from '../domain/post.js';
+import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
+
+// UUID nil giữ kết quả so sánh của image cũ là boolean. Bản thu gọn sau sẽ dùng NULL.
+const anonymousAuthorPlaceholder = '00000000-0000-0000-0000-000000000000';
 
 type PostRow = Omit<Post, 'author'> & {
   authorId: string | null;
   authorDisplayName: string | null;
 };
 
-function projection(actor: string) {
-  return sql`id, body, anonymous, status,
-    to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
-    author_id = ${actor} AS mine,
-    CASE WHEN NOT anonymous THEN author_id END AS "authorId",
-    CASE WHEN NOT anonymous THEN author_display_name END AS "authorDisplayName"`;
+type ListedPostRow = PostRow & {
+  positionId: string;
+  positionCreatedAt: string;
+};
+
+export function publicPostIdSql() {
+  // C1b chuyển ID bài ẩn danh sang public_id khi mọi Gateway đang chạy đều nhận UUIDv4.
+  return sql`p.id`;
+}
+
+function projection(roundingMinutes: number) {
+  return sql`${publicPostIdSql()} AS id, p.body, p.anonymous, p.status,
+    to_char((CASE WHEN p.anonymous THEN date_bin(
+      make_interval(mins => ${roundingMinutes}::integer),
+      p.created_at,
+      TIMESTAMPTZ '2000-01-01 00:00:00+00'
+    ) ELSE p.created_at END) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
+    CASE WHEN NOT p.anonymous THEN p.author_id END AS "authorId",
+    CASE WHEN NOT p.anonymous THEN p.author_display_name END AS "authorDisplayName"`;
+}
+
+export function matchPostId(id: string) {
+  if (confessionId.safeParse(id).success)
+    return sql`p.public_id = ${id} AND p.anonymous`;
+  if (postId.safeParse(id).success) return sql`p.id = ${id}`;
+  return undefined;
 }
 
 function mapPost(row: PostRow): Post {
@@ -33,17 +57,35 @@ function mapPost(row: PostRow): Post {
 
 export class PgPosts implements PostStore {
   readonly #db: ServiceDatabase;
+  readonly #roundingMinutes: () => number;
 
-  constructor(db: ServiceDatabase) {
+  constructor(db: ServiceDatabase, roundingMinutes: () => number) {
     this.#db = db;
+    this.#roundingMinutes = roundingMinutes;
   }
 
-  async create(...[actor, post, displayName]: Parameters<PostStore['create']>) {
-    const [row] = await this.#db.execute<PostRow>(sql`
-      INSERT INTO posts (author_id, body, anonymous, author_display_name)
-      VALUES (${actor}, ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName})
-      RETURNING ${projection(actor)}
-    `);
+  async create(actor: string, post: Draft, displayName: string | null) {
+    const roundingMinutes = this.#roundingMinutes();
+    const insert = sql`
+      INSERT INTO posts AS p (author_id, body, anonymous, author_display_name)
+      VALUES (${post.anonymous ? anonymousAuthorPlaceholder : actor},
+        ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName})
+    `;
+    const returning = sql`RETURNING ${projection(roundingMinutes)}, true AS mine`;
+    if (post.anonymous) {
+      return this.#db.transaction(async (tx) => {
+        const [row] = await tx.execute<PostRow & { internalId: string }>(
+          sql`${insert} ${returning}, p.id AS "internalId"`,
+        );
+        if (!row) throw new Error('Không tạo được bài.');
+        await tx.execute(sql`
+          INSERT INTO anonymous_authorship (content_type, content_id, user_id)
+          VALUES ('post', ${row.internalId}, ${actor})
+        `);
+        return mapPost(row);
+      });
+    }
+    const [row] = await this.#db.execute<PostRow>(sql`${insert} ${returning}`);
     if (!row) throw new Error('Không tạo được bài.');
     return mapPost(row);
   }
@@ -54,28 +96,47 @@ export class PgPosts implements PostStore {
     limit: number,
     status?: PostStatus,
   ) {
-    const byStatus = status ? sql`AND status = ${status}` : sql``;
+    const byStatus = status ? sql`AND p.status = ${status}` : sql``;
     const before = cursor
-      ? sql`AND (created_at, id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
+      ? sql`AND (p.created_at, p.id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
       : sql``;
-    const rows = await this.#db.execute<PostRow>(sql`
-      SELECT ${projection(actor)} FROM posts WHERE true ${byStatus} ${before}
-      ORDER BY created_at DESC, id DESC LIMIT ${limit}
+    const rows = await this.#db.execute<ListedPostRow>(sql`
+      SELECT ${projection(this.#roundingMinutes())},
+        p.id AS "positionId",
+        to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "positionCreatedAt",
+        CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_id = ${actor} END AS mine
+      FROM posts p
+      LEFT JOIN anonymous_authorship a
+        ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
+      WHERE true ${byStatus} ${before}
+      ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
     `);
-    return rows.map(mapPost);
+    return rows.map((row) => ({
+      post: mapPost(row),
+      position: { id: row.positionId, createdAt: row.positionCreatedAt },
+    }));
   }
 
   async remove(actor: string, id: string) {
+    const match = matchPostId(id);
+    if (!match) return false;
     const rows = await this.#db.execute(sql`
-      DELETE FROM posts WHERE id = ${id} AND author_id = ${actor} RETURNING 1
+      DELETE FROM posts p WHERE ${match}
+        AND CASE WHEN p.anonymous THEN EXISTS (
+          SELECT 1 FROM anonymous_authorship a
+          WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
+        ) ELSE p.author_id = ${actor} END
+      RETURNING 1
     `);
     return rows.length === 1;
   }
 
-  moderate(actor: string, id: string, hidden: boolean) {
+  async moderate(actor: string, id: string, hidden: boolean) {
+    const match = matchPostId(id);
+    if (!match) return false;
     return this.#db.transaction(async (tx) => {
-      const [post] = await tx.execute<{ status: PostStatus }>(sql`
-        SELECT status FROM posts WHERE id = ${id} FOR UPDATE
+      const [post] = await tx.execute<{ id: string; status: PostStatus }>(sql`
+        SELECT p.id, p.status FROM posts p WHERE ${match} FOR UPDATE
       `);
       if (!post) return false;
       const next = hidden ? 'hidden' : 'visible';
@@ -83,7 +144,7 @@ export class PgPosts implements PostStore {
         const stamp = hidden ? sql`clock_timestamp()` : sql`NULL`;
         await tx.execute(sql`
           UPDATE posts SET status = ${next}, hidden_at = ${stamp},
-            hidden_by = ${hidden ? actor : null} WHERE id = ${id}
+            hidden_by = ${hidden ? actor : null} WHERE id = ${post.id}
         `);
       }
       return true;

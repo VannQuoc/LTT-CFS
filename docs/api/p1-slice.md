@@ -22,6 +22,10 @@ type PostItem = {
 type Page<T> = { items: T[]; nextCursor: string | null };
 ```
 
+`id` hiện vẫn là UUID v7 cho mọi bài. Ở bản sau, bài ẩn danh sẽ trả `public_id` là UUID v4 ngẫu nhiên. Client phải chấp nhận cả hai dạng UUID.
+`createdAt` của bài ẩn danh được làm tròn xuống theo khoá `content.confession.roundingMinutes` (mặc định 60 phút).
+`nextCursor` là chuỗi mờ được mã hoá bằng khoá máy chủ nên client không đọc được và chỉ dùng được cho danh sách và bộ lọc đã tạo ra nó.
+
 ## Người dùng đã đăng nhập
 
 | Phương thức | Đường dẫn | Vào | Ra |
@@ -30,7 +34,23 @@ type Page<T> = { items: T[]; nextCursor: string | null };
 | POST | `/api/content/posts` | `{ body: string; anonymous: boolean }` | `201` kèm `PostItem` |
 | DELETE | `/api/content/posts/:id` | chỉ chủ bài | `204` |
 
+Khi tắt `content.confession.enabled`, yêu cầu `POST` tạo bài ẩn danh trả `403 p1.forbidden`.
+
 Phản hồi `GET /api/identity/me` (hoặc endpoint "tôi" hiện có của identity) có thêm trường `systemAdmin: boolean`.
+
+## Xoá tài khoản
+
+Cả ba phương thức dùng access token của chính người dùng tại `/api/identity/me/erasure`, không nhận tham số truy vấn và trả `Cache-Control: no-store`. POST và DELETE chấp nhận thân trống hoặc `{}`.
+
+| Phương thức | Kết quả |
+|---|---|
+| GET | `200` với `{ status: 'none', dueAt: null }` hoặc `{ status: 'pending', dueAt }`. `dueAt` là hạn xoá theo ISO 8601. |
+| POST | `200` với trạng thái chờ và hạn xoá. Yêu cầu đầu tiên thu hồi tất cả phiên, kể cả phiên gửi yêu cầu. Gửi lại bằng một phiên hợp lệ khi đang chờ sẽ nhận cùng hạn xoá. |
+| DELETE | `200` với `{ status: 'none', dueAt: null }` sau khi huỷ. Tài khoản chưa yêu cầu xoá trả `404 p1.not_found`. |
+
+POST yêu cầu phiên đăng nhập mới trong `identity.erasure.reauthMinutes` (mặc định 15 phút). Phiên cũ trả `403 p1.reauth_required`. Tài khoản còn quyền quản trị hệ thống trả `409 p1.conflict` cho đến khi quyền được thu hồi qua CLI.
+
+Thời gian chờ lấy từ `retention.accountErasureDelayDays` (mặc định 30 ngày). Trong thời gian chờ, người dùng đăng nhập lại, gọi GET để kiểm tra hạn và gọi DELETE để huỷ. Nếu quên mật khẩu trong thời gian chờ, người dùng có thể đặt lại mật khẩu để đăng nhập. Đến hạn, Identity xoá dữ liệu định danh và gửi sự kiện `identity.user.erased.v1` qua outbox. Sau khi tài khoản đã xoá, yêu cầu đặt lại mật khẩu trả cùng phản hồi như với email không tồn tại và không gửi thư.
 
 ## Quản trị hệ thống (quyền `system_admin`, cần xác thực lại như T11.11 nếu identity đã có)
 
@@ -54,6 +74,66 @@ Quyền quản trị đầu tiên được cấp bằng lệnh vận hành chạ
 - Feed dùng `feed.pageSize` và `feed.maxPageSize`. Bỏ `status` để xem cả hai trạng thái ở danh sách quản trị. `postsToday` đếm từ đầu ngày theo giờ Việt Nam và gồm cả bài đã ẩn.
 - Tên hiển thị của bài công khai lấy từ Identity tại lúc tạo. Các tài khoản cũ chưa có tên hiển thị dùng “Thành viên”, và `createdAt` của họ ghi thời điểm migration vì dữ liệu cũ chưa lưu ngày đăng ký.
 
+## Bình luận
+
+| Phương thức | Đường dẫn | Vào | Ra |
+|---|---|---|---|
+| GET | `/api/content/posts/:id/comments` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 1 |
+| POST | `/api/content/posts/:id/comments` | `{ body: string; anonymous: boolean; parentId?: string }` | `201` kèm `CommentItem` |
+| GET | `/api/content/comments/:id/replies` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 2 |
+| DELETE | `/api/content/comments/:id` | chỉ chủ bình luận | `204` |
+| POST | `/api/admin/comments/:id/hide` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
+| POST | `/api/admin/comments/:id/restore` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
+
+```ts
+type CommentItem = {
+  id: string;
+  postId: string;
+  parentId: string | null;
+  replyToId: string | null;
+  body: string;
+  createdAt: string;
+  anonymous: boolean;
+  author: PostItem['author'];
+  anonymousLabel: { kind: 'post_author' } | { kind: 'alias'; number: number } | null;
+  mine: boolean;
+  removed: boolean;
+  replyCount: number;
+};
+```
+
+- Bình luận có hai cấp. Trả lời một bình luận cấp 2 vẫn nằm ở cấp 2, cùng `parentId` và có `replyToId` trỏ tới bình luận được trả lời.
+- Chỉ confession cho phép bình luận ẩn danh. Tác giả confession luôn hiện “Tác giả” trong luồng của mình. Người dùng khác chọn ẩn danh sẽ nhận bí danh “Ẩn danh N” cố định theo từng confession. `author` là `null` cho bình luận ẩn danh. ID bình luận ẩn danh là UUID v4, ID bình luận có tên là UUID v7. Thời gian bình luận ẩn danh làm tròn xuống theo `content.confession.roundingMinutes`.
+- Hai danh sách sắp xếp từ cũ đến mới. `content.comment.pageSize` mặc định là 20, `content.comment.maxPageSize` mặc định là 50. Con trỏ được mã hoá và gắn với luồng sinh ra nó. `replyCount` chỉ đếm trả lời đang hiển thị.
+- Xoá bình luận gỡ nội dung và giữ chỗ ở cấp 1 nếu còn trả lời hiển thị. Hàng giữ chỗ có `removed: true`, nội dung rỗng, `author` và `anonymousLabel` bằng `null`, `mine: false`. Bình luận ẩn qua kiểm duyệt không xuất hiện trong danh sách.
+- `400 p1.invalid_request` khi ID hoặc con trỏ sai, vượt giới hạn, nội dung trống hoặc yêu cầu ẩn danh trên bài công khai. `404 p1.not_found` khi bài không còn hiển thị, bình luận cha không hợp lệ, người gọi không sở hữu bình luận cần xoá hoặc bình luận cần xoá hay kiểm duyệt đã bị gỡ.
+
+## Cảm xúc
+
+| Phương thức | Đường dẫn | Vào | Ra |
+|---|---|---|---|
+| PUT | `/api/content/posts/:id/reaction` | `{ kind: string }` | `200` kèm `ReactionSummary` |
+| DELETE | `/api/content/posts/:id/reaction` | | `200` kèm `ReactionSummary` |
+| PUT | `/api/content/comments/:id/reaction` | `{ kind: string }` | `200` kèm `ReactionSummary` |
+| DELETE | `/api/content/comments/:id/reaction` | | `200` kèm `ReactionSummary` |
+| GET | `/api/content/reactions` | `posts`, `comments` là danh sách ID cách nhau bằng dấu phẩy. Cần ít nhất một danh sách. | `200` kèm `{ items: ReactionSummary[] }` |
+
+```ts
+type ReactionSummary = {
+  target: 'post' | 'comment';
+  id: string;
+  counts: Record<string, number>;
+  total: number;
+  mine: string | null;
+};
+```
+
+- Cần đăng nhập. Mỗi người có một cảm xúc trên mỗi đối tượng. Đổi loại cập nhật cảm xúc đang có. Gửi lại cùng loại hoặc xoá lặp đều thành công nếu đối tượng vẫn hiển thị.
+- ID phản hồi là ID đã gửi. Bình luận ẩn danh chỉ nhận UUID v4 công khai. Thả hoặc xoá cảm xúc trên đối tượng không còn hiển thị trả `404 p1.not_found`. Bình luận cũng cần có bài cha đang hiển thị.
+- `counts` chỉ có các loại được phép hiện tại với số lượng dương. `total` là tổng các số đếm này. `mine` là loại của người đọc hoặc `null` nếu chưa thả hoặc loại đó đã bị gỡ khỏi `content.reaction.kinds`.
+- Tổng số ID tối đa mỗi lô là `content.reaction.maxBatch` (mặc định 50). Bỏ qua ID không tìm thấy hoặc không xem được. Trả bài viết trước, bình luận sau, theo thứ tự trong từng danh sách.
+- `400 p1.invalid_request` khi yêu cầu dùng loại cảm xúc ngoài cấu hình, ID sai định dạng, danh sách có đoạn trống hoặc ID trùng, hoặc vượt giới hạn.
+
 ## Tuỳ chọn giao diện theo tài khoản
 
 | Phương thức | Đường dẫn | Vào | Ra |
@@ -73,3 +153,7 @@ type Appearance = {
 Server kiểm `accent` và `font` theo danh sách id cho phép (khoá config), sai thì trả `400`. Dữ liệu này không nhạy cảm.
 
 Hai khoá là `display.appearance.allowedAccents` và `display.appearance.allowedFonts`. Danh sách khởi điểm khớp với web: màu `uniform-blue`, `chalk-green`, `lagoon-teal`, `ink-purple`, `courtyard-amber`, `letter-rose` (nguồn màu là `accentPresets` trong `packages/design-tokens`); font `lexend`, `system`, `nunito`, `patrick-hand`, `fraunces` (áp dụng cho tiêu đề, thân bài dùng font hệ thống). `PUT` thay toàn bộ lựa chọn giao diện. Khi một preset bị rút khỏi danh sách cho phép, `GET` vẫn trả giá trị đã lưu và `PUT` kiểm theo danh sách hiện tại.
+
+### Nội dung sau khi xoá tài khoản
+
+Content xoá bài công khai của người dùng và giữ nội dung ẩn danh sau khi gỡ liên kết tác giả. Bình luận công khai còn lại hiển thị «Người dùng đã xoá», có `author.id` là UUID nil `00000000-0000-0000-0000-000000000000` và `mine` là `false`. ID này không dẫn tới hồ sơ. Tra cứu hồ sơ cá nhân đã xoá trả 404. Khi có tính năng mention, mention tới hồ sơ đã xoá hiển thị dưới dạng văn bản thường và không tạo thông báo.

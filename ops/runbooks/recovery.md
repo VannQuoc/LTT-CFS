@@ -29,7 +29,7 @@ Biên bản UTC nằm ở `/var/lib/ltt/drills/restore-*.log`. Xác nhận có `
 
 Trên VPS `drill`, chạy `sudo --preserve-env=SSH_CONNECTION bash ops/scripts/disruption-drill.sh nats`. Script tạm dừng consumer, xác minh có sự kiện đã được JetStream xác nhận mà projection chưa nhận, dừng app, gắn volume NATS mới, tạo lại streams/consumer/KV và JWKS. Lệnh nội bộ đặt lại trạng thái publish của outbox 7 ngày để relay phát lại theo ID đã có. Inbox còn trong PostgreSQL để bỏ qua sự kiện đã xử lý. Settings tự đối soát KV từ DB. Kiểm tra biên bản `nats-*.log` có `outbox-replay-projected`.
 
-Nếu NATS production mất thật, giữ Tunnel tắt, dừng app, lấy khoá vận hành, khởi tạo NATS với volume rỗng rồi áp lại cấu hình. Dùng các hàm `nats_provision`, `publish_public_keys` và `reset_outbox '7 days'` theo trình tự trong script khi đã xác thực cluster và DB đích. Kiểm tra settings KV, số outbox chưa phát và projection trước khi mở Tunnel. Purge broker trong kịch bản PITR bằng cách dùng broker mới, tránh sự kiện mới hơn DB khôi phục. P0 có projection mẫu và settings KV. Đối soát job và nhật ký xoá thuộc các module sau P0.
+Nếu NATS production mất thật, giữ Tunnel tắt, dừng app, lấy khoá vận hành, khởi tạo NATS với volume rỗng rồi áp lại cấu hình. Dùng các hàm `nats_provision`, `publish_public_keys` và `reset_outbox '7 days'` theo trình tự trong script khi đã xác thực cluster và DB đích. Truyền thêm `community` cho `reset_outbox` nếu release đang chạy có Community. Kiểm tra settings KV, số outbox chưa phát và projection trước khi mở Tunnel. Purge broker trong kịch bản PITR bằng cách dùng broker mới, tránh sự kiện mới hơn DB khôi phục. P0 có projection mẫu và settings KV. Đối soát job và nhật ký xoá thuộc các module sau P0.
 
 ## VPS Linux chết hẳn
 

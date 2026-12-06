@@ -65,7 +65,19 @@ install_content_secrets() {
   local name
   database_url content_database app
   database_url content_migrate migrate
-  for name in content_database_url content_migrate_url nats_content; do
+  for name in content_database_url content_migrate_url nats_content content_cursor_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
+install_community_secrets() {
+  local name
+  database_url community_database app
+  database_url community_migrate migrate
+  for name in community_database_url community_migrate_url nats_community; do
     secret_file "$name"
     if ! secret_exists "$name"; then
       docker secret create "$name" - < "$secrets/$name" >/dev/null
@@ -84,6 +96,7 @@ install_secrets() {
     database_url "${service}_migrate" migrate
   done
   install_content_secrets
+  install_community_secrets
   for name in identity_turnstile identity_google_client_secret; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
       printf '%s\n' disabled > "$secrets/$name"
@@ -166,7 +179,7 @@ verify_database_access() {
     password_file="$secrets/${service}_migrate"
     if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
     psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-    for other in sample settings identity content; do
+    for other in sample settings identity content community; do
       [[ $service != "$other" ]] || continue
       if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
         fail "Role ${service}_$role can connect to another database."
@@ -182,10 +195,10 @@ provision_databases() {
   # Chỉ postgres được mở các database bảo trì.
   docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
     'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
-  for service in sample settings identity content; do
+  for service in sample settings identity content community; do
     provision_database "$service"
   done
-  for service in sample settings identity content; do
+  for service in sample settings identity content community; do
     verify_database_access "$service"
   done
 }

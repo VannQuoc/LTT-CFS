@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { confessionId, postId } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
+import type { ServiceDatabase } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { expect, it } from 'vitest';
 import { listPage } from '../../src/modules/posts/application/posts.js';
@@ -7,6 +9,85 @@ import { PgPosts } from '../../src/modules/posts/infrastructure/pg-posts.js';
 
 const owner = '01900000-0000-7000-8000-000000000011';
 const admin = '01900000-0000-7000-8000-000000000012';
+const nil = '00000000-0000-0000-0000-000000000000';
+
+async function migrate(db: ServiceDatabase, file: string) {
+  const fixture = new URL(`../../src/db/migrations/${file}`, import.meta.url);
+  await db.transaction(async (tx) => {
+    await tx.execute(sql.raw(await readFile(fixture, 'utf8')));
+  });
+}
+
+async function authorship(db: ServiceDatabase, id: string) {
+  return db.execute(sql`
+    SELECT content_type, user_id FROM anonymous_authorship WHERE content_id = ${id}
+  `);
+}
+
+async function storedConfessionId(db: ServiceDatabase, id: string) {
+  const [row] = await db.execute<{ public_id: string; author_id: string }>(sql`
+    SELECT public_id, author_id FROM posts WHERE id = ${id} AND anonymous
+  `);
+  expect(row?.author_id).toBe(nil);
+  expect(await authorship(db, id)).toEqual([
+    { content_type: 'post', user_id: owner },
+  ]);
+  return confessionId.parse(row?.public_id);
+}
+
+async function verifyExpansion(db: ServiceDatabase) {
+  await migrate(db, '0000_posts.sql');
+  const [legacySecret, legacyNamed] = await db.execute<{ id: string }>(sql`
+    INSERT INTO posts (author_id, body, anonymous, author_display_name)
+    VALUES (${owner}, 'Bài ẩn danh cũ', true, NULL),
+           (${owner}, 'Bài công khai cũ', false, 'Tên cũ')
+    RETURNING id
+  `);
+  if (!legacySecret || !legacyNamed) throw new Error('Thiếu bài từ schema cũ.');
+  await migrate(db, '0001_anonymous_authorship.sql');
+  await storedConfessionId(db, legacySecret.id);
+  expect(
+    await db.execute(sql`
+    SELECT author_id, author_display_name, public_id FROM posts WHERE id = ${legacyNamed.id}
+  `),
+  ).toEqual([
+    { author_id: owner, author_display_name: 'Tên cũ', public_id: null },
+  ]);
+  expect(await authorship(db, legacyNamed.id)).toEqual([]);
+
+  const [oldWrite] = await db.execute<{ mine: boolean; id: string }>(sql`
+    INSERT INTO posts (author_id, body, anonymous, author_display_name)
+    VALUES (${owner}, 'x', true, NULL)
+    RETURNING author_id = ${owner} AS mine, id
+  `);
+  if (!oldWrite) throw new Error('Thiếu bài do image cũ ghi.');
+  expect(oldWrite.mine).toBe(false);
+  await storedConfessionId(db, oldWrite.id);
+  const oldFeed = await db.execute(
+    sql`SELECT author_id = ${owner} AS mine FROM posts`,
+  );
+  expect(oldFeed.map(({ mine }) => mine)).toEqual(
+    expect.arrayContaining([true, false]),
+  );
+  expect(oldFeed.every(({ mine }) => typeof mine === 'boolean')).toBe(true);
+
+  await expect(
+    db.execute(sql`
+    INSERT INTO posts (author_id, body, anonymous, author_display_name, public_id)
+    VALUES (${owner}, 'x', false, 'Tên hiển thị', gen_random_uuid())
+  `),
+  ).rejects.toMatchObject({ cause: { constraint: 'posts_identity_split' } });
+  await expect(
+    db.execute(sql`
+    INSERT INTO posts (author_id, body, anonymous, public_id)
+    VALUES (${owner}, 'x', true, ${nil})
+  `),
+  ).rejects.toMatchObject({ cause: { constraint: 'posts_identity_split' } });
+
+  await db.execute(sql`DELETE FROM posts WHERE id = ${oldWrite.id}`);
+  expect(await authorship(db, oldWrite.id)).toEqual([]);
+  await db.execute(sql`DELETE FROM posts`);
+}
 
 it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo chủ bài', async () => {
   await using cleanup = new AsyncDisposableStack();
@@ -22,30 +103,54 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     idleTimeoutMs: 10000,
   });
   cleanup.defer(() => db.close());
-  const fixture = new URL(
-    '../../src/db/migrations/0000_posts.sql',
-    import.meta.url,
-  );
-  await db.execute(sql.raw(await readFile(fixture, 'utf8')));
-  const posts = new PgPosts(db);
+  await verifyExpansion(db);
+  const posts = new PgPosts(db, () => 60);
   const secret = await posts.create(
     owner,
     { body: 'Riêng tư', anonymous: true },
     'Không được lưu',
   );
   expect(secret).toMatchObject({ author: null, mine: true });
+  expect(postId.parse(secret.id)).toBe(secret.id);
+  expect(secret.createdAt.endsWith(':00:00.000Z')).toBe(true);
+  const secretPublicId = await storedConfessionId(db, secret.id);
+  expect(
+    await db.execute(sql`
+    SELECT count(*)::integer AS count FROM posts WHERE anonymous AND author_id <> ${nil}
+  `),
+  ).toEqual([{ count: 0 }]);
   const named = await posts.create(
     owner,
     { body: 'Công khai', anonymous: false },
     'Tên hiển thị',
   );
   expect(named.author).toEqual({ id: owner, displayName: 'Tên hiển thị' });
-  await db.execute(
-    sql`UPDATE posts SET created_at = statement_timestamp()::timestamptz(3)`,
+  const exact = '2026-12-03T09:47:31.123Z';
+  await db.execute(sql`UPDATE posts SET created_at = ${exact}::timestamptz`);
+  const listed = await posts.list(owner, undefined, 10, 'visible');
+  expect(listed.find(({ post }) => post.id === secret.id)).toMatchObject({
+    post: { createdAt: '2026-12-03T09:00:00.000Z', author: null, mine: true },
+    position: { id: secret.id, createdAt: exact },
+  });
+  expect(listed.find(({ post }) => post.id === named.id)?.post.createdAt).toBe(
+    exact,
   );
+  const quarterHour = await new PgPosts(db, () => 15).list(
+    admin,
+    undefined,
+    10,
+    'visible',
+  );
+  expect(
+    quarterHour.find(({ post }) => post.id === secret.id)?.post,
+  ).toMatchObject({
+    createdAt: '2026-12-03T09:45:00.000Z',
+    author: null,
+    mine: false,
+  });
   const first = await listPage(posts, admin, undefined, 1, 'visible');
   expect(first.items).toHaveLength(1);
-  expect(first.next).toBeDefined();
+  expect(first.next).toEqual({ id: first.items[0]?.id, createdAt: exact });
   const second = await listPage(posts, admin, first.next, 1, 'visible');
   expect(second.next).toBeUndefined();
   expect([...first.items, ...second.items].map(({ id }) => id).sort()).toEqual(
@@ -56,7 +161,9 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
   expect(
     await db.execute(sql`SELECT hidden_by FROM posts WHERE id = ${secret.id}`),
   ).toEqual([{ hidden_by: admin }]);
-  expect((await posts.list(admin, undefined, 10, 'hidden'))[0]).toMatchObject({
+  expect(
+    (await posts.list(admin, undefined, 10, 'hidden'))[0]?.post,
+  ).toMatchObject({
     author: null,
     mine: false,
     status: 'hidden',
@@ -65,6 +172,25 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
   expect(await posts.list(admin, undefined, 10, 'visible')).toHaveLength(1);
   expect(await posts.moderate(admin, secret.id, false)).toBe(true);
   expect(await posts.list(owner, undefined, 10, 'visible')).toHaveLength(2);
+  expect(await posts.moderate(admin, secretPublicId, true)).toBe(true);
+  expect((await posts.list(admin, undefined, 10, 'hidden'))[0]?.post.id).toBe(
+    secret.id,
+  );
+  expect(await posts.moderate(admin, secretPublicId, false)).toBe(true);
+  expect(await posts.list(owner, undefined, 10, 'visible')).toHaveLength(2);
   expect(await posts.remove(admin, secret.id)).toBe(false);
+  expect(await posts.remove(admin, secretPublicId)).toBe(false);
   expect(await posts.remove(owner, secret.id)).toBe(true);
+  expect(await authorship(db, secret.id)).toEqual([]);
+  const another = await posts.create(
+    owner,
+    { body: 'Bài thứ hai', anonymous: true },
+    null,
+  );
+  expect(
+    await posts.remove(owner, await storedConfessionId(db, another.id)),
+  ).toBe(true);
+  expect(await authorship(db, another.id)).toEqual([]);
+  expect(await posts.remove(admin, named.id)).toBe(false);
+  expect(await posts.remove(owner, named.id)).toBe(true);
 }, 180_000);

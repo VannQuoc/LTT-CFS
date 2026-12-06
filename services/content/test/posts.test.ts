@@ -1,12 +1,16 @@
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import type { PostStore } from '../src/modules/posts/application/posts.js';
+import { createCursorCodec } from '../src/modules/posts/http/cursor.js';
 import { registerPostRoutes } from '../src/modules/posts/http/routes.js';
 
 const owner = '01900000-0000-7000-8000-000000000011';
 const admin = '01900000-0000-7000-8000-000000000012';
 const id = '01900000-0000-7000-8000-000000000021';
+const publicId = 'd6db6bd2-5d19-4b82-a123-092ae3028a14';
 const author = { id: owner, displayName: 'Tác giả riêng tư' };
+const cursors = createCursorCodec(Buffer.alloc(32, 1));
+const position = { id, createdAt: '2026-12-03T09:47:31.123Z' };
 const anonymous = {
   id,
   body: 'Bài ẩn danh',
@@ -16,11 +20,20 @@ const anonymous = {
   status: 'visible',
 } as const;
 
-async function fixture() {
+async function fixture(confessionsEnabled = () => true) {
   let log = '';
   const store: PostStore = {
-    create: vi.fn(async () => ({ ...anonymous, mine: true })),
-    list: vi.fn(async (actor) => [{ ...anonymous, mine: actor === owner }]),
+    create: vi.fn(async (_actor, draft) => ({
+      ...anonymous,
+      ...draft,
+      mine: true,
+    })),
+    list: vi.fn(async (actor) => [
+      {
+        post: { ...anonymous, mine: actor === owner },
+        position,
+      },
+    ]),
     remove: vi.fn(async (actor) => actor === owner),
     moderate: vi.fn(async () => true),
     counts: vi.fn(async () => ({ posts: 1, postsToday: 1, hiddenPosts: 0 })),
@@ -30,6 +43,8 @@ async function fixture() {
       routes(server) {
         registerPostRoutes(server, {
           store,
+          cursors,
+          confessionsEnabled,
           verifyService: async (token) =>
             token === 'service-gateway' ? 'gateway' : undefined,
           verifyAccess: async (token) =>
@@ -54,6 +69,86 @@ async function fixture() {
 const headers = (actor: string) => ({
   'x-service-token': 'service-gateway',
   authorization: 'Bearer ' + actor,
+});
+
+it('đọc trang tiếp theo của feed bằng con trỏ do HTTP trả về', async () => {
+  const { app, store } = await fixture();
+  const older = {
+    id: '01900000-0000-7000-8000-000000000020',
+    createdAt: '2026-12-03T09:46:00.000Z',
+  };
+  const first = { post: { ...anonymous, mine: true }, position };
+  const second = {
+    post: { ...first.post, id: older.id },
+    position: older,
+  };
+  vi.mocked(store.list).mockResolvedValueOnce([first, second]);
+  vi.mocked(store.list).mockResolvedValueOnce([second]);
+  const request = {
+    url: '/internal/v1/content/feed?limit=1',
+    headers: headers(owner),
+  };
+  try {
+    const page1 = await app.server.inject(request);
+    expect(page1.statusCode).toBe(200);
+    const cursor = (page1.json() as { nextCursor: string }).nextCursor;
+    expect(cursor).toMatch(/^[A-Za-z0-9_-]{70}$/u);
+    expect(page1.json()).toMatchObject({ items: [{ id }] });
+    expect(store.list).toHaveBeenNthCalledWith(
+      1,
+      owner,
+      undefined,
+      2,
+      'visible',
+    );
+
+    const page2 = await app.server.inject({
+      ...request,
+      url: request.url + '&cursor=' + cursor,
+    });
+    expect(page2.statusCode).toBe(200);
+    expect(page2.json()).toMatchObject({
+      items: [{ id: older.id }],
+      nextCursor: null,
+    });
+    expect(store.list).toHaveBeenNthCalledWith(
+      2,
+      owner,
+      position,
+      2,
+      'visible',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+it('trả 400 trước khi truy vấn với con trỏ sai, bị sửa hoặc khác danh sách, bộ lọc', async () => {
+  const { app, store } = await fixture();
+  const feed = '/internal/v1/content/feed';
+  const posts = '/internal/v1/admin/posts';
+  const feedCursor = cursors.encode(position, 'feed.v1')!;
+  const tampered = (feedCursor[0] === 'A' ? 'B' : 'A') + feedCursor.slice(1);
+  try {
+    for (const url of [
+      feed + '?cursor=garbage',
+      feed + '?cursor=' + tampered,
+      posts + '?cursor=' + feedCursor,
+      posts +
+        '?status=visible&cursor=' +
+        cursors.encode(position, 'admin-posts.v1:hidden'),
+    ]) {
+      const response = await app.server.inject({
+        url,
+        headers: headers(admin),
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'p1.invalid_request' });
+    }
+    expect(store.list).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
 });
 
 it('che tác giả ở màn tạo, feed và quản trị ngay cả khi adapter trả nhầm tác giả', async () => {
@@ -97,10 +192,10 @@ it('che tác giả ở màn tạo, feed và quản trị ngay cả khi adapter t
       items: [{ ...expected, mine: false, status: 'visible' }],
       nextCursor: null,
     });
-    expect([create.body, feed.body, list.body, log()].join(' ')).not.toContain(
-      owner,
-    );
+    const output = [create.body, feed.body, list.body, log()].join(' ');
+    expect(output).not.toContain(owner);
     expect(log()).not.toContain(author.displayName);
+    expect(output).not.toContain(author.displayName);
   } finally {
     await app.close();
   }
@@ -127,17 +222,59 @@ it('chặn bên gọi lạ, xoá của người khác và vượt giới hạn c
     expect(tooLong.statusCode).toBe(400);
     expect(store.create).not.toHaveBeenCalled();
     expect(store.list).not.toHaveBeenCalled();
-    for (const [actor, statusCode] of [
-      [admin, 404],
-      [owner, 204],
-    ] as const) {
-      const deletePost = await app.server.inject({
-        method: 'DELETE',
-        url: '/internal/v1/content/posts/' + id,
-        headers: headers(actor),
-      });
-      expect(deletePost.statusCode).toBe(statusCode);
+    for (const postId of [id, publicId]) {
+      for (const [actor, statusCode] of [
+        [admin, 404],
+        [owner, 204],
+      ] as const) {
+        const deletePost = await app.server.inject({
+          method: 'DELETE',
+          url: '/internal/v1/content/posts/' + postId,
+          headers: headers(actor),
+        });
+        expect(deletePost.statusCode).toBe(statusCode);
+        expect(store.remove).toHaveBeenLastCalledWith(actor, postId);
+      }
     }
+    const invalid = await app.server.inject({
+      method: 'DELETE',
+      url: '/internal/v1/content/posts/khong-phai-uuid',
+      headers: headers(owner),
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(store.remove).toHaveBeenCalledTimes(4);
+  } finally {
+    await app.close();
+  }
+});
+
+it('chặn tạo confession qua cờ tính năng và vẫn tạo được bài công khai', async () => {
+  const { app, store } = await fixture(() => false);
+  try {
+    const request = {
+      method: 'POST',
+      url: '/internal/v1/content/posts',
+      headers: headers(owner),
+    } as const;
+    const secret = await app.server.inject({
+      ...request,
+      payload: { body: 'Riêng tư', anonymous: true },
+    });
+    expect(secret.statusCode).toBe(403);
+    expect(secret.json()).toMatchObject({ code: 'p1.forbidden' });
+    expect(store.create).not.toHaveBeenCalled();
+
+    const named = await app.server.inject({
+      ...request,
+      payload: {
+        body: 'Công khai',
+        anonymous: false,
+        displayName: author.displayName,
+      },
+    });
+    expect(named.statusCode).toBe(201);
+    expect(named.json()).toMatchObject({ id, anonymous: false, author });
+    expect(store.create).toHaveBeenCalledOnce();
   } finally {
     await app.close();
   }

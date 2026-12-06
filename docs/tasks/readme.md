@@ -50,7 +50,9 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ (đã đấu nối, chờ review và staging) |
 | T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ✓ trong worktree `feat/content/t13-feed-admin`, chờ review và staging |
 | T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
-| T11.15 | P1 | Yêu cầu, hủy và thực thi xóa tài khoản; nhật ký xóa | T11.6, T11.12 | ○ |
+| T11.15a | P1 | Yêu cầu, huỷ, xoá theo lịch, nhật ký và đối soát JSONL trong Identity | T11.6, T11.12 | ◐ đang review |
+| T11.15b | P1 | Consumer xoá, báo hoàn tất, phát lại và cập nhật cấu hình NATS | T11.15a | ◐ đang review |
+| T11.15c | P1 | Nhật ký xoá B2 Object Lock, đối soát B2 và diễn tập khôi phục | T11.15b | ○ |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
 | T13 | P1 | `content` + confession + feed | T12 | ○ (đã làm lát cắt feed/bài đăng/quản trị, chờ review và staging) |
 | T14 | P1 | `media` | T13 | ○ |
@@ -140,17 +142,30 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
 - **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
   - Đã có lệnh cấp/thu qua Tailscale, thu hồi phiên khi cờ đổi, `/api/identity/me` và kiểm MFA trước các tuyến quản trị. Xem [runbook Content](../../ops/runbooks/content.md).
 - **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
-- **T11.15** · `services/identity/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, hủy, thực thi xóa và nhật ký ngoài bản sao lưu. Kiểm hết thời gian chờ, hủy đúng hạn, retry outbox và áp lại nhật ký sau khôi phục.
+- **T11.15a** · `services/identity/`, `services/gateway/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, huỷ, thực thi xoá, phát sự kiện qua outbox và đối soát JSONL sau khôi phục.
+- **T11.15b** · Consumer xoá trong Content và Community, báo hoàn tất qua outbox, đối soát và phát lại từ Identity, cập nhật JetStream và ACL bằng `apply-nats`.
+- **T11.15c** · Ghi nhật ký vào bucket B2 `ops-erasure` có Object Lock, đối soát đọc từ B2 và diễn tập khôi phục. Cần quyết định thư viện hoặc S3 client và tài khoản B2.
 
 **Khóa ân hạn cho T11.5.** Dùng `auth.session.refreshGraceSeconds` theo D-016.
 
 ### T12 — `community` + phân quyền (P1)
 Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng lực, nhóm (trường/khối/lớp/CLB), không gian, role/tag/huy hiệu/ghi đè quyền (gồm `MANAGE_SCHOOL_SETTINGS`), theo dõi/bạn bè/chặn. Bộ test ma trận role × quyền × không gian đạt 100%. Seed bước 11 của bootstrap-production.
 
+- **T12.1** (đang review) — khung dịch vụ, registry cờ quyền, bộ tính quyền và schema nhóm/vai trò.
+- **T12.2** (đang review) — tài khoản cá nhân/tổ chức, hồ sơ, `AccountTypeRegistry`, người quản lý trang.
+- **T12.3** — nhóm, không gian mặc định, tham gia, yêu cầu tham gia và lời mời (đang review).
+- **T12.4** — vai trò, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký theo thứ bậc (đang review).
+- **T12.5** — theo dõi, bạn bè, chặn và tắt tiếng (đang review).
+- **T12.6** — đang review. Trigger ghi sự kiện đổi quyền và khoá người xem vào outbox. Community cung cấp hai tuyến `SERVICE` để tính quyền và khoá người xem theo yêu cầu.
+- **T12.7a** — đang review. Stack, secret, phát hành và seed bootstrap bước 11. Community được publish hai subject vào stream `EVENTS`.
+- **T12.7b** — đang review. Gateway mở API Community cho phiên người dùng và quản trị hệ thống.
+- **T12 còn lại** — xử lý `X-Act-As` trong task đăng bài với tư cách trang ở Content, và consumer cập nhật cache quyền, khoá người xem ở Gateway.
+
 ### T13 — `content` (P1)
 Plan 3 §5.1, §5.2, §5.3. Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính: không lộ người đăng ở API, sự kiện, thông báo, log), feed fan-out khi đọc + audience keys, số đếm gộp ghi. Test chống lộ danh tính ẩn danh.
 
-- Lát cắt [P1 feed và quản trị](../api/p1-slice.md) đã có trong worktree. Phần T13 còn lại theo plan gồm audience keys, bình luận, cảm xúc, confession theo lịch và luồng sự kiện.
+- Lát cắt [P1 feed và quản trị](../api/p1-slice.md) đã có trong worktree. Phần T13 còn lại theo plan gồm audience keys, confession theo lịch và luồng sự kiện.
+- Bình luận 2 cấp và biệt danh ẩn danh (C3) cùng cảm xúc (C4) đã có trên nhánh `claude/project-thread-jvl8wf`. Còn số #CFS và C1b.
 
 ### T14 — `media` (P1)
 Plan 3 §5.11, §5.16. Upload trực tiếp R2 (cần chủ dự án tạo bucket R2 và nạp `r2_*`), hai bucket công khai/riêng tư, xử lý ảnh (sharp), xoá EXIF, quét ảnh nhạy cảm có code và test, **tắt trên production ở hồ sơ M**, xoá cache CDN khi xoá ảnh.

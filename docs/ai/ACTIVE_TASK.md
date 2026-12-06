@@ -19,6 +19,28 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## chore/web/design-lab
+- **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
+- **Agent**: claude
+- **Trạng thái**: tạm dừng
+- **Mục tiêu**: Chốt hướng giao diện bằng phòng mẫu chạy được, rồi làm lại `apps/web` theo hướng đã chốt.
+- **Tiêu chí xong**: Chủ dự án chọn một concept; ảnh Playwright 390 px và 1440 px không lỗi JS, không tràn ngang.
+- **Đã xong**: Vòng 1 (10 concept) đã được nhận xét. Vòng 2: concept chính `hub` (thanh 5 mục kiểu TikTok, Khám phá phân cấp, mục Tôi chi tiết, Confession cuộn dọc, skin riêng cho Lưu bút, Radio, Khoảnh khắc, 17 màn), concept so sánh `pulse` (X/Threads/TikTok/Facebook, 9 màn), nút thả cảm xúc nhấn giữ dùng chung `shared/rx.js`; bỏ brutal, bento, terminal, swiss; thư viện chia Đề xuất và Tham khảo. Quét 52 màn (hub 17 và pulse 9, mỗi màn hai cỡ): không lỗi JS, không tràn ngang. Vòng 3: đổi `hub` thành `cfs` (LTT CFS), nút + thay tab Confession, confession giấy note chữ tay, đăng ký Google hoặc tên đăng nhập/email/mật khẩu, mục Tôi kiểu menu Facebook có Quản lý và chuyển acc nhanh, trang cá nhân tuỳ biến kiểu Discord, lượt khách ghé bật tắt, cài đặt chia nhóm (20 màn). Quét 80 lượt (20 màn, 390 và 1440 px, sáng và tối): không lỗi JS, không tràn ngang.
+- **Còn lại**: (1) chờ chủ dự án nhận xét vòng 3 (`cfs`); (2) làm lại `apps/web` theo hướng đã chốt và `docs/design/explorations/brand-explorer.html`, review đặt hai bản cạnh nhau; (3) trang quản trị và mod làm kỹ sau.
+- **Lệnh tiếp tục**: `node prototypes/design-lab/server.mjs` rồi mở http://localhost:4600.
+- **Cập nhật**: 2026-12-05 16:30 +07:00
+
+## claude/project-thread-jvl8wf
+- **Issue**: T11.15b theo đặc tả trong phiên.
+- **Agent**: codex
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Xoá tài khoản ở Content và Community, báo hoàn tất và phát lại qua Identity.
+- **Tiêu chí xong**: Hai consumer xử lý idempotent và báo qua outbox. Identity phát lại theo lô khi thiếu báo cáo. Cập nhật ACL và durable JetStream từ tag đã ký.
+- **Đã xong**: Thay đổi chưa commit trên `4f6fb76`. Turbo đạt 32/32, PostgreSQL 18.4 đạt Identity 34/34, Content 17/17, Community 54/54. Ma trận ACL và việc áp lại consumer giữ vị trí ACK đạt trên NATS 2.12.4 cục bộ. ShellCheck, kiến trúc, contracts, ma trận nội bộ, stack tĩnh và kit đạt.
+- **Còn lại**: Review và kiểm Swarm trên CI vì Docker gặp EPERM. Python đạt 18/19 do ca ký tag lỗi `ssh-keygen`. T11.15c gồm nhật ký B2 Object Lock, đọc B2 để đối soát và diễn tập khôi phục sau khi chốt S3 client và tài khoản B2.
+- **Lệnh tiếp tục**: `git diff` và `node tools/check-nats.mjs` trên máy có Docker. Trình tự triển khai ở `ops/runbooks/erasure.md`.
+- **Cập nhật**: 2026-12-05 04:11 +07:00
+
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
@@ -62,14 +84,3 @@
 - **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
 - **Cập nhật**: 2026-12-03 16:20 +07:00
-
-## chore/web/design-lab
-- **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
-- **Agent**: claude
-- **Trạng thái**: tạm dừng
-- **Mục tiêu**: Chốt hướng giao diện bằng phòng mẫu chạy được, rồi làm lại `apps/web` theo hướng đã chốt.
-- **Tiêu chí xong**: Chủ dự án chọn một concept; ảnh Playwright 390 px và 1440 px không lỗi JS, không tràn ngang.
-- **Đã xong**: Vòng 1 (10 concept) đã được nhận xét. Vòng 2: concept chính `hub` (thanh 5 mục kiểu TikTok, Khám phá phân cấp, mục Tôi chi tiết, Confession cuộn dọc, skin riêng cho Lưu bút, Radio, Khoảnh khắc, 17 màn), concept so sánh `pulse` (X/Threads/TikTok/Facebook, 9 màn), nút thả cảm xúc nhấn giữ dùng chung `shared/rx.js`; bỏ brutal, bento, terminal, swiss; thư viện chia Đề xuất và Tham khảo. Quét 52 màn (hub 17 và pulse 9, mỗi màn hai cỡ): không lỗi JS, không tràn ngang. Vòng 3: đổi `hub` thành `cfs` (LTT CFS), nút + thay tab Confession, confession giấy note chữ tay, đăng ký Google hoặc tên đăng nhập/email/mật khẩu, mục Tôi kiểu menu Facebook có Quản lý và chuyển acc nhanh, trang cá nhân tuỳ biến kiểu Discord, lượt khách ghé bật tắt, cài đặt chia nhóm (20 màn). Quét 80 lượt (20 màn, 390 và 1440 px, sáng và tối): không lỗi JS, không tràn ngang.
-- **Còn lại**: (1) chờ chủ dự án nhận xét vòng 3 (`cfs`); (2) làm lại `apps/web` theo hướng đã chốt và `docs/design/explorations/brand-explorer.html`, review đặt hai bản cạnh nhau; (3) trang quản trị và mod làm kỹ sau.
-- **Lệnh tiếp tục**: `node prototypes/design-lab/server.mjs` rồi mở http://localhost:4600.
-- **Cập nhật**: 2026-12-05 16:30 +07:00

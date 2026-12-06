@@ -12,6 +12,7 @@ import type { env } from '../src/env.js';
 const broker = vi.hoisted(() => ({
   key: undefined as import('node:crypto').KeyObject | undefined,
   close: vi.fn(async () => {}),
+  runConsumer: vi.fn(async () => {}),
 }));
 
 vi.mock('@ltt/service-kit', async (importOriginal) => {
@@ -22,6 +23,7 @@ vi.mock('@ltt/service-kit', async (importOriginal) => {
       isClosed: () => false,
       close: broker.close,
     }),
+    runDurableConsumer: broker.runConsumer,
     createEventPublisher: () => async () => {},
     openNatsServiceTokenKeys: async () => async () => broker.key,
     NatsSettingsTransport: class {
@@ -52,6 +54,8 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
     DB_POOL_IDLE_TIMEOUT_MS: 1000,
     NATS_URL: 'nats://localhost:4222',
     NATS_CREDS: 'fixture',
+    CONSUMER_MAX_DELIVER: undefined,
+    CONSUMER_RETRY_MS: undefined,
     OUTBOX_BATCH_SIZE: 5,
     OUTBOX_POLL_MS: 100,
     PUBLIC_ORIGIN: 'https://example.test',
@@ -88,6 +92,13 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
       fetch(url + path, headers ? { headers } : undefined);
     expect((await request('/health/live')).status).toBe(200);
     expect((await request('/health/ready')).status).toBe(200);
+    expect(broker.runConsumer).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Object),
+      expect.objectContaining({
+        name: 'identity-erasure-completions',
+        handle: expect.any(Function),
+      }),
+    );
 
     const snapshot = '/internal/v1/auth/revocations';
     expect((await request(snapshot)).status).toBe(401);

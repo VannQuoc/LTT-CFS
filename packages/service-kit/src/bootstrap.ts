@@ -15,6 +15,7 @@ import {
 
 declare module 'fastify' {
   interface FastifyContextConfig {
+    logFailureContext?: boolean;
     permission?: string;
   }
 }

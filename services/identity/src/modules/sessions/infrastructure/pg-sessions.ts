@@ -21,7 +21,7 @@ export function activeActor({ userId, sessionId }: SessionActor) {
       SELECT 1 FROM sessions AS actor JOIN users ON users.id = actor.user_id
       WHERE actor.id = ${sessionId} AND actor.user_id = ${userId}
         AND actor.revoked_at IS NULL AND actor.expires_at > statement_timestamp()
-        AND users.status = 'active'
+        AND users.status IN ('active', 'pending_erasure')
     )
   `;
 }
@@ -114,7 +114,8 @@ export class PgSessions implements SessionStore {
       const [user] = await tx.execute<{ status: string }>(sql`
         SELECT status FROM users WHERE id = ${actor.userId} FOR UPDATE
       `);
-      if (user?.status !== 'active') return 'invalid_session';
+      if (user?.status !== 'active' && user?.status !== 'pending_erasure')
+        return 'invalid_session';
       const [actorStatus] = await tx.execute<{ active: boolean }>(
         sql`SELECT ${activeActor(actor)} AS active`,
       );
@@ -158,7 +159,10 @@ export class PgSessions implements SessionStore {
         SELECT credential_version AS version, status FROM users
         WHERE id = ${userId} FOR UPDATE
       `);
-      if (user?.status !== 'active' || user.version !== credentialVersion)
+      if (
+        (user?.status !== 'active' && user?.status !== 'pending_erasure') ||
+        user.version !== credentialVersion
+      )
         return;
 
       const sessionId = randomUUID();
@@ -213,7 +217,8 @@ export class PgSessions implements SessionStore {
       const [user] = await tx.execute<{ status: string }>(sql`
         SELECT status FROM users WHERE id = ${candidate.userId} FOR UPDATE
       `);
-      if (user?.status !== 'active') return;
+      if (user?.status !== 'active' && user?.status !== 'pending_erasure')
+        return;
 
       const [row] = await tx.execute<{
         familyId: string;

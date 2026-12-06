@@ -46,6 +46,7 @@ beforeAll(async () => {
     '0001_auth_throttle.sql',
     '0002_sessions.sql',
     '0003_refresh_rotation.sql',
+    '0008_account_erasure.sql',
   ]) {
     const path = new URL(
       `../../src/db/migrations/${migration}`,
@@ -65,7 +66,9 @@ beforeAll(async () => {
 afterAll(() => cleanup.disposeAsync());
 
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE sessions, users, outbox, session_reuse_alerts`);
+  await db.execute(
+    sql`TRUNCATE sessions, users, outbox, session_reuse_alerts, erasure_log, erasure_log_versions, erased_session_revocations`,
+  );
   await db.execute(
     sql`INSERT INTO users (id, email) VALUES (${userId}, 'fake@example.test')`,
   );
