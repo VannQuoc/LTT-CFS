@@ -4,7 +4,8 @@
 
 | Bản mẫu | Route | Tính năng | Giai đoạn | Dữ liệu chính | Ghi chú riêng |
 |---|---|---|---|---|---|
-| `splash` | `/` (chưa đăng nhập) | overview | P1 | — | Nói về trường và tính năng |
+| `splash` | (màn mở app PWA) | overview | P1 | — | Chạm để vào landing hoặc bảng tin |
+| `landing` | `/` (chưa đăng nhập) | F11 §1a | P1 | content, community (số liệu, confession hot) | Index được; dựng tĩnh; 8 khối theo F11 §1a |
 | `auth` | `/login`, `/register` | F01 | P1 | identity, community | Chọn khối, khoá tự điền; cựu HS chọn khoá |
 | — | `/onboarding` | F01 | P1 | community | Avatar, nhóm lớp gợi ý theo khối |
 | `home` | `/feed` | F02, F03 | P1 | content | Tab trên URL; note confession xen kẽ |

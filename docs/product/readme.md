@@ -32,7 +32,7 @@
 | [features/achievements.md](features/achievements.md) | F08 Sự kiện, thành tựu, bảng xếp hạng độ hot |
 | [features/settings-privacy.md](features/settings-privacy.md) | F09 Cài đặt và quyền riêng tư |
 | [features/management.md](features/management.md) | F10 Mục Quản lý (mod, admin, acc lớp) |
-| [features/public-web.md](features/public-web.md) | F11 Link công khai xem không cần đăng nhập, lời mời đăng ký |
+| [features/public-web.md](features/public-web.md) | F11 Trang giới thiệu (landing), link công khai xem không cần đăng nhập, lời mời đăng ký |
 | [features/levels.md](features/levels.md) | F12 XP, cấp độ, khoá tính năng theo cấp |
 
 Tiện ích học đường (TKB, thầy cô, quán ăn), Khoảnh khắc, tin nhắn, story đã có trong Plan 2 §8.5–§8.7 và Plan 5; đặc tả này chỉ ghi phần thay đổi khi có.

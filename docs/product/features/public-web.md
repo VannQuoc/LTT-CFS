@@ -1,10 +1,28 @@
-# F11 · Xem không cần đăng nhập, lời mời đăng ký
+# F11 · Trang giới thiệu, xem không cần đăng nhập, lời mời đăng ký
 
-> Trạng thái: đề xuất (chủ dự án yêu cầu 07/12/2026) · Giai đoạn: P1 (hồ sơ, bài), confession công khai theo cài đặt trường · Service chủ: gateway (phiên khách, giới hạn), content, community · Bản mẫu: `?s=public` · Plan liên quan: Plan 2 §5 (trang công khai, ISR), §6 (SEO), Plan 4 §3 (phạm vi `public`)
+> Trạng thái: đề xuất (chủ dự án yêu cầu 07/12/2026) · Giai đoạn: P1 (hồ sơ, bài), confession công khai theo cài đặt trường · Service chủ: gateway (phiên khách, giới hạn), content, community · Bản mẫu: `?s=landing`, `?s=public` · Plan liên quan: Plan 2 §5 (trang công khai, ISR), §6 (SEO), Plan 4 §3 (phạm vi `public`)
 
 ## 1. Mục tiêu
 
 Người nhận link (hồ sơ, bài, confession) mở ra xem được ngay, không phải đăng nhập. Thấy app thú vị trước, rồi mới được mời đăng ký hoặc đăng nhập, giống cách Facebook cho xem một phần.
+
+## 1a. Trang giới thiệu (landing)
+
+Route `/` khi chưa đăng nhập (đã đăng nhập thì chuyển tới `/feed`). Đây là trang duy nhất được **index** cùng tin trường công khai và quán ăn (Plan 2 §6), dựng tĩnh, preload font hiển thị.
+
+| Khối | Nội dung |
+|---|---|
+| Header | Logo, liên kết neo (Tính năng, Confession, Radio) từ 900 px, Đăng nhập, Đăng ký |
+| Hero | Dòng "chỉ dành cho học sinh và cựu học sinh Lý Tự Trọng", tiêu đề Fraunces, mô tả ngắn về tính năng (không quảng cáo ẩn danh), nút Google và Tạo tài khoản, link "Xem thử confession, không cần đăng nhập"; hình là các giấy note confession thật đang hot |
+| Con số | Số confession, số thành viên, số lớp và CLB, số radio: lấy từ read model, cache theo `web.landing.statsTtlSec` |
+| Đang hot | 3 confession công khai hot nhất (chỉ khi trường bật `confession.publicWeb`; tắt thì thay bằng tin trường công khai). Bấm vào mở trang khách |
+| Tính năng | 6 thẻ: Confession, TKB và thầy cô, quán ăn, lưu bút, radio, thành tựu. Lấy từ registry tính năng đang bật, tính năng tắt thì không hiện |
+| Radio | Skin tối riêng, đếm ngược tới số kế, nút gửi lời nhắn (mời đăng nhập) |
+| An toàn | Duyệt trước khi đăng, giấu tên thật sự, báo cáo, quyền riêng tư; đặt dưới cùng, không phải thông điệp chính |
+| Kết | Nút đăng ký lần hai, footer: quy tắc cộng đồng, quyền riêng tư, điều khoản, liên hệ |
+
+- **R12** Mọi chữ trên landing là nội dung quản trị được (khoá `web.landing.*` hoặc trang nội dung), không viết cứng trong component.
+- **R13** Không nhúng script theo dõi bên thứ ba; số liệu truy cập dùng thống kê nội bộ không định danh.
 
 ## 2. Link công khai
 
@@ -35,7 +53,7 @@ Người nhận link (hồ sơ, bài, confession) mở ra xem được ngay, kh�
 
 ## 5. Khoá config
 
-`web.guest.freeViews`, `web.guest.toastDelaySec`, `web.guest.toastMaxPerSession`, `web.guest.rateLimitPerMin`; theo trường: `confession.publicWeb` (tính năng, mặc định tắt). Quyền riêng tư: `privacy.profileVisibility` (public / school / followers).
+`web.guest.freeViews`, `web.guest.toastDelaySec`, `web.guest.toastMaxPerSession`, `web.guest.rateLimitPerMin`, `web.landing.statsTtlSec`, `web.landing.*` (chữ); theo trường: `confession.publicWeb` (tính năng, mặc định tắt). Quyền riêng tư: `privacy.profileVisibility` (public / school / followers).
 
 ## 6. Câu hỏi mở
 

@@ -34,7 +34,7 @@ Thứ tự mẫu: `TTS mở đầu` → `TTS lời nhắn 1` → `bài 1` → `T
 - Bản thô và file cuối lưu ở bucket riêng tư của media; nghe qua URL ký ngắn hạn, không qua cache CDN công khai.
 - Ghép lại được khi người phụ trách sửa kịch bản; mỗi lần ghép là một phiên bản, công chiếu dùng phiên bản đã duyệt.
 
-## 3b. Nguồn nhạc (chờ chốt Q07)
+## 3b. Nguồn nhạc (Q07)
 
 **Không tải bài từ Spotify** hay dịch vụ nghe nhạc nào: điều khoản nhà phát triển Spotify cấm tải, lưu, ghép nội dung, và phát lại công khai cần giấy phép tác quyền. Spotify chỉ dùng để tìm bài, lấy tên, ảnh bìa và link.
 
@@ -46,7 +46,9 @@ Nguồn nhạc là một registry `RadioMusicSource`, mỗi bài trong số radi
 | `school-upload` | Bài do CLB, học sinh tự sáng tác hoặc cover có quyền, tải lên kèm cam kết quyền, mod duyệt |
 | `licensed` | Bài thương mại, chỉ bật khi trường có giấy phép (ví dụ qua VCPMC) |
 
-Lời nhắn chọn bài trên Spotify: người phụ trách khớp sang bài có nguồn hợp pháp nếu có; không có thì xử lý theo R7.
+Lời nhắn chọn bài trên Spotify: người phụ trách khớp sang bài có nguồn trong registry; không có thì xử lý theo R7.
+
+Chủ dự án muốn thêm một nguồn tải bài theo yêu cầu (ví dụ yt-dlp) và nhận rủi ro bản quyền (Q07, 07/12/2026). Agent không viết nguồn này; pipeline chỉ nhận file âm thanh từ một `RadioMusicSource` bất kỳ qua cùng một giao diện (`resolve(trackRef) → audio file + license note`), nên nguồn mới cắm vào không cần sửa lõi.
 
 ## 4. Dữ liệu và sự kiện
 

@@ -39,6 +39,7 @@
 | `SocialLinks`, `SocialLinksEditor` | `features/profile` | `links`; nút logo tròn theo registry `SocialPlatform`, mở tab mới an toàn |
 | `LevelBadge`, `XpBar` | `shared/ui` | `level`, `xpInLevel`, `xpForNext`; huy hiệu cấp cạnh tên, thanh XP trên hồ sơ của mình |
 | `LockedFeature` | `shared/ui` | `minLevel`; ổ khoá và "Đạt cấp N để mở" |
+| `LandingHero`, `LandingFeatureGrid`, `LandingRadio`, `LandingStats` | `features/landing` | Dữ liệu từ endpoint công khai có cache; chữ từ khoá `web.landing.*` |
 | `GuestShell`, `GuestPrompt` | `features/auth` | Khung khách; toast và sheet mời đăng ký theo ngữ cảnh (F11.R5–R6) |
 | `GradePicker` | `features/auth` | `value` (`10`, `11`, `12`, `alumni`), `cohort`; khoá tính từ config trường |
 

@@ -350,7 +350,60 @@ function feedList() {
 /* ---------- Màn ---------- */
 
 const S = {
-  splash: () => `<div class="splash" data-go="auth">
+  // Trang giới thiệu cho người chưa đăng nhập (F11 §0): cho xem cái hay trước, mời đăng ký sau.
+  landing: () => {
+    const hot = D.cfsOnly().slice(0, 3);
+    const feats = [
+      ['pen', 'Confession giấy note', 'Viết điều khó nói, dán lên bảng tin của trường. Ban quản lý duyệt trước khi đăng.', 'peach', 'public'],
+      ['calendar', 'TKB và thầy cô', 'Thời khoá biểu của lớp, nhắc giờ học, đánh giá môn học theo kiểu dễ thương.', 'sky', 'tkb'],
+      ['food', 'Ăn gì quanh trường', 'Bản đồ quán quanh cổng trường, có giá, giờ mở cửa và review của bạn bè.', 'mint', 'food'],
+      ['book', 'Lưu bút', 'Viết cho bạn ngay hôm nay, hoặc niêm phong tới ngày bế giảng.', 'lemon', 'guestbook'],
+      ['radio', 'LTT Radio', 'Gửi lời nhắn kèm bài hát, nghe lên sóng lúc 20:00 mỗi Chủ nhật.', 'lilac', 'radio'],
+      ['trophy', 'Thành tựu và xếp hạng', 'Tham gia sự kiện của trường để nhận thành tựu, lên cấp, góp mặt trên bảng hot.', 'peach', 'leaderboard'],
+    ];
+    return `<div class="landing">
+      <header class="ld-head">${logo(true)}
+        <nav class="ld-nav" aria-label="Mục trang"><a href="#ld-feat">Tính năng</a><a href="#ld-hot">Confession</a><a href="#ld-radio">Radio</a></nav>
+        <div class="g-auth"><button class="btn sm ghost" data-go="auth">Đăng nhập</button><button class="btn sm" data-go="auth">Đăng ký</button></div>
+      </header>
+      <section class="ld-hero">
+        <div class="ld-copy">
+          <p class="ld-kick">${icon('pin')} Chỉ dành cho học sinh và cựu học sinh THPT Lý Tự Trọng</p>
+          <h1>Góc nhỏ của <span class="hand">Lý Tự Trọng</span></h1>
+          <p class="ld-sub">Bảng tin của trường, confession viết như giấy note, thời khoá biểu, lưu bút, radio Chủ nhật và cả quán ăn quanh cổng. Tất cả ở một chỗ.</p>
+          <div class="ld-cta"><button class="btn big ghost google" data-go="auth">${gLogo()} Tiếp tục với Google</button><button class="btn big" data-go="auth">Tạo tài khoản</button></div>
+          <button class="txtbtn" data-go="public">Xem thử confession, không cần đăng nhập ${icon('next')}</button>
+        </div>
+        <div class="ld-art" aria-hidden="true">
+          ${hot.map((p, i) => `<div class="ld-note n${i}" style="--note:${MOODS[moodOf(p)]}"><span class="tape"></span><em>#CFS ${p.id}</em><p class="hand">${esc(p.text.slice(0, 92))}…</p></div>`).join('')}
+          <div class="ld-chip c1">${icon('heart')} 312</div><div class="ld-chip c2">${icon('radio')} CN 20:00</div>
+        </div>
+      </section>
+      <section class="ld-stats" aria-label="Con số">${[['1.287', 'confession đã đăng'], ['2.400+', 'học sinh và cựu học sinh'], ['36', 'lớp và CLB có trang riêng'], ['13', 'số LTT Radio']].map(([v, l]) => `<div><b>${v}</b><em>${l}</em></div>`).join('')}</section>
+      <section class="ld-sec" id="ld-hot">
+        <div class="ld-h"><h2>Đang hot trong trường</h2><button class="txtbtn" data-go="public">Xem tất cả ${icon('next')}</button></div>
+        <div class="ld-hot">${hot.map((p, i) => card(p, i)).join('')}</div>
+      </section>
+      <section class="ld-sec" id="ld-feat">
+        <div class="ld-h"><h2>Mọi thứ của trường, trong một app</h2></div>
+        <div class="ld-feat">${feats.map(([ic, t, d, tone, go]) => `<button class="ld-f" data-go="${go === 'public' ? 'public' : 'auth'}" style="--note:var(--n-${tone})"><span class="ld-fi">${icon(ic)}</span><b>${t}</b><em>${d}</em></button>`).join('')}</div>
+      </section>
+      <section class="ld-radio skin-neon" id="ld-radio">
+        <div><p class="ld-kick">${icon('radio')} LTT Radio · số ${X.radio.episode}</p><h2>Chủ nhật này, 20:00</h2><p>Gửi lời nhắn kèm một bài hát cho người bạn muốn. Cuối tuần, lời nhắn được đọc lên sóng cùng bài hát của bạn.</p>
+          <div class="countdown">${X.radio.left.map((v, i) => `<span><b>${v}</b><em>${['ngày', 'giờ', 'phút'][i]}</em></span>`).join('')}</div>
+          <button class="btn" data-go="auth">Gửi lời nhắn</button></div>
+        <div class="ld-eq" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="--i:${i};height:${25 + (i * 37) % 70}%"></i>`).join('')}</div>
+      </section>
+      <section class="ld-sec ld-safe">
+        <div class="ld-h"><h2>Vui nhưng an toàn</h2></div>
+        <ul>${[['shield', 'Duyệt trước khi đăng', 'Confession qua ban quản lý của khối và trường.'], ['mask', 'Giấu tên thật sự', 'Không ai, kể cả bạn bè, biết bạn là người viết.'], ['flag', 'Báo cáo một chạm', 'Nội dung xấu được gỡ nhanh, có người phụ trách từng khối.'], ['lock', 'Bạn quyết định ai thấy', 'Hồ sơ, lượt ghé, liên kết mạng xã hội đều có chế độ riêng tư.']].map(([ic, t, d]) => `<li>${icon(ic)}<span><b>${t}</b><em>${d}</em></span></li>`).join('')}</ul>
+      </section>
+      <section class="ld-end"><h2>Vào trường thôi</h2><p>Mất chưa tới một phút. Chọn khối, chọn lớp là xong.</p><div class="ld-cta"><button class="btn big ghost google" data-go="auth">${gLogo()} Tiếp tục với Google</button><button class="btn big" data-go="auth">Tạo tài khoản</button></div></section>
+      <footer class="ld-foot">${logo(true)}<nav aria-label="Liên kết"><a href="#" data-toast="Quy tắc cộng đồng">Quy tắc cộng đồng</a><a href="#" data-toast="Quyền riêng tư">Quyền riêng tư</a><a href="#" data-toast="Điều khoản">Điều khoản</a><a href="#" data-toast="Liên hệ ban quản lý">Liên hệ</a></nav><p>© 2026 LTT CFS · Do học sinh làm cho học sinh</p></footer>
+    </div>`;
+  },
+
+  splash: () => `<div class="splash" data-go="landing">
     <div class="sp-chat" aria-hidden="true">
       <div class="sb s1">Ê</div><div class="sb s2 me">Gì đó</div><div class="sb s3">App riêng của trường mình nè</div><div class="sb s4 typing"><i></i><i></i><i></i></div>
     </div>

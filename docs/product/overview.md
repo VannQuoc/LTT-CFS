@@ -60,7 +60,7 @@ Giai đoạn theo Plan 5. "RFC" nghĩa là tính năng chưa có trong Plan 5, c
 | F08 | Sự kiện, thành tựu, bảng xếp hạng | RFC (P5+) | community (sự kiện, thành tựu), content (độ hot) | |
 | F09 | Cài đặt, quyền riêng tư | P1 | settings, community | Dựng từ registry (Plan 2 §8.10) |
 | F10 | Mục Quản lý | P1 | moderation, community | Gom mọi vai vào một lối vào |
-| F11 | Xem không cần đăng nhập, lời mời đăng ký | P1 | gateway, content, community | Vẫn `noindex` (Plan 2 §6) |
+| F11 | Trang giới thiệu, xem không cần đăng nhập, lời mời đăng ký | P1 | gateway, content, community | Vẫn `noindex` (Plan 2 §6) |
 | F12 | XP và cấp độ, khoá tính năng theo cấp | RFC (P5+) | community | Confession không cho XP (chống lộ người viết) |
 
 ## 6. Ngoài phạm vi (hiện tại)

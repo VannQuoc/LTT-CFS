@@ -19,6 +19,7 @@
 
 | Route | Màn | Nhóm route Next |
 |---|---|---|
+| `/` | Trang giới thiệu khi chưa đăng nhập, chuyển tới `/feed` khi đã đăng nhập (F11 §1a) | `(public)` |
 | `/login`, `/register`, `/onboarding` | Đăng nhập, đăng ký, onboarding | `(public)` |
 | `/feed`, `/explore`, `/messages`, `/messages/[id]` | Chính | `(app)/(social)` |
 | `/compose` | Soạn bài (`?type=post|confession|story`) | `(app)/(social)` |
