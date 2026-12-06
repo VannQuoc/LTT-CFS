@@ -60,26 +60,29 @@ function viewer() {
   const screenId = known[0];
   view.s = screenId;
   document.body.className = 'is-viewer';
-  const dev = DEVICES[view.d];
-  const src = `/concepts/${encodeURIComponent(c.id)}/?s=${encodeURIComponent(screenId)}${view.dark ? '&dark=1' : ''}`;
+  // Mọi giá trị đưa vào HTML dưới đây là hằng hoặc boolean, không lấy chuỗi từ URL.
+  const isDesk = view.d === 'd';
+  const isDark = view.dark === true;
+  const dev = isDesk ? DEVICES.d : DEVICES.m;
+  const src = `/concepts/${encodeURIComponent(c.id)}/?s=${encodeURIComponent(screenId)}${isDark ? '&dark=1' : ''}`;
   lab.innerHTML = `
     <header class="v-head">
       <a href="/" class="v-home" data-home>${icon('grid')}<span>Tất cả concept</span></a>
       <div class="v-title"><span>${c.no}</span><strong>${esc(c.name)}</strong><em>${esc(c.ux)}</em></div>
     </header>
-    <section class="v-stage" data-device="${view.d}">
+    <section class="v-stage">
       <div class="v-frame" style="--w:${dev.w}px;--h:${dev.h}px">
       </div>
     </section>
     <nav class="v-bar" aria-label="Điều khiển">
       <button data-step="-1" aria-label="Concept trước">${icon('back')}</button>
       <div class="v-screens" role="tablist">
-        ${screensOf(c).map(([id, label], i) => `<button role="tab" data-screen="${id}" aria-selected="${id === view.s}">${i < 10 ? `<span>${(i + 1) % 10}</span>` : ''}${label}</button>`).join('')}
+        ${screensOf(c).map(([id, label], i) => `<button role="tab" data-screen="${id}">${i < 10 ? `<span>${(i + 1) % 10}</span>` : ''}${label}</button>`).join('')}
       </div>
       <button data-step="1" aria-label="Concept sau">${icon('next')}</button>
       <span class="v-sep"></span>
-      <button data-device-toggle aria-label="Đổi khung">${icon(view.d === 'm' ? 'desktop' : 'phone')}<span>${view.d === 'm' ? 'Desktop' : 'Mobile'}</span></button>
-      ${c.dark ? `<button data-dark-toggle aria-pressed="${view.dark}" aria-label="Sáng tối">${icon(view.dark ? 'sun' : 'moon')}</button>` : ''}
+      <button data-device-toggle aria-label="Đổi khung">${icon(isDesk ? 'phone' : 'desktop')}<span>${isDesk ? 'Mobile' : 'Desktop'}</span></button>
+      ${c.dark ? `<button data-dark-toggle aria-pressed="${isDark}" aria-label="Sáng tối">${icon(isDark ? 'sun' : 'moon')}</button>` : ''}
       <button data-replay aria-label="Phát lại animation">${icon('replay')}</button>
     </nav>`;
   // Tạo iframe bằng DOM để địa chỉ không đi qua innerHTML.
@@ -88,6 +91,8 @@ function viewer() {
   frame.title = c.name;
   frame.src = src;
   lab.querySelector('.v-frame').append(frame);
+  lab.querySelector('.v-stage').dataset.device = isDesk ? 'd' : 'm';
+  lab.querySelectorAll('[data-screen]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.screen === screenId)));
   fit();
   writeUrl();
 }
@@ -146,7 +151,7 @@ lab.addEventListener('click', (e) => {
 
 addEventListener('message', (e) => {
   const m = e.data ?? {};
-  if (m.lab === 'screen' && e.source === document.querySelector('#frame')?.contentWindow && typeof m.screen === 'string') { view.s = m.screen; syncTabs(); writeUrl(); }
+  if (m.lab === 'screen' && e.source === document.querySelector('#frame')?.contentWindow && typeof m.screen === 'string') { const hit = screensOf(concepts.find((x) => x.id === view.c)).find(([id]) => id === m.screen); if (!hit) return; view.s = hit[0]; syncTabs(); writeUrl(); }
   if (m.lab === 'dark') { view.dark = m.on; writeUrl(); }
   if (m.lab === 'key') key(m.key);
 });
