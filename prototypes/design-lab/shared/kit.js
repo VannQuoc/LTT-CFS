@@ -83,6 +83,12 @@ const P = {
   device: '<rect x="3" y="4" width="13" height="10" rx="1.5"/><path d="M7 18h5"/><rect x="17" y="9" width="4" height="11" rx="1"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/>',
   qr: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
+  hash: '<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
+  at: '<circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+  sticker: '<path d="M20 12V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6Z"/><path d="M20 12a8 8 0 0 0-8 8"/><path d="M12 20c0-4.4 3.6-8 8-8"/>',
+  gif: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 10H8.5a1.5 1.5 0 0 0-1.5 1.5v1A1.5 1.5 0 0 0 8.5 14H10v-2M13 10v4M16 14v-4h2.5M16 12h2"/>',
+  medal: '<path d="m8 3 2.5 6M16 3l-2.5 6"/><circle cx="12" cy="15" r="6"/><path d="m12 12.5.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3Z"/>',
   replay: '<path d="M4 4v6h6"/><path d="M4.5 15a8 8 0 1 0 1.9-8.3L4 10"/>',
 };
 
@@ -157,7 +163,7 @@ export function boot({ screens, mount, root = '#app', start = 'splash' }) {
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-go],[data-like],[data-toggle],[data-toast],[data-dark]');
     if (!t) return;
-    if (t.dataset.go) { e.preventDefault(); go(t.dataset.go, { id: t.dataset.id }); return; }
+    if (t.dataset.go) { e.preventDefault(); if (t.dataset.toast) setTimeout(() => toast(t.dataset.toast), 60); go(t.dataset.go, { id: t.dataset.id }); return; }
     if (t.hasAttribute('data-like')) {
       t.classList.toggle('on');
       const c = t.querySelector('b');
