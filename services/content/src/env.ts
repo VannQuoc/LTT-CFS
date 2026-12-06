@@ -20,6 +20,12 @@ export const contentOutboxDefaults = {
 };
 
 export const env = defineEnv({
+  CONTENT_MODERATION_RELEASE_ENABLED: {
+    schema: z.enum(['true', 'false']).transform((value) => value === 'true'),
+    description: 'Bật consumer giải phóng bằng chứng.',
+    secret: false,
+    required: false,
+  },
   APP_ENV: common.APP_ENV,
   HTTP_HOST: common.HTTP_HOST,
   HTTP_PORT: common.HTTP_PORT,

@@ -1,4 +1,8 @@
-import { erasureCompletionSubjects } from '@ltt/contracts';
+import {
+  contentItemExpired,
+  erasureCompletionSubjects,
+  moderationCaseClosed,
+} from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
@@ -13,6 +17,12 @@ import {
   SettingsClient,
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
+import { setTimeout as delay } from 'node:timers/promises';
+import { registerEvidenceRoutes } from './modules/moderation/http/routes.js';
+import {
+  evidenceConsumer,
+  PgEvidence,
+} from './modules/moderation/infrastructure/pg-evidence.js';
 import { contentOutboxDefaults } from './env.js';
 import type { env } from './env.js';
 import { registerCommentRoutes } from './modules/comments/http/routes.js';
@@ -48,6 +58,9 @@ export function createContentService(
   let outbox: Promise<void> | undefined;
   let workerStopped = false;
   let consumer: Promise<void> | undefined;
+  let releases: Promise<void> | undefined;
+  let purge: Promise<void> | undefined;
+  const evidence = new PgEvidence(database);
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
@@ -63,6 +76,12 @@ export function createContentService(
         issuer: 'identity',
         audience: 'ltt',
       });
+      registerEvidenceRoutes(
+        server,
+        evidence,
+        () => settings.get('content.moderation.contextComments'),
+        verifyService,
+      );
       const roundingMinutes = () =>
         settings.get('content.confession.roundingMinutes');
       registerPostRoutes(server, {
@@ -116,6 +135,50 @@ export function createContentService(
             event,
           ),
       });
+      if (options.CONTENT_MODERATION_RELEASE_ENABLED) {
+        releases = runDurableConsumer(connection, {
+          signal: controller.signal,
+          name: evidenceConsumer,
+          timeout: options.STARTUP_TIMEOUT_MS,
+          maxDeliver: options.CONSUMER_MAX_DELIVER,
+          retryMs: options.CONSUMER_RETRY_MS,
+          failed,
+          handle: async (event, subject) => {
+            if (subject === `evt.${moderationCaseClosed}`)
+              await evidence.release(
+                event,
+                settings.get('retention.moderatedContentDays'),
+              );
+          },
+        }).catch(() => {
+          workerStopped = true;
+          failed();
+        });
+      }
+      purge = (async () => {
+        while (!controller.signal.aborted) {
+          await evidence
+            .purge({
+              batch: settings.get('content.cleanup.batchSize'),
+              expiryHours: settings.get('content.cleanup.expiryGraceHours'),
+              withdrawnDays: settings.get('retention.withdrawnContentDays'),
+              removedDays: settings.get('retention.moderatedContentDays'),
+            })
+            .catch(failed);
+          await delay(
+            settings.get('content.cleanup.intervalSeconds') * 1000,
+            undefined,
+            {
+              signal: controller.signal,
+            },
+          ).catch(() => {
+            if (!controller.signal.aborted) failed();
+          });
+        }
+      })().catch(() => {
+        workerStopped = true;
+        failed();
+      });
       const send = createEventPublisher(connection, options.STARTUP_TIMEOUT_MS);
       outbox = runOutbox(database, {
         signal: controller.signal,
@@ -124,7 +187,10 @@ export function createContentService(
         pollMs: options.OUTBOX_POLL_MS ?? contentOutboxDefaults.OUTBOX_POLL_MS,
         decode: decodeOutboxEvent,
         async send(event) {
-          if (event.subject !== erasureCompletionSubjects.content)
+          if (
+            event.subject !== erasureCompletionSubjects.content &&
+            event.subject !== contentItemExpired
+          )
             throw new Error('Chủ đề sự kiện Content không hợp lệ.');
           await send(event);
         },
@@ -147,7 +213,7 @@ export function createContentService(
     },
     async stop() {
       controller.abort();
-      await Promise.all([outbox, consumer]);
+      await Promise.all([outbox, consumer, releases, purge]);
       settings.stop();
     },
     async close() {

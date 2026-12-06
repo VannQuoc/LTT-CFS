@@ -104,6 +104,14 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
   });
   cleanup.defer(() => db.close());
   await verifyExpansion(db);
+  for (const file of [
+    '0002_comments.sql',
+    '0003_reactions.sql',
+    '0004_user_erasure.sql',
+    '0005_moderation_evidence.sql',
+  ]) {
+    await migrate(db, file);
+  }
   const posts = new PgPosts(db, () => 60);
   const secret = await posts.create(
     owner,

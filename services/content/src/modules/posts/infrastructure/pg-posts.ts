@@ -1,4 +1,5 @@
 import { confessionId, postId } from '@ltt/contracts';
+import { publicSlicePost } from '../../moderation/infrastructure/visibility.js';
 import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import type { PostStore } from '../application/posts.js';
@@ -108,7 +109,7 @@ export class PgPosts implements PostStore {
       FROM posts p
       LEFT JOIN anonymous_authorship a
         ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-      WHERE true ${byStatus} ${before}
+      WHERE (${publicSlicePost}) ${byStatus} ${before}
       ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
     `);
     return rows.map((row) => ({
@@ -120,15 +121,32 @@ export class PgPosts implements PostStore {
   async remove(actor: string, id: string) {
     const match = matchPostId(id);
     if (!match) return false;
-    const rows = await this.#db.execute(sql`
-      DELETE FROM posts p WHERE ${match}
+    return this.#db.transaction(async (tx) => {
+      const [post] = await tx.execute<{ id: string }>(sql`
+      UPDATE posts p SET withdrawn_at = now(), body = 'Bài viết không còn tồn tại',
+        status = 'hidden', hidden_at = now(), hidden_by = ${anonymousAuthorPlaceholder}
+      WHERE ${match}
+        AND p.withdrawn_at IS NULL AND p.erased_at IS NULL
         AND CASE WHEN p.anonymous THEN EXISTS (
           SELECT 1 FROM anonymous_authorship a
           WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
         ) ELSE p.author_id = ${actor} END
-      RETURNING 1
+      RETURNING p.id
     `);
-    return rows.length === 1;
+      if (!post) return false;
+      await tx.execute(sql`DELETE FROM anonymous_authorship
+        WHERE (content_type = 'post' AND content_id = ${post.id})
+          OR (content_type = 'comment' AND content_id IN (
+            SELECT id FROM comments WHERE post_id = ${post.id}))`);
+      await tx.execute(
+        sql`DELETE FROM confession_aliases WHERE post_id = ${post.id}`,
+      );
+      await tx.execute(sql`DELETE FROM reactions
+        WHERE (target_type = 'post' AND target_id = ${post.id})
+          OR (target_type = 'comment' AND target_id IN (
+            SELECT id FROM comments WHERE post_id = ${post.id}))`);
+      return true;
+    });
   }
 
   async moderate(actor: string, id: string, hidden: boolean) {
@@ -136,7 +154,7 @@ export class PgPosts implements PostStore {
     if (!match) return false;
     return this.#db.transaction(async (tx) => {
       const [post] = await tx.execute<{ id: string; status: PostStatus }>(sql`
-        SELECT p.id, p.status FROM posts p WHERE ${match} FOR UPDATE
+        SELECT p.id, p.status FROM posts p WHERE ${match} AND p.withdrawn_at IS NULL AND p.erased_at IS NULL FOR UPDATE
       `);
       if (!post) return false;
       const next = hidden ? 'hidden' : 'visible';
@@ -159,7 +177,7 @@ export class PgPosts implements PostStore {
         (count(*) FILTER (WHERE created_at >=
           date_trunc('day', statement_timestamp(), 'Asia/Ho_Chi_Minh')))::float8 AS "postsToday",
         (count(*) FILTER (WHERE status = 'hidden'))::float8 AS "hiddenPosts"
-      FROM posts
+      FROM posts p WHERE p.withdrawn_at IS NULL AND p.erased_at IS NULL
     `);
     if (!row) throw new Error('Không đọc được số bài.');
     return row;

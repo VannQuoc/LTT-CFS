@@ -1,4 +1,8 @@
 import { confessionId, postId } from '@ltt/contracts';
+import {
+  publicSlicePost,
+  activeComment,
+} from '../../moderation/infrastructure/visibility.js';
 import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
@@ -129,17 +133,17 @@ export class PgComments implements CommentStore {
     const match = topLevel ? matchPostId(id) : matchCommentId(id);
     if (!match) return undefined;
     const scope = topLevel
-      ? sql`SELECT p.id, p.id AS post_id FROM posts p WHERE ${match} AND p.status = 'visible'`
+      ? sql`SELECT p.id, p.id AS post_id FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost})`
       : sql`SELECT c.id, p.id AS post_id FROM comments c JOIN posts p ON p.id = c.post_id
         WHERE ${match} AND c.parent_id IS NULL AND c.status IN ('visible', 'removed')
-          AND p.status = 'visible'`;
+          AND p.status = 'visible' AND (${publicSlicePost})`;
     const inThread = topLevel
       ? sql`c.post_id = scope.id AND c.parent_id IS NULL AND (
-          c.status = 'visible' OR (c.status = 'removed' AND EXISTS (
+          c.status = 'visible' AND (${activeComment}) OR (c.status = 'removed' AND EXISTS (
             SELECT 1 FROM comments r WHERE r.parent_id = c.id AND r.status = 'visible'
           ))
         )`
-      : sql`c.parent_id = scope.id AND c.status = 'visible'`;
+      : sql`c.parent_id = scope.id AND c.status = 'visible' AND (${activeComment})`;
     const after = cursor
       ? sql`AND (c.created_at, c.id) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
       : sql``;
@@ -192,7 +196,7 @@ export class PgComments implements CommentStore {
           SELECT 1 FROM anonymous_authorship a
           WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
         ) AS mine
-        FROM posts p WHERE ${match} AND p.status = 'visible' FOR NO KEY UPDATE OF p
+        FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost}) FOR NO KEY UPDATE OF p
       `);
       if (!post) return 'not_found';
       let parentId = null;
@@ -205,7 +209,7 @@ export class PgComments implements CommentStore {
           parent_id: string | null;
         }>(sql`
           SELECT c.id, c.parent_id FROM comments c
-          WHERE ${parentMatch} AND c.post_id = ${post.id} AND c.status = 'visible'
+          WHERE ${parentMatch} AND c.post_id = ${post.id} AND c.status = 'visible' AND (${activeComment})
           FOR NO KEY UPDATE OF c
         `);
         if (!parent) return 'not_found';
@@ -276,6 +280,7 @@ export class PgComments implements CommentStore {
     return this.#db.transaction(async (tx) => {
       const [row] = await tx.execute<{ id: string }>(sql`
         UPDATE comments c SET status = 'removed', body = '', author_display_name = NULL,
+          withdrawn_at = now(),
           hidden_at = NULL, hidden_by = NULL
         WHERE ${match} AND c.status <> 'removed' AND (${ownsComment(actor)})
         RETURNING c.id

@@ -313,3 +313,11 @@
 - **Vì sao**: Cùng danh tính và quyền được xác minh tại Gateway và service đích. Trường khác có khoá cùng tên vẫn không giới hạn nhóm ngoài trường đó. Một hàng cá nhân dùng chung cho các không gian, còn phản hồi có thể tính giá trị hiệu lực riêng từng không gian.
 - **Đừng đảo ngược khi**: Cài đặt cá nhân đi vào một khoá KV theo người dùng. Đường ghi thành công khi KV đã có phiên bản, còn outbox đối soát nếu chậm hoặc lỗi. Xoá dùng khoá giao dịch cùng đường đồng bộ, giữ dấu ID đã xoá và kiểm tra inbox để chạy lặp an toàn. Lịch sử giữ thay đổi quản trị. File xuất chỉ chứa giá trị ghi đè và trạng thái khoá hệ thống theo định dạng có phiên bản.
 - **Nguồn**: T17, Plan 3 §13, Plan 4 §14.9, D-040 và D-043. Đã tra Context7 cho `@nats-io/kv` 3.5.0. Việc khai báo trực tiếp `yaml@2.9.1` để nhập file chờ chủ dự án duyệt.
+
+## D-045 · Mã hồ sơ được giữ khi thử lại việc ghim bằng chứng
+
+- **Ngày**: 2026-12-05
+- **Quyết định**: Lưu mã hồ sơ chờ trước khi gọi Content. Khi Content xác nhận đã giữ hoặc nội dung không còn, mở hồ sơ và ghi báo cáo, sự kiện trong cùng giao dịch. Xoá người báo cáo bỏ liên kết và ghi chú, giữ hồ sơ cùng loại báo cáo.
+- **Vì sao**: Nếu mất phản hồi từ Content hoặc giao dịch cuối không ghi được, yêu cầu thử lại dùng cùng mã để Content có thể nhận diện lần ghim trước. Giao dịch xoá dùng chung khoá người báo cáo với luồng ghi để tránh gắn lại người đã xoá.
+- **Đừng đảo ngược khi**: Giữ hồ sơ chờ ngoài hàng đợi, giữ sự kiện mở không kèm danh tính và chỉ ghi nhận báo cáo sau bước giữ đồng bộ. Cách lấy trường, nhóm và phiên bản từ Content vẫn chờ quyết định.
+- **Nguồn**: T16a, Plan 3 §5.17, Plan 4 §15 và D-043.

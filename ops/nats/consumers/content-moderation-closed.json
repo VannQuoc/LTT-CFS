@@ -1,0 +1,11 @@
+{
+  "durable_name": "content-moderation-closed",
+  "name": "content-moderation-closed",
+  "filter_subject": "evt.moderation.case.closed.v1",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "replay_policy": "instant",
+  "max_ack_pending": 1000
+}

@@ -134,6 +134,9 @@ export const p1Problems = {
   'p1.reauth_required': 403,
   'p1.not_found': 404,
   'p1.conflict': 409,
+  'moderation.unknown_version': 409,
+  'moderation.report_rate_limited': 429,
+  'moderation.appeal_closed': 409,
   'p1.unavailable': 503,
 } as const;
 export type P1ProblemCode = keyof typeof p1Problems;
@@ -340,7 +343,7 @@ export const p1Routes = {
   ),
   adminAccess: {
     ...internal('identity', 'GET', '/internal/v1/admin/access', 'OWN_SESSION'),
-    callers: ['gateway', 'settings'],
+    callers: ['gateway', 'settings', 'moderation'],
   },
   users: internal(
     'identity',

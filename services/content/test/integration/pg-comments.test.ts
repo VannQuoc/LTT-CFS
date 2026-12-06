@@ -41,6 +41,9 @@ beforeAll(async () => {
       '0000_posts.sql',
       '0001_anonymous_authorship.sql',
       '0002_comments.sql',
+      '0003_reactions.sql',
+      '0004_user_erasure.sql',
+      '0005_moderation_evidence.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${file}`, import.meta.url),
@@ -458,8 +461,10 @@ it('xoá bài dọn bình luận, bí danh và liên kết tác giả', async ()
   const replyId = (await stored(reply.id)).id;
   expect(await posts.remove(owner, id)).toBe(true);
   expect(
-    await db.execute(sql`SELECT 1 FROM comments WHERE post_id = ${id}`),
-  ).toEqual([]);
+    await db.execute(
+      sql`SELECT id FROM comments WHERE post_id = ${id} ORDER BY id`,
+    ),
+  ).toEqual([rootId, replyId].sort().map((id) => ({ id })));
   expect(
     await db.execute(
       sql`SELECT 1 FROM confession_aliases WHERE post_id = ${id}`,

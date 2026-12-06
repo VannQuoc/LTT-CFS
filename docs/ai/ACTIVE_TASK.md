@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T17 theo đặc tả trong phiên.
+- **Issue**: T16a theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: API quản trị Settings, tính năng bốn cấp, cài đặt cá nhân, YAML và xoá tài khoản.
-- **Tiêu chí xong**: Quyền theo cấp, thay đổi chống ghi đè, đồng bộ KV, nhập có bản xem trước và xác nhận, consumer báo xoá hoàn tất.
-- **Đã xong**: Thay đổi chưa commit trên `1b773d5`. JWT, registry, ghi lô, khoá, lịch sử, tình trạng, xuất YAML, cài đặt cá nhân và xoá. Đã bổ sung hồi quy theo review và sửa thứ tự kiểm đầu vào, mở khoá trường, cùng phần giá trị hiệu lực của YAML. Turbo 15/15 cho Settings, Gateway và Contracts. Settings tích hợp 23/23 và Identity 35/35 trên PostgreSQL 18.4, dùng NATS 2.12.4 cho smoke Settings.
-- **Còn lại**: Review lại T17 và chạy tích hợp qua Docker trên CI. Việc nhập YAML, `import_jobs` và test tương ứng chờ duyệt phụ thuộc `yaml@2.9.1`. Khi review định dạng xuất, đối chiếu phần `effective` mới với mô tả trong D-044.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/settings --filter=@ltt/gateway --filter=@ltt/contracts`. Sau khi build, chạy `test:integration` ở Settings và Identity trên máy có Docker.
-- **Cập nhật**: 2026-12-05 11:35 +07:00
+- **Mục tiêu**: Nhận báo cáo, giữ bằng chứng và xử lý hồ sơ kiểm duyệt theo cấp.
+- **Tiêu chí xong**: Gom báo cáo, ghim đồng bộ đúng phiên bản, kiểm quyền và ghi nhật ký, xử lý và kháng nghị, xoá dữ liệu người báo cáo.
+- **Đã xong**: Moderation nhận báo cáo, ghim và giải phóng bằng chứng qua Content, xử lý theo cấp, ghi kiểm toán, nhận kháng nghị, xóa dữ liệu và mở API qua Gateway. Theo quyết định của Claude, phạm vi bài P1 là `NULL` và thuộc cấp hệ thống tạm thời tới T13. Turbo đạt 28/28. PostgreSQL 18.4 cục bộ đạt Moderation 5/5, Content 21/21, Community 55/55, Identity 35/35. Ma trận ACL đạt trên NATS 2.12.4 cục bộ.
+- **Còn lại**: Review thay đổi chưa commit trên `a753ecd`. T16b cấp secret, ACL, durable và quyền DB khi triển khai. T14 xử lý bằng chứng tệp và hàng đợi ảnh, T15 thông báo. Cần chốt thêm cơ chế hạn chế tài khoản ở cấp nền tảng hoặc từ hồ sơ ẩn danh nếu muốn vượt phạm vi timeout/cấm hiện có của Community.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/moderation --filter=@ltt/content --filter=@ltt/community --filter=@ltt/identity --filter=@ltt/contracts --filter=@ltt/gateway`.
+- **Cập nhật**: 2026-12-07 02:16 +07:00

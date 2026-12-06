@@ -258,6 +258,15 @@ export const audienceKeys = z.strictObject({
 });
 
 export const communityRoutes = {
+  moderationCommand: {
+    ...internal(
+      'community',
+      'POST',
+      '/internal/v1/community/moderation/command',
+      'SERVICE',
+    ),
+    callers: ['moderation'],
+  },
   permissionCheck: {
     ...internal(
       'community',
@@ -265,7 +274,7 @@ export const communityRoutes = {
       '/internal/v1/community/permissions',
       'SERVICE',
     ),
-    callers: ['gateway', 'content', 'settings'],
+    callers: ['gateway', 'content', 'settings', 'moderation'],
   },
   audienceKeys: internal(
     'community',

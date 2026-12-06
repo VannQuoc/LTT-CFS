@@ -1,0 +1,11 @@
+{
+  "name": "moderation-user-erasure",
+  "durable_name": "moderation-user-erasure",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 32,
+  "filter_subject": "evt.identity.user.erased.v1",
+  "deliver_policy": "all",
+  "replay_policy": "instant"
+}

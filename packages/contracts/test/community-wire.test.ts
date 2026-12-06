@@ -100,8 +100,12 @@ describe('hợp đồng tài khoản Community', () => {
 
   it('đăng ký quyền của từng tuyến và lỗi xung đột', () => {
     for (const definition of Object.values(communityRoutes)) {
+      const moderationOnly = definition === communityRoutes.moderationCommand;
       expect(internalRoutes.allows('community', definition, 'gateway')).toBe(
-        true,
+        !moderationOnly,
+      );
+      expect(internalRoutes.allows('community', definition, 'moderation')).toBe(
+        moderationOnly || definition === communityRoutes.permissionCheck,
       );
       expect(internalRoutes.allows('community', definition, 'web')).toBe(false);
       const serviceOnly =
@@ -111,7 +115,7 @@ describe('hợp đồng tài khoản Community', () => {
         serviceOnly,
       );
       expect(definition.permission).toBe(
-        serviceOnly
+        serviceOnly || moderationOnly
           ? 'SERVICE'
           : definition.path.startsWith('/internal/v1/admin/')
             ? 'SYSTEM_ADMIN'

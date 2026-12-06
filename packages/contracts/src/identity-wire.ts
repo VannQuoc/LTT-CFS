@@ -206,6 +206,7 @@ export const erasureParticipants = [
   'content',
   'community',
   'settings',
+  'moderation',
 ] as const;
 export type ErasureParticipant = (typeof erasureParticipants)[number];
 
@@ -213,6 +214,7 @@ export const erasureCompletionSubjects = {
   content: 'content.user.erasure.completed.v1',
   community: 'community.user.erasure.completed.v1',
   settings: 'settings.user.erasure.completed.v1',
+  moderation: 'moderation.user.erasure.completed.v1',
 } as const satisfies Record<ErasureParticipant, string>;
 export const erasureCompletedPayload = z.strictObject({ userId: z.uuid() });
 export const userErasureEnvelope = z
@@ -360,7 +362,7 @@ export const identityRoutes = [
     method: 'POST',
     path: '/internal/v1/auth/mfa/staff-assurance',
     permission: 'OWN_SESSION',
-    callers: ['gateway'],
+    callers: ['gateway', 'moderation'],
   },
 ] as const satisfies readonly Omit<
   Extract<InternalRouteDefinition, { path: string }>,

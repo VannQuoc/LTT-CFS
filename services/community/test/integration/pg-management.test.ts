@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import {
   hasPermission,
+  communityRoutes,
   newGroup,
   permissionBit,
   settingsRegistry,
@@ -10,6 +11,8 @@ import {
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
+import { createLogger, createServiceApp } from '@ltt/service-kit';
+import { registerManagementRoutes } from '../../src/modules/management/http/routes.js';
 import { beforeAll, expect, it } from 'vitest';
 import { Accounts } from '../../src/modules/accounts/application/accounts.js';
 import { generateHandle } from '../../src/modules/accounts/domain/handles.js';
@@ -47,6 +50,7 @@ beforeAll(async () => {
       '0001_accounts.sql',
       '0002_groups_joining.sql',
       '0003_moderation_tags_badges.sql',
+      '0007_moderation_commands.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${file}`, import.meta.url),
@@ -252,7 +256,17 @@ it('giới hạn tag, che timeout, dọn role và tag sau khi cấm, cho tham gi
   await expect(
     management.moderate(owner, id, pupil, 'timeout', 40321),
   ).rejects.toMatchObject({ code: 'p1.invalid_request' });
-  await management.moderate(owner, id, pupil, 'timeout', 5);
+  const commandId = randomUUID();
+  await management.moderate(owner, id, pupil, 'timeout', 5, commandId);
+  const beforeRetry = (await management.members(owner, id, {})).items.find(
+    (item) => item.userId === pupil,
+  )?.timeoutUntil;
+  await management.moderate(owner, id, pupil, 'timeout', 10, commandId);
+  expect(
+    (await management.members(owner, id, {})).items.find(
+      (item) => item.userId === pupil,
+    )?.timeoutUntil,
+  ).toEqual(beforeRetry);
   expect(await allows(pupil, id, 'POST')).toBe(false);
   expect(
     (await management.members(owner, id, {})).items.find(
@@ -307,6 +321,66 @@ it('giới hạn tag, che timeout, dọn role và tag sau khi cấm, cho tham gi
       'tag.delete',
     ].sort(),
   );
+});
+
+it('tuyến xử phạt nội bộ chỉ nhận Moderation và giữ quyền trên đích', async () => {
+  const { owner, id, groups } = await setup();
+  const userId = randomUUID();
+  await groups.join(userId, id);
+  const { server, close } = await createServiceApp(
+    {
+      routes(api) {
+        registerManagementRoutes(api, {
+          management,
+          async verifyService(token) {
+            return token;
+          },
+          async verifyAccess() {
+            return undefined;
+          },
+        });
+      },
+      async initialize() {},
+      async isReady() {
+        return true;
+      },
+      async stop() {},
+      async close() {},
+    },
+    createLogger('silent'),
+  );
+  const body = {
+    operationId: randomUUID(),
+    actorId: owner,
+    groupId: id,
+    userId,
+    action: 'timeout',
+    minutes: 5,
+  };
+  const send = (token: string, payload: unknown) =>
+    server.inject({
+      method: 'POST',
+      url: communityRoutes.moderationCommand.path,
+      headers: { 'x-service-token': token },
+      payload: payload as typeof body,
+    });
+  try {
+    expect((await send('gateway', body)).statusCode).toBe(401);
+    expect((await send('moderation', { ...body, minutes: 0 })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (await send('moderation', { ...body, actorId: randomUUID() })).statusCode,
+    ).toBe(404);
+    expect(
+      (await send('moderation', { ...body, actorId: userId })).statusCode,
+    ).toBe(403);
+    expect((await send('moderation', body)).json()).toEqual({ applied: true });
+    expect(await allows(userId, id, 'POST')).toBe(false);
+    expect((await send('moderation', body)).statusCode).toBe(200);
+  } finally {
+    await close();
+  }
 });
 
 it('cấm người chưa tham gia và huỷ đơn đang chờ', async () => {

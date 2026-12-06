@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-05 11:46 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T16a, nền tảng cho báo cáo và kiểm duyệt.
+- **Đã làm**: Khung service, kho báo cáo và hồ sơ, sự kiện, xoá dữ liệu người báo cáo, migration Identity, cấu hình ACL kiểm thử.
+- **Kiểm tra**: Turbo 28/28, kiến trúc, registry, stack tĩnh và kit đạt. PostgreSQL 18.4 đạt Moderation 3/3, Content 17/17, Community 54/54, Identity 35/35. Smoke service và ma trận ACL đạt với NATS 2.12.4 cục bộ. Docker bị `EPERM`.
+- **Quyết định**: D-045 lưu mã hồ sơ chờ để thử lại việc giữ bằng chứng.
+- **Tiếp theo**: Chủ dự án xác nhận phạm vi Content trước khi nối tuyến giữ bằng chứng, xử lý, kiểm toán, kháng nghị và Gateway.
+
 ## 2026-12-05 11:35 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: Bổ sung hồi quy T17 theo review Claude.
 - **Đã làm**: Thêm 20 ca xác thực và quyền HTTP, 22 ca PostgreSQL, tách Gateway thành 6 ca. Sửa kiểm đầu vào trước khi gọi upstream, truy vấn khoá cha để mở khoá trường, và thêm `effective` vào YAML định dạng 1. Thay đổi chưa commit trên `1b773d5`.
@@ -222,11 +229,3 @@
 - **Quyết định**: D-024 ghi thứ tự chạy trần cục bộ và cách tính lượt chung trong Valkey.
 - **Tiếp theo**: Chạy test tích hợp Valkey trên CI, review chéo. Commit dự kiến `feat(gateway): giới hạn tần suất theo IP và người dùng`. Đấu nối T10.4 cùng T11.12.
 - **Rủi ro**: Xác nhận ngưỡng mặc định trên mạng trường có NAT dùng chung khi chạy staging.
-
-## 2026-12-03 01:04 +07:00 · codex · feat/gateway/t10-xac-thuc
-- **Task**: T10.5–T10.6 trên nền T11.4–T11.7 ở `a3e7332`.
-- **Đã làm**: Kiểm access token EdDSA theo kid, nạp snapshot và consumer thu hồi, tra Identity khi trễ. Proxy theo contracts, ký token theo đích, giữ bearer và đặt cookie refresh ở biên. Thay đổi nằm trong worktree.
-- **Kiểm tra**: Turbo `build typecheck lint test --filter='!@ltt/web'` đạt 36/36. Ba ca tích hợp qua Vitest với NATS 2.12.4 cục bộ đạt. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Cài frozen đầy đủ dừng vì pnpm yêu cầu TTY để thay thư mục phụ thuộc, kiểm `--lockfile-only --frozen-lockfile` đạt. Không có Docker. Script bàn giao gọi Git gặp `EPERM`, đã cập nhật thủ công. Context7 đã tra Node 26.4, NATS.js 3.5.0 và Zod 4.6.7.
-- **Quyết định**: D-023 ghi yêu cầu mỗi tiến trình Gateway dùng durable riêng.
-- **Tiếp theo**: Review chéo, commit dự kiến `feat(gateway): xác thực phiên và chuyển tiếp theo hợp đồng`. Chốt phần đấu nối T10.4 và chạy staging sau khi có HTTP/outbox Identity ở T11.12.
-- **Rủi ro**: Cấu hình staging cần xác minh biên Tunnel/Caddy và tên durable khi cập nhật start-first.

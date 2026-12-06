@@ -82,6 +82,7 @@ export type ActorState = {
 };
 
 export interface ManagementSession {
+  recordModerationCommand(id: string): Promise<boolean>;
   actor(user: string, space?: string): Promise<ActorState | undefined>;
   target(user: string): Promise<MemberState | null>;
   lockGroup(): Promise<'active' | 'archived' | undefined>;

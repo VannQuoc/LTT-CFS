@@ -1,3 +1,7 @@
+import {
+  moderationContentRoutes,
+  moderationRoutes,
+} from './moderation-wire.js';
 import { settingsHttpRoutes } from './settings-api.js';
 import { identityRoutes } from './identity-wire.js';
 import { communityRoutes } from './community-wire.js';
@@ -78,4 +82,14 @@ export const internalRoutes = defineInternalRoutes([
   ...identityRoutes.map((route) => ({ ...route, target: 'identity' })),
   ...Object.values(p1Routes),
   ...Object.values(communityRoutes),
+  ...Object.values(moderationContentRoutes),
+  ...Object.values(moderationRoutes).map(
+    ({ method, path, target, permission, callers }) => ({
+      method,
+      path,
+      target,
+      permission,
+      callers,
+    }),
+  ),
 ]);

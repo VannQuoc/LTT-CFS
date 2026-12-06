@@ -192,6 +192,10 @@ async function verifyErasurePermissions(dial) {
   const contentDone = 'evt.content.user.erasure.completed.v1';
   const settingsDone = 'evt.settings.user.erasure.completed.v1';
   const communityDone = 'evt.community.user.erasure.completed.v1';
+  const moderationDone = 'evt.moderation.user.erasure.completed.v1';
+  const caseOpened = 'evt.moderation.case.opened.v1';
+  const contentExpired = 'evt.content.item.expired.v1';
+  const caseClosed = 'evt.moderation.case.closed.v1';
   const roles = {
     identity: {
       consumers: {
@@ -199,14 +203,18 @@ async function verifyErasurePermissions(dial) {
           contentDone,
           communityDone,
           settingsDone,
+          moderationDone,
         ],
         'identity-erasure-ledger': [logged],
       },
       publishes: [erased, logged],
     },
     content: {
-      consumers: { 'content-user-erasure': [erased] },
-      publishes: [contentDone],
+      consumers: {
+        'content-user-erasure': [erased],
+        'content-moderation-closed': [caseClosed],
+      },
+      publishes: [contentDone, contentExpired],
     },
     community: {
       consumers: { 'community-user-erasure': [erased] },
@@ -216,6 +224,10 @@ async function verifyErasurePermissions(dial) {
   roles.settings = {
     consumers: { 'settings-user-erasure': [erased] },
     publishes: [settingsDone],
+  };
+  roles.moderation = {
+    consumers: { 'moderation-user-erasure': [erased] },
+    publishes: [moderationDone, caseOpened, caseClosed],
   };
   const consumers = Object.values(roles).flatMap(({ consumers }) =>
     Object.keys(consumers),
@@ -230,6 +242,10 @@ async function verifyErasurePermissions(dial) {
         contentDone,
         communityDone,
         settingsDone,
+        moderationDone,
+        caseOpened,
+        caseClosed,
+        contentExpired,
       ]) {
         if (policy.publishes.includes(subject))
           assert.equal((await js.publish(subject, '{}')).stream, 'EVENTS');
@@ -285,6 +301,10 @@ let containerCreated = false;
 try {
   cpSync(join(root, 'ops/nats'), folder, { recursive: true });
   const config = readFileSync(join(folder, 'server.conf'), 'utf8');
+  const moderationAcl = readFileSync(
+    join(folder, 'moderation-acl.conf'),
+    'utf8',
+  );
   // Verify the same server policy and JetStream limits as profile M.
   const env = ['-e', 'NATS_MAX_MEMORY=48MB', '-e', 'NATS_MAX_STORE=4GB'];
   for (const role of [
@@ -295,6 +315,7 @@ try {
     'identity',
     'content',
     'community',
+    'moderation',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();
@@ -308,7 +329,9 @@ try {
   // A fresh container filesystem holds all JetStream test data.
   writeFileSync(
     join(folder, 'server.conf'),
-    config.replace('/data/jetstream', '/tmp/jetstream'),
+    config
+      .replace('users: [\n', `users: [\n${moderationAcl}`)
+      .replace('/data/jetstream', '/tmp/jetstream'),
   );
   docker('network', 'create', name);
   networkCreated = true;

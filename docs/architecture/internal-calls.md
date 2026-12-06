@@ -39,7 +39,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `POST /internal/v1/auth/mfa/totp/start` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
-| `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway`, `moderation` |
 | `content` | `PUT /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
 | `content` | `DELETE /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
 | `content` | `PUT /internal/v1/content/comments/:id/reaction` | `OWN_SESSION` | `gateway` |
@@ -64,11 +64,12 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `DELETE /internal/v1/identity/me/erasure` | `OWN_SESSION` | `gateway` |
 | `identity` | `GET /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
 | `identity` | `PUT /internal/v1/identity/me/preferences` | `OWN_SESSION` | `gateway` |
-| `identity` | `GET /internal/v1/admin/access` | `OWN_SESSION` | `gateway`, `settings` |
+| `identity` | `GET /internal/v1/admin/access` | `OWN_SESSION` | `gateway`, `settings`, `moderation` |
 | `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
-| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content`, `settings` |
+| `community` | `POST /internal/v1/community/moderation/command` | `SERVICE` | `moderation` |
+| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content`, `settings`, `moderation` |
 | `community` | `GET /internal/v1/community/audience-keys` | `SERVICE` | `gateway`, `content` |
 | `community` | `PUT /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
 | `community` | `DELETE /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
@@ -146,3 +147,20 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `DELETE /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/community/accounts/:id/owner` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/admin/community/accounts` | `SYSTEM_ADMIN` | `gateway` |
+| `content` | `POST /internal/holds` | `SERVICE` | `moderation` |
+| `content` | `POST /internal/holds/evidence` | `SERVICE` | `moderation` |
+| `content` | `POST /internal/holds/subject` | `SERVICE` | `moderation` |
+| `content` | `POST /internal/holds/visibility` | `SERVICE` | `moderation` |
+| `content` | `POST /internal/holds/sanction-subject` | `SERVICE` | `moderation` |
+| `content` | `POST /internal/holds/version` | `SERVICE` | `moderation` |
+| `moderation` | `GET /internal/v1/moderation/version` | `OWN_SESSION` | `gateway` |
+| `moderation` | `POST /internal/v1/moderation/reports` | `OWN_SESSION` | `gateway` |
+| `moderation` | `GET /internal/v1/moderation/cases` | `MODERATE_REPORTS` | `gateway` |
+| `moderation` | `GET /internal/v1/moderation/cases/:caseId/history` | `MODERATE_REPORTS` | `gateway` |
+| `moderation` | `GET /internal/v1/moderation/cases/:caseId/decision` | `OWN_SESSION` | `gateway` |
+| `moderation` | `POST /internal/v1/moderation/cases/:caseId/claim` | `MODERATE_REPORTS` | `gateway` |
+| `moderation` | `GET /internal/v1/moderation/cases/:caseId/evidence` | `MODERATE_REPORTS` | `gateway` |
+| `moderation` | `POST /internal/v1/moderation/cases/:caseId/actions` | `MODERATE_REPORTS` | `gateway` |
+| `moderation` | `POST /internal/v1/moderation/cases/:caseId/close` | `MODERATE_REPORTS` | `gateway` |
+| `moderation` | `POST /internal/v1/moderation/cases/:caseId/appeal` | `OWN_SESSION` | `gateway` |
+| `moderation` | `POST /internal/v1/moderation/cases/:caseId/appeal/decision` | `MODERATE_REPORTS` | `gateway` |

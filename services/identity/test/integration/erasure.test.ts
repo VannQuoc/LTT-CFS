@@ -747,6 +747,7 @@ it('phát lại theo khoảng chờ và dừng khi nhận đủ báo cáo hoàn 
   advance(1440 * 60_000);
   expect(await retry()).toBe(1);
   await complete(userId, 'settings');
+  await complete(userId, 'moderation');
   advance(1440 * 60_000);
   expect(await retry()).toBe(0);
   expect(await emitted()).toHaveLength(4);
