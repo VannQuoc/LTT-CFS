@@ -55,9 +55,11 @@ function gallery() {
 function viewer() {
   const c = concepts.find((x) => x.id === view.c) ?? concepts[0];
   view.c = c.id;
+  // Chỉ nhận id màn có trong danh sách của concept (giá trị đến từ URL), tránh chèn HTML qua tham số s.
+  if (!screensOf(c).some(([id]) => id === view.s)) view.s = screensOf(c)[0][0];
   document.body.className = 'is-viewer';
   const dev = DEVICES[view.d];
-  const src = `/concepts/${c.id}/?s=${view.s}${view.dark ? '&dark=1' : ''}`;
+  const src = `/concepts/${encodeURIComponent(c.id)}/?s=${encodeURIComponent(view.s)}${view.dark ? '&dark=1' : ''}`;
   lab.innerHTML = `
     <header class="v-head">
       <a href="/" class="v-home" data-home>${icon('grid')}<span>Tất cả concept</span></a>
@@ -137,7 +139,7 @@ lab.addEventListener('click', (e) => {
 
 addEventListener('message', (e) => {
   const m = e.data ?? {};
-  if (m.lab === 'screen' && e.source === document.querySelector('#frame')?.contentWindow) { view.s = m.screen; syncTabs(); writeUrl(); }
+  if (m.lab === 'screen' && e.source === document.querySelector('#frame')?.contentWindow && typeof m.screen === 'string') { view.s = m.screen; syncTabs(); writeUrl(); }
   if (m.lab === 'dark') { view.dark = m.on; writeUrl(); }
   if (m.lab === 'key') key(m.key);
 });

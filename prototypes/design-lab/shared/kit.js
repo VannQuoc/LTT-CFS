@@ -138,7 +138,10 @@ export function boot({ screens, mount, root = '#app', start = 'splash' }) {
   const ctx = { D, icon, esc, av, n, spark, toast, state, go, render };
 
   function render(animate = true) {
-    const fn = screens[state.screen] ?? screens.feed ?? Object.values(screens)[0];
+    // Tên màn đến từ URL: chỉ gọi hàm màn có thật của concept, không tra theo khoá tuỳ ý.
+    const table = new Map(Object.entries(screens).filter(([, f]) => typeof f === 'function'));
+    const pickScreen = (id) => table.get(id) ?? null;
+    const fn = pickScreen(state.screen) ?? pickScreen('feed') ?? Object.values(screens)[0];
     document.documentElement.dataset.screen = state.screen;
     document.documentElement.classList.toggle('dark', state.dark);
     host.innerHTML = fn(ctx);
