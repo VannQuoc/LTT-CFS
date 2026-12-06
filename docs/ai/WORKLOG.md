@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 02:40 +07:00 · claude · chore/web/design-lab
+- **Task**: Vòng 4 phòng mẫu và bộ đặc tả theo nhận xét vòng 3 của chủ dự án.
+- **Đã làm**: Concept `cfs`: chọn khối và khoá khi đăng ký, lưu bút làm lại (nhận/gửi, gửi ngay hoặc cuối khoá, chia sẻ), màn viết lưu bút, radio Chủ nhật 20:00 nhận lời nhắn kèm bài hát, bộ chọn GIF/sticker/emoji, nhạc, hashtag và gắn thẻ, bảng xếp hạng và thành tựu, thích trang cá nhân (commit 2bcbadf). Viết `docs/product/` (tổng quan, 10 file tính năng, 16 câu hỏi mở) và `docs/frontend/` (điều hướng, ngôn ngữ hình ảnh, bảng màn, component, tương tác).
+- **Kiểm tra**: Playwright 22 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; `node tools/agent-kit/check.mjs` (xem commit).
+- **Quyết định**: Chưa; các chỗ lệch Plan 2 và rủi ro bản quyền Spotify ghi ở `docs/product/open-questions.md` chờ chủ dự án.
+- **Tiếp theo**: Chủ dự án nhận xét vòng 4 và chốt Q01–Q16; sau đó viết RFC cho F05–F08 và làm lại `apps/web`.
+- **Rủi ro**: Điều khoản GIPHY và Spotify chưa kiểm chứng bằng tài liệu chính thức.
+
 ## 2026-12-05 16:30 +07:00 · claude · chore/web/design-lab
 - **Task**: Vòng 3 phòng mẫu giao diện theo nhận xét vòng 2 của chủ dự án.
 - **Đã làm**: Đổi `concepts/hub` thành `concepts/cfs` (LTT CFS): nút + ở giữa thanh dưới, bỏ tab Confession riêng, confession giấy note chọn nét chữ tay, đăng ký Google hoặc tên đăng nhập/email/mật khẩu, mục Tôi kiểu menu Facebook (acc quản lý, thẻ Quản lý, lối tắt, nhóm gập), sheet chuyển acc lớp/CLB, trang cá nhân và màn tuỳ biến kiểu Discord, lượt khách ghé bật tắt, cài đặt hai cột. Commit d43ee2c.
@@ -220,11 +228,3 @@
 - **Quyết định**: D-024 ghi thứ tự chạy trần cục bộ và cách tính lượt chung trong Valkey.
 - **Tiếp theo**: Chạy test tích hợp Valkey trên CI, review chéo. Commit dự kiến `feat(gateway): giới hạn tần suất theo IP và người dùng`. Đấu nối T10.4 cùng T11.12.
 - **Rủi ro**: Xác nhận ngưỡng mặc định trên mạng trường có NAT dùng chung khi chạy staging.
-
-## 2026-12-03 01:04 +07:00 · codex · feat/gateway/t10-xac-thuc
-- **Task**: T10.5–T10.6 trên nền T11.4–T11.7 ở `a3e7332`.
-- **Đã làm**: Kiểm access token EdDSA theo kid, nạp snapshot và consumer thu hồi, tra Identity khi trễ. Proxy theo contracts, ký token theo đích, giữ bearer và đặt cookie refresh ở biên. Thay đổi nằm trong worktree.
-- **Kiểm tra**: Turbo `build typecheck lint test --filter='!@ltt/web'` đạt 36/36. Ba ca tích hợp qua Vitest với NATS 2.12.4 cục bộ đạt. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Cài frozen đầy đủ dừng vì pnpm yêu cầu TTY để thay thư mục phụ thuộc, kiểm `--lockfile-only --frozen-lockfile` đạt. Không có Docker. Script bàn giao gọi Git gặp `EPERM`, đã cập nhật thủ công. Context7 đã tra Node 26.4, NATS.js 3.5.0 và Zod 4.6.7.
-- **Quyết định**: D-023 ghi yêu cầu mỗi tiến trình Gateway dùng durable riêng.
-- **Tiếp theo**: Review chéo, commit dự kiến `feat(gateway): xác thực phiên và chuyển tiếp theo hợp đồng`. Chốt phần đấu nối T10.4 và chạy staging sau khi có HTTP/outbox Identity ở T11.12.
-- **Rủi ro**: Cấu hình staging cần xác minh biên Tunnel/Caddy và tên durable khi cập nhật start-first.

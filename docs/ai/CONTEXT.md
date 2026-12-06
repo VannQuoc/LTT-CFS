@@ -39,6 +39,7 @@
 | Cần | Ở đâu |
 |---|---|
 | Luật cho agent | `AGENTS.md` |
+| Đặc tả sản phẩm (F01–F10, câu hỏi Q01…) và đặc tả frontend (route, màn, component) | `docs/product/readme.md`, `docs/frontend/readme.md` |
 | Vai, kênh giao tiếp, cổng duyệt, làm song song | `docs/plan/05-roadmap.md` §4, `docs/process/orchestration.md` |
 | Tự kiểm tra, mẫu PR, checklist review, CI | `docs/plan/06-qa-test-review-ci.md` |
 | Thiết lập bảo mật repo public | `ops/runbooks/github-settings.md` |
