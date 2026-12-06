@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 03:20 +07:00 · claude · chore/web/design-lab
+- **Task**: Ghi quyết định của chủ dự án (Q04, Q07, Q09) và thêm liên kết mạng xã hội, link công khai, XP/cấp độ.
+- **Đã làm**: Đặc tả: confession một font, màu giấy ngẫu nhiên do server gán; bài thường được chỉnh nền (F02.R16); radio ghép một file liền mạch, nguồn nhạc là registry hợp pháp, không tải từ Spotify (F07 §3a–3b); liên kết mạng xã hội trong bio (F04 §6); F11 xem không cần đăng nhập; F12 XP và cấp độ; câu hỏi Q17–Q19. Bản mẫu: nút logo mạng xã hội, thanh XP, màn `public` (toast và sheet mời đăng nhập), chọn nền cho bài thường.
+- **Kiểm tra**: Playwright 23 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; `node tools/agent-kit/check.mjs` → đạt. Chromium headless của Playwright MCP đứng animation sau khi dựng lại màn (trình duyệt thật không bị), ảnh chụp tắt animation.
+- **Tiếp theo**: Chủ dự án chốt nguồn nhạc radio (Q07) và các câu còn mở; rồi viết RFC cho F05–F08, F12.
+- **Rủi ro**: Điều khoản Spotify, GIPHY và quyền phát nhạc chưa đối chiếu văn bản chính thức.
+
 ## 2026-12-07 02:40 +07:00 · claude · chore/web/design-lab
 - **Task**: Vòng 4 phòng mẫu và bộ đặc tả theo nhận xét vòng 3 của chủ dự án.
 - **Đã làm**: Concept `cfs`: chọn khối và khoá khi đăng ký, lưu bút làm lại (nhận/gửi, gửi ngay hoặc cuối khoá, chia sẻ), màn viết lưu bút, radio Chủ nhật 20:00 nhận lời nhắn kèm bài hát, bộ chọn GIF/sticker/emoji, nhạc, hashtag và gắn thẻ, bảng xếp hạng và thành tựu, thích trang cá nhân (commit 2bcbadf). Viết `docs/product/` (tổng quan, 10 file tính năng, 16 câu hỏi mở) và `docs/frontend/` (điều hướng, ngôn ngữ hình ảnh, bảng màn, component, tương tác).
@@ -220,11 +227,3 @@
 - **Kiểm tra**: `docker stack config` qua CLI rời đạt production/staging × M/L, `caddy validate` 2.10.2 đạt. Next typegen, TypeScript, ESLint, Prettier, `test-arch`, kiểm tra stack tĩnh, kit và `git diff --check` đạt. Next build qua bước biên dịch rồi gặp spawn EPERM. Deploy unit 11/12 do `ssh-keygen`. Bash bị sandbox chặn. Context7 truy vấn 16.4.6, trả tài liệu 16.4.5. Handoff thực hiện thủ công vì Node gọi Git gặp EPERM.
 - **Tiếp theo**: Chạy CI build/smoke/Trivy và Swarm staging trên Linux có Docker daemon. Xác nhận trạng thái seed của T03.
 - **Rủi ro**: Manifest mới yêu cầu digest web, nên cần xử lý riêng nếu VPS đã seed manifest trước web. Chưa đo RAM runtime thực tế. Sandbox khoá dữ liệu thử SSH còn trong thư mục ignored `node_modules/ltt-test-341b620c-f45e-4215-99a6-e1cff19ce9ed`.
-
-## 2026-12-03 10:19 +07:00 · codex · feat/gateway/t10-xac-thuc
-- **Task**: T10.7 trên nền `11f1262`.
-- **Đã làm**: GCRA theo IP và người dùng trong một lệnh Valkey, trần cục bộ IP/người dùng/tổng, config registry và 429 kèm `Retry-After`. Thêm test Gateway và tích hợp Valkey vào CI, sinh lại tài liệu env. Thay đổi nằm trong worktree.
-- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile`, `turbo run lint typecheck test build` (40/40, Gateway 15 test), `test:arch` và `contracts:check` đạt. `node tools/agent-kit/check.mjs` đạt. `--filter @ltt/gateway test:integration` dừng vì máy thiếu Docker. Context7 đã tra ioredis 6.1.0. Serena bị chặn khi tra symbol nên đọc tệp trực tiếp.
-- **Quyết định**: D-024 ghi thứ tự chạy trần cục bộ và cách tính lượt chung trong Valkey.
-- **Tiếp theo**: Chạy test tích hợp Valkey trên CI, review chéo. Commit dự kiến `feat(gateway): giới hạn tần suất theo IP và người dùng`. Đấu nối T10.4 cùng T11.12.
-- **Rủi ro**: Xác nhận ngưỡng mặc định trên mạng trường có NAT dùng chung khi chạy staging.

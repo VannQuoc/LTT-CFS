@@ -36,6 +36,10 @@
 | `ProfileWidget` | `features/profile` | `type`, `data`; dựng theo registry widget |
 | `AccountSwitcher` | `features/auth` | Danh sách acc quản lý, `onSwitch`; dùng ở `/me` và menu avatar |
 | `ActingAsBar` | `features/shell` | Thanh "Đang dùng …" khi đóng vai |
+| `SocialLinks`, `SocialLinksEditor` | `features/profile` | `links`; nút logo tròn theo registry `SocialPlatform`, mở tab mới an toàn |
+| `LevelBadge`, `XpBar` | `shared/ui` | `level`, `xpInLevel`, `xpForNext`; huy hiệu cấp cạnh tên, thanh XP trên hồ sơ của mình |
+| `LockedFeature` | `shared/ui` | `minLevel`; ổ khoá và "Đạt cấp N để mở" |
+| `GuestShell`, `GuestPrompt` | `features/auth` | Khung khách; toast và sheet mời đăng ký theo ngữ cảnh (F11.R5–R6) |
 | `GradePicker` | `features/auth` | `value` (`10`, `11`, `12`, `alumni`), `cohort`; khoá tính từ config trường |
 
 ## Tính năng mới

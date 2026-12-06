@@ -26,7 +26,7 @@ Thêm cách biểu đạt riêng của trường: GIF, emoji và sticker của L
 ## 5. Nhạc (Spotify)
 
 - **R9** Tìm bài qua `GET /media/tracks/search?q=`; media gọi Spotify Web API bằng client credentials ở server. Lưu `trackId`, tên, nghệ sĩ, ảnh bìa.
-- **R10** Phát bằng **trình nhúng chính thức** của Spotify trên client; app không tự stream hay tải âm thanh (Q07).
+- **R10** Trong bài, story, hồ sơ: phát bằng **trình nhúng chính thức** của Spotify trên client; app không tải, lưu hay ghép âm thanh từ Spotify (điều khoản nhà phát triển Spotify). Radio dùng nguồn nhạc riêng (F07 §3b, Q07).
 - **R11** Dùng ở: bài viết (một bài hát), story, widget "Đang nghe" trên hồ sơ, lời nhắn radio (F07).
 - **R12** Confession không gắn nhạc (F03.R4).
 

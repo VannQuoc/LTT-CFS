@@ -1,6 +1,6 @@
 # F03 · Confession giấy note
 
-> Trạng thái: đề xuất (đổi trình bày, không đổi dữ liệu) · Giai đoạn: P1 · Service chủ: content · Bản mẫu: `?s=compose` chế độ Confession, thẻ note trong `?s=home` · Plan liên quan: Plan 2 §3.2, §4.1, §8.3; Plan 4 (ẩn danh)
+> Trạng thái: đề xuất (đổi trình bày, thêm cột `note_color`) · Giai đoạn: P1 · Service chủ: content · Bản mẫu: `?s=compose` chế độ Confession, thẻ note trong `?s=home` · Plan liên quan: Plan 2 §3.2, §4.1, §8.3; Plan 4 (ẩn danh)
 
 ## 1. Mục tiêu
 
@@ -8,8 +8,8 @@ Confession trông như mẩu giấy note dán lên bảng tin: chữ viết tay,
 
 ## 2. Quy tắc trình bày
 
-- **R1** Font thân note: một font viết tay cố định (Patrick Hand). Người viết **không chọn** font. Lệch so với Plan 2 §3.2: Q04.
-- **R2** Màu giấy theo số `#CFS` (Plan 2 §4.1), người viết **không chọn** màu. Lý do: mọi lựa chọn trình bày người viết tự chọn và lặp lại đều là dấu vết nhận ra người viết.
+- **R1** Font thân note: **một** font viết tay duy nhất (Patrick Hand) cho mọi confession. Người viết **không chọn** font (đã chốt Q04).
+- **R2** Màu giấy **ngẫu nhiên**: server chọn một màu trong bảng `color.note.*` khi đăng và lưu vào bài (`note_color`), người viết **không chọn** (đã chốt Q04; thay cho "màu theo số `#CFS`" ở Plan 2 §4.1). Hai confession liền nhau trên bảng tin không trùng màu là việc của client khi hiển thị, không đổi dữ liệu. Lý do: mọi lựa chọn trình bày người viết tự chọn và lặp lại đều là dấu vết nhận ra người viết.
 - **R3** Không có ảnh đại diện, không tên; tiêu đề note là "#CFS 1287" và trang confession của trường.
 - **R4** Đính kèm cho phép: GIF, sticker **của bộ chung** (không sticker tự tạo), emoji riêng của trường, hashtag. Không: gắn thẻ (F02.R13), nhạc (gợi ý thói quen nghe), địa điểm.
 - **R5** Độ dài tối đa `content.confession.maxChars`; dài hơn ngưỡng hiển thị thì cắt với "Xem thêm".

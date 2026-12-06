@@ -30,6 +30,9 @@ Cài đặt chia nhóm rõ ràng kiểu Facebook, ít tầng, tìm được. M�
 | `privacy.showOnLeaderboard` | on / off | on |
 | `privacy.showCohort` | everyone / school / off | school |
 | `privacy.showListening` | on / off | on |
+| `privacy.profileVisibility` | public / school / followers | school (F11) |
+| `privacy.socialLinksVisibility` | everyone / signed-in / followers | everyone |
+| `privacy.showLevel` | on / off | on (F12) |
 
 ## 4. Quy tắc
 

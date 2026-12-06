@@ -21,15 +21,16 @@
 | `leaderboard` | `/leaderboard`, `/achievements` | F08 | P5+ | content, community | Tab hạng mục và khoảng trên URL |
 | `chat`, `dm` | `/messages`, `/messages/[id]` | Plan 5 | P2 | chat | |
 | `menu` | `/me` | F09.R5, F01 | P1 | community | Chuyển acc, khối Quản lý |
-| `profile` | `/u/[handle]` | F04 | P1 (+ RFC) | community, content | Chủ trang và người khác xem khác nhau |
+| `profile` | `/u/[handle]` | F04, F12 | P1 (+ RFC) | community, content | Chủ trang và người khác xem khác nhau; nút logo mạng xã hội; cấp độ |
 | `customize` | `/settings/profile` | F04 | RFC | community, media | Theme, widget kéo thả |
 | `settings` | `/settings` | F09 | P1 | settings | Danh sách nhóm, ô tìm |
 | `privacy` | `/settings/privacy` | F09 | P1 | settings | Dựng từ registry |
 | `mod` | `/manage` | F10 | P1 | moderation, community | Thẻ lọc theo quyền |
+| `public` | `/u/[handle]`, `/p/[id]`, `/cfs/[school]/[number]` khi chưa đăng nhập | F11 | P1 | content, community | Khung khách, toast mời, sheet mời khi bấm tương tác |
 
 ## Trạng thái đặc biệt cần thiết kế riêng
 
-- **Đang đóng vai** acc tổ chức: thanh nhắc ở mọi màn (navigation.md mục 3).
+- **Đang đóng vai** acc tổ chức: thanh nhắc ở mọi màn (navigation.md mục 3a).
 - **Chưa vào nhóm trường**: bảng tin tab Tin trường và confession hiện lời mời "Vào nhóm trường" thay vì nội dung.
 - **Tính năng tắt** (khoá tính năng off): ẩn lối vào, route trả màn "Tính năng chưa mở" chứ không 404.
 - **Lưu bút niêm phong**: thẻ khoá, ngày mở, không lộ người viết.

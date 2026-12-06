@@ -15,12 +15,37 @@ const TABS = [
 const TAB_OF = { tkb: 'explore', teachers: 'explore', food: 'explore', guestbook: 'explore', gbwrite: 'explore', leaderboard: 'explore', radio: 'explore', moments: 'explore', compose: 'create', post: 'home', dm: 'chat', profile: 'menu', customize: 'menu', settings: 'menu', privacy: 'menu', mod: 'menu' };
 const MOODS = { peach: 'var(--n-peach)', sky: 'var(--n-sky)', mint: 'var(--n-mint)', lilac: 'var(--n-lilac)', lemon: 'var(--n-lemon)' };
 const moodOf = (p) => noteOf(p.id);
-// Confession: mọi người cùng một nét chữ viết tay và màu giấy tính theo số #CFS,
-// để kiểu chữ hay màu quen tay không thành dấu vết đoán ra người viết (Plan 2 §3.2, §4.1).
+// Confession: mọi người cùng một nét chữ viết tay; màu giấy do server chọn ngẫu nhiên khi đăng (đã chốt Q04),
+// người viết không chọn, để kiểu chữ hay màu quen tay không thành dấu vết đoán ra người viết.
 const HAND = "'Patrick Hand'";
 const handOf = () => HAND;
 const NOTE_ORDER = ['peach', 'sky', 'mint', 'lilac', 'lemon'];
-const noteOf = (id) => NOTE_ORDER[(typeof id === 'number' ? id : 0) % NOTE_ORDER.length];
+// Bản mẫu giả lập "ngẫu nhiên" bằng băm số bài để ảnh chụp ổn định; bản thật lưu note_color trong bài.
+const noteOf = (id) => { const k = typeof id === 'number' ? id : 0; return NOTE_ORDER[(k * 3 + (k >> 2)) % NOTE_ORDER.length]; };
+const draftNote = NOTE_ORDER[Math.floor(Math.random() * NOTE_ORDER.length)];
+// Bài thường được chỉnh nền màu (chỉ trên bảng tin, F02.R16); confession thì không.
+const POST_BGS = [['', 'Không nền'], ['sky', 'Trời'], ['peach', 'Đào'], ['mint', 'Bạc hà'], ['lilac', 'Oải hương'], ['lemon', 'Chanh']];
+let postBg = 'sky';
+// Liên kết mạng xã hội trong bio (F04 §6): mỗi mạng là một mục registry, gắn gì hiện nút logo đó.
+// Logo ở đây vẽ phác cho bản mẫu; bản thật dùng logo Phosphor hoặc SVG chính thức của hãng (Q17).
+const SOCIALS = {
+  facebook: ['Facebook', '#1877F2', '<path d="M14 8h2V5h-2.5C11 5 10 6.6 10 9v2H8v3h2v6h3v-6h2.3l.5-3H13V9.4c0-.9.3-1.4 1-1.4Z"/>'],
+  instagram: ['Instagram', '#E1306C', '<rect x="4.5" y="4.5" width="15" height="15" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.6" cy="7.4" r="1.1"/>'],
+  threads: ['Threads', '#111111', '<path d="M15.9 11.3c-.3-2.1-1.8-3.2-3.9-3.2-1.6 0-2.8.7-3.4 1.8l1.6 1c.4-.7 1-1 1.8-1 1 0 1.7.5 1.9 1.4-.6-.1-1.2-.2-1.8-.2-2.2 0-3.6 1.1-3.6 2.8 0 1.6 1.3 2.7 3.1 2.7 1.7 0 2.9-.9 3.4-2.5.5.3.8.8.8 1.4 0 1.3-1.6 2.6-4.1 2.6-3.1 0-5-2.2-5-6s1.9-6 5-6c2.6 0 4.2 1.3 4.8 3.5l1.8-.5C17.5 6.1 15.3 4.3 12 4.3 7.7 4.3 5 7.2 5 12s2.7 7.7 7 7.7c3.6 0 6-1.9 6-4.5 0-1.8-.9-3.1-2.1-3.9Zm-3.9 3.4c-.8 0-1.3-.4-1.3-.9 0-.6.6-1 1.7-1 .5 0 1 .1 1.5.2-.2 1.1-.9 1.7-1.9 1.7Z"/>'],
+  tiktok: ['TikTok', '#111111', '<path d="M15.5 4h-2.7v10.6a2.3 2.3 0 1 1-2.3-2.3c.2 0 .5 0 .7.1v-2.8a5 5 0 1 0 4.3 5V9.3a6.3 6.3 0 0 0 3.5 1.1V7.7c-1.9 0-3.5-1.6-3.5-3.7Z"/>'],
+  locket: ['Locket', '#E8A400', '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 16.2s-3.4-2-3.4-4.3c0-1.1.8-1.9 1.8-1.9.7 0 1.3.4 1.6.9.3-.5.9-.9 1.6-.9 1 0 1.8.8 1.8 1.9 0 2.3-3.4 4.3-3.4 4.3Z"/>'],
+  zalo: ['Zalo', '#0068FF', '<path d="M12 4.5c-4.4 0-8 3-8 6.8 0 2.1 1.1 4 2.9 5.2l-.6 2.5 2.8-1.4c.9.3 1.9.4 2.9.4 4.4 0 8-3 8-6.7s-3.6-6.8-8-6.8Z" fill="none" stroke="currentColor" stroke-width="1.8"/><text x="12" y="13.3" text-anchor="middle" font-size="5" font-weight="800" font-family="Lexend,system-ui">Zalo</text>'],
+  telegram: ['Telegram', '#229ED9', '<path d="m19.6 5.3-15 5.8c-1 .4-1 1 0 1.3l3.8 1.2 1.4 4.4c.2.5.4.6.8.6.3 0 .5-.1.7-.3l2-1.9 3.9 2.9c.7.4 1.2.2 1.4-.7l2.6-12.1c.3-1.1-.4-1.6-1.1-1.3Zm-3 3.6-6.4 5.8-.3 2.6-1-3.4 7.2-4.6c.4-.2.7.1.5.3Z"/>'],
+  spotify: ['Spotify', '#1DB954', '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10c2.8-.8 5.8-.5 8.2.8M8.6 12.8c2.2-.6 4.5-.4 6.4.7M9.2 15.4c1.6-.4 3.2-.3 4.6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'],
+};
+const MY_SOCIALS = ['facebook', 'instagram', 'threads', 'locket', 'zalo', 'telegram', 'spotify'];
+const socIcon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${SOCIALS[k][2]}</svg>`;
+const socialRow = (editable) => `<div class="soc" aria-label="Mạng xã hội khác">${MY_SOCIALS.map((k) => `<a class="soc-b" href="#" data-toast="Mở ${SOCIALS[k][0]} ở tab mới" style="--brand:${SOCIALS[k][1]}" aria-label="${SOCIALS[k][0]}" title="${SOCIALS[k][0]}">${socIcon(k)}</a>`).join('')}${editable ? `<button class="soc-b add" data-toast="Thêm liên kết: Facebook, Instagram, Threads, TikTok, Locket, Zalo, Telegram…" aria-label="Thêm liên kết">${icon('plus')}</button>` : ''}</div>`;
+// XP và cấp độ (F12): server trả sẵn cấp, XP trong cấp và XP cần cho cấp sau.
+const XP = { level: 7, inLevel: 1840, next: 2400 };
+const vn = (v) => v.toLocaleString('vi-VN');
+const xpBar = () => `<div class="xp"><span class="lv-b">Lv ${XP.level}</span><div class="xp-m"><div class="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${XP.next}" aria-valuenow="${XP.inLevel}" aria-label="XP"><i style="width:${Math.round(XP.inLevel / XP.next * 100)}%"></i></div><em>${vn(XP.inLevel)} / ${vn(XP.next)} XP · còn ${vn(XP.next - XP.inLevel)} XP lên Lv ${XP.level + 1}</em></div><button class="txtbtn" data-toast="Lv 8 mở: tạo sticker riêng, tạo bình chọn trong trường">Mở khoá gì?</button></div>`;
+let guestView = 'cfs';
 // Khoá (K) tính theo năm tốt nghiệp: K = năm tốt nghiệp - mốc. Hai số này là khoá config, admin chỉnh được.
 const SCHOOL_YEAR_END = 2027;
 const COHORT_BASE = 1968;
@@ -586,14 +611,49 @@ const S = {
     </div>`, { title: 'Khoảnh khắc', back: 'explore', crumb: 'Khám phá · Góc đặc biệt', skin: 'clay', rail: false }),
 
 
+  // Link công khai mở không cần đăng nhập (F11): xem trước, mời đăng ký sau.
+  public: () => {
+    const c = D.findPost(1286);
+    const body = guestView === 'cfs' ? `
+      ${card(c)}
+      <h2 class="g-sec">Confession khác của LTT</h2>
+      ${D.cfsOnly().filter((p) => p.id !== 1286).slice(0, 2).map((p, i) => card(p, i + 1)).join('')}
+      <div class="g-more">${icon('lock')}<div><b>Còn 1.284 confession của trường</b><em>Đăng nhập để đọc tiếp, thả cảm xúc và bình luận.</em></div><button class="btn sm" data-go="auth">Vào LTT CFS</button></div>`
+      : `<section class="g-prof">
+        <div class="gp-top">${av('me', 'xl')}<div><h1>${esc(D.me.name)} <span class="lvl">Lv ${XP.level}</span></h1><p>@${D.me.handle} · K60 · THPT Lý Tự Trọng</p></div></div>
+        <p class="bio">${esc(D.me.bio)}</p>
+        ${socialRow(false)}
+        <div class="pf-stats"><button data-guest="xem người theo dõi"><b>${D.me.followers}</b><em>Người theo dõi</em></button><button data-guest="xem ai đang được theo dõi"><b>${D.me.following}</b><em>Đang theo dõi</em></button><button data-guest="thích trang này"><b>248${icon('heart')}</b><em>Lượt thích trang</em></button></div>
+        <div class="pf-btns"><button class="btn sm" data-guest="theo dõi ${esc(D.me.name)}">${icon('plus')} Theo dõi</button><button class="btn sm ghost" data-guest="nhắn tin cho ${esc(D.me.name)}">${icon('chat')} Nhắn tin</button><button class="btn sm ghost" data-guest="viết lưu bút cho ${esc(D.me.name)}">${icon('book')} Lưu bút</button></div>
+      </section>
+      <h2 class="g-sec">Bài công khai</h2>
+      ${D.posts.filter((p) => !p.cfs).slice(0, 2).map((p) => card({ ...p, author: 'me' })).join('')}`;
+    return `<div class="guest">
+      <header class="g-head">${logo(true)}<div class="g-auth"><button class="btn sm ghost" data-go="auth">Đăng nhập</button><button class="btn sm" data-go="auth">Đăng ký</button></div></header>
+      <main class="g-main">
+        <div class="seg2 small g-tog" role="tablist" aria-label="Loại link"><button role="tab" data-gview="cfs" aria-selected="${guestView === 'cfs'}">Link confession</button><button role="tab" data-gview="profile" aria-selected="${guestView === 'profile'}">Link hồ sơ</button><i></i></div>
+        <p class="g-crumb">${icon('eye')} Bạn đang xem link được chia sẻ, không cần đăng nhập</p>
+        ${body}
+      </main>
+      <div class="g-toast" role="status"><span class="mark">LTT</span><p><b>Đây là LTT CFS</b><em>Confession, lưu bút, radio của Lý Tự Trọng. Vào xem thêm nhé!</em></p><button class="btn sm" data-go="auth">Đăng ký</button><button class="iconbtn sm" data-gtoast-x aria-label="Đóng">${icon('close')}</button></div>
+      <div class="sheet-wrap" id="guest"><div class="scrim" data-toggle="open" data-target="#guest"></div><section class="sheet g-sheet" role="dialog" aria-label="Mời đăng nhập">
+        <span class="grab"></span><h3>Đăng nhập để <span id="gwhy">thả cảm xúc cho confession này</span></h3>
+        <p class="muted">Xong là quay lại đúng chỗ này, không mất gì đang xem.</p>
+        <button class="btn ghost wide big google" data-go="auth">${gLogo()} Tiếp tục với Google</button>
+        <button class="btn wide" data-go="auth">Đăng ký bằng email</button>
+        <button class="txtbtn" data-toggle="open" data-target="#guest">Để sau</button>
+      </section></div>
+    </div>`;
+  },
+
   compose: () => `<div class="compose" data-type="${composeType}">
     <header class="cp-head"><button class="txtbtn" data-go="home">Huỷ</button><div class="seg2 small type" role="tablist"><button role="tab" data-ctype="cfs" aria-selected="${composeType === 'cfs'}">Confession</button><button role="tab" data-ctype="post" aria-selected="${composeType === 'post'}">Bài viết</button><i></i></div><button class="btn sm" data-send>Đăng</button></header>
     <div class="cp-body">
       ${composeType === 'cfs' ? `
-      <div class="paper-wrap"><article class="note-edit" style="--note:${MOODS[noteOf(1287)]};--hf:${HAND}"><span class="tape"></span><p class="ne-k hand">#CFS 1287 · <span id="topicLbl">Tâm sự</span></p><textarea class="hand" aria-label="Nội dung" maxlength="800">Gửi bạn hay ngồi bàn đầu dãy cửa sổ lớp 11A2: mình thích cách bạn cười mỗi khi thầy gọi lên bảng… #crush</textarea><p class="ne-c"><span id="cnt">103</span>/800</p></article>
+      <div class="paper-wrap"><article class="note-edit" style="--note:${MOODS[draftNote]};--hf:${HAND}"><span class="tape"></span><p class="ne-k hand">#CFS 1287 · <span id="topicLbl">Tâm sự</span></p><textarea class="hand" aria-label="Nội dung" maxlength="800">Gửi bạn hay ngồi bàn đầu dãy cửa sổ lớp 11A2: mình thích cách bạn cười mỗi khi thầy gọi lên bảng… #crush</textarea><p class="ne-c"><span id="cnt">103</span>/800</p></article>
         <div class="envelope" aria-hidden="true"><span class="flap"></span></div></div>
       ${tools('cfs')}
-      <p class="muted sm note-mod">${icon('mask')} Mọi confession dùng chung một nét chữ, màu giấy đổi theo số. Không ai đoán được bạn qua kiểu chữ hay màu quen tay.</p>
+      <p class="muted sm note-mod">${icon('mask')} Mọi confession dùng chung một nét chữ, màu giấy được chọn ngẫu nhiên khi đăng. Không ai đoán được bạn qua kiểu chữ hay màu quen tay.</p>
       <p class="lbl">Chủ đề</p>
       <div class="chips wrap">${D.topics.map((x, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-topic="${x}">${x}</button>`).join('')}</div>
       <div class="opts">
@@ -604,8 +664,9 @@ const S = {
       <p class="muted sm note-mod">${icon('shield')} Confession được ban quản lý duyệt trước khi lên bảng tin, thường dưới 15 phút.</p>`
     : `
       <div class="pc-who">${acctAv(cur())}<div><b>${esc(cur().name)}</b><button class="chip sm" data-toast="Chọn người xem">${icon('users')} Toàn trường</button></div></div>
-      <textarea class="pc-ta" aria-label="Nội dung" placeholder="Bạn đang nghĩ gì?">Ai có lịch tập văn nghệ 20/11 không, cho mình xin với @baongoc #dem2011</textarea>
+      <textarea class="pc-ta ${postBg ? 'styled' : ''}" style="${postBg ? '--pbg:var(--n-' + postBg + ')' : ''}" aria-label="Nội dung" placeholder="Bạn đang nghĩ gì?">Ai có lịch tập văn nghệ 20/11 không, cho mình xin với @baongoc #dem2011</textarea>
       <div class="tag-sug"><span class="muted sm">Gợi ý</span>${['u6', 'u2', 'u1'].map((u) => `<button class="chip sm" data-toast="Đã gắn thẻ ${esc(D.user(u).name)}">${av(u, 'xs')} ${esc(D.user(u).name)}</button>`).join('')}<button class="chip sm ht-c" data-toast="#dem2011">#dem2011 · 208 bài</button></div>
+      <div class="pbg-row" role="radiogroup" aria-label="Nền bài chữ"><span class="muted sm">Nền</span>${POST_BGS.map(([k, l]) => '<button class="pbg ' + (k || 'none') + '" role="radio" aria-checked="' + (postBg === k) + '" data-pbg="' + k + '" aria-label="' + l + '" style="' + (k ? '--sw:var(--n-' + k + ')' : '') + '"></button>').join('')}<em class="muted sm">Chỉ bài ngắn, confession không đổi được</em></div>
       ${track(X.radio.track, 'in-post')}
       ${tools('post')}
       <div class="pc-tools">${[['poll', 'Bình chọn'], ['pin', 'Địa điểm'], ['calendar', 'Sự kiện']].map(([i, l]) => `<button class="chip" data-toast="${l}">${icon(i)} ${l}</button>`).join('')}</div>`}
@@ -652,7 +713,7 @@ const S = {
     const shortcuts = [['moments', 'camera', 'Khoảnh khắc', 'lilac'], ['guestbook', 'book', 'Lưu bút', 'lemon'], ['tkb', 'calendar', 'Thời khoá biểu', 'sky'], ['', 'bookmark', 'Đã lưu', 'peach', 'Đã lưu'], ['', 'users', 'Nhóm & CLB', 'mint', 'Nhóm & CLB'], ['radio', 'radio', 'LTT Radio', 'lilac'], ['teachers', 'star', 'Đánh giá thầy cô', 'lemon'], ['food', 'food', 'Bản đồ ăn vặt', 'peach'], ['', 'clock', 'Kỷ niệm', 'sky', 'Ngày này năm trước'], ['leaderboard', 'trophy', 'Thành tựu', 'mint'], ['leaderboard', 'fire', 'Bảng xếp hạng', 'peach']];
     return shell('menu', `
       <section class="me-card">
-        <button class="me-main" data-go="profile">${acctAv(cur(), 'lg')}<span><b>${esc(cur().name)}</b><em>${acct === 'me' ? 'Xem trang cá nhân của bạn' : esc(cur().sub)}</em></span></button>
+        <button class="me-main" data-go="profile">${acctAv(cur(), 'lg')}<span><b>${esc(cur().name)}</b><em>${acct === 'me' ? 'Lv ' + XP.level + ' · ' + vn(XP.inLevel) + ' XP · Xem trang cá nhân' : esc(cur().sub)}</em></span></button>
         <button class="me-sw" data-toggle="open" data-target="#switch" aria-label="Chuyển acc">${icon('repost')}<span class="badge">6</span></button>
       </section>
       <section class="managed"><p class="sec-t">Acc bạn quản lý <button class="txtbtn" data-toggle="open" data-target="#switch">Xem tất cả</button></p>
@@ -693,10 +754,12 @@ const S = {
           <div class="pf-status"><span>${esc(pf.status)}</span></div>
         </div>
         <div class="pf-id"><h1>${esc(D.me.name)}</h1><p>@${D.me.handle} · Lớp ${D.me.cls} · Khoá 2024–2027</p>
-          <div class="pf-badges">${X.badges.slice(0, 5).map(([ic, l]) => `<span title="${l}" aria-label="${l}">${icon(ic)}</span>`).join('')}<span class="lvl">Lv ${D.me.level}</span></div>
+          <div class="pf-badges">${X.badges.slice(0, 5).map(([ic, l]) => `<span title="${l}" aria-label="${l}">${icon(ic)}</span>`).join('')}<span class="lvl">Lv ${XP.level}</span></div>
           <p class="bio">${esc(D.me.bio)}</p>
+          ${socialRow(profView === 'me')}
           ${profView === 'me'
-    ? `<div class="pf-btns"><button class="btn sm" data-go="customize">${icon('sparkle')} Tuỳ biến</button><button class="btn sm ghost" data-toast="Sửa thông tin">${icon('pen')} Sửa hồ sơ</button><button class="iconbtn" data-toast="Đã sao chép liên kết" aria-label="Chia sẻ">${icon('share')}</button></div>`
+    ? `<div class="pf-btns"><button class="btn sm" data-go="customize">${icon('sparkle')} Tuỳ biến</button><button class="btn sm ghost" data-toast="Sửa thông tin">${icon('pen')} Sửa hồ sơ</button><button class="iconbtn" data-toast="Đã sao chép link hồ sơ · ai có link đều xem được, không cần đăng nhập" aria-label="Sao chép link hồ sơ">${icon('share')}</button></div>
+       ${xpBar()}`
     : `<div class="pf-btns"><button class="btn sm" data-toast="Đã theo dõi">${icon('plus')} Theo dõi</button><button class="btn sm ghost" data-go="dm">${icon('chat')} Nhắn tin</button><button class="pf-like ${profLiked ? 'on' : ''}" data-plike aria-pressed="${profLiked}" aria-label="Thích trang">${icon('heart')}<b>${248 + (profLiked ? 1 : 0)}</b></button></div>
        <button class="gb-cta" data-go="gbwrite">${icon('book')} Viết lưu bút cho ${esc(D.me.name)}</button>`}
         </div>
@@ -853,6 +916,24 @@ function mount(screen, ctx) {
   on('[data-lbtab]', 'click', (e) => { lbTab = Number(e.currentTarget.dataset.lbtab); rerender(); });
   on('[data-lbcat]', 'click', (e) => { lbCat = Number(e.currentTarget.dataset.lbcat); rerender(); });
   on('[data-lbrange]', 'click', (e) => { lbRange = Number(e.currentTarget.dataset.lbrange); rerender(); });
+  on('[data-pbg]', 'click', (e) => { postBg = e.currentTarget.dataset.pbg; rerender(); });
+  on('[data-gview]', 'click', (e) => { guestView = e.currentTarget.dataset.gview; rerender(); });
+  if (screen === 'public') {
+    const g = document.querySelector('.guest');
+    const ask = (why) => { const w = document.getElementById('gwhy'); if (w) w.textContent = why; document.getElementById('guest')?.classList.add('open'); };
+    // Khách bấm tương tác thì mở sheet mời, nói rõ lợi ích theo ngữ cảnh (F11.R6).
+    const pick = (e) => e.target.closest('[data-guest], .post .acts button, .post [data-go="post"]');
+    g?.addEventListener('click', (e) => {
+      const t = pick(e);
+      if (!t) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      ask(t.dataset.guest ?? (t.closest('.cfs') ? 'thả cảm xúc và bình luận confession này' : 'tương tác với bài này'));
+    }, true);
+    g?.addEventListener('pointerdown', (e) => { if (e.target.closest('.post .acts')) e.stopImmediatePropagation(); }, true);
+    const tt = document.querySelector('.g-toast');
+    clearTimeout(window.__gt); window.__gt = setTimeout(() => tt?.classList.add('show'), reduced() ? 0 : 1800);
+    on('[data-gtoast-x]', 'click', () => tt?.classList.remove('show'));
+  }
   on('[data-pview]', 'click', (e) => { profView = e.currentTarget.dataset.pview; rerender(); });
   on('[data-plike]', 'click', () => { profLiked = !profLiked; rerender(); });
   on('[data-create]', 'click', (e) => { composeType = e.currentTarget.dataset.create; ctx.go('compose'); });

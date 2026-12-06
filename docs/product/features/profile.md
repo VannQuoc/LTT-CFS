@@ -31,18 +31,27 @@ Trang cá nhân là "phòng riêng": tuỳ biến nhiều như Discord, nhưng c
 - **R12** Mỗi acc thích một trang một lần, bỏ thích được. Chủ trang nhận thông báo gộp (`profile.liked`, gộp theo giờ).
 - **R13** Lượt thích trang là một hạng mục của bảng xếp hạng (F08), có chống buff (acc mới tạo dưới `community.antiAbuse.minAccountAgeDays` không tính).
 
-## 6. Dữ liệu
+## 6. Liên kết mạng xã hội và link công khai
+
+- **R14** Trong bio, người dùng thêm tối đa `profile.socialLinks.max` liên kết. Mỗi loại mạng là một mục registry `SocialPlatform` (tên, icon, mẫu URL hợp lệ, cách chuẩn hoá): Facebook, Instagram, Threads, TikTok, Locket, Zalo, Telegram, X, YouTube, Discord, GitHub, Spotify, trang web riêng. Thêm mạng mới = thêm mục registry.
+- **R15** Mỗi liên kết hiện thành **nút tròn nhỏ có logo** của mạng đó dưới bio; nhấn mở tab mới (`rel="noopener noreferrer nofollow"`). Người dùng sắp xếp thứ tự, ẩn hiện từng liên kết, chọn ai thấy (`privacy.socialLinksVisibility`).
+- **R16** Server kiểm tra URL khớp mẫu của mạng (tên miền đúng, chỉ `https`); "trang web riêng" qua danh sách chặn tên miền độc hại. Không gọi tới trang đích để lấy ảnh xem trước.
+- **R17** Mỗi hồ sơ có **link công khai** `/u/[handle]` và nút "Sao chép link hồ sơ"; xem được không cần đăng nhập nếu hồ sơ để công khai (F11).
+- **R18** Hồ sơ hiện **cấp độ** và thanh XP (F12); chủ trang ẩn được.
+
+## 7. Dữ liệu
 
 | Dữ liệu | Service |
 |---|---|
 | `profile_theme` (JSON đã kiểm schema), thứ tự widget | community |
 | `profile_visits(owner_id, visitor_id, last_at)` | community, TTL theo config |
 | `profile_likes(owner_id, liker_id, created_at)` | community |
+| `profile_social_links(account_id, platform, url, position, visible)` | community |
 
-## 7. Khoá config
+## 8. Khoá config
 
-`profile.visits.windowDays`, `profile.visits.dedupeHours`, `profile.visits.retentionDays`, `community.antiAbuse.minAccountAgeDays`. Tính năng: `profile.customTheme`, `profile.visits`, `profile.likes`.
+`profile.visits.windowDays`, `profile.visits.dedupeHours`, `profile.visits.retentionDays`, `community.antiAbuse.minAccountAgeDays`, `profile.socialLinks.max`. Tính năng: `profile.socialLinks`, `profile.customTheme`, `profile.visits`, `profile.likes`.
 
-## 8. Câu hỏi mở
+## 9. Câu hỏi mở
 
-Q06, Q11.
+Q06, Q11, Q17.

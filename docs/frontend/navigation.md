@@ -22,9 +22,9 @@
 | `/login`, `/register`, `/onboarding` | Đăng nhập, đăng ký, onboarding | `(public)` |
 | `/feed`, `/explore`, `/messages`, `/messages/[id]` | Chính | `(app)/(social)` |
 | `/compose` | Soạn bài (`?type=post|confession|story`) | `(app)/(social)` |
-| `/p/[id]`, `/cfs/[number]` | Bài, confession theo số | `(app)/(social)` |
+| `/p/[id]`, `/cfs/[school]/[number]` | Bài, confession theo số; khách xem được nếu công khai (F11) | `(public)` dựng server, phần tương tác nạp khi có phiên |
 | `/tag/[tag]` | Hashtag | `(app)/(social)` |
-| `/u/[handle]` | Trang cá nhân | `(app)/(social)` |
+| `/u/[handle]` | Trang cá nhân; khách xem được nếu công khai (F11) | `(public)` dựng server, phần tương tác nạp khi có phiên |
 | `/me` | Menu Tôi | `(app)/(social)` |
 | `/guestbook`, `/guestbook/write` | Lưu bút | `(app)/(social)` |
 | `/radio`, `/radio/[episode]` | Radio | `(app)/(social)` |
@@ -36,7 +36,11 @@
 
 `/settings/appearance` và `/settings/devices` đã có trong code: giữ đường dẫn, gộp vào nhóm `display` và `security` khi làm lại.
 
-## 3. Đóng vai acc tổ chức
+## 3. Khách chưa đăng nhập
+
+Trang công khai (F11) dùng khung tối giản: header có logo LTT CFS và hai nút Đăng nhập, Đăng ký; không có thanh điều hướng chính. Toast mời và sheet mời theo F11.R5–R6; đăng nhập xong quay về đúng URL (`?next=`, chỉ nhận đường dẫn nội bộ).
+
+## 3a. Đóng vai acc tổ chức
 
 Khi đang đóng vai (F01.R8–R11): thanh nhắc mảnh dưới header ở mọi màn, có nút "Về acc của tôi". Avatar ở thanh điều hướng đổi thành avatar acc đang dùng, có viền báo hiệu.
 

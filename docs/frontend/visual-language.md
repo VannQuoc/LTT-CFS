@@ -21,7 +21,7 @@
 | Vai | Font | Dùng ở |
 |---|---|---|
 | Giao diện | Lexend + font hệ thống dự phòng | Mọi chữ UI |
-| Viết tay | Patrick Hand | Thân confession (Q04), lưu bút, chữ "cfs" của wordmark |
+| Viết tay | Patrick Hand | Thân confession (một font duy nhất, đã chốt Q04), lưu bút, chữ "cfs" của wordmark |
 | Hiển thị | Theo Plan 2 §3.2 (Nunito, Fraunces) | Tiêu đề lớn, tên hiển thị trên hồ sơ (người dùng chọn trong bộ này) |
 
 Không thêm font ngoài bảng; font tên hồ sơ khác bộ đã duyệt là câu hỏi Q06.
@@ -29,7 +29,7 @@ Không thêm font ngoài bảng; font tên hồ sơ khác bộ đã duyệt là 
 ## 4. Giấy note confession
 
 - Hình chữ nhật bo nhẹ, xoay ±0,6° xen kẽ theo số (giảm chuyển động thì không xoay), băng dính nhỏ ở đỉnh bằng màu bán trong suốt.
-- Màu nền theo số `#CFS` (Plan 2 §4.1), chữ `color.note.ink`. Người viết không chọn (F03.R1–R2).
+- Màu nền **ngẫu nhiên** do server gán khi đăng (`note_color`, F03.R2), chữ `color.note.ink`. Người viết không chọn. Client tránh hai note liền nhau cùng màu khi hiển thị.
 - Tiêu đề "#CFS 1287" font UI cỡ nhỏ; thân font viết tay cỡ ≥ 17 px để dễ đọc.
 
 ## 5. Theme hồ sơ
@@ -39,7 +39,7 @@ Không thêm font ngoài bảng; font tên hồ sơ khác bộ đã duyệt là 
 
 ## 6. Icon
 
-Một bộ Phosphor (đã có trong `apps/web`). Bản mẫu vẽ icon riêng trong `kit.js` chỉ để minh hoạ; khi làm thật lấy icon Phosphor tương ứng: `Hash`, `At`, `Smiley`, `Sticker`, `Gif`, `Medal`, `MusicNotes`, `Radio`, `BookOpen`, `Trophy`.
+Một bộ Phosphor (đã có trong `apps/web`). Ngoại lệ duy nhất: logo mạng xã hội trong `SocialLinks` (F04.R15) dùng logo đơn sắc của từng hãng; Phosphor (kiểm lại ở bản 2.1.10 đang dùng) có Facebook, Instagram, Threads, TikTok, Telegram, X, YouTube, Discord, GitHub, Spotify; Zalo và Locket cần SVG riêng theo hướng dẫn thương hiệu (Q17). Nút logo tròn 32 px, nền `surface`, logo màu chữ, rê chuột hiện màu hãng. Bản mẫu vẽ icon riêng trong `kit.js` chỉ để minh hoạ; khi làm thật lấy icon Phosphor tương ứng: `Hash`, `At`, `Smiley`, `Sticker`, `Gif`, `Medal`, `MusicNotes`, `Radio`, `BookOpen`, `Trophy`.
 
 ## 7. Chế độ tối và chuyển động
 

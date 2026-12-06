@@ -1,6 +1,6 @@
 # Tổng quan sản phẩm
 
-> Cập nhật: 07/12/2026 · Trạng thái: đề xuất, chờ chủ dự án duyệt PR.
+> Cập nhật: 07/12/2026 (thêm F11, F12) · Trạng thái: đề xuất, chờ chủ dự án duyệt PR.
 
 ## 1. Định vị
 
@@ -42,6 +42,7 @@ Tên hiển thị: **LTT CFS** (wordmark: chữ "LTT" trong ô đậm + "cfs" vi
 | Số radio | Một chương trình LTT Radio phát Chủ nhật 20:00 |
 | Thành tựu | Ghi nhận do sự kiện hoặc hoạt động trao, hiện trên trang cá nhân. Khác **huy hiệu xác minh** của Community (Plan 4) |
 | Độ hot | Điểm xếp hạng từ tương tác, giảm theo thời gian (F08) |
+| XP, cấp độ | Điểm hoạt động tích luỹ và cấp suy ra từ đó (F12); khác thành tựu và huy hiệu |
 
 ## 5. Bản đồ tính năng
 
@@ -52,13 +53,15 @@ Giai đoạn theo Plan 5. "RFC" nghĩa là tính năng chưa có trong Plan 5, c
 | F01 | Đăng ký, khối và khoá, chuyển acc | P1 (khối, khoá: bổ sung) | identity, community | Chuyển acc dùng người quản lý đã có (T12) |
 | F02 | Bảng tin, bài viết, hashtag, gắn thẻ | P1 (hashtag, gắn thẻ: bổ sung) | content | Gắn thẻ tạo thông báo (notification) |
 | F03 | Confession giấy note | P1 | content | Thay đổi trình bày, không đổi dữ liệu |
-| F04 | Trang cá nhân tuỳ biến, lượt ghé, thích trang | P1 phần cơ bản, phần tuỳ biến RFC | community, media | |
+| F04 | Trang cá nhân tuỳ biến, lượt ghé, thích trang, liên kết mạng xã hội | P1 phần cơ bản, phần tuỳ biến RFC | community, media | |
 | F05 | GIF, emoji riêng, sticker, nhạc | RFC (P3 cùng story) | media, community, content | GIPHY, Spotify qua server |
 | F06 | Lưu bút | RFC (P5+, cần trước cuối khoá 2027) | content | Niêm phong theo khoá |
 | F07 | LTT Radio | RFC (P5+) | campus (module radio) | AI soạn kịch bản, TTS; vấn đề bản quyền nhạc (Q07) |
 | F08 | Sự kiện, thành tựu, bảng xếp hạng | RFC (P5+) | community (sự kiện, thành tựu), content (độ hot) | |
 | F09 | Cài đặt, quyền riêng tư | P1 | settings, community | Dựng từ registry (Plan 2 §8.10) |
 | F10 | Mục Quản lý | P1 | moderation, community | Gom mọi vai vào một lối vào |
+| F11 | Xem không cần đăng nhập, lời mời đăng ký | P1 | gateway, content, community | Vẫn `noindex` (Plan 2 §6) |
+| F12 | XP và cấp độ, khoá tính năng theo cấp | RFC (P5+) | community | Confession không cho XP (chống lộ người viết) |
 
 ## 6. Ngoài phạm vi (hiện tại)
 

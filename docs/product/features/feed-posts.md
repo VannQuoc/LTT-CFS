@@ -18,6 +18,7 @@ Một bảng tin chung cho bài thường và confession, chia tab Dành cho b�
 - **R5** Đăng với acc đang dùng (F01.R9). Phạm vi: Công khai trong trường, Nhóm, Bạn bè.
 - **R6** Thanh công cụ: `#` chèn hashtag, `@` chèn gắn thẻ, GIF, sticker, emoji riêng, nhạc (F05); hàng chip: bình chọn, địa điểm, sự kiện. Mỗi loại đính kèm là một mục trong registry đính kèm (Plan 1 §5), không thêm nhánh `if` trong lõi.
 - **R7** Mỗi bài tối đa `content.post.maxAttachments` đính kèm và một bản nhạc.
+- **R16** Bài thường (không phải confession) được **chỉnh trình bày**: nền màu cho bài chữ ngắn (bộ nền có sẵn, như status nền màu), chọn font trong bộ đã duyệt cho bài chữ ngắn. Chỉ áp dụng trên bảng tin, không áp vào confession (đã chốt Q04). Bài dài hơn `content.post.styledMaxChars` thì tự về kiểu thường.
 
 ## 4. Hashtag
 
@@ -44,7 +45,7 @@ Sự kiện mới (qua outbox): `content.post.mentioned.v1` `{postId, mentionedA
 
 ## 7. Khoá config
 
-`feed.defaultTab`, `content.post.maxAttachments`, `content.hashtag.maxPerPost`, `content.hashtag.suggestTtlSec`, `content.mention.maxPerPost`. Tính năng: `content.hashtags`, `content.mentions`.
+`feed.defaultTab`, `content.post.maxAttachments`, `content.hashtag.maxPerPost`, `content.hashtag.suggestTtlSec`, `content.mention.maxPerPost`, `content.post.styledMaxChars`. Tính năng: `content.hashtags`, `content.mentions`.
 
 ## 8. Câu hỏi mở
 

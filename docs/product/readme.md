@@ -25,13 +25,15 @@
 | [features/accounts.md](features/accounts.md) | F01 Đăng ký (khối, khoá), đăng nhập, acc quản lý và chuyển acc |
 | [features/feed-posts.md](features/feed-posts.md) | F02 Bảng tin, bài viết, hashtag, gắn thẻ, cảm xúc, bình luận |
 | [features/confession.md](features/confession.md) | F03 Confession giấy note, chống lộ danh tính |
-| [features/profile.md](features/profile.md) | F04 Trang cá nhân tuỳ biến, lượt khách ghé, thích trang |
+| [features/profile.md](features/profile.md) | F04 Trang cá nhân tuỳ biến, lượt khách ghé, thích trang, liên kết mạng xã hội |
 | [features/expression.md](features/expression.md) | F05 GIF (GIPHY), emoji riêng, sticker, nhạc (Spotify) |
 | [features/guestbook.md](features/guestbook.md) | F06 Lưu bút |
 | [features/radio.md](features/radio.md) | F07 LTT Radio Chủ nhật 20:00 |
 | [features/achievements.md](features/achievements.md) | F08 Sự kiện, thành tựu, bảng xếp hạng độ hot |
 | [features/settings-privacy.md](features/settings-privacy.md) | F09 Cài đặt và quyền riêng tư |
 | [features/management.md](features/management.md) | F10 Mục Quản lý (mod, admin, acc lớp) |
+| [features/public-web.md](features/public-web.md) | F11 Link công khai xem không cần đăng nhập, lời mời đăng ký |
+| [features/levels.md](features/levels.md) | F12 XP, cấp độ, khoá tính năng theo cấp |
 
 Tiện ích học đường (TKB, thầy cô, quán ăn), Khoảnh khắc, tin nhắn, story đã có trong Plan 2 §8.5–§8.7 và Plan 5; đặc tả này chỉ ghi phần thay đổi khi có.
 
