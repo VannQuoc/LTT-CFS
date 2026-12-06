@@ -41,6 +41,8 @@ it('kiểm tra quyền, phiên bản, schema và xác nhận trước khi ghi', 
           status: async () => [],
           store: {
             batch: async () => [],
+            previewImport: vi.fn(),
+            confirmImport: vi.fn(),
             snapshot: async () => [],
             historyPage: async () => ({ items: [], nextCursor: null }),
             history: async () => [],

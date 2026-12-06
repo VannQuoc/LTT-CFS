@@ -327,6 +327,36 @@ it('chỉ cấp quyền thường khi chưa xác minh MFA và hạ quyền thao 
   expect(await mfa.verify(actor, proof)).toBe(false);
 });
 
+it('trả trạng thái MFA mới của quản trị theo cấp khi bên gọi yêu cầu', async () => {
+  await db.execute(
+    sql`UPDATE users SET platform_admin = false WHERE id = ${owner}`,
+  );
+  const actor = await session();
+  const enrollment = await mfa.start(actor, true);
+  if (!enrollment) throw new Error('Thiếu thiết lập TOTP.');
+  const secret = decodeBase32(enrollment.secret);
+  const counter = BigInt(
+    Math.floor(Date.now() / 1000 / enrollment.periodSeconds),
+  );
+  const code = totp(secret, counter, enrollment.digits);
+  expect(await mfa.confirm(actor, code, true)).toBeDefined();
+  expect(await mfa.systemAdminAssurance(actor)).toEqual({
+    systemAdmin: false,
+    verified: false,
+  });
+  expect(await mfa.systemAdminAssurance(actor, true)).toEqual({
+    systemAdmin: false,
+    verified: false,
+    freshMfa: true,
+  });
+  await db.execute(
+    sql`UPDATE sessions SET mfa_verified_at = NULL WHERE id = ${actor.sessionId}`,
+  );
+  expect(await mfa.systemAdminAssurance(actor, true)).toMatchObject({
+    freshMfa: false,
+  });
+});
+
 it('cấp và thu quyền lặp an toàn, đồng thời thu hồi phiên cũ', async () => {
   const directory = new PgDirectory(db);
   expect(

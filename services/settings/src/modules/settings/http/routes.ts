@@ -3,6 +3,7 @@ import {
   settingsAddress,
   settingsIfMatch,
   settingsRoutes,
+  settingsRegistry,
 } from '@ltt/contracts';
 import type {
   AppEnvironment,
@@ -12,6 +13,7 @@ import type {
 import { authenticateBearer } from '@ltt/service-kit';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { readImportYaml } from './import-yaml.js';
 import type { ChangeSetting } from '../application/change-setting.js';
 import {
   definitionFor,
@@ -74,10 +76,15 @@ export function registerSettingsRoutes(
     auth: Auth;
     store: Pick<
       PgSettingsStore,
-      'snapshot' | 'historyPage' | 'history' | 'batch'
+      | 'snapshot'
+      | 'historyPage'
+      | 'history'
+      | 'batch'
+      | 'previewImport'
+      | 'confirmImport'
     >;
     prefs: Pick<PgPreferences, 'read' | 'change'>;
-    useCase: Pick<ChangeSetting, 'execute' | 'prepare'>;
+    useCase: Pick<ChangeSetting, 'execute' | 'prepare' | 'validateOverride'>;
     environment: AppEnvironment;
     status(): Promise<z.output<typeof serviceStatusEntry>[]>;
     operatorToken: string;
@@ -89,6 +96,7 @@ export function registerSettingsRoutes(
     route: Route,
     run: (request: FastifyRequest, actor: string) => Promise<unknown>,
     validateInput?: (request: FastifyRequest) => void,
+    scopedReauth = false,
   ) {
     server.route({
       method: route.method,
@@ -129,6 +137,7 @@ export function registerSettingsRoutes(
             singleHeader(request, 'authorization'),
             route.permission === 'SYSTEM_ADMIN',
             request.id,
+            scopedReauth,
           );
           return route.result.parse(await run(request, actor));
         } catch (error) {
@@ -202,6 +211,95 @@ export function registerSettingsRoutes(
         if (mutation.action === 'set')
           definitionFor({ scope, key, scopeId }).validate(mutation.value);
       },
+    );
+    const importTarget = async (
+      request: FastifyRequest,
+      actor: string,
+      scopeId?: string,
+    ) => {
+      const { schoolId } = await access(request, actor, scopeId);
+      return {
+        scope,
+        scopeId,
+        definition(key: string) {
+          return definitionFor({ scope, scopeId, schoolId, key });
+        },
+      };
+    };
+    register(
+      routes.importPreview,
+      async (request, actor) => {
+        const { scopeId } = parse(
+          routes.importPreview.params,
+          request.params,
+        ) as { scopeId?: string };
+        const target = await importTarget(request, actor, scopeId);
+        const { yaml } = parse(routes.importPreview.body, request.body);
+        const limitKey = 'ops.settings.importMaxBytes';
+        const limitDefinition = settingsRegistry[limitKey];
+        const configured = (await store.snapshot('platform')).find(
+          (row) =>
+            row.scope === 'platform' && row.key === limitKey && !row.deleted,
+        );
+        const limit = limitDefinition.schema.safeParse(configured?.value);
+        const { file, fileHash } = readImportYaml(
+          yaml,
+          limit.success ? limit.data : limitDefinition.default,
+        );
+        for (const [key, value] of Object.entries(file.effective ?? {}))
+          target.definition(key).validate(value);
+        return store.previewImport(
+          target,
+          actor,
+          fileHash,
+          Object.entries(file.overrides).map(([key, override]) => {
+            const definition = target.definition(key);
+            if (override.locked && !definition.lockable)
+              throw new SettingsFailure(400, 'setting_not_lockable');
+            const next = {
+              ...override,
+              value: definition.validate(override.value),
+            };
+            return {
+              address: definition.address,
+              next,
+              validate() {
+                if (isForced(key, environment))
+                  throw new SettingsAccessError('p1.conflict');
+                useCase.validateOverride(definition, next);
+              },
+            };
+          }),
+        );
+      },
+      undefined,
+      scope !== 'platform',
+    );
+    register(
+      routes.importConfirm,
+      async (request, actor) => {
+        const { scopeId, jobId } = parse(
+          routes.importConfirm.params,
+          request.params,
+        ) as { scopeId?: string; jobId: string };
+        const target = await importTarget(request, actor, scopeId);
+        const confirmation = parse(routes.importConfirm.body, request.body);
+        return store.confirmImport(target, actor, jobId, (diff) =>
+          diff.map(({ key, version, after }) => {
+            if (isForced(key, environment))
+              throw new SettingsAccessError('p1.conflict');
+            return useCase.prepare(
+              target.definition(key),
+              actor,
+              { action: 'set', ...after, ...confirmation },
+              version,
+              request.id,
+            );
+          }),
+        );
+      },
+      undefined,
+      scope !== 'platform',
     );
     register(routes.history, async (request, actor) => {
       const { scopeId } = parse(routes.history.params, request.params) as {

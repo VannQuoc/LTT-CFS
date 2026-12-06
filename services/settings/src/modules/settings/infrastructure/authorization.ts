@@ -81,16 +81,24 @@ export function createSettingsAuthorization(
       authorization: string,
       admin: boolean,
       requestId: string,
+      scopedReauth = false,
     ) {
       const token = /^Bearer ([^\s,]+)$/iu.exec(authorization)?.[1];
       const actor = token && (await verifyAccess(token));
       if (!actor) throw new SettingsAccessError('p1.invalid_session');
       const result = identityAdminAccess.parse(
-        await call(p1Routes.adminAccess, requestId, authorization),
+        await call(
+          p1Routes.adminAccess,
+          requestId,
+          authorization,
+          scopedReauth
+            ? new URLSearchParams({ includeFreshMfa: 'true' })
+            : undefined,
+        ),
       );
       if (admin && !result.systemAdmin)
         throw new SettingsAccessError('p1.forbidden');
-      if (admin && !result.verified)
+      if ((admin && !result.verified) || (scopedReauth && !result.freshMfa))
         throw new SettingsAccessError('p1.reauth_required');
       return actor.userId.toLowerCase();
     },

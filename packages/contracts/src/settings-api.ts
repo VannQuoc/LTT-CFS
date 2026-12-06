@@ -39,6 +39,32 @@ const settingBatchWrite = z.strictObject({
 const settingBatchSaved = z.strictObject({
   items: z.array(settingSaved.extend({ key })),
 });
+const importedOverride = z.strictObject({
+  value: z.json(),
+  locked: z.boolean(),
+});
+export const settingsImportFile = z.strictObject({
+  format: z.literal(1),
+  overrides: z.record(key, importedOverride),
+  effective: z.record(key, z.json()).optional(),
+});
+export const settingsImportDiff = z.array(
+  z.strictObject({
+    key,
+    version,
+    before: settingOverride,
+    after: importedOverride,
+  }),
+);
+const importPreview = z.strictObject({
+  jobId: id,
+  fileHash: z.string().regex(/^[a-f0-9]{64}$/u),
+  diff: settingsImportDiff,
+});
+const importConfirm = z.strictObject({
+  confirmed: z.literal(true),
+  reason: z.string().trim().min(1).max(1000).optional(),
+});
 const cursor = z
   .string()
   .regex(/^[1-9][0-9]{0,18}$/u)
@@ -219,6 +245,26 @@ const scoped = <
       empty,
       settingWrite,
       settingSaved,
+    ),
+    importPreview: make(
+      'POST',
+      `${path}/import`,
+      permission,
+      params,
+      empty,
+      z.strictObject({ yaml: z.string().min(1) }),
+      importPreview,
+    ),
+    importConfirm: make(
+      'POST',
+      `${path}/import/:jobId/confirm`,
+      permission,
+      suffix === 'platform'
+        ? z.strictObject({ jobId: id })
+        : scopeParams.extend({ jobId: id }),
+      empty,
+      importConfirm,
+      settingBatchSaved,
     ),
     history: make(
       'GET',

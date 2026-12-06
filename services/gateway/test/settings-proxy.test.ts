@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { internalRoutes, p1Failure, settingsRoutes } from '@ltt/contracts';
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -130,4 +131,43 @@ it('trả 503 khi body upstream Settings sai hợp đồng', async () => {
   expect(result.statusCode).toBe(503);
   expect(result.json()).toEqual(p1Failure('p1.unavailable'));
   expect(call).toHaveBeenCalledOnce();
+});
+
+it('chuyển tiếp bản xem trước YAML theo cấp và lỗi xung đột khi xác nhận', async () => {
+  const { importPreview, importConfirm } = settingsRoutes.school;
+  const scopeId = randomUUID();
+  const jobId = randomUUID();
+  const payload = { yaml: 'format: 1\noverrides: {}' };
+  const preview = { jobId, fileHash: 'a'.repeat(64), diff: [] };
+  call.mockResolvedValueOnce(Response.json(preview));
+  const result = await app.server.inject({
+    method: 'POST',
+    url: importPreview.publicPath.replace(':scopeId', scopeId),
+    headers,
+    payload,
+  });
+  expect(result.statusCode).toBe(200);
+  expect(result.json()).toEqual(preview);
+  expect(call).toHaveBeenCalledWith(
+    'settings',
+    importPreview,
+    expect.objectContaining({ params: { scopeId }, body: payload }),
+  );
+  call.mockResolvedValueOnce(
+    Response.json(p1Failure('p1.conflict'), { status: 409 }),
+  );
+  const conflict = await app.server.inject({
+    method: 'POST',
+    url: importConfirm.publicPath
+      .replace(':scopeId', scopeId)
+      .replace(':jobId', jobId),
+    headers,
+    payload: { confirmed: true },
+  });
+  expect(conflict.statusCode).toBe(409);
+  expect(call).toHaveBeenLastCalledWith(
+    'settings',
+    importConfirm,
+    expect.objectContaining({ params: { scopeId, jobId } }),
+  );
 });

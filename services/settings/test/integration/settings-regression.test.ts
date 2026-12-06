@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import {
   configSections,
@@ -12,12 +12,14 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { ChangeSetting } from '../../src/modules/settings/application/change-setting.js';
 import { definitionFor } from '../../src/modules/settings/http/registry.js';
 import { registerSettingsRoutes } from '../../src/modules/settings/http/routes.js';
+import { SettingsAccessError } from '../../src/modules/settings/infrastructure/authorization.js';
 import { PgPreferences } from '../../src/modules/settings/infrastructure/pg-preferences.js';
 import { PgSettingsStore } from '../../src/modules/settings/infrastructure/pg-settings.js';
 
 const cleanup = new AsyncDisposableStack();
 const actor = randomUUID();
 const member = randomUUID();
+const delegate = randomUUID();
 const school = randomUUID();
 const group = randomUUID();
 const banner = 'ops.maintenance.banner';
@@ -72,9 +74,24 @@ beforeAll(async () => {
         registerSettingsRoutes(server, {
           auth: {
             verifyService: async () => 'gateway',
-            authenticate: async (authorization) =>
-              authorization === 'Bearer admin' ? actor : member,
-            scope: async () => ({ schoolId: school, groupKind: 'club' }),
+            authenticate: async (authorization, admin) => {
+              if (admin && authorization !== 'Bearer admin')
+                throw new SettingsAccessError('p1.forbidden');
+              return authorization === 'Bearer admin'
+                ? actor
+                : authorization === 'Bearer delegate'
+                  ? delegate
+                  : member;
+            },
+            scope: async (user, scope, id, _requestId, access) => {
+              if (
+                access !== 'member' &&
+                ((user !== actor && user !== delegate) ||
+                  id !== (scope === 'school' ? school : group))
+              )
+                throw new SettingsAccessError('p1.forbidden');
+              return { schoolId: school, groupKind: 'club' };
+            },
           },
           store,
           prefs,
@@ -95,7 +112,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE config_values, feature_values, settings_history, outbox, user_prefs, erased_users, inbox RESTART IDENTITY`,
+    sql`TRUNCATE import_jobs, config_values, feature_values, settings_history, outbox, user_prefs, erased_users, inbox RESTART IDENTITY`,
   );
   kv.clear();
   remove.mockClear();
@@ -600,4 +617,211 @@ it('xuất YAML với giá trị hiệu lực cho toàn bộ khoá thuộc cấp
   expect(lines.slice(section + 1)).toHaveLength(registry.length);
   expect(entries(lines.slice(section + 1))).toEqual(expected);
   expect(yaml).not.toContain(operatorToken);
+});
+
+const sensitiveThreshold = 'media.scanner.sensitiveThreshold';
+const restrictedThreshold = 'media.scanner.restrictedThreshold';
+const importFile = (overrides: Record<string, unknown>) =>
+  JSON.stringify({
+    format: 1,
+    overrides: Object.fromEntries(
+      Object.entries(overrides).map(([key, value]) => [
+        key,
+        { value, locked: false },
+      ]),
+    ),
+  });
+const preview = (yaml: string, scope: Scope = 'platform', user = 'admin') =>
+  request(
+    path(settingsRoutes[scope].importPreview, scope),
+    { yaml },
+    user,
+    'POST',
+  );
+const confirm = (
+  jobId: string,
+  scope: Scope = 'platform',
+  user = 'admin',
+  body: { confirmed: boolean; reason?: string } = { confirmed: true },
+) =>
+  request(
+    path(settingsRoutes[scope].importConfirm, scope).replace(':jobId', jobId),
+    body,
+    user,
+    'POST',
+  );
+
+it('xem trước YAML vừa xuất cho diff rỗng và xác nhận không ghi lịch sử', async () => {
+  expect((await write('platform', banner, 0, set('xin chao'))).statusCode).toBe(
+    200,
+  );
+  const { yaml } = (await request(settingsRoutes.platform.export.path)).json<{
+    yaml: string;
+  }>();
+  const result = await preview(yaml);
+  expect(result.statusCode).toBe(200);
+  const { jobId } = result.json<{ jobId: string }>();
+  expect(result.json()).toEqual({
+    jobId,
+    diff: [],
+    fileHash: createHash('sha256').update(yaml).digest('hex'),
+  });
+  expect((await confirm(jobId)).json()).toEqual({ items: [] });
+  expect(await db.execute(sql`SELECT status FROM import_jobs`)).toEqual([
+    { status: 'applied' },
+  ]);
+  expect(await db.execute(sql`SELECT 1 FROM settings_history`)).toHaveLength(1);
+});
+
+it.each([
+  ['khoá không có trong registry', importFile({ 'unknown.setting': 1 }), 404],
+  ['giá trị sai kiểu', importFile({ [banner]: 123 }), 400],
+  [
+    'giá trị vi phạm ràng buộc chéo',
+    importFile({ [sensitiveThreshold]: 0.9 }),
+    400,
+  ],
+  [
+    'alias lồng nhau theo cấp số nhân',
+    [
+      'format: 1',
+      'overrides:',
+      '  ops.maintenance.banner: {value: &a [x, x, x, x, x, x, x, x], locked: false}',
+      'effective:',
+      '  ops.maintenance.banner: &b [*a, *a, *a, *a, *a, *a, *a, *a]',
+      '  auth.google: &c [*b, *b, *b, *b, *b, *b, *b, *b]',
+    ].join('\n'),
+    400,
+  ],
+  ['thẻ tuỳ biến', 'format: 1\noverrides: !private {}', 400],
+  ['khoá YAML trùng', 'format: 1\noverrides: {}\noverrides: {}', 400],
+] as const)(
+  'từ chối %s và không lưu bản xem trước',
+  async (_label, yaml, status) => {
+    expect((await preview(yaml)).statusCode).toBe(status);
+    expect(await db.execute(sql`SELECT 1 FROM import_jobs`)).toEqual([]);
+    expect(await db.execute(sql`SELECT 1 FROM settings_history`)).toEqual([]);
+  },
+);
+
+it('kiểm tra kích thước UTF-8 theo giới hạn hệ thống hiện hành', async () => {
+  const yaml = importFile({ [banner]: '\u00e9'.repeat(80) });
+  const limit = 'ops.settings.importMaxBytes';
+  expect((await write('platform', limit, 0, set(yaml.length))).statusCode).toBe(
+    200,
+  );
+  expect((await preview(yaml)).statusCode).toBe(400);
+  expect(await db.execute(sql`SELECT 1 FROM import_jobs`)).toEqual([]);
+  expect(
+    (await write('platform', limit, 1, set(Buffer.byteLength(yaml))))
+      .statusCode,
+  ).toBe(200);
+  expect((await preview(yaml)).statusCode).toBe(200);
+});
+
+it('kiểm tra cấp, người tạo và registry khi xem trước và xác nhận', async () => {
+  const yaml = importFile({ [anonymous]: true });
+  expect((await preview(yaml, 'platform')).statusCode).toBe(400);
+  for (const scope of ['school', 'group'] as const) {
+    expect((await preview(yaml, scope, 'member')).statusCode).toBe(403);
+    const result = await preview(yaml, scope);
+    expect(result.statusCode).toBe(200);
+    const { jobId } = result.json<{ jobId: string }>();
+    expect((await confirm(jobId, scope, 'member')).statusCode).toBe(403);
+    expect((await confirm(jobId, scope, 'delegate')).statusCode).toBe(404);
+    expect(
+      (await confirm(jobId, scope === 'school' ? 'group' : 'school'))
+        .statusCode,
+    ).toBe(404);
+    expect((await confirm(jobId, scope)).statusCode).toBe(200);
+  }
+});
+
+it('kiểm tra lại khoá cấp trên khi xác nhận bản xem trước của nhóm', async () => {
+  const result = await preview(importFile({ [anonymous]: true }), 'group');
+  expect(result.statusCode).toBe(200);
+  const { jobId } = result.json<{ jobId: string }>();
+  expect(
+    (await write('school', anonymous, 0, set(false, true))).statusCode,
+  ).toBe(200);
+  expect((await confirm(jobId, 'group')).statusCode).toBe(409);
+  expect(
+    await db.execute(
+      sql`SELECT 1 FROM feature_values WHERE scope_type = 'group'`,
+    ),
+  ).toEqual([]);
+  expect(
+    (await preview(importFile({ [anonymous]: true }), 'group')).statusCode,
+  ).toBe(409);
+});
+
+it('kiểm tra trạng thái sau cả lô và ghi lịch sử đúng một lần', async () => {
+  const result = await preview(
+    importFile({ [sensitiveThreshold]: 0.9, [restrictedThreshold]: 0.95 }),
+  );
+  expect(result.statusCode).toBe(200);
+  const { jobId, diff } = result.json<{ jobId: string; diff: unknown[] }>();
+  expect(diff).toHaveLength(2);
+  expect((await confirm(jobId)).statusCode).toBe(400);
+  expect(await db.execute(sql`SELECT 1 FROM outbox`)).toEqual([]);
+  const results = await Promise.all(
+    [1, 2].map(() =>
+      confirm(jobId, 'platform', 'admin', {
+        confirmed: true,
+        reason: 'kiem thu',
+      }),
+    ),
+  );
+  expect(results.map((item) => item.statusCode).sort()).toEqual([200, 409]);
+  expect(
+    await db.execute(
+      sql`SELECT actor_id, reason FROM settings_history ORDER BY id`,
+    ),
+  ).toEqual([
+    { actor_id: actor, reason: 'kiem thu' },
+    { actor_id: actor, reason: 'kiem thu' },
+  ]);
+  expect(await db.execute(sql`SELECT 1 FROM outbox`)).toHaveLength(2);
+});
+
+it('hoàn tác cả lô nếu một khoá phía sau đã đổi sau khi xem trước', async () => {
+  const result = await preview(
+    importFile({ [banner]: 'new', [google]: false }),
+  );
+  expect(result.statusCode).toBe(200);
+  const { jobId } = result.json<{ jobId: string }>();
+  expect((await write('platform', google, 0, set(false))).statusCode).toBe(200);
+  const conflict = await confirm(jobId);
+  expect(conflict.statusCode).toBe(409);
+  expect(conflict.json()).toMatchObject({
+    current: { key: google, version: 1 },
+  });
+  expect(
+    await db.execute(sql`SELECT 1 FROM config_values WHERE key = ${banner}`),
+  ).toEqual([]);
+  expect(await db.execute(sql`SELECT 1 FROM settings_history`)).toHaveLength(1);
+  expect(await db.execute(sql`SELECT 1 FROM outbox`)).toHaveLength(1);
+  expect(await db.execute(sql`SELECT status FROM import_jobs`)).toEqual([
+    { status: 'pending' },
+  ]);
+});
+
+it('trả xung đột khi khoá liên quan đổi phạm vi giá trị hợp lệ sau khi xem trước', async () => {
+  const result = await preview(importFile({ [sensitiveThreshold]: 0.8 }));
+  expect(result.statusCode).toBe(200);
+  const { jobId } = result.json<{ jobId: string }>();
+  expect(
+    (await write('platform', restrictedThreshold, 0, set(0.75))).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await confirm(jobId, 'platform', 'admin', {
+        confirmed: true,
+        reason: 'kiem thu',
+      })
+    ).statusCode,
+  ).toBe(409);
+  expect(await db.execute(sql`SELECT key FROM settings_history`)).toEqual([
+    { key: restrictedThreshold },
+  ]);
 });

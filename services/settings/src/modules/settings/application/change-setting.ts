@@ -34,7 +34,7 @@ export class ChangeSetting {
     }
     const next =
       mutation.action === 'set'
-        ? this.#validate(definition, {
+        ? this.validateOverride(definition, {
             value: mutation.value,
             locked: mutation.locked ?? false,
           })
@@ -47,12 +47,12 @@ export class ChangeSetting {
         if (mutation.action !== 'rollback') return next;
         const previous = await historical(mutation.version);
         if (!previous) throw new SettingsFailure(404, 'version_not_found');
-        return this.#validate(definition, previous);
+        return this.validateOverride(definition, previous);
       },
     ];
   }
 
-  #validate(definition: Definition, override: Override): Override {
+  validateOverride(definition: Definition, override: Override): Override {
     if ('deleted' in override) return override;
     if (override.locked && !definition.lockable) {
       throw new SettingsFailure(400, 'setting_not_lockable');

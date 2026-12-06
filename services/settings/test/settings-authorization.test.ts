@@ -49,7 +49,7 @@ function accessToken() {
   );
 }
 
-const identity = vi.fn<() => Promise<Response>>();
+const identity = vi.fn<(query: URLSearchParams) => Promise<Response>>();
 const community = vi.fn<(query: URLSearchParams) => Promise<Response>>();
 const change = vi.fn<SettingsStore['change']>();
 const snapshot = vi.fn(async () => []);
@@ -68,7 +68,7 @@ beforeEach(async () => {
     override: await decide(async () => undefined),
   }));
   vi.stubGlobal('fetch', async (url: URL) => {
-    if (url.hostname === 'identity') return identity();
+    if (url.hostname === 'identity') return identity(url.searchParams);
     if (url.hostname === 'community') return community(url.searchParams);
     throw new Error('Origin không xác định');
   });
@@ -118,6 +118,8 @@ beforeEach(async () => {
             history,
             historyPage: async () => ({ items: [], nextCursor: null }),
             batch,
+            previewImport: vi.fn(),
+            confirmImport: vi.fn(),
           },
           prefs: { read, change: savePreferences },
           useCase: new ChangeSetting({ change, history }, new Set()),
@@ -367,3 +369,40 @@ it('từ chối giá trị sai trong lô trước khi gọi dịch vụ và DB',
   expect(community).not.toHaveBeenCalled();
   expect(batch).not.toHaveBeenCalled();
 });
+
+it.each(['school', 'group'] as const)(
+  'kiểm tra MFA mới và quyền khi nhập YAML cấp %s',
+  async (scope) => {
+    const routes = settingsRoutes[scope];
+    const preview = routes.importPreview.path.replace(':scopeId', scopeId);
+    const confirm = routes.importConfirm.path
+      .replace(':scopeId', scopeId)
+      .replace(':jobId', randomUUID());
+    for (const [url, payload] of [
+      [preview, { yaml: 'format: 1' }],
+      [confirm, { confirmed: true }],
+    ] as const) {
+      await expectFailure(
+        request(url, payload, accessToken(), 'POST'),
+        'p1.reauth_required',
+      );
+      expect(identity.mock.lastCall?.[0].get('includeFreshMfa')).toBe('true');
+      expect(community).not.toHaveBeenCalled();
+    }
+    identity.mockResolvedValueOnce(
+      Response.json({ systemAdmin: false, verified: false, freshMfa: true }),
+    );
+    community.mockResolvedValueOnce(
+      Response.json({
+        member: true,
+        permissions: '0',
+        scope: { type: scope === 'school' ? 'school' : 'club', schoolId },
+      }),
+    );
+    await expectFailure(
+      request(preview, { yaml: 'format: 1' }, accessToken(), 'POST'),
+      'p1.forbidden',
+    );
+    expect(community).toHaveBeenCalledTimes(1);
+  },
+);

@@ -117,6 +117,7 @@ export const identityMe = postAuthor.extend({ systemAdmin: z.boolean() });
 export const identityAdminAccess = z.strictObject({
   systemAdmin: z.boolean(),
   verified: z.boolean(),
+  freshMfa: z.boolean().optional(),
 });
 const count = z.int().nonnegative();
 export const adminUserCount = z.strictObject({ users: count });

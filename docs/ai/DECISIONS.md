@@ -312,7 +312,8 @@
 - **Quyết định**: Settings hỏi Identity về phiên và MFA hiện tại. Khi sửa cấp trường hoặc nhóm, Settings gọi tuyến quyền của Community với `includeScope=true` để lấy loại nhóm và trường cha từ nguồn có thẩm quyền. Tuyến đọc khoá người xem giữ các bên gọi như D-040. Đường đọc lịch sử P0 dùng token vận hành qua loopback để bootstrap và smoke test. API ghi dùng JWT và ghi phiên bản trong body, có thể gửi cùng `If-Match`.
 - **Vì sao**: Cùng danh tính và quyền được xác minh tại Gateway và service đích. Trường khác có khoá cùng tên vẫn không giới hạn nhóm ngoài trường đó. Một hàng cá nhân dùng chung cho các không gian, còn phản hồi có thể tính giá trị hiệu lực riêng từng không gian.
 - **Đừng đảo ngược khi**: Cài đặt cá nhân đi vào một khoá KV theo người dùng. Đường ghi thành công khi KV đã có phiên bản, còn outbox đối soát nếu chậm hoặc lỗi. Xoá dùng khoá giao dịch cùng đường đồng bộ, giữ dấu ID đã xoá và kiểm tra inbox để chạy lặp an toàn. Lịch sử giữ thay đổi quản trị. File xuất chỉ chứa giá trị ghi đè và trạng thái khoá hệ thống theo định dạng có phiên bản.
-- **Nguồn**: T17, Plan 3 §13, Plan 4 §14.9, D-040 và D-043. Đã tra Context7 cho `@nats-io/kv` 3.5.0. Việc khai báo trực tiếp `yaml@2.9.1` để nhập file chờ chủ dự án duyệt.
+- **Nguồn**: T17, Plan 3 §13, Plan 4 §14.9, D-040 và D-043. Đã tra Context7 cho `@nats-io/kv` 3.5.0. Chủ dự án đã duyệt khai báo trực tiếp `yaml@2.9.1` trong T17b. Đã tra Context7 cho phiên bản này.
+- **Bổ sung T17b**: Nhập dùng định dạng 1 ở một phạm vi mỗi lần. Bản xem trước gắn với người tạo và phạm vi, lưu băm tệp và diff có phiên bản. Xác nhận kiểm quyền và MFA mới, khoá bản xem trước và áp dụng cả diff cùng lịch sử và outbox trong một giao dịch. Identity chỉ trả thêm `freshMfa` khi bên gọi gửi `includeFreshMfa=true`.
 
 ## D-045 · Mã hồ sơ được giữ khi thử lại việc ghim bằng chứng
 

@@ -77,8 +77,10 @@ export function createDirectoryHandlers({
     }),
     [p1Routes.adminAccess.path]: handler(
       p1Routes.adminAccess,
-      async (_request, actor) => {
-        const access = await mfa.systemAdminAssurance(actor);
+      async (request, actor) => {
+        const includeFreshMfa =
+          new URL(request.url).searchParams.get('includeFreshMfa') === 'true';
+        const access = await mfa.systemAdminAssurance(actor, includeFreshMfa);
         return access
           ? identityJson(identityAdminAccess.parse(access))
           : failure('p1.invalid_session');

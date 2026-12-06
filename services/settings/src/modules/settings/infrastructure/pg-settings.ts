@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   configConstraints,
   isSettingKey,
   settingsChanged,
+  settingsImportDiff,
   settingsRegistry,
   settingsUpdate,
 } from '@ltt/contracts';
@@ -13,6 +15,14 @@ import { captureTrace, settingsKvKey } from '@ltt/service-kit';
 import { SettingsFailure, SettingsVersionConflict } from '../domain/state.js';
 import type { Override, Value } from '../domain/state.js';
 import type { Address, SettingsStore } from '../application/ports.js';
+
+type Change = Parameters<SettingsStore['change']>;
+type ImportTarget = Pick<Address, 'scope' | 'scopeId'>;
+type ImportCandidate = {
+  address: Address;
+  next: Extract<Override, { value: Value }>;
+  validate(): void;
+};
 
 const tables = { config: sql`config_values`, feature: sql`feature_values` };
 export const buckets = { config: 'cfg', feature: 'feat' } as const;
@@ -32,7 +42,7 @@ const constraints = configConstraints.map(({ id, schema }) => {
 async function verifyConstraint(
   tx: DbSession,
   address: Address,
-  next: Override | undefined,
+  changes: readonly { address: Address; next: Override }[],
   constraint: (typeof constraints)[number],
 ) {
   const schools = new Map<string, Record<string, Value>>();
@@ -57,9 +67,12 @@ async function verifyConstraint(
     const values = row.scopeId ? school(row.scopeId) : platform;
     values[row.key] = row.value;
   }
-  const target = address.scopeId ? school(address.scopeId) : platform;
-  if (next && 'deleted' in next) delete target[address.key];
-  else if (next) target[address.key] = next.value;
+  for (const { address: changed, next } of changes) {
+    if (!constraint.keys.some((key) => key === changed.key)) continue;
+    const target = changed.scopeId ? school(changed.scopeId) : platform;
+    if ('deleted' in next) delete target[changed.key];
+    else target[changed.key] = next.value;
+  }
 
   const effective = { ...constraint.defaults, ...platform };
   const affected = address.scopeId
@@ -101,6 +114,54 @@ function override(row: Row): Override {
     : { value: row.value, locked: row.locked };
 }
 
+async function currentRow(tx: DbSession, address: Address) {
+  const locked =
+    address.layer === 'feature' ? sql`locked` : sql`false AS locked`;
+  const [row] = await tx.execute<Row>(sql`
+    SELECT version, value, deleted, ${locked} FROM ${tables[address.layer]}
+    WHERE ${predicate(address)}
+  `);
+  return row;
+}
+
+async function verifyParentLock(
+  tx: DbSession,
+  address: Address,
+  next: Override,
+) {
+  if (
+    address.scope === 'platform' ||
+    address.layer !== 'feature' ||
+    'deleted' in next
+  )
+    return;
+  const parentScope =
+    address.scope === 'group' && address.schoolId
+      ? sql`(scope_type = 'platform' OR (scope_type = 'school' AND scope_id = ${address.schoolId}))`
+      : sql`scope_type = 'platform'`;
+  const locked = await tx.execute(sql`
+    SELECT 1 FROM feature_values WHERE key = ${address.key} AND ${parentScope}
+      AND locked AND NOT deleted LIMIT 1
+  `);
+  if (locked.length) throw new SettingsFailure(409, 'parent_locked');
+}
+
+async function verifyConstraints(
+  tx: DbSession,
+  addresses: readonly Address[],
+  changes: readonly { address: Address; next: Override }[] = [],
+) {
+  const checked = new Set<string>();
+  for (const address of addresses) {
+    for (const constraint of constraintsFor(address)) {
+      const check = `${constraint.id}:${address.scopeId ?? ''}`;
+      if (checked.has(check)) continue;
+      checked.add(check);
+      await verifyConstraint(tx, address, changes, constraint);
+    }
+  }
+}
+
 function update(
   address: Address,
   version: number,
@@ -129,24 +190,110 @@ export class PgSettingsStore implements SettingsStore {
     });
   }
 
-  async batch(changes: readonly Parameters<SettingsStore['change']>[]) {
+  batch(changes: readonly Change[]) {
+    return this.#database.transaction((tx) => this.#applyBatch(tx, changes));
+  }
+
+  previewImport(
+    target: ImportTarget,
+    actor: string,
+    fileHash: string,
+    candidates: readonly ImportCandidate[],
+  ) {
     return this.#database.transaction(async (tx) => {
-      const addresses = changes.map(([address]) => address);
-      await lockSettings(tx, addresses);
-      const results = [];
-      for (const change of changes)
-        results.push(await this.#change(tx, change, false));
-      const checked = new Set<string>();
-      for (const address of addresses) {
-        for (const constraint of constraintsFor(address)) {
-          const check = `${constraint.id}:${address.scopeId ?? ''}`;
-          if (checked.has(check)) continue;
-          checked.add(check);
-          await verifyConstraint(tx, address, undefined, constraint);
-        }
+      await lockSettings(
+        tx,
+        candidates.map(({ address }) => address),
+      );
+      const entries = [];
+      const changes = [];
+      for (const candidate of candidates) {
+        const { address, next } = candidate;
+        const current = await currentRow(tx, address);
+        const before = current ? override(current) : { deleted: true as const };
+        if (isDeepStrictEqual(before, next)) continue;
+        if (current?.version === 2147483647)
+          throw new SettingsFailure(409, 'version_exhausted');
+        candidate.validate();
+        await verifyParentLock(tx, address, next);
+        changes.push(candidate);
+        entries.push({
+          key: address.key,
+          version: current?.version ?? 0,
+          before,
+          after: next,
+        });
       }
-      return results;
+      await verifyConstraints(
+        tx,
+        candidates.map(({ address }) => address),
+        changes,
+      );
+      const diff = settingsImportDiff.parse(entries);
+      const jobId = randomUUID();
+      await tx.execute(sql`
+        INSERT INTO import_jobs (id, file_hash, diff, status, actor_id, scope_type, scope_id)
+        VALUES (${jobId}, ${fileHash}, ${JSON.stringify(diff)}::jsonb, 'pending',
+          ${actor}, ${target.scope}, ${target.scopeId ?? null})
+      `);
+      return { jobId, fileHash, diff };
     });
+  }
+
+  confirmImport(
+    target: ImportTarget,
+    actor: string,
+    jobId: string,
+    prepare: (
+      diff: ReturnType<typeof settingsImportDiff.parse>,
+    ) => readonly Change[],
+  ) {
+    return this.#database.transaction(async (tx) => {
+      const [job] = await tx.execute<{ diff: unknown; status: string }>(sql`
+        SELECT diff, status FROM import_jobs
+        WHERE id = ${jobId} AND actor_id = ${actor} AND scope_type = ${target.scope}
+          AND scope_id IS NOT DISTINCT FROM ${target.scopeId ?? null}::uuid
+        FOR UPDATE
+      `);
+      if (!job) throw new SettingsFailure(404, 'import_not_found');
+      if (job.status !== 'pending')
+        throw new SettingsFailure(409, 'import_applied');
+      const diff = settingsImportDiff.parse(job.diff);
+      const results = await this.#applyBatch(tx, prepare(diff), true);
+      await tx.execute(sql`
+        UPDATE import_jobs SET status = 'applied', applied_at = now() WHERE id = ${jobId}
+      `);
+      return {
+        items: results.map((result, index) => ({
+          ...result,
+          key: diff[index]?.key,
+        })),
+      };
+    });
+  }
+
+  async #applyBatch(
+    tx: DbSession,
+    changes: readonly Change[],
+    importing = false,
+  ) {
+    const addresses = changes.map(([address]) => address);
+    await lockSettings(tx, addresses);
+    const results = [];
+    for (const change of changes)
+      results.push(await this.#change(tx, change, false));
+    try {
+      await verifyConstraints(tx, addresses);
+    } catch (error) {
+      if (
+        importing &&
+        error instanceof SettingsFailure &&
+        error.code === 'invalid_value'
+      )
+        throw new SettingsFailure(409, 'import_constraint_changed');
+      throw error;
+    }
+    return results;
   }
 
   async #change(
@@ -155,11 +302,7 @@ export class PgSettingsStore implements SettingsStore {
     check: boolean,
   ) {
     const table = tables[address.layer];
-    const lockedColumn =
-      address.layer === 'feature' ? sql`locked` : sql`false AS locked`;
-    const [current] = await tx.execute<Row>(sql`
-        SELECT version, value, deleted, ${lockedColumn} FROM ${table} WHERE ${predicate(address)}
-      `);
+    const current = await currentRow(tx, address);
     if ((current?.version ?? 0) !== expected)
       throw new SettingsVersionConflict({
         key: address.key,
@@ -174,22 +317,8 @@ export class PgSettingsStore implements SettingsStore {
         `);
       return row && override(row);
     });
-    if (check) {
-      for (const constraint of constraintsFor(address))
-        await verifyConstraint(tx, address, next, constraint);
-    }
-    if (address.scope !== 'platform' && address.layer === 'feature') {
-      const parentScope =
-        address.scope === 'group' && address.schoolId
-          ? sql`(scope_type = 'platform' OR (scope_type = 'school' AND scope_id = ${address.schoolId}))`
-          : sql`scope_type = 'platform'`;
-      const locked = await tx.execute(sql`
-          SELECT 1 FROM feature_values WHERE key = ${address.key} AND ${parentScope}
-            AND locked AND NOT deleted LIMIT 1
-        `);
-      if (locked.length && !('deleted' in next))
-        throw new SettingsFailure(409, 'parent_locked');
-    }
+    if (check) await verifyConstraints(tx, [address], [{ address, next }]);
+    await verifyParentLock(tx, address, next);
     const version = expected + 1;
     const deleted = 'deleted' in next;
     const value = deleted ? null : JSON.stringify(next.value);
