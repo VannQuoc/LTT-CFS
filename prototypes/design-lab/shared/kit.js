@@ -139,9 +139,16 @@ export function boot({ screens, mount, root = '#app', start = 'splash' }) {
 
   function render(animate = true) {
     // Tên màn đến từ URL: chỉ gọi hàm màn có thật của concept, không tra theo khoá tuỳ ý.
-    const table = new Map(Object.entries(screens).filter(([, f]) => typeof f === 'function'));
-    const pickScreen = (id) => table.get(id) ?? null;
-    const fn = pickScreen(state.screen) ?? pickScreen('feed') ?? Object.values(screens)[0];
+    // Duyệt danh sách màn có thật rồi so khớp; tên trên URL không dùng để tra thuộc tính.
+    let fn = null;
+    let fallback = null;
+    for (const [id, f] of Object.entries(screens)) {
+      if (typeof f !== 'function') continue;
+      fallback ??= f;
+      if (id === state.screen) fn = f;
+      else if (id === 'feed' && !fn) fallback = f;
+    }
+    fn ??= fallback;
     document.documentElement.dataset.screen = state.screen;
     document.documentElement.classList.toggle('dark', state.dark);
     host.innerHTML = fn(ctx);

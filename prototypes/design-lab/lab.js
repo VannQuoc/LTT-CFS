@@ -55,11 +55,13 @@ function gallery() {
 function viewer() {
   const c = concepts.find((x) => x.id === view.c) ?? concepts[0];
   view.c = c.id;
-  // Chỉ nhận id màn có trong danh sách của concept (giá trị đến từ URL), tránh chèn HTML qua tham số s.
-  if (!screensOf(c).some(([id]) => id === view.s)) view.s = screensOf(c)[0][0];
+  // Lấy id màn từ chính danh sách của concept; giá trị trên URL chỉ dùng để so khớp, không bao giờ vào HTML.
+  const known = screensOf(c).find(([id]) => id === view.s) ?? screensOf(c)[0];
+  const screenId = known[0];
+  view.s = screenId;
   document.body.className = 'is-viewer';
   const dev = DEVICES[view.d];
-  const src = `/concepts/${encodeURIComponent(c.id)}/?s=${encodeURIComponent(view.s)}${view.dark ? '&dark=1' : ''}`;
+  const src = `/concepts/${encodeURIComponent(c.id)}/?s=${encodeURIComponent(screenId)}${view.dark ? '&dark=1' : ''}`;
   lab.innerHTML = `
     <header class="v-head">
       <a href="/" class="v-home" data-home>${icon('grid')}<span>Tất cả concept</span></a>
@@ -67,7 +69,6 @@ function viewer() {
     </header>
     <section class="v-stage" data-device="${view.d}">
       <div class="v-frame" style="--w:${dev.w}px;--h:${dev.h}px">
-        <iframe id="frame" src="${src}" title="${esc(c.name)}"></iframe>
       </div>
     </section>
     <nav class="v-bar" aria-label="Điều khiển">
@@ -81,6 +82,12 @@ function viewer() {
       ${c.dark ? `<button data-dark-toggle aria-pressed="${view.dark}" aria-label="Sáng tối">${icon(view.dark ? 'sun' : 'moon')}</button>` : ''}
       <button data-replay aria-label="Phát lại animation">${icon('replay')}</button>
     </nav>`;
+  // Tạo iframe bằng DOM để địa chỉ không đi qua innerHTML.
+  const frame = document.createElement('iframe');
+  frame.id = 'frame';
+  frame.title = c.name;
+  frame.src = src;
+  lab.querySelector('.v-frame').append(frame);
   fit();
   writeUrl();
 }
