@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T17b theo đặc tả trong phiên.
+- **Issue**: T16b theo đặc tả trong phiên.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Nhập YAML cài đặt có xem trước và xác nhận toàn bộ diff.
-- **Tiêu chí xong**: Giới hạn tệp theo config, kiểm registry và quyền theo cấp, kiểm xung đột phiên bản, ghi lịch sử và outbox trong cùng giao dịch.
-- **Đã xong**: Thêm API nhập theo cấp, migration `import_jobs`, phụ thuộc YAML được duyệt, MFA mới khi nhập và các ca hồi quy. Thay đổi chưa commit trên `c3b6017`. Turbo đạt 15/15 (Settings 27, Gateway 63, Contracts 79 test). Tích hợp PostgreSQL 18.4 cục bộ đạt Settings 36/36 và Identity MFA 8/8. Ca runtime Settings dùng NATS 2.12.4 và Memurai cục bộ. `contracts:check`, bảng gọi nội bộ và kiểm tra định dạng đạt.
-- **Còn lại**: Review thay đổi T17b và chạy fixture Docker trên CI. Phần triển khai T16b, bằng chứng tệp T14 và thông báo T15 tiếp tục theo kế hoạch riêng.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 turbo run lint typecheck test build --filter=@ltt/settings --filter=@ltt/gateway --filter=@ltt/contracts --output-logs=errors-only`.
-- **Cập nhật**: 2026-12-07 02:32 +07:00
+- **Mục tiêu**: Triển khai Moderation theo manifest đã ký và quay lui về 0 replica khi bản đích chưa có service.
+- **Tiêu chí xong**: Stack và hồ sơ M/L, DB và role riêng, bí mật và khoá ký, ACL NATS, consumer Content, migration, staging, CI và runbook.
+- **Đã xong**: Thay đổi chưa commit trên 4224b64. Turbo lint, typecheck, build đạt 10/10 tác vụ, test đạt 6/6 tác vụ (Moderation 2, Gateway 63 test). Check stack và agent kit đạt. Deploy Python đạt 19/20, ca chữ ký bị Windows OpenSSH chặn khi ghi khoá công khai.
+- **Còn lại**: Review T16b và chạy staging, check NATS, check khoá và ShellCheck trên CI Linux. Docker bị chặn trong phiên này. Xoá hai tệp thử OpenSSH có tên bắt đầu bằng ssh-test-0e78eb8d trước khi stage vì sandbox Windows từ chối xoá.
+- **Lệnh tiếp tục**: `python -B -m unittest discover -s ops/deploy` và `node tools/check-nats.mjs` trên Linux có Docker. Thứ tự chạy trên VPS xem `ops/runbooks/moderation.md`.
+- **Cập nhật**: 2026-12-07 02:41 +07:00

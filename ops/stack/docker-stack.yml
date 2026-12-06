@@ -166,10 +166,12 @@ services:
       NATS_GATEWAY_PUB: "${NATS_GATEWAY_PUB:?NATS public key required}"
       NATS_IDENTITY_PUB: "${NATS_IDENTITY_PUB:?NATS public key required}"
       NATS_COMMUNITY_PUB: "${NATS_COMMUNITY_PUB:?NATS public key required}"
+      NATS_MODERATION_PUB: "${NATS_MODERATION_PUB:?NATS public key required}"
       NATS_CONTENT_PUB: "${NATS_CONTENT_PUB:?NATS public key required}"
       NATS_GATEWAY_INBOX: "_INBOX.${NATS_GATEWAY_PUB}.>"
       NATS_IDENTITY_INBOX: "_INBOX.${NATS_IDENTITY_PUB}.>"
       NATS_COMMUNITY_INBOX: "_INBOX.${NATS_COMMUNITY_PUB}.>"
+      NATS_MODERATION_INBOX: "_INBOX.${NATS_MODERATION_PUB}.>"
       NATS_CONTENT_INBOX: "_INBOX.${NATS_CONTENT_PUB}.>"
       NATS_SETTINGS_INBOX: "_INBOX.${NATS_SETTINGS_PUB}.>"
     healthcheck:
@@ -337,6 +339,7 @@ services:
       NATS_CREDS_FILE: /run/secrets/nats_gateway
       STARTUP_TIMEOUT_MS: '5000'
       SERVICE_SIGNING_KEY_FILE: /run/secrets/gateway_signing_key
+      MODERATION_ORIGIN: http://moderation:3000
       IDENTITY_ORIGIN: http://identity:3000
       PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:?public web origin required}"
       TRUSTED_TUNNEL_PEERS: 10.213.20.0/24
@@ -414,7 +417,7 @@ services:
 
 configs:
   nats_auth:
-    name: ltt_nats_auth_p3
+    name: ltt_nats_auth_p4
     file: ../nats/server.conf
   # Swarm configs are immutable. Use a new name for the auth routing config.
   caddy_auth:

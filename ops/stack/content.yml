@@ -33,6 +33,7 @@ services:
       DB_POOL_IDLE_TIMEOUT_MS: '10000'
       NATS_URL: nats://nats:4222
       NATS_CREDS_FILE: /run/secrets/nats_creds
+      CONTENT_MODERATION_RELEASE_ENABLED: 'true'
       OUTBOX_BATCH_SIZE: '50'
       OUTBOX_POLL_MS: '1000'
       CONTENT_CURSOR_KEY_FILE: /run/secrets/content_cursor_key

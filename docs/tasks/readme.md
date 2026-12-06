@@ -177,7 +177,7 @@ Plan 3 §5.12. Trong app, Web Push, email; cài đặt theo loại; email dội 
 Plan 3 §5.17. Báo cáo gộp thành hồ sơ, giữ bằng chứng, hàng đợi, xử lý theo bậc, kháng nghị, hàng đợi ảnh nhạy cảm, nhật ký kiểm toán.
 
 - **T16a — Đang review.** Nhận báo cáo, ghim bằng chứng, xử lý theo cấp, kháng nghị, kiểm toán, xoá dữ liệu người báo cáo và mở API qua Gateway. Phạm vi `NULL` của bài P1 do cấp hệ thống xử lý tạm thời. Xem [API kiểm duyệt](../api/moderation.md).
-- **T16b — Triển khai.** Stack, bí mật, bật consumer Content, cấp ACL NATS, quyền DB, script cấp phát và runbook. ACL Moderation nằm trong `ops/nats/moderation-acl.conf`, có ma trận kiểm tra và cấu hình consumer. Hàng đợi ảnh nhạy cảm và sao chép tệp bằng chứng cần T14, thông báo cần T15.
+- **T16b — Đang review.** Stack Moderation tuỳ chọn theo manifest, role DB riêng, secrets, ACL NATS, consumer Content và cấp phát theo [runbook Moderation](../../ops/runbooks/moderation.md). Hàng đợi ảnh nhạy cảm và sao chép tệp bằng chứng cần T14, thông báo cần T15.
 
 ### T17 — `settings` phần P1
 Plan 3 §13.4, §13.5; Plan 2 §8.11. API cho trang quản trị Config, tính năng bốn cấp, tình trạng hệ thống, lịch sử, xuất/nhập YAML; chuyển xác thực từ bearer vận hành sang JWT + cờ quyền khi `identity`/`gateway` đã có. Chuyển kiểm tra chéo ngưỡng quét ảnh trong `pg-settings.ts` thành ràng buộc khai báo trong registry (góp ý review PR 6).

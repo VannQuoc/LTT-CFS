@@ -30,7 +30,7 @@ try {
   assert.equal(run(), first);
   assert.deepEqual(names.map((name) => readFileSync(join(root, name))), initial);
 
-  const users = ['admin', 'sample', 'settings', 'gateway', 'identity', 'content', 'community'];
+  const users = ['admin', 'sample', 'settings', 'gateway', 'identity', 'content', 'community', 'moderation'];
   const publicKeys = users.map((user) => {
     const seed = readFileSync(join(root, 'nats_' + user));
     return nkeys.fromSeed(seed).getPublicKey();
@@ -39,19 +39,30 @@ try {
   assert.equal(first.trim(), publicKeys.join('\n'));
   assert.equal(
     execFileSync('python3', ['-B', script, root, jwksPath, '--content-only'], { encoding: 'utf8' }).trim(),
-    publicKeys.at(-2),
+    publicKeys[users.indexOf('content')],
   );
   assert.deepEqual(names.map((name) => readFileSync(join(root, name))), initial);
 
   assert.equal(
     execFileSync('python3', ['-B', script, root, jwksPath, '--community-only'], { encoding: 'utf8' }).trim(),
-    publicKeys.at(-1),
+    publicKeys[users.indexOf('community')],
+  );
+  for (const secret of ['moderation_database_url', 'moderation_migrate_url', 'nats_moderation', 'moderation_signing_key']) {
+    assert.equal(manifest.filter((name) => name === secret).length, 1);
+  }
+  assert.equal(
+    execFileSync('python3', ['-B', script, root, jwksPath, '--moderation-only'], { encoding: 'utf8' }).trim(),
+    publicKeys[users.indexOf('moderation')],
   );
   assert.deepEqual(readdirSync(root), names);
   assert.deepEqual(names.map((name) => readFileSync(join(root, name))), initial);
 
   const jwks = JSON.parse(readFileSync(jwksPath, 'utf8'));
-  for (const role of ['jwt', 'sample', 'settings', 'gateway']) {
+  assert.deepEqual(
+    JSON.parse(execFileSync('python3', ['-B', script, root, jwksPath, '--moderation-jwk'], { encoding: 'utf8' })),
+    jwks.keys.find(({ kid }) => kid.startsWith('moderation-')),
+  );
+  for (const role of ['jwt', 'sample', 'settings', 'gateway', 'moderation']) {
     const privateKey = createPrivateKey(readFileSync(join(root, role + '_signing_key')));
     const publicKey = createPublicKey(privateKey).export({ format: 'jwk' });
     const key = jwks.keys.find(({ kid }) => kid.startsWith(role + '-'));

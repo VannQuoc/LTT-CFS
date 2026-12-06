@@ -301,10 +301,6 @@ let containerCreated = false;
 try {
   cpSync(join(root, 'ops/nats'), folder, { recursive: true });
   const config = readFileSync(join(folder, 'server.conf'), 'utf8');
-  const moderationAcl = readFileSync(
-    join(folder, 'moderation-acl.conf'),
-    'utf8',
-  );
   // Verify the same server policy and JetStream limits as profile M.
   const env = ['-e', 'NATS_MAX_MEMORY=48MB', '-e', 'NATS_MAX_STORE=4GB'];
   for (const role of [
@@ -329,9 +325,7 @@ try {
   // A fresh container filesystem holds all JetStream test data.
   writeFileSync(
     join(folder, 'server.conf'),
-    config
-      .replace('users: [\n', `users: [\n${moderationAcl}`)
-      .replace('/data/jetstream', '/tmp/jetstream'),
+    config.replace('/data/jetstream', '/tmp/jetstream'),
   );
   docker('network', 'create', name);
   networkCreated = true;
