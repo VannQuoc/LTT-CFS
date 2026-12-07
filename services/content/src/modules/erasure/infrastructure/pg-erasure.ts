@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { erasureCompletionSubjects } from '@ltt/contracts';
+import {
+  activityEvent,
+  contentActivitySubjects,
+  erasureCompletionSubjects,
+} from '@ltt/contracts';
 import { enqueue, recordInbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { nilAuthorId } from '../../comments/domain/comment.js';
@@ -14,8 +18,17 @@ export async function eraseUser(
   await db.transaction(async (tx) => {
     if (!(await recordInbox(tx, erasureConsumer, eventId))) return;
 
-    await tx.execute(sql`SELECT id FROM posts WHERE NOT anonymous AND author_id = ${userId}
+    const posts = await tx.execute<{
+      id: string;
+    }>(sql`SELECT id FROM posts WHERE NOT anonymous AND author_id = ${userId}
       ORDER BY id FOR UPDATE`);
+    for (const { id } of posts)
+      await enqueue(
+        tx,
+        activityEvent(randomUUID(), contentActivitySubjects.post_deleted, {
+          id,
+        }),
+      );
     await tx.execute(sql`
       UPDATE posts p SET erased_at = now(), author_id = ${nilAuthorId},
         author_display_name = 'Người dùng đã xoá', body = 'Bài viết không còn tồn tại',

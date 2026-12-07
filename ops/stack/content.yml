@@ -36,12 +36,14 @@ services:
       CONTENT_MODERATION_RELEASE_ENABLED: 'true'
       OUTBOX_BATCH_SIZE: '50'
       OUTBOX_POLL_MS: '1000'
+      SERVICE_SIGNING_KEY_FILE: /run/secrets/content_signing_key
       CONTENT_CURSOR_KEY_FILE: /run/secrets/content_cursor_key
     secrets:
       - source: content_database_url
         target: database_url
       - source: nats_content
         target: nats_creds
+      - content_signing_key
       - content_cursor_key
     healthcheck:
       interval: 10s
@@ -67,6 +69,8 @@ secrets:
   content_database_url:
     external: true
   nats_content:
+    external: true
+  content_signing_key:
     external: true
   content_cursor_key:
     external: true

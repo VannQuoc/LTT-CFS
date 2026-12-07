@@ -1,5 +1,9 @@
 import type { z } from 'zod';
-import { notificationRoutes, p1Failure } from '@ltt/contracts';
+import {
+  notificationActivityHeader,
+  notificationRoutes,
+  p1Failure,
+} from '@ltt/contracts';
 import type {
   FastifyRequest,
   SettingsClient,
@@ -39,7 +43,13 @@ export function registerNotificationRoutes(
       body: z.ZodType<B>;
       result: z.ZodType<R>;
     },
-    handle: (userId: string, params: P, query: Q, body: B) => Promise<unknown>,
+    handle: (
+      userId: string,
+      params: P,
+      query: Q,
+      body: B,
+      activity: boolean,
+    ) => Promise<unknown>,
   ) {
     server.route({
       method: route.method,
@@ -81,6 +91,7 @@ export function registerNotificationRoutes(
             params.data,
             query.data,
             body.data,
+            header(request, notificationActivityHeader) === '1',
           );
           if (result === unavailable) return fail('p1.unavailable');
           if (result === invalid) return fail('p1.invalid_request');
@@ -92,7 +103,7 @@ export function registerNotificationRoutes(
     });
   }
 
-  register(notificationRoutes.list, (userId, _params, query) =>
+  register(notificationRoutes.list, (userId, _params, query, _body, activity) =>
     store.list(
       userId,
       query.cursor,
@@ -100,13 +111,24 @@ export function registerNotificationRoutes(
         Number(query.limit ?? settings.get('notification.pageSize')),
         settings.get('notification.maxPageSize'),
       ),
+      activity,
     ),
   );
-  register(notificationRoutes.unread, (userId) => store.unread(userId));
-  register(notificationRoutes.readOne, (userId, { id }) =>
-    store.read(userId, id),
+  register(
+    notificationRoutes.unread,
+    (userId, _params, _query, _body, activity) =>
+      store.unread(userId, activity),
   );
-  register(notificationRoutes.readAll, (userId) => store.read(userId));
+  register(
+    notificationRoutes.readOne,
+    (userId, { id }, _query, _body, activity) =>
+      store.read(userId, id, activity),
+  );
+  register(
+    notificationRoutes.readAll,
+    (userId, _params, _query, _body, activity) =>
+      store.read(userId, undefined, activity),
+  );
   register(notificationRoutes.pushKey, async () =>
     push ? { publicKey: push.publicKey } : unavailable,
   );

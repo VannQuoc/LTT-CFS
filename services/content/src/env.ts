@@ -26,6 +26,20 @@ export const env = defineEnv({
     secret: false,
     required: false,
   },
+  COMMUNITY_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https?$/u })
+      .refine((value) => new URL(value).origin === value),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ.',
+  },
+  SERVICE_SIGNING_KEY: {
+    schema: z.string().min(1),
+    required: true,
+    secret: true,
+    description: 'Khoá riêng Ed25519 của Content.',
+  },
   APP_ENV: common.APP_ENV,
   HTTP_HOST: common.HTTP_HOST,
   HTTP_PORT: common.HTTP_PORT,

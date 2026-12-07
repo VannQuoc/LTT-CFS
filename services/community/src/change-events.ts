@@ -1,5 +1,7 @@
 import {
   audienceChangedPayload,
+  communityActivityPayload,
+  communityActivitySubjects,
   communityAudienceChanged,
   communityPermissionsChanged,
   erasureCompletionSubjects,
@@ -23,6 +25,14 @@ export function communityEventSender(
         userErasureEnvelope.parse(event.envelope);
         break;
       default:
+        if (
+          Object.values<string>(communityActivitySubjects).includes(
+            event.subject,
+          )
+        ) {
+          communityActivityPayload.parse(event.envelope.payload);
+          break;
+        }
         throw new Error('Chủ đề sự kiện Community không hợp lệ.');
     }
     await send(event);

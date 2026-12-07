@@ -66,7 +66,12 @@ export class PgNotifications {
     });
   }
 
-  async list(userId: string, cursor: string | undefined, limit: number) {
+  async list(
+    userId: string,
+    cursor: string | undefined,
+    limit: number,
+    activity = false,
+  ) {
     const rows = await this.db.execute<{
       id: string;
       type: string;
@@ -77,8 +82,15 @@ export class PgNotifications {
       readAt: string | null;
     }>(sql`
       SELECT id, type, group_key AS "objectId", outcome, count, updated_at AS "updatedAt", read_at AS "readAt"
-      FROM notifications WHERE recipient_id = ${userId}
-        AND (${cursor ?? null}::uuid IS NULL OR id < ${cursor ?? null}::uuid)
+      FROM (
+        SELECT id, type, group_key, outcome, count, updated_at, read_at
+        FROM notifications WHERE recipient_id = ${userId}
+          AND (${cursor ?? null}::uuid IS NULL OR id < ${cursor ?? null}::uuid)
+        UNION ALL
+        SELECT id, type, group_key, outcome, count, updated_at, read_at
+        FROM activity_notifications WHERE ${activity} AND recipient_id = ${userId}
+          AND (${cursor ?? null}::uuid IS NULL OR id < ${cursor ?? null}::uuid)
+      ) visible
       ORDER BY id DESC LIMIT ${limit + 1}
     `);
     return {
@@ -93,20 +105,28 @@ export class PgNotifications {
     };
   }
 
-  async unread(userId: string) {
+  async unread(userId: string, activity = false) {
     const [row] = await this.db.execute<{ count: number }>(sql`
-      SELECT count(*)::int AS count FROM notifications WHERE recipient_id = ${userId} AND read_at IS NULL
+      SELECT (
+        (SELECT count(*) FROM notifications WHERE recipient_id = ${userId} AND read_at IS NULL) +
+        (SELECT count(*) FROM activity_notifications WHERE ${activity} AND recipient_id = ${userId} AND read_at IS NULL)
+      )::int AS count
     `);
     return { count: row?.count ?? 0 };
   }
 
-  async read(userId: string, id?: string) {
+  async read(userId: string, id?: string, activity = false) {
     const [row] = await this.db.execute<{ count: number }>(sql`
       WITH changed AS (
         UPDATE notifications SET read_at = now(), push_pending = false
         WHERE recipient_id = ${userId} AND read_at IS NULL AND (${id ?? null}::uuid IS NULL OR id = ${id ?? null}::uuid)
         RETURNING 1
-      ) SELECT count(*)::int AS count FROM changed
+      ), activity_changed AS (
+        UPDATE activity_notifications SET read_at = now()
+        WHERE ${activity} AND recipient_id = ${userId} AND read_at IS NULL
+          AND (${id ?? null}::uuid IS NULL OR id = ${id ?? null}::uuid)
+        RETURNING 1
+      ) SELECT ((SELECT count(*) FROM changed) + (SELECT count(*) FROM activity_changed))::int AS count
     `);
     return { count: row?.count ?? 0 };
   }

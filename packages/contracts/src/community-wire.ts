@@ -265,7 +265,7 @@ export const communityRoutes = {
       '/internal/v1/community/notification-recipient',
       'SERVICE',
     ),
-    callers: ['notification'],
+    callers: ['notification', 'content'],
   },
   moderationCommand: {
     ...internal(

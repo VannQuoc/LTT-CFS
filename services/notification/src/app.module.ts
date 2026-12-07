@@ -19,6 +19,11 @@ import {
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { NotificationTypeRegistry } from './domain/notification-types.js';
+import { consumeActivity } from './infrastructure/activity.js';
+import {
+  activityConsumerName,
+  PgActivity,
+} from './infrastructure/pg-activity.js';
 import { CaseOutcome } from './infrastructure/case-outcome.js';
 import { consumeNotifications } from './infrastructure/consume.js';
 import { registerNotificationRoutes } from './http/routes.js';
@@ -64,6 +69,7 @@ export function createNotificationService(
         )
       : undefined;
   const upstream = createUpstream(options);
+  const activityStore = new PgActivity(database);
   const registry = new NotificationTypeRegistry([new CaseOutcome()]);
   const controller = new AbortController();
   let connection: Awaited<ReturnType<typeof open>> | undefined;
@@ -95,7 +101,7 @@ export function createNotificationService(
     },
     async initialize() {
       await database.execute(
-        sql`SELECT 1 FROM notifications, erased_recipients, push_subscriptions, push_dispatch, outbox, inbox LIMIT 0`,
+        sql`SELECT 1 FROM notifications, activity_notifications, deleted_notification_posts, erased_recipients, push_subscriptions, push_dispatch, outbox, inbox LIMIT 0`,
       );
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
@@ -122,6 +128,17 @@ export function createNotificationService(
             Boolean(push),
           ),
         }).catch(workerFailed),
+        runDurableConsumer(connection, {
+          signal: controller.signal,
+          name: activityConsumerName,
+          timeout: options.STARTUP_TIMEOUT_MS,
+          maxDeliver: options.CONSUMER_MAX_DELIVER,
+          retryMs: options.CONSUMER_RETRY_MS,
+          failed,
+          handle: consumeActivity(activityStore, upstream, () =>
+            settings.get('notification.groupWindowMinutes'),
+          ),
+        }).catch(workerFailed),
         runOutbox(database, {
           signal: controller.signal,
           batchSize: options.OUTBOX_BATCH_SIZE,
@@ -136,12 +153,12 @@ export function createNotificationService(
         }).catch(workerFailed),
         (async () => {
           while (!controller.signal.aborted) {
-            await pushStore
-              .purge(
-                settings.get('retention.notificationDays'),
-                settings.get('notification.retention.batchSize'),
-              )
-              .catch(failed);
+            const days = settings.get('retention.notificationDays');
+            const batch = settings.get('notification.retention.batchSize');
+            await Promise.all([
+              pushStore.purge(days, batch).catch(failed),
+              activityStore.purge(days, batch).catch(failed),
+            ]);
             await delay(
               settings.get('notification.retention.pollMinutes') * 60_000,
               undefined,

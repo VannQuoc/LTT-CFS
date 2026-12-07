@@ -13,6 +13,14 @@ const httpOrigin = z
   .refine((value) => new URL(value).origin === value);
 
 export const env = defineEnv({
+  CONTENT_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https?$/u })
+      .refine((value) => new URL(value).origin === value),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ.',
+  },
   APP_ENV: common.APP_ENV,
   VAPID_PRIVATE_KEY: {
     schema: z.string().min(1),

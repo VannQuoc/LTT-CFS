@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T15 theo đặc tả trong phiên.
+- **Issue**: T15b theo đặc tả trong phiên (producer và consumer thông báo), PR #37.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Thông báo trong app, Web Push cho kết quả báo cáo, xoá tài khoản và phát hành Notification.
-- **Tiêu chí xong**: Consumer, API theo chủ phiên, chống lộ định danh, gộp, erasure, manifest tuỳ chọn và rollback.
-- **Đã xong**: Thay đổi chưa commit trên bfb87c7. Turbo 32/32, contracts 79/79, tích hợp PostgreSQL 18.4/NATS 2.12.4 đạt 123/123, kiểm tra ACL NATS cục bộ đạt. Kiến trúc, bảng tuyến, stack tĩnh và agent kit đạt. Deploy Python đạt 20/21, OpenSSH Windows bị chặn ở ca chữ ký.
-- **Còn lại**: Review và nghiệm thu staging Swarm, ShellCheck và phát hành trên Linux. T15b cần producer liệt kê trong tài liệu API và email. WebSocket, presence và đồng bộ pts theo P2.
-- **Lệnh tiếp tục**: `python -B -m unittest discover -s ops/deploy`, `node tools/check-stack.mjs --render` và workflow release-staging trên Linux. Xem `docs/api/notification.md` và `ops/runbooks/notification.md`.
-- **Cập nhật**: 2026-12-07 03:06 +07:00
+- **Mục tiêu**: Đưa bình luận, trả lời, cảm xúc, gỡ và xoá bài, theo dõi, bạn bè, duyệt tham gia và kháng nghị qua outbox đến Notification.
+- **Tiêu chí xong**: Gộp theo loại và đối tượng, kiểm tra chủ phiên và quan hệ, loại tự thông báo, giữ kín tác giả ẩn danh và nhận lặp an toàn.
+- **Đã xong**: Thay đổi chưa commit trên `44a47e2`. Turbo 27/27, contracts 79/79, tích hợp 87/87, E2E T15b 5/5. Ma trận ACL NATS 2.12.4, kiến trúc, bảng tuyến và stack tĩnh đạt. Tích hợp dùng PostgreSQL và NATS cục bộ.
+- **Còn lại**: Review PR và nghiệm thu staging Swarm Linux. Mention chờ Content lưu đích theo ID. Email chờ đường gửi thực và xử lý chính sách gửi.
+- **Lệnh tiếp tục**: `node --test tools/notification-activity.test.mjs` sau khi build các service và packages liên quan. Trình tự triển khai ở `ops/runbooks/notification.md`.
+- **Cập nhật**: 2026-12-07 12:25 +07:00

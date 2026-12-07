@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   erasureCompletionSubjects,
   identityUserErased,
+  moderationActivitySubject,
   moderationCaseClosed,
   moderationCaseOpened,
 } from '@ltt/contracts';
@@ -29,6 +30,7 @@ import {
 
 export const serviceName = 'moderation';
 const subjects = new Set<string>([
+  moderationActivitySubject,
   erasureCompletionSubjects.moderation,
   moderationCaseOpened,
   moderationCaseClosed,

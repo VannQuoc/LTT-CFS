@@ -65,7 +65,7 @@ install_content_secrets() {
   local name
   database_url content_database app
   database_url content_migrate migrate
-  for name in content_database_url content_migrate_url nats_content content_cursor_key; do
+  for name in content_database_url content_migrate_url nats_content content_cursor_key content_signing_key; do
     secret_file "$name"
     if ! secret_exists "$name"; then
       docker secret create "$name" - < "$secrets/$name" >/dev/null

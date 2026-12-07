@@ -1,18 +1,84 @@
 import { z } from 'zod';
 import { moderationOutcome } from './moderation-wire.js';
 
+export const contentNotificationRoute = {
+  method: 'GET',
+  path: '/internal/v1/content/notification-recipient',
+  target: 'content',
+  permission: 'SERVICE',
+  callers: ['notification'],
+} as const;
+
+export const contentNotificationQuery = z.strictObject({
+  id: z.uuid(),
+  kind: z.enum(['comment', 'reply', 'reaction', 'post_removed']),
+});
+export const contentNotificationResult = z.strictObject({
+  notice: z
+    .strictObject({
+      recipientId: z.uuid(),
+      objectId: z.uuid(),
+      postId: z.uuid(),
+    })
+    .nullable(),
+});
+
+export const appealNotificationRoute = {
+  ...contentNotificationRoute,
+  path: '/internal/v1/moderation/appeal-notification',
+  target: 'moderation',
+} as const;
+
+export const appealNotificationQuery = z.strictObject({ id: z.uuid() });
+export const appealNotificationResult = z.strictObject({
+  notice: z
+    .strictObject({
+      recipientId: z.uuid(),
+      actorId: z.uuid(),
+      objectId: z.uuid(),
+      outcome: z.enum(['uphold', 'reduce', 'overturn']),
+    })
+    .nullable(),
+});
+
 const empty = z.strictObject({});
 const id = z.strictObject({ id: z.uuid() });
 const count = z.strictObject({ count: z.int().nonnegative() });
-export const notificationItem = z.strictObject({
+const notificationFields = {
   id: z.uuid(),
-  type: z.literal('case_outcome'),
   objectId: z.uuid(),
-  outcome: moderationOutcome,
   count: z.int().positive(),
   updatedAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),
-});
+};
+export const activityNoticeType = z.enum([
+  'comment',
+  'reply',
+  'reaction',
+  'post_removed',
+  'follow',
+  'friend_request',
+  'friend_accept',
+  'join_approved',
+  'join_rejected',
+]);
+export const notificationItem = z.discriminatedUnion('type', [
+  z.strictObject({
+    ...notificationFields,
+    type: z.literal('case_outcome'),
+    outcome: moderationOutcome,
+  }),
+  z.strictObject({
+    ...notificationFields,
+    type: activityNoticeType,
+    outcome: z.null(),
+  }),
+  z.strictObject({
+    ...notificationFields,
+    type: z.literal('appeal_decision'),
+    outcome: z.enum(['uphold', 'reduce', 'overturn']),
+  }),
+]);
 export const notificationListQuery = z.strictObject({
   cursor: z.uuid().optional(),
   limit: z
@@ -50,6 +116,8 @@ function route<
     result,
   } as const;
 }
+
+export const notificationActivityHeader = 'x-ltt-notification-activity';
 
 export const notificationRoutes = {
   pushKey: route('GET', '/push/key', empty, empty, pushKey),

@@ -90,7 +90,11 @@ def main():
         for kind in ("database", "migrate"):
             save(directory / f"content_{kind}", secrets.token_hex(32).encode())
         save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
+        jwk("content")
         print(nkey("content"))
+        return
+    if sys.argv[3:] == ["--content-jwk"]:
+        print(json.dumps(jwk("content")))
         return
     if sys.argv[3:] == ["--community-only"]:
         for kind in ("database", "migrate"):
@@ -125,11 +129,11 @@ def main():
         save(directory / f"identity_{name}_key", secrets.token_urlsafe(32).encode())
     save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
     base_keys = [jwk(role) for role in ("jwt", "sample", "settings", "gateway")]
-    keys = {"keys": [*base_keys, jwk("moderation"), jwk("notification")]}
+    keys = {"keys": [*base_keys, jwk("moderation"), jwk("notification"), jwk("content")]}
     notification_vapid()
     encoded = (json.dumps(keys) + "\n").encode()
     jwks = json.loads(save(public_file, encoded))
-    if jwks in ({"keys": base_keys}, {"keys": keys["keys"][:-1]}):
+    if jwks in tuple({"keys": keys["keys"][:end]} for end in range(len(base_keys), len(keys["keys"]))):
         with tempfile.NamedTemporaryFile(dir=public_file.parent, delete=False) as temporary:
             temporary.write(encoded)
         os.replace(temporary.name, public_file)

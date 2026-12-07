@@ -3,6 +3,8 @@ import {
   moderationRoutes,
 } from './moderation-wire.js';
 import {
+  appealNotificationRoute,
+  contentNotificationRoute,
   moderationNotificationRoute,
   notificationRoutes,
 } from './notification-wire.js';
@@ -87,6 +89,8 @@ export const internalRoutes = defineInternalRoutes([
   ...Object.values(p1Routes),
   ...Object.values(communityRoutes),
   ...Object.values(moderationContentRoutes),
+  contentNotificationRoute,
+  appealNotificationRoute,
   moderationNotificationRoute,
   ...Object.values(notificationRoutes),
   ...Object.values(moderationRoutes).map(

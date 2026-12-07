@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 03:40 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Điều phối Codex P1 backend: T11.15c, T17, T17b, T16a, T16b, T15, T15b.
+- **Đã làm**: Review và commit 1b773d5 (nhật ký xoá B2), a753ecd (settings), 4224b64 (nhập YAML), c3b6017 (moderation), bfb87c7 (triển khai moderation), 44a47e2 (notification); mở PR #37. Đổi bucket thành `ltt-ops-erasure-meomeo`. Đặt luật tiết kiệm token cho Codex (in ít log, tắt plugin/MCP thừa, `AGENT_KIT_STOP=off`, `resume --last` khi bị ngắt).
+- **Kiểm tra**: Mỗi commit: turbo theo gói, `test:arch`, `contracts:check`, `internal-calls.mjs --check`, `check-stack.mjs`, `agent-kit/check.mjs`, `ai-docs.mjs check`, `python -m unittest` ops/deploy đạt. Docker bị chặn trên máy nên check-nats và Testcontainers chạy ở CI.
+- **Quyết định**: D-044 (settings), D-045 (phạm vi bài NULL xử lý ở cấp hệ thống tạm thời); chủ dự án duyệt `@aws-sdk/client-s3` và `yaml@2.9.1`.
+- **Tiếp theo**: Codex hết hạn mức tới 07:02; tiếp T15b bằng `codex exec resume --last`, review, commit lên PR #37.
+- **Rủi ro**: T15b chưa chạy kiểm tra; chưa thử B2 thật và staging Swarm.
+
 ## 2026-12-05 11:46 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T16a, nền tảng cho báo cáo và kiểm duyệt.
 - **Đã làm**: Khung service, kho báo cáo và hồ sơ, sự kiện, xoá dữ liệu người báo cáo, migration Identity, cấu hình ACL kiểm thử.
@@ -221,11 +229,3 @@
 - **Kiểm tra**: `docker stack config` qua CLI rời đạt production/staging × M/L, `caddy validate` 2.10.2 đạt. Next typegen, TypeScript, ESLint, Prettier, `test-arch`, kiểm tra stack tĩnh, kit và `git diff --check` đạt. Next build qua bước biên dịch rồi gặp spawn EPERM. Deploy unit 11/12 do `ssh-keygen`. Bash bị sandbox chặn. Context7 truy vấn 16.4.6, trả tài liệu 16.4.5. Handoff thực hiện thủ công vì Node gọi Git gặp EPERM.
 - **Tiếp theo**: Chạy CI build/smoke/Trivy và Swarm staging trên Linux có Docker daemon. Xác nhận trạng thái seed của T03.
 - **Rủi ro**: Manifest mới yêu cầu digest web, nên cần xử lý riêng nếu VPS đã seed manifest trước web. Chưa đo RAM runtime thực tế. Sandbox khoá dữ liệu thử SSH còn trong thư mục ignored `node_modules/ltt-test-341b620c-f45e-4215-99a6-e1cff19ce9ed`.
-
-## 2026-12-03 10:19 +07:00 · codex · feat/gateway/t10-xac-thuc
-- **Task**: T10.7 trên nền `11f1262`.
-- **Đã làm**: GCRA theo IP và người dùng trong một lệnh Valkey, trần cục bộ IP/người dùng/tổng, config registry và 429 kèm `Retry-After`. Thêm test Gateway và tích hợp Valkey vào CI, sinh lại tài liệu env. Thay đổi nằm trong worktree.
-- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile`, `turbo run lint typecheck test build` (40/40, Gateway 15 test), `test:arch` và `contracts:check` đạt. `node tools/agent-kit/check.mjs` đạt. `--filter @ltt/gateway test:integration` dừng vì máy thiếu Docker. Context7 đã tra ioredis 6.1.0. Serena bị chặn khi tra symbol nên đọc tệp trực tiếp.
-- **Quyết định**: D-024 ghi thứ tự chạy trần cục bộ và cách tính lượt chung trong Valkey.
-- **Tiếp theo**: Chạy test tích hợp Valkey trên CI, review chéo. Commit dự kiến `feat(gateway): giới hạn tần suất theo IP và người dùng`. Đấu nối T10.4 cùng T11.12.
-- **Rủi ro**: Xác nhận ngưỡng mặc định trên mạng trường có NAT dùng chung khi chạy staging.

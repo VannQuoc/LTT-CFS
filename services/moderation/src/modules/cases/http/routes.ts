@@ -8,6 +8,9 @@ import {
   moderationHoldResult,
   moderationRoutes,
   moderationNotificationRoute,
+  appealNotificationRoute,
+  appealNotificationQuery,
+  appealNotificationResult,
   moderationNotificationQuery,
   moderationNotificationRecipients,
   moderationSanctionSubject,
@@ -163,6 +166,45 @@ export function registerModerationRoutes(
         ORDER BY r.reporter_id
       `);
       return moderationNotificationRecipients.parse({ reports });
+    },
+  });
+  server.route({
+    method: appealNotificationRoute.method,
+    url: appealNotificationRoute.path,
+    exposeHeadRoute: false,
+    config: {
+      permission: appealNotificationRoute.permission,
+      logFailureContext: false,
+    },
+    async handler(request, reply) {
+      void reply.header('cache-control', 'no-store');
+      const fail = (code: Parameters<typeof p1Failure>[0]) => {
+        const problem = p1Failure(code);
+        return reply
+          .code(problem.status)
+          .type('application/problem+json')
+          .send(problem);
+      };
+      try {
+        if (
+          (await verifyService(
+            header(request, 'x-service-token') ?? '',
+            appealNotificationRoute,
+          )) !== 'notification'
+        )
+          return fail('p1.invalid_session');
+        const query = appealNotificationQuery.safeParse(request.query);
+        if (!query.success) return fail('p1.invalid_request');
+        const [notice] = await database.execute(sql`
+          SELECT user_id AS "recipientId", reviewer_id AS "actorId",
+            case_id AS "objectId", result AS outcome
+          FROM appeals WHERE id = ${query.data.id} AND decided_at IS NOT NULL
+            AND user_id IS NOT NULL AND reviewer_id IS NOT NULL
+        `);
+        return appealNotificationResult.parse({ notice: notice ?? null });
+      } catch {
+        return fail('p1.unavailable');
+      }
     },
   });
   const get = settings.get.bind(settings);

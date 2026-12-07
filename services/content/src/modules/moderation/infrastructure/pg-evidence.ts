@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  activityEvent,
+  contentActivitySubjects,
   contentItemExpired,
   moderationCaseClosedPayload,
   moderationScope,
@@ -212,14 +214,15 @@ export class PgEvidence {
       `);
       let applied = false;
       if (held) {
-        const [post] =
-          await tx.execute(sql`SELECT id FROM posts WHERE id = ${held.post_id}
+        const [post] = await tx.execute<{
+          moderation_removed_at: string | null;
+        }>(sql`SELECT moderation_removed_at FROM posts WHERE id = ${held.post_id}
           AND withdrawn_at IS NULL AND erased_at IS NULL
           AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE`);
         if (post) {
           const table =
             held.target_type === 'post' ? sql`posts` : sql`comments`;
-          const rows = await tx.execute(sql`
+          const rows = await tx.execute<{ public_id: string }>(sql`
             UPDATE ${table} SET
               moderation_case_id = CASE WHEN ${input.mode} = 'restore' THEN NULL ELSE ${input.caseId}::uuid END,
               moderation_hidden_at = CASE WHEN ${input.mode} = 'hide' THEN now() ELSE NULL END,
@@ -228,9 +231,24 @@ export class PgEvidence {
               AND (moderation_case_id = ${input.caseId}
                 OR (moderation_case_id IS NULL AND ${input.mode} <> 'restore'))
               AND (${input.mode} <> 'hide' OR moderation_removed_at IS NULL)
-            RETURNING id
+            RETURNING coalesce(public_id, id) AS public_id
           `);
           applied = rows.length === 1;
+          const [removed] = rows;
+          if (
+            removed &&
+            held.target_type === 'post' &&
+            input.mode === 'remove' &&
+            !post.moderation_removed_at
+          )
+            await enqueue(
+              tx,
+              activityEvent(
+                randomUUID(),
+                contentActivitySubjects.post_removed,
+                { id: removed.public_id },
+              ),
+            );
         }
       }
       await tx.execute(
@@ -311,13 +329,22 @@ export class PgEvidence {
         const [deleted] = await tx.execute<{
           public_id: string;
           expired: boolean;
+          already_deleted: boolean;
           revision: number;
         }>(sql`
           DELETE FROM posts p WHERE id = ${id}
             AND NOT EXISTS (SELECT 1 FROM content_holds h WHERE h.post_id = p.id)
           RETURNING coalesce(p.public_id, p.id) AS public_id,
-            (p.expires_at <= now()) IS TRUE AS expired, p.revision
+            (p.expires_at <= now()) IS TRUE AS expired,
+            (p.withdrawn_at IS NOT NULL OR p.erased_at IS NOT NULL) AS already_deleted, p.revision
         `);
+        if (deleted && !deleted.already_deleted)
+          await enqueue(
+            tx,
+            activityEvent(randomUUID(), contentActivitySubjects.post_deleted, {
+              id: deleted.public_id,
+            }),
+          );
         if (deleted?.expired)
           await enqueue(tx, {
             subject: contentItemExpired,

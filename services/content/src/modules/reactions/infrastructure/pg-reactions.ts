@@ -1,9 +1,14 @@
-import { confessionId } from '@ltt/contracts';
+import { randomUUID } from 'node:crypto';
+import {
+  activityEvent,
+  contentActivitySubjects,
+  confessionId,
+} from '@ltt/contracts';
 import {
   publicSlicePost,
   activeComment,
 } from '../../moderation/infrastructure/visibility.js';
-import { sql } from '@ltt/db-kit';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { matchCommentId } from '../../comments/infrastructure/pg-comments.js';
 import { matchPostId } from '../../posts/infrastructure/pg-posts.js';
@@ -92,12 +97,21 @@ export class PgReactions implements ReactionStore {
           DELETE FROM reactions WHERE target_type = ${target}
             AND target_id = ${internalId} AND user_id = ${actor}`);
       } else {
-        await tx.execute(sql`
-          INSERT INTO reactions (target_type, target_id, user_id, kind)
-          VALUES (${target}, ${internalId}, ${actor}, ${kind})
+        const notificationId = randomUUID();
+        const [changed] = await tx.execute<{ is_new: boolean }>(sql`
+          INSERT INTO reactions (target_type, target_id, user_id, kind, notification_id)
+          VALUES (${target}, ${internalId}, ${actor}, ${kind}, ${notificationId})
           ON CONFLICT (target_type, target_id, user_id)
           DO UPDATE SET kind = EXCLUDED.kind, updated_at = clock_timestamp()
-          WHERE reactions.kind <> EXCLUDED.kind`);
+          WHERE reactions.kind <> EXCLUDED.kind
+          RETURNING notification_id = ${notificationId} AS is_new`);
+        if (changed?.is_new)
+          await enqueue(
+            tx,
+            activityEvent(randomUUID(), contentActivitySubjects.reaction, {
+              id: notificationId,
+            }),
+          );
       }
       const [counts] = await tx.execute<Counts>(sql`
         SELECT tally.* FROM (SELECT ${internalId}::uuid AS id) resolved

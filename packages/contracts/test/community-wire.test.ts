@@ -101,26 +101,27 @@ describe('hợp đồng tài khoản Community', () => {
   it('đăng ký quyền của từng tuyến và lỗi xung đột', () => {
     for (const definition of Object.values(communityRoutes)) {
       const moderationOnly = definition === communityRoutes.moderationCommand;
-      const notificationOnly =
+      const notificationRecipient =
         definition === communityRoutes.notificationRecipient;
       expect(
         internalRoutes.allows('community', definition, 'notification'),
-      ).toBe(notificationOnly);
+      ).toBe(notificationRecipient);
       expect(internalRoutes.allows('community', definition, 'gateway')).toBe(
-        !moderationOnly && !notificationOnly,
+        !moderationOnly && !notificationRecipient,
       );
       expect(internalRoutes.allows('community', definition, 'moderation')).toBe(
         moderationOnly || definition === communityRoutes.permissionCheck,
       );
       expect(internalRoutes.allows('community', definition, 'web')).toBe(false);
-      const serviceOnly =
+      const contentAllowed =
         definition === communityRoutes.permissionCheck ||
-        definition === communityRoutes.audienceKeys;
+        definition === communityRoutes.audienceKeys ||
+        notificationRecipient;
       expect(internalRoutes.allows('community', definition, 'content')).toBe(
-        serviceOnly,
+        contentAllowed,
       );
       expect(definition.permission).toBe(
-        serviceOnly || moderationOnly || notificationOnly
+        contentAllowed || moderationOnly
           ? 'SERVICE'
           : definition.path.startsWith('/internal/v1/admin/')
             ? 'SYSTEM_ADMIN'

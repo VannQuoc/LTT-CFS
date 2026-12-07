@@ -1,5 +1,11 @@
-import { hasPermission, permissionBit } from '@ltt/contracts';
-import { sql } from '@ltt/db-kit';
+import { randomUUID } from 'node:crypto';
+import {
+  activityEvent,
+  communityActivitySubjects,
+  hasPermission,
+  permissionBit,
+} from '@ltt/contracts';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { GroupFailure } from '../application/group-failure.js';
 import { effectivePermissions } from '../../permissions/application/permissions.js';
@@ -257,10 +263,28 @@ export class PgGroupSession implements GroupTransaction {
     status: 'approved' | 'rejected',
     actor: string,
   ) {
-    await this.db.execute(sql`
+    const [decided] = await this.db.execute<{
+      user_id: string;
+      group_id: string;
+    }>(sql`
       UPDATE join_requests SET status = ${status}, decided_at = clock_timestamp(), decided_by = ${actor}
-      WHERE id = ${id}
+      WHERE id = ${id} AND status = 'pending'
+      RETURNING user_id, group_id
     `);
+    if (decided && decided.user_id !== actor) {
+      const subject =
+        status === 'approved'
+          ? communityActivitySubjects.join_approved
+          : communityActivitySubjects.join_rejected;
+      await enqueue(
+        this.db,
+        activityEvent(randomUUID(), subject, {
+          id: decided.group_id,
+          actorId: actor,
+          recipientId: decided.user_id,
+        }),
+      );
+    }
   }
 
   async addInvite(

@@ -110,6 +110,10 @@ def check(manifest, profile):
         if service == "content":
             container = task["ContainerSpec"]
             assert "CONTENT_CURSOR_KEY_FILE=/run/secrets/content_cursor_key" in container["Env"]
+            assert "SERVICE_SIGNING_KEY_FILE=/run/secrets/content_signing_key" in container["Env"]
+            assert any(secret["SecretName"] == "content_signing_key"
+                       and secret["File"]["Name"] == "content_signing_key"
+                       for secret in container["Secrets"])
             assert any(secret["SecretName"] == "content_cursor_key"
                        and secret["File"]["Name"] == "content_cursor_key"
                        for secret in container["Secrets"])

@@ -41,6 +41,12 @@ if docker service inspect ltt_content >/dev/null 2>&1; then
     message='Đã gắn content_cursor_key cho Content.'
   fi
 
+  if ! grep -qx content_signing_key <<< "$attached"; then
+    docker service update --detach=false \
+      --secret-add source=content_signing_key,target=content_signing_key \
+      --env-add SERVICE_SIGNING_KEY_FILE=/run/secrets/content_signing_key ltt_content >/dev/null
+  fi
+
   replicas=$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_content)
   if (( replicas >= 1 )); then wait_healthy content; fi
   printf '%s\n' "$message"

@@ -1,9 +1,15 @@
-import { confessionId, postId } from '@ltt/contracts';
+import { randomUUID } from 'node:crypto';
+import {
+  activityEvent,
+  confessionId,
+  contentActivitySubjects,
+  postId,
+} from '@ltt/contracts';
 import {
   publicSlicePost,
   activeComment,
 } from '../../moderation/infrastructure/visibility.js';
-import { sql } from '@ltt/db-kit';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
   matchPostId,
@@ -270,6 +276,13 @@ export class PgComments implements CommentStore {
         WHERE c.id = ${inserted.id}
       `);
       if (!row) throw new Error('Không đọc được bình luận vừa tạo.');
+      const subject = parentId
+        ? contentActivitySubjects.reply
+        : contentActivitySubjects.comment;
+      await enqueue(
+        tx,
+        activityEvent(randomUUID(), subject, { id: row.id }, row.createdAt),
+      );
       return mapComment(row);
     });
   }

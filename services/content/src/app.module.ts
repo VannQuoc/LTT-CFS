@@ -1,4 +1,5 @@
 import {
+  contentActivitySubjects,
   contentItemExpired,
   erasureCompletionSubjects,
   moderationCaseClosed,
@@ -18,6 +19,7 @@ import {
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { setTimeout as delay } from 'node:timers/promises';
+import { registerContentNotificationRoute } from './modules/notifications/http/recipient.js';
 import { registerEvidenceRoutes } from './modules/moderation/http/routes.js';
 import {
   evidenceConsumer,
@@ -76,6 +78,12 @@ export function createContentService(
         issuer: 'identity',
         audience: 'ltt',
       });
+      registerContentNotificationRoute(
+        server,
+        database,
+        verifyService,
+        options,
+      );
       registerEvidenceRoutes(
         server,
         evidence,
@@ -189,7 +197,10 @@ export function createContentService(
         async send(event) {
           if (
             event.subject !== erasureCompletionSubjects.content &&
-            event.subject !== contentItemExpired
+            event.subject !== contentItemExpired &&
+            !Object.values<string>(contentActivitySubjects).includes(
+              event.subject,
+            )
           )
             throw new Error('Chủ đề sự kiện Content không hợp lệ.');
           await send(event);

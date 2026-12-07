@@ -1,6 +1,12 @@
-import { confessionId, postId } from '@ltt/contracts';
+import { randomUUID } from 'node:crypto';
+import {
+  activityEvent,
+  confessionId,
+  contentActivitySubjects,
+  postId,
+} from '@ltt/contracts';
 import { publicSlicePost } from '../../moderation/infrastructure/visibility.js';
-import { sql } from '@ltt/db-kit';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import type { PostStore } from '../application/posts.js';
 import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
@@ -122,7 +128,7 @@ export class PgPosts implements PostStore {
     const match = matchPostId(id);
     if (!match) return false;
     return this.#db.transaction(async (tx) => {
-      const [post] = await tx.execute<{ id: string }>(sql`
+      const [post] = await tx.execute<{ id: string; public_id: string }>(sql`
       UPDATE posts p SET withdrawn_at = now(), body = 'Bài viết không còn tồn tại',
         status = 'hidden', hidden_at = now(), hidden_by = ${anonymousAuthorPlaceholder}
       WHERE ${match}
@@ -131,9 +137,15 @@ export class PgPosts implements PostStore {
           SELECT 1 FROM anonymous_authorship a
           WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
         ) ELSE p.author_id = ${actor} END
-      RETURNING p.id
+      RETURNING p.id, coalesce(p.public_id, p.id) AS public_id
     `);
       if (!post) return false;
+      await enqueue(
+        tx,
+        activityEvent(randomUUID(), contentActivitySubjects.post_deleted, {
+          id: post.public_id,
+        }),
+      );
       await tx.execute(sql`DELETE FROM anonymous_authorship
         WHERE (content_type = 'post' AND content_id = ${post.id})
           OR (content_type = 'comment' AND content_id IN (

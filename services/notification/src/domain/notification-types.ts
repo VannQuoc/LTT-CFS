@@ -24,9 +24,12 @@ export interface NotificationType {
   ): Promise<{ eventId: string; notices: Notice[] }>;
 }
 
-export class NotificationTypeRegistry {
-  readonly #types = new Map<string, NotificationType>();
-  constructor(types: readonly NotificationType[]) {
+export class NotificationTypeRegistry<
+  T extends Pick<NotificationType, 'subject'> & { type: string } =
+    NotificationType,
+> {
+  readonly #types = new Map<string, T>();
+  constructor(types: readonly T[]) {
     for (const type of types) this.#types.set(type.subject, type);
   }
   byType(type: string) {

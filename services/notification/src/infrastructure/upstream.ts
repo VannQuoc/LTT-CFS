@@ -1,11 +1,18 @@
 import {
+  appealNotificationResult,
+  appealNotificationRoute,
   communityRoutes,
+  contentNotificationResult,
+  contentNotificationRoute,
   internalRoutes,
   moderationNotificationRecipients,
   moderationNotificationRoute,
   notificationRecipientResult,
 } from '@ltt/contracts';
-import type { InternalRouteDefinition } from '@ltt/contracts';
+import type {
+  contentNotificationQuery,
+  InternalRouteDefinition,
+} from '@ltt/contracts';
 import { createServiceTokenSigner } from '@ltt/service-kit';
 import type { z } from 'zod';
 import type { env } from '../env.js';
@@ -45,12 +52,29 @@ export function createUpstream(options: ReturnType<typeof env.read>) {
         { caseId, closedAt },
         moderationNotificationRecipients,
       ),
-    eligible: async (recipientId: string) =>
+    loadContent: (
+      kind: z.output<typeof contentNotificationQuery>['kind'],
+      id: string,
+    ) =>
+      get(
+        contentNotificationRoute,
+        options.CONTENT_ORIGIN ?? 'http://content:3000',
+        { kind, id },
+        contentNotificationResult,
+      ),
+    loadAppeal: (id: string) =>
+      get(
+        appealNotificationRoute,
+        options.MODERATION_ORIGIN ?? 'http://moderation:3000',
+        { id },
+        appealNotificationResult,
+      ),
+    eligible: async (recipientId: string, actorId?: string) =>
       (
         await get(
           communityRoutes.notificationRecipient,
           options.COMMUNITY_ORIGIN ?? 'http://community:3000',
-          { recipientId },
+          { recipientId, ...(actorId && { actorId }) },
           notificationRecipientResult,
         )
       ).allowed,

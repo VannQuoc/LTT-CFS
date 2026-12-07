@@ -1,4 +1,4 @@
-import { internalRoutes } from '@ltt/contracts';
+import { internalRoutes, notificationActivityHeader } from '@ltt/contracts';
 import type { InternalRoute } from '@ltt/contracts';
 import { captureTrace } from '@ltt/service-kit';
 
@@ -70,6 +70,7 @@ export function createInternalHttp({
       headers.set('authorization', options.authorization);
     if (options.idempotencyKey)
       headers.set('idempotency-key', options.idempotencyKey);
+    if (target === 'notification') headers.set(notificationActivityHeader, '1');
     if (options.ifMatch) headers.set('if-match', options.ifMatch);
     if (options.body) headers.set('content-type', 'application/json');
     return fetcher(url, {

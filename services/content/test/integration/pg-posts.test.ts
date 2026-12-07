@@ -109,6 +109,7 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     '0003_reactions.sql',
     '0004_user_erasure.sql',
     '0005_moderation_evidence.sql',
+    '0006_notification_activity.sql',
   ]) {
     await migrate(db, file);
   }

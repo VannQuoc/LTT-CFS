@@ -197,6 +197,21 @@ async function verifyErasurePermissions(dial) {
   const caseOpened = 'evt.moderation.case.opened.v1';
   const contentExpired = 'evt.content.item.expired.v1';
   const caseClosed = 'evt.moderation.case.closed.v1';
+  const contentActivity = [
+    'evt.content.comment.created.v1',
+    'evt.content.reply.created.v1',
+    'evt.content.reaction.added.v1',
+    'evt.content.post.removed.v1',
+    'evt.content.post.deleted.v1',
+  ];
+  const communityActivity = [
+    'evt.community.follow.created.v1',
+    'evt.community.friend.requested.v1',
+    'evt.community.friend.accepted.v1',
+    'evt.community.join.approved.v1',
+    'evt.community.join.rejected.v1',
+  ];
+  const moderationActivity = ['evt.moderation.appeal.decided.v1'];
   const roles = {
     identity: {
       consumers: {
@@ -216,11 +231,11 @@ async function verifyErasurePermissions(dial) {
         'content-user-erasure': [erased],
         'content-moderation-closed': [caseClosed],
       },
-      publishes: [contentDone, contentExpired],
+      publishes: [contentDone, contentExpired, ...contentActivity],
     },
     community: {
       consumers: { 'community-user-erasure': [erased] },
-      publishes: [communityDone],
+      publishes: [communityDone, ...communityActivity],
     },
   };
   roles.settings = {
@@ -229,10 +244,17 @@ async function verifyErasurePermissions(dial) {
   };
   roles.moderation = {
     consumers: { 'moderation-user-erasure': [erased] },
-    publishes: [moderationDone, caseOpened, caseClosed],
+    publishes: [moderationDone, caseOpened, caseClosed, ...moderationActivity],
   };
   roles.notification = {
-    consumers: { 'notification-events': [erased, caseClosed] },
+    consumers: {
+      'notification-events': [erased, caseClosed],
+      'notification-activity': [
+        ...contentActivity,
+        ...communityActivity,
+        ...moderationActivity,
+      ],
+    },
     publishes: [notificationDone],
   };
   const consumers = Object.values(roles).flatMap(({ consumers }) =>
@@ -253,6 +275,9 @@ async function verifyErasurePermissions(dial) {
         caseOpened,
         caseClosed,
         contentExpired,
+        ...contentActivity,
+        ...communityActivity,
+        ...moderationActivity,
       ]) {
         if (policy.publishes.includes(subject))
           assert.equal((await js.publish(subject, '{}')).stream, 'EVENTS');

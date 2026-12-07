@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  activityEvent,
+  moderationActivitySubject,
   moderationCaseClosed,
   moderationCaseClosedPayload,
 } from '@ltt/contracts';
@@ -541,6 +543,12 @@ export class PgCases {
         VALUES (${appeal.id}, ${id}, ${actor.userId}, ${'appeal.' + input.result},
           ${input.rule}, ${input.reason}, ${input.durationMinutes ?? null})`);
       await audit(tx, id, actor.userId, `appeal.${input.result}`);
+      await enqueue(
+        tx,
+        activityEvent(randomUUID(), moderationActivitySubject, {
+          id: appeal.id,
+        }),
+      );
       return { id: appeal.id };
     });
   }
