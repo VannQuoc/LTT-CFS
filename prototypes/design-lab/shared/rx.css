@@ -1,0 +1,47 @@
+/* Bảng cảm xúc dùng chung. Concept tự đặt --rx-bg, --rx-fg, --rx-shadow, --rx-font nếu muốn. */
+[data-react] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.rxb.on { color: var(--rx, #e0457b); }
+.rxb.pop .rx-cur { animation: rx-bump .45s cubic-bezier(.3, 1.8, .5, 1); }
+.rxb.on .rx-cur .ic { fill: color-mix(in srgb, var(--rx, #e0457b) 22%, transparent); }
+@keyframes rx-bump { 0% { transform: scale(.6); } 60% { transform: scale(1.35) rotate(-8deg); } 100% { transform: none; } }
+
+.rx-pop {
+  position: fixed; z-index: 1000; display: flex; gap: 4px; padding: 6px 8px;
+  border-radius: 999px; background: var(--rx-bg, #fff); color: var(--rx-fg, #222);
+  box-shadow: var(--rx-shadow, 0 10px 30px -8px rgba(20, 20, 30, .35), 0 0 0 1px rgba(20, 20, 30, .06));
+  font-family: var(--rx-font, inherit);
+  animation: rx-in .26s cubic-bezier(.3, 1.5, .5, 1) both; transform-origin: 50% 100%;
+}
+.rx-pop.out { animation: rx-out .16s ease-in both; }
+@keyframes rx-in { from { opacity: 0; transform: translateY(10px) scale(.7); } }
+@keyframes rx-out { to { opacity: 0; transform: translateY(6px) scale(.85); } }
+.rx-pop button {
+  position: relative; width: 42px; height: 42px; border: 0; padding: 0; background: none; cursor: pointer;
+  display: grid; place-items: center; border-radius: 50%;
+  animation: rx-item .38s calc(var(--i) * 35ms + 40ms) cubic-bezier(.3, 1.8, .5, 1) both;
+  transition: transform .18s cubic-bezier(.3, 1.6, .5, 1);
+}
+@keyframes rx-item { from { opacity: 0; transform: translateY(14px) scale(.4); } }
+.rx-ic {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; background: var(--c);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .14), inset 0 2px 0 rgba(255, 255, 255, .28);
+}
+.rx-ic .ic { width: 22px; height: 22px; stroke-width: 2; }
+.rx-pop button em {
+  position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 4px; opacity: 0; pointer-events: none;
+  font: 600 11px/1 var(--rx-font, system-ui); font-style: normal; white-space: nowrap;
+  padding: 5px 8px; border-radius: 99px; background: rgba(20, 20, 26, .86); color: #fff; transition: .15s;
+}
+.rx-pop button:hover, .rx-pop button.hover, .rx-pop button:focus-visible { transform: translateY(-8px) scale(1.32); outline: none; }
+.rx-pop button:hover em, .rx-pop button.hover em, .rx-pop button:focus-visible em { opacity: 1; translate: -50% 0; }
+
+.rx-sum { display: inline-flex; align-items: center; }
+.rx-sum i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--c); margin-left: -5px; box-shadow: 0 0 0 2px var(--rx-ring, #fff); }
+.rx-sum i:first-child { margin-left: 0; }
+.rx-sum i .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+.rx-sum b { margin-left: 6px; font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rx-pop, .rx-pop button, .rxb.pop .rx-cur { animation: none !important; }
+}

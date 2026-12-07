@@ -19,6 +19,28 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## chore/web/design-lab
+- **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
+- **Agent**: claude
+- **Trạng thái**: tạm dừng
+- **Mục tiêu**: Chốt hướng giao diện bằng phòng mẫu chạy được, rồi làm lại `apps/web` theo hướng đã chốt.
+- **Tiêu chí xong**: Chủ dự án chọn một concept; ảnh Playwright 390 px và 1440 px không lỗi JS, không tràn ngang.
+- **Đã xong**: Vòng 1 (10 concept) đã được nhận xét. Vòng 2: concept chính `hub` (thanh 5 mục kiểu TikTok, Khám phá phân cấp, mục Tôi chi tiết, Confession cuộn dọc, skin riêng cho Lưu bút, Radio, Khoảnh khắc, 17 màn), concept so sánh `pulse` (X/Threads/TikTok/Facebook, 9 màn), nút thả cảm xúc nhấn giữ dùng chung `shared/rx.js`; bỏ brutal, bento, terminal, swiss; thư viện chia Đề xuất và Tham khảo. Quét 52 màn (hub 17 và pulse 9, mỗi màn hai cỡ): không lỗi JS, không tràn ngang. Vòng 3: đổi `hub` thành `cfs` (LTT CFS), nút + thay tab Confession, confession giấy note chữ tay, đăng ký Google hoặc tên đăng nhập/email/mật khẩu, mục Tôi kiểu menu Facebook có Quản lý và chuyển acc nhanh, trang cá nhân tuỳ biến kiểu Discord, lượt khách ghé bật tắt, cài đặt chia nhóm (20 màn). Quét 80 lượt (20 màn, 390 và 1440 px, sáng và tối): không lỗi JS, không tràn ngang. Vòng 4: khối và khoá, lưu bút làm lại, radio hằng tuần, GIF/sticker/emoji/nhạc, hashtag và gắn thẻ, xếp hạng và thành tựu, thích trang (22 màn); bộ đặc tả `docs/product/` và `docs/frontend/`.
+- **Còn lại**: (1) chờ chủ dự án nhận xét landing và chốt các câu còn mở ở `docs/product/open-questions.md`; (2) viết Feature RFC cho F05–F08; (3) làm lại `apps/web` theo `docs/frontend/` và `brand-explorer.html`, review đặt hai bản cạnh nhau; (4) trang quản trị và mod làm kỹ sau.
+- **Lệnh tiếp tục**: `node prototypes/design-lab/server.mjs` rồi mở http://localhost:4600.
+- **Cập nhật**: 2026-12-07 04:10 +07:00
+
+## claude/project-thread-jvl8wf
+- **Issue**: T10.8, kiểm tra quyền sớm và đăng bài với tư cách trang tổ chức.
+- **Agent**: codex
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Kiểm tra quyền theo không gian và `X-Act-As` tại Gateway, rồi kiểm tra lại vai trò quản lý tại Content khi ghi.
+- **Tiêu chí xong**: Thu hồi quyền theo sự kiện, khớp đúng trang và không gian, tách tác giả hiển thị khỏi người thao tác, bảo vệ luồng ẩn danh.
+- **Đã xong**: Mã và hai migration cộng thêm chưa commit trên `5f127cc`. Turbo lint, typecheck, test, build đạt cho bốn package. PostgreSQL 18.4 đạt Community 57/57, Content 22/22. Gateway JetStream NATS 2.12.4 đạt 1/1, quyền phát và nhận đạt 2/2 chủ đề. Kiến trúc, contracts, ma trận tuyến, stack tĩnh và agent kit đạt.
+- **Còn lại**: Test tích hợp hạn mức Valkey chưa chạy được do Testcontainers thiếu container runtime trên máy Windows.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration --reporter=dot`.
+- **Cập nhật**: 2026-12-07 14:08 +07:00
+
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
@@ -62,14 +84,3 @@
 - **Còn lại**: Claude review và commit. Nghiệm thu với Gateway/Identity/backend thật, gồm preferences và xác thực lại quản trị, rồi đối chiếu DTO chính thức.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`. Đăng nhập thử bằng `ban@example.test` hoặc `admin@example.test` với mật khẩu thử bất kỳ.
 - **Cập nhật**: 2026-12-03 16:20 +07:00
-
-## claude/project-thread-jvl8wf
-- **Issue**: T10.8, kiểm tra quyền sớm và đăng bài với tư cách trang tổ chức.
-- **Agent**: codex
-- **Trạng thái**: chờ review
-- **Mục tiêu**: Kiểm tra quyền theo không gian và `X-Act-As` tại Gateway, rồi kiểm tra lại vai trò quản lý tại Content khi ghi.
-- **Tiêu chí xong**: Thu hồi quyền theo sự kiện, khớp đúng trang và không gian, tách tác giả hiển thị khỏi người thao tác, bảo vệ luồng ẩn danh.
-- **Đã xong**: Mã và hai migration cộng thêm chưa commit trên `5f127cc`. Turbo lint, typecheck, test, build đạt cho bốn package. PostgreSQL 18.4 đạt Community 57/57, Content 22/22. Gateway JetStream NATS 2.12.4 đạt 1/1, quyền phát và nhận đạt 2/2 chủ đề. Kiến trúc, contracts, ma trận tuyến, stack tĩnh và agent kit đạt.
-- **Còn lại**: Test tích hợp hạn mức Valkey chưa chạy được do Testcontainers thiếu container runtime trên máy Windows.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration --reporter=dot`.
-- **Cập nhật**: 2026-12-07 14:08 +07:00
