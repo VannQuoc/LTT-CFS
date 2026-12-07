@@ -63,6 +63,7 @@ wait_healthy nats
   nats_provision
 )
 for role in moderation notification; do
+  # shellcheck disable=SC2016 # khớp chuỗi $NATS_ nguyên văn trong server.conf
   grep -Eq '^[[:space:]]*nkey: \$NATS_'"${role^^}"'_PUB[[:space:]]*$' "$config" || continue
   # Giữ các khoá JWT đã xoay và từ chối ghi đè nếu JWKS vừa đổi.
   jwk=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json "--${role}-jwk")
