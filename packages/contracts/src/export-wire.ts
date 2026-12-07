@@ -12,7 +12,11 @@ export function exportCompletedSubject(service: ExportParticipant) {
 
 export const exportRequested = eventEnvelope.extend({
   entity_id: z.uuid(),
-  payload: z.strictObject({ userId: z.uuid(), deadline: z.iso.datetime() }),
+  payload: z.strictObject({
+    userId: z.uuid(),
+    deadline: z.iso.datetime(),
+    campus: z.literal(true).optional(),
+  }),
 });
 
 export const exportCompleted = eventEnvelope.extend({

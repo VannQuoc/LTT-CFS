@@ -22,7 +22,7 @@ type AppealDecision = z.output<typeof moderationAppealDecision>;
 type Tx = Pick<ServiceDatabase, 'execute'>;
 export type CaseRow = {
   id: string;
-  target_type: 'post' | 'comment';
+  target_type: 'post' | 'comment' | 'teacher_review';
   target_id: string;
   target_version: number;
   tier: Scope['tier'];
@@ -41,6 +41,13 @@ export type CaseRow = {
   active_claim: boolean;
   overdue: boolean;
 };
+const visibilityFlags = {
+  post: 'MANAGE_POSTS',
+  comment: 'MANAGE_COMMENTS',
+  teacher_review: 'MODERATE_REPORTS',
+} as const;
+const visibilityPermission = (row: CaseRow) => visibilityFlags[row.target_type];
+
 type PreviousAction = {
   id: string;
   actor_id: string | null;
@@ -56,8 +63,8 @@ type Limits = {
   appeal: number;
 };
 export type Effects = {
-  read(caseId: string): Promise<unknown>;
-  owns(caseId: string, userId: string): Promise<boolean>;
+  read(row: CaseRow): Promise<unknown>;
+  owns(row: CaseRow, userId: string): Promise<boolean>;
   apply(
     row: CaseRow,
     kind: Action['kind'],
@@ -301,7 +308,7 @@ export class PgCases {
         requireCase(
           row.status === 'closed' &&
             row.outcome === 'violation' &&
-            (await ownDecision.owns(id, actor.userId)),
+            (await ownDecision.owns(row, actor.userId)),
           'p1.not_found',
         );
       } else {
@@ -333,7 +340,7 @@ export class PgCases {
     return this.db.transaction(async (tx) => {
       const row = await this.find(tx, id);
       await this.handling(tx, row, actor);
-      const result = await effects.read(id);
+      const result = await effects.read(row);
       await audit(tx, id, actor.userId, 'evidence.read');
       return result;
     });
@@ -362,9 +369,7 @@ export class PgCases {
             ? 'TIMEOUT_MEMBERS'
             : kind === 'warn'
               ? 'MODERATE_REPORTS'
-              : row.target_type === 'post'
-                ? 'MANAGE_POSTS'
-                : 'MANAGE_COMMENTS',
+              : visibilityPermission(row),
       );
       requireCase(
         kind === 'warn' ||
@@ -402,11 +407,7 @@ export class PgCases {
         last?.kind === 'hide' ||
         (last?.kind === 'remove' && input.outcome === 'no_violation')
       ) {
-        await this.handlingScope(
-          actor,
-          row,
-          row.target_type === 'post' ? 'MANAGE_POSTS' : 'MANAGE_COMMENTS',
-        );
+        await this.handlingScope(actor, row, visibilityPermission(row));
         await effects.apply(row, 'restore', id);
       }
       const [closed] = await tx.execute<{ closed_at: string }>(sql`
@@ -452,7 +453,7 @@ export class PgCases {
       requireCase(
         row.status === 'closed' &&
           row.outcome === 'violation' &&
-          (await effects.owns(id, actor.userId)),
+          (await effects.owns(row, actor.userId)),
         'p1.not_found',
       );
       const [eligible] =
@@ -512,11 +513,7 @@ export class PgCases {
           'p1.invalid_request',
         );
         if (content?.kind === 'remove' && input.durationMinutes === undefined) {
-          await this.handlingScope(
-            actor,
-            row,
-            row.target_type === 'post' ? 'MANAGE_POSTS' : 'MANAGE_COMMENTS',
-          );
+          await this.handlingScope(actor, row, visibilityPermission(row));
           await effects.apply(row, 'restore', appeal.id);
         }
         if (sanction) {

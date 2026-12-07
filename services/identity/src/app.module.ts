@@ -313,12 +313,14 @@ export function createIdentityService(
       }),
       mail,
       signal,
+      options.CAMPUS_ENABLED,
     );
   const erasure = new PgErasure(
     db,
     options.AUTH_HASH_KEY,
     undefined,
     options.MEDIA_ERASURE_ENABLED,
+    options.CAMPUS_ENABLED,
   );
   const erasureHandler = createErasureHandler({
     operations: {

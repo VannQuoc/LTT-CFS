@@ -10,5 +10,6 @@ export * from './community-wire.js';
 export * from './appearance-wire.js';
 export * from './permissions.js';
 export * from './moderation-wire.js';
+export * from './campus-wire.js';
 export * from './notification-wire.js';
 export * from './media-wire.js';

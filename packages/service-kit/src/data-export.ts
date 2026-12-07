@@ -78,6 +78,7 @@ export async function writeExportPart(
   signal?: AbortSignal,
 ) {
   const { entity_id: id, payload } = exportRequested.parse(event);
+  if (service === 'campus' && !payload.campus) return;
   const deadline = Date.parse(payload.deadline);
   if (Date.now() >= deadline) return;
   const expires = AbortSignal.timeout(deadline - Date.now());

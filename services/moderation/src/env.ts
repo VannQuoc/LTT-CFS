@@ -34,6 +34,12 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ của Community.',
   },
+  CAMPUS_ORIGIN: {
+    schema: httpOrigin,
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Campus.',
+  },
   CONTENT_ORIGIN: {
     schema: httpOrigin,
     required: false,

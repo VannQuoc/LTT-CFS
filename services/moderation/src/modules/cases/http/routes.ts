@@ -4,6 +4,7 @@ import {
   moderationContentVersion,
   moderationContentSubjectResult,
   moderationContentRoutes,
+  campusModerationRoutes,
   moderationEvidence,
   moderationHoldResult,
   moderationRoutes,
@@ -39,19 +40,25 @@ function header(request: FastifyRequest, name: string) {
   return typeof value === 'string' ? value : undefined;
 }
 
+const targetRoutes = {
+  post: moderationContentRoutes,
+  comment: moderationContentRoutes,
+  teacher_review: campusModerationRoutes,
+} as const;
+
 function targeting(actor: Actor) {
   return {
-    read: (caseId: string) =>
-      actor.call(moderationContentRoutes.evidence, moderationEvidence, {
-        body: { caseId },
+    read: (row: CaseRow) =>
+      actor.call(targetRoutes[row.target_type].evidence, moderationEvidence, {
+        body: { caseId: row.id },
       }),
-    owns: async (caseId: string, userId: string) =>
+    owns: async (row: CaseRow, userId: string) =>
       (
         await actor.call(
-          moderationContentRoutes.subject,
+          targetRoutes[row.target_type].subject,
           moderationContentSubjectResult,
           {
-            body: { caseId, userId },
+            body: { caseId: row.id, userId },
           },
         )
       ).owns,
@@ -59,7 +66,7 @@ function targeting(actor: Actor) {
       if (kind === 'hide' || kind === 'remove' || kind === 'restore') {
         return (
           await actor.call(
-            moderationContentRoutes.visibility,
+            targetRoutes[row.target_type].visibility,
             moderationContentApplied,
             {
               body: { caseId: row.id, operationId, mode: kind },
@@ -95,7 +102,7 @@ async function applySanction(
   const scope = scopeOf(row);
   requireCase(scope.tier !== 'platform', 'p1.conflict');
   const { userId } = await actor.call(
-    moderationContentRoutes.sanctionSubject,
+    targetRoutes[row.target_type].sanctionSubject,
     moderationSanctionSubject,
     {
       body: { caseId: row.id },
@@ -280,7 +287,7 @@ export function registerModerationRoutes(
     target: Pick<ModerationReport, 'targetType' | 'targetId'>,
   ) {
     const { item: current } = await actor.call(
-      moderationContentRoutes.version,
+      targetRoutes[target.targetType].version,
       moderationContentVersion,
       {
         body: { ...target, reporterId: actor.userId },
@@ -304,6 +311,8 @@ export function registerModerationRoutes(
       targetId: input.targetId.toLowerCase(),
     };
     const current = await inspect(actor, target);
+    if (target.targetType === 'teacher_review')
+      requireCase(current, 'p1.not_found');
     if (current) {
       requireCase(
         input.version <= current.version,
@@ -328,7 +337,7 @@ export function registerModerationRoutes(
       },
       async (caseId, version) => {
         const hold = await actor.call(
-          moderationContentRoutes.hold,
+          targetRoutes[input.targetType].hold,
           moderationHoldResult,
           {
             body: { ...target, caseId, version, reporterId: actor.userId },

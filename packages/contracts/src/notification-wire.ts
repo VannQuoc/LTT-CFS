@@ -62,6 +62,8 @@ export const activityNoticeType = z.enum([
   'friend_accept',
   'join_approved',
   'join_rejected',
+  'place_approved',
+  'place_rejected',
 ]);
 export const notificationItem = z.discriminatedUnion('type', [
   z.strictObject({

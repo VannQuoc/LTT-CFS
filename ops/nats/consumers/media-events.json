@@ -13,6 +13,8 @@
     "evt.content.post.deleted.v1",
     "evt.content.item.expired.v1",
     "evt.moderation.case.opened.v1",
-    "evt.moderation.case.closed.v1"
+    "evt.moderation.case.closed.v1",
+    "evt.campus.place.media.published.v1",
+    "evt.campus.place.media.removed.v1"
   ]
 }

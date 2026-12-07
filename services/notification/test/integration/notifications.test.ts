@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import {
   activityEvent,
   contentActivitySubjects,
+  campusContributionSubjects,
   erasureCompletionSubjects,
   moderationCaseClosed,
   notificationRoutes,
@@ -405,6 +406,31 @@ it('JetStream giao kết quả đóng hồ sơ và bỏ qua sự kiện phát l�
   );
   await vi.waitFor(() => expect(handledActivity).toHaveBeenCalledTimes(2));
   expect(loadContent).toHaveBeenLastCalledWith('mention', ref);
+  const suggester = randomUUID();
+  const placeId = randomUUID();
+  const contributionId = randomUUID();
+  const decision = {
+    subject: campusContributionSubjects.approved,
+    trace: {},
+    envelope: {
+      event_id: randomUUID(),
+      entity_id: contributionId,
+      version: 1,
+      occurred_at: occurredAt,
+      payload: { recipientId: suggester, contributionId, placeId },
+    },
+  };
+  await publish(decision);
+  await vi.waitFor(async () =>
+    expect((await store.list(suggester, undefined, 10, true)).items).toEqual([
+      expect.objectContaining({
+        objectId: placeId,
+        type: 'place_approved',
+        count: 1,
+      }),
+    ]),
+  );
+  expect(await store.unread(ignored)).toEqual({ count: 0 });
   expect((await store.list(mentioned, undefined, 10, true)).items).toEqual([
     expect.objectContaining({ objectId, type: 'mention', count: 1 }),
   ]);

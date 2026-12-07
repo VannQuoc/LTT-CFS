@@ -104,14 +104,17 @@ export class PgErasure {
   private readonly clock: () => Date;
 
   private readonly mediaEnabled: boolean;
+  private readonly campusEnabled: boolean;
 
   constructor(
     db: ServiceDatabase,
     hashKey: string,
     clock = () => new Date(),
     mediaEnabled = false,
+    campusEnabled = false,
   ) {
     this.mediaEnabled = mediaEnabled;
+    this.campusEnabled = campusEnabled;
     this.db = db;
     this.hashKey = hashKey;
     this.clock = clock;
@@ -324,6 +327,7 @@ export class PgErasure {
       const participants = sql.join(
         erasureParticipants
           .filter((service) => service !== 'media' || this.mediaEnabled)
+          .filter((service) => service !== 'campus' || this.campusEnabled)
           .map((service) => sql`(${service}::text)`),
         sql`, `,
       );

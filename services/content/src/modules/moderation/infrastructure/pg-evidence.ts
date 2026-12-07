@@ -52,6 +52,7 @@ async function target(
   input: Target,
   lock: boolean,
 ) {
+  if (input.targetType === 'teacher_review') return;
   const post = input.targetType === 'post';
   const match = post
     ? matchPostId(input.targetId)

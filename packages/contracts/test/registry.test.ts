@@ -125,6 +125,7 @@ describe('registry', () => {
       'display',
       'group',
       'notification',
+      'campus',
       'ops',
       'privacy',
       'release',

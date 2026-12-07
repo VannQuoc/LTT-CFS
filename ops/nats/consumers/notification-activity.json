@@ -19,6 +19,8 @@
     "evt.community.friend.accepted.v1",
     "evt.community.join.approved.v1",
     "evt.community.join.rejected.v1",
-    "evt.moderation.appeal.decided.v1"
+    "evt.moderation.appeal.decided.v1",
+    "evt.campus.place.contribution.approved.v1",
+    "evt.campus.place.contribution.rejected.v1"
   ]
 }

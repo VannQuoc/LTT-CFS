@@ -42,6 +42,7 @@ import type {
   identityGatewayRoutes,
   settingsHttpRoutes,
   moderationRoutes,
+  campusRoutes,
   notificationRoutes,
   mediaRoutes,
 } from '@ltt/contracts';
@@ -57,6 +58,7 @@ type ModerationUpstream =
   (typeof moderationRoutes)[keyof typeof moderationRoutes];
 type NotificationUpstream =
   (typeof notificationRoutes)[keyof typeof notificationRoutes];
+type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];
 type MediaUpstream = (typeof mediaRoutes)[keyof typeof mediaRoutes];
 type SettingsUpstream = (typeof settingsHttpRoutes)[number];
 type CallOptions = Parameters<ReturnType<typeof createInternalHttp>>[2];
@@ -70,6 +72,7 @@ type ProxyDefinition =
         | SettingsUpstream
         | ModerationUpstream
         | NotificationUpstream
+        | CampusUpstream
         | MediaUpstream
       )['target'];
       method: (
@@ -78,6 +81,7 @@ type ProxyDefinition =
         | SettingsUpstream
         | ModerationUpstream
         | NotificationUpstream
+        | CampusUpstream
         | MediaUpstream
       )['method'];
       spacePermission?: { flag: 'MANAGE_ROLES'; spaceParam: 'spaceId' };
@@ -87,6 +91,7 @@ type ProxyDefinition =
         | SettingsUpstream
         | ModerationUpstream
         | NotificationUpstream
+        | CampusUpstream
         | MediaUpstream;
     };
 

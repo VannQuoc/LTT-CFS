@@ -11,7 +11,15 @@ export const mediaType = z.enum([
   'image/gif',
 ]);
 export const mediaTicketInput = z.strictObject({
-  purpose: z.enum(['post', 'story', 'message', 'view_once', 'avatar', 'cover']),
+  purpose: z.enum([
+    'post',
+    'story',
+    'message',
+    'view_once',
+    'avatar',
+    'cover',
+    'campus',
+  ]),
   bytes: z.int().positive(),
   type: mediaType,
 });
@@ -93,7 +101,25 @@ export const mediaRoutes = {
   complete: route('POST', '/tickets/:id/complete', id, empty, empty, status),
   asset: route('GET', '/assets/:id', id, empty, empty, status),
 };
+export const campusMediaPublished = 'campus.place.media.published.v1';
+export const campusMediaRemoved = 'campus.place.media.removed.v1';
+export const campusMediaTarget = z.strictObject({ targetId: z.uuid() });
+
 export const mediaServiceRoutes = {
+  reserveCampus: {
+    method: 'POST',
+    path: '/internal/v1/media/campus/reservations',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
+  campusPhotos: {
+    method: 'POST',
+    path: '/internal/v1/media/campus/photos',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
   reserve: {
     method: 'POST',
     path: '/internal/v1/media/post-reservations',

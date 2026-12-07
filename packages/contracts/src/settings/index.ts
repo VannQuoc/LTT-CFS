@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createRegistry } from './registry.js';
 import { authConfig, identityConfig } from './auth.config.js';
-import { campusConfig } from './campus.config.js';
+import { campusConfig, campusFeatures } from './campus.config.js';
 import { communityConfig } from './community.config.js';
 import { contentConfig } from './content.config.js';
 import { displayConfig } from './display.config.js';
@@ -53,6 +53,7 @@ export const featureSections = [
   displayFeatures,
   groupFeatures,
   notificationFeatures,
+  campusFeatures,
   opsFeatures,
   privacyFeatures,
   releaseFeatures,

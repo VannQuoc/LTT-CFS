@@ -201,7 +201,10 @@ it('ghi từng lần đọc, chống lặp hành động, kiểm chủ thể/th�
   };
   const effects = {
     read: vi.fn(async () => pinned),
-    owns: vi.fn(async (_id: string, user: string) => user === author.userId),
+    owns: vi.fn(
+      async (_row: Parameters<Effects['owns']>[0], user: string) =>
+        user === author.userId,
+    ),
     apply: vi.fn(async () => true),
     reverse: vi.fn(async () => {}),
   } satisfies Effects;

@@ -32,6 +32,7 @@ export const permissionFlags = Object.freeze([
   'MANAGE_CHILD_GROUPS',
   'MANAGE_SCHOOL_SETTINGS',
   'ADMINISTRATOR',
+  'MODERATE_PLACES',
 ] as const);
 
 export type PermissionName = (typeof permissionFlags)[number];
@@ -64,6 +65,7 @@ export const permissionSets = Object.freeze({
     'GRANT_BADGES',
     'POST_OFFICIAL_NEWS',
     'MANAGE_CAMPUS_DATA',
+    'MODERATE_PLACES',
     'MANAGE_CHILD_GROUPS',
     'MANAGE_SCHOOL_SETTINGS',
   ]),

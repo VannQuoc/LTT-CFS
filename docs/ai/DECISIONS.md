@@ -346,3 +346,18 @@
 - **Vì sao**: Chủ tài khoản có thể sao lưu phần dữ liệu của mình. Tránh nối nội dung ẩn danh với danh tính tài khoản khác hoặc đưa ID nội bộ của nội dung ẩn danh vào file.
 - **Đừng đảo ngược khi**: Chỉ Identity cấp URL tải sau kiểm phiên mới và đúng chủ. Dùng tên object xác định từ mã lần xuất và tên service. Khi huỷ, ghi dấu huỷ trước khi xoá file để chặn ghi muộn.
 - **Nguồn**: T11.14, Plan 3 §5.18, Plan 4 §9.3 và §15. [Vận hành bản xuất](../../ops/runbooks/data-export.md).
+## D-049 · Đưa đánh giá giáo viên và bản đồ lên trước P4
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Đưa đánh giá giáo viên và bản đồ lên trước P4 theo yêu cầu chủ dự án 2026-12-07. Tin trường, TKB, crawler vẫn ở P4.
+- **Vì sao**: Mở tiện ích theo từng trường cho nhóm học sinh dùng sớm.
+- **Đừng đảo ngược khi**: Giữ ranh giới sở hữu dữ liệu của Campus và phát hành theo manifest có cờ trường.
+- **Nguồn**: Yêu cầu C1 của chủ dự án, Plan 1 §3, Plan 2 §8, Plan 4 §5.
+
+## D-050 · Phạm vi trường và định danh đánh giá Campus
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Campus kiểm tư cách thành viên và cờ quyền ở Community. Đánh giá giáo viên dùng UUIDv4 công khai, lưu tác giả riêng và giữ chế độ ẩn danh khi sửa. Bằng chứng ghim phiên bản bằng UUIDv4. Vị trí lọc khoảng cách đi trong thân yêu cầu. Ghim do người dùng đặt thuộc danh sách riêng.
+- **Vì sao**: Giảm khả năng nối thời điểm hoặc định danh đánh giá ẩn danh. Dữ liệu dùng chung theo trường, còn danh sách và ghi chú thuộc chính chủ.
+- **Đừng đảo ngược khi**: Campus chỉ tham gia bản xuất mới khi manifest có service. Bản xuất đã tạo giữ lựa chọn ban đầu. Ảnh quán cấp URL qua Media sau kiểm quyền trường.
+- **Nguồn**: Plan 3 §3, §5.3 và §5.18, Plan 4 §14–15, quyết định D-048.

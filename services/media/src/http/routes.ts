@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import {
   mediaAccepted,
+  campusMediaTarget,
   mediaEvidenceInput,
   mediaEvidenceResult,
   mediaHoldInput,
@@ -116,6 +117,27 @@ export function registerMediaRoutes(
       mediaAccepted.parse({
         accepted: await media.reserve(body.ownerId, body.targetId, body.assets),
       }),
+  );
+  register(
+    mediaServiceRoutes.reserveCampus,
+    undefined,
+    mediaPostInput,
+    async (_, __, body) =>
+      mediaAccepted.parse({
+        accepted: await media.reserve(
+          body.ownerId,
+          body.targetId,
+          body.assets,
+          'campus',
+        ),
+      }),
+  );
+  register(
+    mediaServiceRoutes.campusPhotos,
+    undefined,
+    campusMediaTarget,
+    async (_, __, body) =>
+      mediaEvidenceResult.parse(await media.campusPhotos(body.targetId)),
   );
   register(
     mediaServiceRoutes.hold,

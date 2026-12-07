@@ -34,6 +34,7 @@ export function createInternalHttp({
       requestId?: string;
       idempotencyKey?: string;
       ifMatch?: string;
+      ifNoneMatch?: string;
     } = {},
   ) => {
     const origin = origins.get(target);
@@ -78,6 +79,7 @@ export function createInternalHttp({
     if (options.idempotencyKey)
       headers.set('idempotency-key', options.idempotencyKey);
     if (target === 'notification') headers.set(notificationActivityHeader, '1');
+    if (options.ifNoneMatch) headers.set('if-none-match', options.ifNoneMatch);
     if (options.ifMatch) headers.set('if-match', options.ifMatch);
     if (options.body) headers.set('content-type', 'application/json');
     return fetcher(url, {

@@ -12,7 +12,7 @@ export type ModerationReason =
 export type ModerationPriority = 'normal' | 'high' | 'urgent';
 
 export interface ModerationReport {
-  targetType: 'post' | 'comment';
+  targetType: 'post' | 'comment' | 'teacher_review';
   targetId: string;
   version: number;
   reason: ModerationReason;

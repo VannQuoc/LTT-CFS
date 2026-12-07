@@ -8,8 +8,8 @@ export function startNats() {
     .start();
 }
 
-export function startPostgres() {
-  return new GenericContainer('postgres:18')
+export function startPostgres(image = 'postgres:18') {
+  return new GenericContainer(image)
     .withEnvironment({
       POSTGRES_USER: 'ltt',
       POSTGRES_PASSWORD: 'test-only',

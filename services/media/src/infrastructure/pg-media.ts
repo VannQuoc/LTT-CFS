@@ -181,7 +181,12 @@ export class PgMedia {
     return this.describe(asset, owner);
   }
 
-  async describe(asset: Asset, owner: string, evidence = false) {
+  async describe(
+    asset: Asset,
+    owner: string,
+    evidence = false,
+    campus = false,
+  ) {
     const seconds = Math.min(
       this.settings.signedSeconds(),
       asset.expires_at
@@ -195,7 +200,9 @@ export class PgMedia {
         (!asset.hidden &&
           (asset.scan_status === 'skipped' || asset.scan_status === 'done') &&
           asset.sensitivity === 'none' &&
-          (asset.pool_id === 'public' || asset.owner_account_id === owner)));
+          (campus ||
+            asset.pool_id === 'public' ||
+            asset.owner_account_id === owner)));
     const variants = visible
       ? await Promise.all(
           asset.variants.map(async ({ suffix, width, height }) => {
@@ -235,7 +242,21 @@ export class PgMedia {
     );
   }
 
-  async reserve(owner: string, target: string, ids: string[]) {
+  async campusPhotos(target: string) {
+    const assets = await this.db
+      .execute<Asset>(sql`SELECT * FROM media_assets WHERE target_id = ${target}
+      AND purpose = 'campus' AND published_at IS NOT NULL AND status = 'ready' AND NOT hidden ORDER BY id`);
+    return Promise.all(
+      assets.map((asset) => this.describe(asset, '', false, true)),
+    );
+  }
+
+  async reserve(
+    owner: string,
+    target: string,
+    ids: string[],
+    purpose: 'post' | 'campus' = 'post',
+  ) {
     if (!ids.length) return true;
     return this.db.transaction(async (tx) => {
       await this.lockOwner(tx, owner);
@@ -255,7 +276,7 @@ export class PgMedia {
           (asset) =>
             asset.owner_account_id !== owner ||
             asset.status !== 'ready' ||
-            asset.purpose !== 'post' ||
+            asset.purpose !== purpose ||
             (asset.target_id !== null && asset.target_id !== target),
         )
       )

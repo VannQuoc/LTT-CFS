@@ -45,7 +45,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `POST /internal/v1/auth/mfa/totp/start` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
-| `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway`, `moderation` |
+| `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway`, `moderation`, `campus` |
 | `content` | `PUT /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
 | `content` | `DELETE /internal/v1/content/posts/:id/reaction` | `OWN_SESSION` | `gateway` |
 | `content` | `PUT /internal/v1/content/comments/:id/reaction` | `OWN_SESSION` | `gateway` |
@@ -83,7 +83,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `POST /internal/v1/community/mentions/lookup` | `SERVICE` | `content` |
 | `community` | `GET /internal/v1/community/notification-recipient` | `SERVICE` | `notification`, `content` |
 | `community` | `POST /internal/v1/community/moderation/command` | `SERVICE` | `moderation` |
-| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content`, `settings`, `moderation` |
+| `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content`, `settings`, `moderation`, `campus` |
 | `community` | `GET /internal/v1/community/manager-permission` | `SERVICE` | `gateway`, `content` |
 | `community` | `GET /internal/v1/community/audience-keys` | `SERVICE` | `gateway`, `content` |
 | `community` | `PUT /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
@@ -162,12 +162,46 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `DELETE /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/community/accounts/:id/owner` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/admin/community/accounts` | `SYSTEM_ADMIN` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/teachers` | `VIEW_SPACE` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/teachers/:id` | `VIEW_SPACE` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/teachers` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/teachers/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/teachers/:id/my-review` | `COMMENT` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/map` | `VIEW_SPACE` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/map/viewport` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/map/categories` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/map/categories/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `DELETE /internal/v1/campus/:schoolId/map/categories/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/map/labels` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/map/labels/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `DELETE /internal/v1/campus/:schoolId/map/labels/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/places/search` | `VIEW_SPACE` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/places/:id` | `VIEW_SPACE` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/places/:id/photos` | `VIEW_SPACE` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/places/:id/my-review` | `COMMENT` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/contributions` | `POST` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/contributions` | `MODERATE_PLACES` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/contributions/:id/decision` | `MODERATE_PLACES` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/saved` | `VIEW_SPACE` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/saved/:id` | `VIEW_SPACE` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/saved` | `VIEW_SPACE` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/saved/:id` | `VIEW_SPACE` | `gateway` |
+| `campus` | `DELETE /internal/v1/campus/:schoolId/saved/:id` | `VIEW_SPACE` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/saved/:id/items` | `VIEW_SPACE` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/saved/:id/items/:itemId` | `VIEW_SPACE` | `gateway` |
+| `campus` | `DELETE /internal/v1/campus/:schoolId/saved/:id/items/:itemId` | `VIEW_SPACE` | `gateway` |
 | `content` | `POST /internal/holds` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/evidence` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/subject` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/visibility` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/sanction-subject` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/version` | `SERVICE` | `moderation` |
+| `campus` | `POST /internal/holds` | `SERVICE` | `moderation` |
+| `campus` | `POST /internal/holds/evidence` | `SERVICE` | `moderation` |
+| `campus` | `POST /internal/holds/subject` | `SERVICE` | `moderation` |
+| `campus` | `POST /internal/holds/visibility` | `SERVICE` | `moderation` |
+| `campus` | `POST /internal/holds/sanction-subject` | `SERVICE` | `moderation` |
+| `campus` | `POST /internal/holds/version` | `SERVICE` | `moderation` |
 | `content` | `GET /internal/v1/content/notification-recipient` | `SERVICE` | `notification` |
 | `moderation` | `GET /internal/v1/moderation/appeal-notification` | `SERVICE` | `notification` |
 | `moderation` | `GET /internal/v1/moderation/notification-recipients` | `SERVICE` | `notification` |
@@ -181,6 +215,8 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `media` | `POST /internal/v1/media/tickets` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/tickets/:id/complete` | `OWN_SESSION` | `gateway` |
 | `media` | `GET /internal/v1/media/assets/:id` | `OWN_SESSION` | `gateway` |
+| `media` | `POST /internal/v1/media/campus/reservations` | `SERVICE` | `campus` |
+| `media` | `POST /internal/v1/media/campus/photos` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/post-reservations` | `SERVICE` | `content` |
 | `media` | `POST /internal/v1/media/holds` | `SERVICE` | `content` |
 | `media` | `POST /internal/v1/media/evidence` | `SERVICE` | `content` |

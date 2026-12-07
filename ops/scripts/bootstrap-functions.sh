@@ -85,6 +85,18 @@ install_community_secrets() {
   done
 }
 
+install_campus_secrets() {
+  local name
+  database_url campus_database app
+  database_url campus_migrate migrate
+  for name in campus_database_url campus_migrate_url nats_campus campus_signing_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
 install_moderation_secrets() {
   local name
   database_url moderation_database app
@@ -164,6 +176,7 @@ install_secrets() {
   install_content_secrets
   install_community_secrets
   install_moderation_secrets
+  install_campus_secrets
   install_notification_secrets
   install_erasure_ledger_secrets
   for name in identity_turnstile identity_google_client_secret identity_resend_api_key; do
@@ -239,6 +252,15 @@ provision_database() {
   } | docker exec -i -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
     fail "Database/role provisioning failed for $service."
   fi
+  if [[ $service == campus ]]; then
+    docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -d campus \
+      -c 'CREATE SCHEMA IF NOT EXISTS postgis;
+          CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA postgis;
+          GRANT USAGE ON SCHEMA postgis TO campus_app, campus_migrate;
+          ALTER ROLE campus_app IN DATABASE campus SET search_path TO public, postgis;
+          ALTER ROLE campus_migrate IN DATABASE campus SET search_path TO public, postgis;' >/dev/null ||
+      fail 'Không cài được PostGIS trong database Campus.'
+  fi
 }
 
 verify_database_access() {
@@ -249,7 +271,7 @@ verify_database_access() {
     password_file="$secrets/${service}_migrate"
     if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
     psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-    for other in sample settings identity content community moderation notification media; do
+    for other in sample settings identity content community moderation notification media campus; do
       [[ $service != "$other" ]] || continue
       if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
         fail "Role ${service}_$role can connect to another database."

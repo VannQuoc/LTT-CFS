@@ -44,6 +44,7 @@ import type {
 import type { createGatewayAuthentication } from './authentication.js';
 import { registerMediaProxies } from './media-proxy-routes.js';
 import { registerNotificationProxies } from './notification-proxy-routes.js';
+import { registerCampusProxies } from './campus-proxy-routes.js';
 import { registerModerationProxies } from './moderation-proxy-routes.js';
 import { registerSettingsProxies } from './settings-proxy-routes.js';
 import { registerCommunityProxies } from './community-proxy-routes.js';
@@ -341,6 +342,7 @@ export function registerProxyRoutes(
               ...(idempotencyKey && { idempotencyKey }),
               ...(accessRequired && authorization && { authorization }),
             });
+            if (response.status === 304 && target === 'campus') return response;
             if (!response.ok) {
               const json: unknown = await response.json();
               const schema =
@@ -537,6 +539,7 @@ export function registerProxyRoutes(
   registerCommunityProxies(expose);
   registerSettingsProxies(expose);
   registerModerationProxies(expose);
+  registerCampusProxies(expose);
   registerNotificationProxies(expose);
   registerMediaProxies(expose);
 }

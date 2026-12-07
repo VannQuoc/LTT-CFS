@@ -73,6 +73,8 @@ def check(manifest, profile):
         services["moderation"] = "MODERATION"
     if "notification" in manifest["images"]:
         services["notification"] = "NOTIFICATION"
+    if "campus" in manifest["images"]:
+        services["campus"] = "CAMPUS"
     if "media" in manifest["images"]:
         services.update({"media": "MEDIA", "media-worker": "MEDIA_WORKER"})
     edge_networks = {"caddy": {"ltt_edge", "ltt_tunnel", "ltt_api-proxy"},
@@ -80,7 +82,7 @@ def check(manifest, profile):
                      "identity": {"ltt_app", "ltt_data"}, "content": {"ltt_app", "ltt_data"},
                      "community": {"ltt_app", "ltt_data"}, "moderation": {"ltt_app", "ltt_data"},
                      "notification": {"ltt_app", "ltt_data"}, "media": {"ltt_app", "ltt_data"},
-                     "media-worker": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
+                     "media-worker": {"ltt_app", "ltt_data"}, "campus": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]
@@ -139,6 +141,13 @@ def check(manifest, profile):
             assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
                 ("moderation_database_url", "database_url"), ("nats_moderation", "nats_creds"),
                 ("moderation_signing_key", "moderation_signing_key")}
+        if service == "campus":
+            container = task["ContainerSpec"]
+            assert {"DB_POOL_MAX=2", "EXPORT_STORE_FILE=/run/secrets/campus_export_store",
+                    "SERVICE_SIGNING_KEY_FILE=/run/secrets/campus_signing_key"} <= set(container["Env"])
+            assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
+                ("campus_database_url", "database_url"), ("nats_campus", "nats_creds"),
+                ("campus_signing_key", "campus_signing_key"), ("campus_export_store", "campus_export_store")}
         if service == "notification":
             container = task["ContainerSpec"]
             assert {"DATABASE_URL_FILE=/run/secrets/database_url",

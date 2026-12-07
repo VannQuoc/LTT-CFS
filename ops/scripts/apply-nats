@@ -38,7 +38,7 @@ esac
 
 secrets=/etc/ltt/bootstrap-secrets
 extra=()
-for role in content moderation notification media; do
+for role in content moderation notification media campus; do
   prefix="NATS_${role^^}"
   grep -Eq '^[[:space:]]*nkey: \$'"${prefix}"'_PUB[[:space:]]*$' "$config" || continue
   key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json "--${role}-only")
@@ -62,7 +62,7 @@ wait_healthy nats
   ops="$scratch/ops"
   nats_provision
 )
-for role in moderation notification; do
+for role in moderation notification campus; do
   # shellcheck disable=SC2016 # khớp chuỗi $NATS_ nguyên văn trong server.conf
   grep -Eq '^[[:space:]]*nkey: \$NATS_'"${role^^}"'_PUB[[:space:]]*$' "$config" || continue
   # Giữ các khoá JWT đã xoay và từ chối ghi đè nếu JWKS vừa đổi.

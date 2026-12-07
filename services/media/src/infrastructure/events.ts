@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import {
   contentActivitySubjects,
+  campusMediaPublished,
+  campusMediaRemoved,
+  campusMediaTarget,
   contentItemExpired,
   identityUserErased,
   mediaPostPayload,
@@ -23,6 +26,16 @@ export function consumeMedia(media: PgMedia) {
   return async (event: unknown, subject: string) => {
     const data = envelope.parse(event);
     switch (subject.slice('evt.'.length)) {
+      case campusMediaPublished: {
+        const { targetId } = campusMediaTarget.parse(data.payload);
+        await media.publish(data.event_id, targetId, 'private', null, 1);
+        return;
+      }
+      case campusMediaRemoved: {
+        const { targetId } = campusMediaTarget.parse(data.payload);
+        await media.removeTarget(data.event_id, targetId);
+        return;
+      }
       case mediaPostPublished: {
         const input = mediaPostPayload.parse(data.payload);
         await media.publish(

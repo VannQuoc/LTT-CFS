@@ -83,7 +83,11 @@ beforeEach(async () => {
   send.mockClear();
   storage.presignGet.mockClear();
   await db.execute(sql`TRUNCATE users, inbox, outbox CASCADE`);
-  exports = new PgExports(
+  exports = exportService();
+});
+
+function exportService(campus = false) {
+  return new PgExports(
     db,
     storage,
     () => ({
@@ -96,8 +100,10 @@ beforeEach(async () => {
       operationSeconds: 120,
     }),
     { send },
+    undefined,
+    campus,
   );
-});
+}
 
 async function actor(age = 0) {
   const userId = randomUUID();
@@ -114,14 +120,17 @@ async function actor(age = 0) {
   return { userId, sessionId, email };
 }
 
-async function collect(owner: Awaited<ReturnType<typeof actor>>) {
+async function collect(
+  owner: Awaited<ReturnType<typeof actor>>,
+  participants: readonly (typeof exportParticipants)[number][] = names,
+) {
   const created = await exports.request(owner);
   if (typeof created === 'string') throw new Error(created);
   const [request] = await db.execute<{ envelope: EventEnvelope }>(sql`
     SELECT envelope FROM outbox WHERE subject = ${identityExportRequested}
   `);
   if (!request) throw new Error('Không có sự kiện thu thập.');
-  for (const service of names) {
+  for (const service of participants) {
     const project = (user: string) => ({
       rows: sql`
       SELECT ${user}::text AS owner, record
@@ -137,10 +146,10 @@ async function collect(owner: Awaited<ReturnType<typeof actor>>) {
   }>(sql`
     SELECT subject, envelope FROM outbox WHERE subject <> ${identityExportRequested}
   `);
-  expect(completions).toHaveLength(6);
+  expect(completions).toHaveLength(participants.length);
   expect(
     new Set(completions.map(({ envelope }) => envelope.event_id)).size,
-  ).toBe(6);
+  ).toBe(participants.length);
   for (const { subject, envelope } of completions) {
     await exports.completion(envelope, `evt.${subject}`);
     await exports.completion(envelope, `evt.${subject}`);
@@ -148,6 +157,14 @@ async function collect(owner: Awaited<ReturnType<typeof actor>>) {
   await exports.maintain(10);
   return created.id;
 }
+
+it('ghi phần Campus đúng lần xuất đã bật Campus khi tạo', async () => {
+  exports = exportService(true);
+  const id = await collect(await actor(), [...names, 'campus']);
+  const archive = files.get(exportObjectKey(id, 'archive'));
+  expect(archive).toBeDefined();
+  expect(unzipSync(archive!)).toHaveProperty(['campus.json']);
+});
 
 it('yêu cầu đồng thời chỉ tạo một bản và giữ giới hạn sau khi dọn', async () => {
   const owner = await actor();
@@ -172,7 +189,9 @@ it('gộp đúng các phần, gửi một thư và kiểm tra chủ sở hữu c
   if (!archive) throw new Error('Không có ZIP.');
   const zip = unzipSync(archive);
   expect(Object.keys(zip).sort()).toEqual(
-    ['identity', ...exportParticipants].map((name) => name + '.json').sort(),
+    ['identity', ...exportParticipants.filter((name) => name !== 'campus')]
+      .map((name) => name + '.json')
+      .sort(),
   );
   for (const service of names) {
     const data = JSON.parse(decoder.decode(zip[service + '.json']));

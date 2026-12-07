@@ -31,15 +31,16 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: P1 backend trên PR #37 (T11.15c, T17, T16, T15, T14, T10.8, T15c, T11.14, email Resend).
-- **Agent**: claude
+- **Issue**: C1 Campus trên nhánh PR #37, tiếp nối P1 backend.
+- **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Gom phần P1 backend còn lại vào PR #37 để chủ dự án review.
-- **Tiêu chí xong**: CI xanh, chủ dự án duyệt D-042 bổ sung và D-044 đến D-048, làm các bước ops ghi trong mô tả PR trước khi phát hành.
-- **Đã xong**: T11.14 xuất ZIP (13115a4), nâng sharp 0.35.6 (1698c0b), gộp ở 5aca747. Codex: turbo đạt, tích hợp cục bộ 176/178 (2 ca cần Valkey), contracts 79/79. Claude: frozen install và typecheck media, identity đạt.
-- **Còn lại**: Xác nhận CI xanh. Việc kế tiếp có thể làm: T14b quét ảnh (cần duyệt ONNX, ffmpeg), nhóm và phạm vi cho content (C1b), webhook thư dội Resend.
-- **Lệnh tiếp tục**: `gh pr checks 37`
-- **Cập nhật**: 2026-12-07 21:40 +07:00
+- **Mục tiêu**: Đánh giá giáo viên, bản đồ quán tuỳ biến và danh sách riêng cho trường thí điểm.
+- **Tiêu chí xong**: Kiểm tra API, quyền, ẩn danh, đóng góp, xuất/xoá, NATS và triển khai tùy chọn. Hai ca PostGIS chạy bằng image PostgreSQL của repo trên CI.
+- **Đã xong**: Campus và kết nối các service, API/runbook, D-049 và D-050. Turbo đạt sau sửa, contracts 79/79, tích hợp cục bộ 83/83, NATS 2.12.4 ACL đạt, kiến trúc và kit đạt. Giữ thay đổi chưa commit.
+- **Còn lại**: CI kiểm hai ca PostGIS và suite Valkey. PostgreSQL 18.4 cục bộ thiếu PostGIS. Kiểm tra deploy đạt 21/22, ca chữ ký bị lỗi quyền khi chạy ssh-keygen trên Windows. Lệnh kiểm tra NATS bằng Docker bị chặn, ma trận native đã chạy đạt.
+- **Lệnh tiếp tục**: `pnpm --filter @ltt/campus test:integration --reporter=dot` sau khi CI dựng image `ltt-campus-postgres:test`.
+- **Cập nhật**: 2026-12-07 22:02 +07:00
+
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

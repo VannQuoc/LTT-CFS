@@ -1,17 +1,118 @@
 import { z } from 'zod';
-import { config, defineConfigSection } from './registry.js';
+import {
+  config,
+  defineConfigSection,
+  defineFeatureSection,
+  toggle,
+} from './registry.js';
 
+const positive = z.int().positive();
+const school = { scopes: ['platform', 'school'] as const };
 export const campusConfig = defineConfigSection(
   'campus',
   'Tiện ích học đường',
   {
     'campus.crawl.intervalMinutes': config(
-      z.int().min(1),
+      positive,
       30,
       'Chu kỳ crawl',
       'Khoảng cách giữa hai lần đọc tin trường.',
       ['campus'],
       { unit: 'phút' },
+    ),
+    'campus.review.criteria': config(
+      z
+        .array(z.string().regex(/^[a-z][a-zA-Z0-9]*$/u))
+        .min(1)
+        .refine((values) => new Set(values).size === values.length),
+      ['clarity', 'support', 'fairness'],
+      'Tiêu chí đánh giá',
+      'Các tiêu chí chấm giáo viên.',
+      ['campus'],
+      school,
+    ),
+    'campus.review.scale': config(
+      z
+        .strictObject({ min: z.int().nonnegative(), max: positive })
+        .refine((s) => s.min < s.max),
+      { min: 1, max: 5 },
+      'Thang điểm',
+      'Thang điểm đánh giá giáo viên và quán.',
+      ['campus'],
+      school,
+    ),
+    'campus.review.anonymity': config(
+      z.strictObject({ roundMinutes: positive, maxDelayMinutes: positive }),
+      { roundMinutes: 60, maxDelayMinutes: 10 },
+      'Thời gian ẩn danh',
+      'Mức làm tròn và khoảng trì hoãn tối đa khi bật trì hoãn.',
+      ['campus'],
+      school,
+    ),
+    'campus.jobs.intervalSeconds': config(
+      positive,
+      10,
+      'Chu kỳ Campus',
+      'Chu kỳ công bố đánh giá và dọn bằng chứng.',
+      ['campus'],
+    ),
+    'campus.api.limits': config(
+      z.strictObject({
+        page: positive,
+        text: positive,
+        name: positive,
+        photos: positive,
+        polygonPoints: positive,
+        radiusMeters: positive,
+        importRows: positive,
+      }),
+      {
+        page: 50,
+        text: 2000,
+        name: 160,
+        photos: 8,
+        polygonPoints: 128,
+        radiusMeters: 10000,
+        importRows: 1000,
+      },
+      'Giới hạn Campus',
+      'Giới hạn phân trang, nội dung và bản đồ.',
+      ['campus'],
+      school,
+    ),
+  },
+);
+export const campusFeatures = defineFeatureSection(
+  'campus',
+  'Tiện ích học đường',
+  {
+    'campus.teachers.enabled': toggle(
+      true,
+      'Giáo viên',
+      'Hiện đánh giá giáo viên.',
+      ['school'],
+      ['campus'],
+    ),
+    'campus.places.enabled': toggle(
+      true,
+      'Bản đồ',
+      'Hiện bản đồ và quán.',
+      ['school'],
+      ['campus'],
+    ),
+    'campus.saved.enabled': toggle(
+      true,
+      'Mục đã lưu',
+      'Cho phép lưu mục riêng tư.',
+      ['school'],
+      ['campus'],
+    ),
+    'campus.review.randomDelay': toggle(
+      false,
+      'Trì hoãn đánh giá ẩn danh',
+      'Trì hoãn công bố đánh giá ẩn danh.',
+      ['school'],
+      ['campus'],
     ),
   },
 );

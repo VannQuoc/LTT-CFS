@@ -44,6 +44,7 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
     APP_ENV: 'staging',
     EXPORT_STORE: undefined,
     MEDIA_ERASURE_ENABLED: undefined,
+    CAMPUS_ENABLED: undefined,
     HTTP_HOST: '127.0.0.1',
     HTTP_PORT: 3000,
     LOG_LEVEL: 'silent',

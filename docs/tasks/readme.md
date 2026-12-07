@@ -59,6 +59,8 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T15 | P1 | `notification` | T13 | chờ review |
 | T16 | P1 | `moderation` | T13 | ○ |
 | T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ◐ đang review, nhập YAML chờ duyệt phụ thuộc |
+| C1 | P1 sớm | `campus`: đánh giá giáo viên, bản đồ tuỳ biến và mục riêng | T11.14, T12, T14, T15, T16, T17 | ◐ triển khai |
+
 | T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ (lát cắt giao diện chờ review) |
 | T18.1 | P1 | Màn đăng ký, đăng nhập (form theo hợp đồng identity, chưa nối gateway) | T11.2 | ✓ |
 | T18.2 | P1 | Giữ phiên bằng refresh cookie (Web Locks, BroadcastChannel), màn thiết bị đang đăng nhập | T11.6, T18.1 | ✓ |
@@ -188,6 +190,13 @@ Plan 3 §5.17. Báo cáo gộp thành hồ sơ, giữ bằng chứng, hàng đ�
 Plan 3 §13.4, §13.5; Plan 2 §8.11. API cho trang quản trị Config, tính năng bốn cấp, tình trạng hệ thống, lịch sử, xuất/nhập YAML; chuyển xác thực từ bearer vận hành sang JWT + cờ quyền khi `identity`/`gateway` đã có. Chuyển kiểm tra chéo ngưỡng quét ảnh trong `pg-settings.ts` thành ràng buộc khai báo trong registry (góp ý review PR 6).
 
 API JWT, kiểm quyền theo không gian, thay đổi theo phiên bản, lịch sử, tình trạng, xuất YAML, cài đặt cá nhân và xoá xuyên service đã có trong worktree. Chờ chủ dự án duyệt dùng `yaml@2.9.1` đã khoá dưới dạng phụ thuộc gián tiếp để làm phần nhập, bảng `import_jobs` và nghiệm thu round trip.
+
+### C1 — Campus thí điểm
+
+- Đánh giá giáo viên, bản đồ quán, hàng đợi đóng góp và danh sách riêng. Bật theo trường.
+- Nhập giáo viên bằng JSON UTF-8, mỗi hàng có `externalKey`, `name`, `subject`. Xem [API Campus](../api/campus.md) và [runbook](../../ops/runbooks/campus.md).
+- Tin trường, thời khoá biểu và crawler giữ lịch P4 theo D-049.
+
 
 ### T18 — `web` khung (P1)
 Plan 2 (toàn bộ phần web), Next.js theo phiên bản đã kiểm ở P0. Khung app, design system v1 từ T02, màn hình đăng ký/đăng nhập/2FA/phiên/thiết bị/xoá tài khoản. 390px và 1280px, sáng/tối, bàn phím; Playwright Test cho luồng chính.

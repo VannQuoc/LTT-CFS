@@ -54,6 +54,12 @@ export const env = defineEnv({
     secret: false,
     required: false,
   },
+  CAMPUS_ORIGIN: {
+    schema: origin(/^https?$/u),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Campus.',
+  },
   MODERATION_ORIGIN: {
     schema: z
       .url({ protocol: /^https?$/u })

@@ -55,6 +55,7 @@ export function createAuthRuntime(
         options.NOTIFICATION_ORIGIN ?? 'http://notification:3000',
       ],
       ['media', options.MEDIA_ORIGIN ?? 'http://media:3000'],
+      ['campus', options.CAMPUS_ORIGIN ?? 'http://campus:3000'],
       ['moderation', options.MODERATION_ORIGIN ?? 'http://moderation:3000'],
       ['settings', options.SETTINGS_ORIGIN ?? 'http://settings:3000'],
       ['content', options.CONTENT_ORIGIN ?? 'http://content:3000'],

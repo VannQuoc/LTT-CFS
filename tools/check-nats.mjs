@@ -215,6 +215,15 @@ async function verifyErasurePermissions(dial) {
     'evt.community.join.approved.v1',
     'evt.community.join.rejected.v1',
   ];
+  const campusDone = 'evt.campus.user.erasure.completed.v1';
+  const campusMedia = [
+    'evt.campus.place.media.published.v1',
+    'evt.campus.place.media.removed.v1',
+  ];
+  const campusActivity = [
+    'evt.campus.place.contribution.approved.v1',
+    'evt.campus.place.contribution.rejected.v1',
+  ];
   const moderationActivity = ['evt.moderation.appeal.decided.v1'];
   const roles = {
     identity: {
@@ -224,6 +233,7 @@ async function verifyErasurePermissions(dial) {
           communityDone,
           settingsDone,
           moderationDone,
+          campusDone,
           notificationDone,
           mediaDone,
         ],
@@ -256,6 +266,10 @@ async function verifyErasurePermissions(dial) {
     consumers: { 'moderation-user-erasure': [erased] },
     publishes: [moderationDone, caseOpened, caseClosed, ...moderationActivity],
   };
+  roles.campus = {
+    consumers: { 'campus-events': [erased, caseClosed] },
+    publishes: [campusDone, ...campusActivity, ...campusMedia],
+  };
   roles.notification = {
     consumers: {
       'notification-events': [erased, caseClosed],
@@ -263,6 +277,7 @@ async function verifyErasurePermissions(dial) {
         ...contentActivity,
         ...communityActivity,
         ...moderationActivity,
+        ...campusActivity,
       ],
     },
     publishes: [notificationDone],
@@ -276,6 +291,7 @@ async function verifyErasurePermissions(dial) {
         'evt.content.post.deleted.v1',
         caseOpened,
         caseClosed,
+        ...campusMedia,
       ],
     },
     publishes: [mediaDone],
@@ -306,6 +322,7 @@ async function verifyErasurePermissions(dial) {
         settingsDone,
         moderationDone,
         notificationDone,
+        campusDone,
         mediaDone,
         mediaPublished,
         caseOpened,
@@ -316,6 +333,8 @@ async function verifyErasurePermissions(dial) {
         ...contentActivity,
         ...communityActivity,
         ...moderationActivity,
+        ...campusActivity,
+        ...campusMedia,
       ]) {
         if (policy.publishes.includes(subject))
           assert.equal((await js.publish(subject, '{}')).stream, 'EVENTS');
@@ -384,6 +403,7 @@ try {
     'moderation',
     'notification',
     'media',
+    'campus',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

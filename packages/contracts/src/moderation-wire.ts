@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { mediaEvidenceResult } from './media-wire.js';
 
-export const moderationTargetType = z.enum(['post', 'comment']);
+export const moderationTargetType = z.enum([
+  'post',
+  'comment',
+  'teacher_review',
+]);
 export const moderationTarget = z.strictObject({
   targetType: moderationTargetType,
   targetId: z.uuid(),
@@ -65,6 +69,23 @@ function contentRoute<M extends 'POST', P extends `/internal/${string}`>(
   } as const;
 }
 
+export const campusModerationRoutes = {
+  hold: campusRoute('/internal/holds'),
+  evidence: campusRoute('/internal/holds/evidence'),
+  subject: campusRoute('/internal/holds/subject'),
+  visibility: campusRoute('/internal/holds/visibility'),
+  sanctionSubject: campusRoute('/internal/holds/sanction-subject'),
+  version: campusRoute('/internal/holds/version'),
+};
+function campusRoute<P extends `/internal/${string}`>(path: P) {
+  return {
+    method: 'POST',
+    path,
+    target: 'campus',
+    permission: 'SERVICE',
+    callers: ['moderation'],
+  } as const;
+}
 export const moderationScope = z.discriminatedUnion('tier', [
   z.strictObject({ tier: z.literal('platform') }),
   z.strictObject({ tier: z.literal('school'), scopeId: z.uuid() }),

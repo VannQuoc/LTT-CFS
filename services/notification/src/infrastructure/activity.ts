@@ -1,5 +1,7 @@
 import {
   activityReference,
+  campusContributionSubjects,
+  campusContributionDecided,
   communityActivityPayload,
   communityActivitySubjects,
   contentActivitySubjects,
@@ -90,6 +92,18 @@ export function consumeActivity(
     community('friend_accept'),
     community('join_approved'),
     community('join_rejected'),
+    ...(['approved', 'rejected'] as const).map((outcome): Definition => ({
+      subject: campusContributionSubjects[outcome],
+      type: `place_${outcome}`,
+      aggregate: false,
+      async resolve(payload) {
+        const event = campusContributionDecided.parse(payload);
+        return {
+          recipientId: event.recipientId,
+          objectId: event.placeId ?? event.contributionId,
+        };
+      },
+    })),
     {
       type: 'appeal_decision',
       subject: moderationActivitySubject,

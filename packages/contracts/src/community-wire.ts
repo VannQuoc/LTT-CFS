@@ -336,7 +336,7 @@ export const communityRoutes = {
       '/internal/v1/community/permissions',
       'SERVICE',
     ),
-    callers: ['gateway', 'content', 'settings', 'moderation'],
+    callers: ['gateway', 'content', 'settings', 'moderation', 'campus'],
   },
   managerPermission: internal(
     'community',
