@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 15:00 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Điều phối Codex cho P1 backend trên PR #37.
+- **Đã làm**: Commit T10.8 đóng vai tài khoản tổ chức (7cbb0af), T15c nhắc tên (71c5070), email Resend (b241aa2); sửa SC2016 ở 4 script (5f127cc, 91b5099); gộp main vào nhánh để PR hết xung đột (e310565).
+- **Kiểm tra**: Codex chạy turbo, tích hợp PostgreSQL và NATS cục bộ, tất cả đạt (T10.8 79/79, T15c Content 22/22, Community 57/57, Notification 4/4, Identity 37/37). Claude chạy lại check-stack, agent-kit, ai-docs, ops/deploy 22/22.
+- **Quyết định**: D-046 đóng vai, D-047 nhắc tên. Chủ dự án duyệt `resend` và `fflate`.
+- **Tiếp theo**: Resume Codex cho T11.14 sau 17:22 (lệnh trong ACTIVE_TASK).
+- **Rủi ro**: T11.14 dở dang chưa commit trong worktree; đừng commit trước khi test xanh.
+
 ## 2026-12-07 04:10 +07:00 · claude · chore/web/design-lab
 - **Task**: Trạng thái chờ và phản hồi khi bấm theo yêu cầu chủ dự án.
 - **Đã làm**: `docs/frontend/states.md` (mốc thời gian là config, 7 trạng thái nút, chống gửi trùng ba lớp, optimistic, skeleton, mạng chậm, offline, splash); cập nhật readme, components, screens. Bản mẫu: màn `states`, nút gửi chính (lưu bút, radio, theo dõi, lưu hồ sơ, tham gia, đăng bài, đăng nhập) có trạng thái đang xử lý, chặn bấm lặp, `?net=slow` giả lập mạng chậm.
@@ -215,11 +223,3 @@
 - **Quyết định**: D-031 dùng cookie tuỳ chọn để render trang ngay lần đầu, ưu tiên lựa chọn theo tài khoản.
 - **Tiếp theo**: Claude review và commit thay đổi trên `d522767`. Đối chiếu các ID preset và nghiệm thu GET/PUT khi Identity thật có tuyến preferences.
 - **Rủi ro**: Kiểm tra preferences dùng API giả trong Playwright. Cookie ở layout gốc khiến các trang HTML render theo yêu cầu.
-
-## 2026-12-03 16:04 +07:00 · codex · feat/content/t13-feed-admin
-- **Task**: GET/PUT tuỳ chọn giao diện theo tài khoản ở lát cắt P1.
-- **Đã làm**: Lưu JSONB qua migration `0007`, kiểm quyền theo phiên, xác thực Zod và preset theo hai khoá registry, cập nhật ma trận bên gọi và thêm smoke qua Caddy.
-- **Kiểm tra**: pnpm frozen, Turbo 44/44, kiến trúc, contracts, stack tĩnh, Python deploy 14/14 và PostgreSQL 18.4 cục bộ 9/9. Fixture PostgreSQL thay Testcontainers.
-- **Quyết định**: D-029 lưu riêng lựa chọn giao diện P1 trong Identity và kiểm danh sách cho phép khi ghi.
-- **Tiếp theo**: Claude review và commit từ worktree trên `d0b563a`. CI chạy tích hợp Docker và staging.
-- **Rủi ro**: Máy chưa có Docker để chạy stack render và staging.

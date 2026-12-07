@@ -31,16 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: Task A, email giao dịch của Identity qua Resend.
+- **Issue**: T11.14, xuất dữ liệu cá nhân thành ZIP.
 - **Agent**: codex
-- **Trạng thái**: chờ review
-- **Mục tiêu**: Chọn kênh log hoặc Resend theo registry để gửi email bảo mật của Identity.
-- **Tiêu chí xong**: Thư tiếng Việt dạng văn bản và HTML, thử lại có giới hạn, giữ kín dữ liệu thư, phản hồi yêu cầu đồng nhất và cấp khoá bằng Swarm secret.
-- **Đã xong**: Thay đổi chưa commit trên `91b5099`. Identity unit 36/36, gồm 5 ca transport, và tích hợp PostgreSQL 18.4 đạt 37/37. Turbo kiểm tra lại Identity và service-kit đạt 12/12. Kiến trúc, contracts, ma trận gọi nội bộ, stack tĩnh và kit đạt.
-- **Còn lại**: Hoàn tất trang web đặt lại mật khẩu và cấu hình miền gửi trước khi bật Resend. Webhook thư dội và báo thư rác thuộc T15b của Notification. `check-nats.mjs` bị Docker chặn, Python deploy đạt 21/22 do `ssh-keygen`.
-- **Lệnh tiếp tục**: `git diff --check` và review thay đổi theo `ops/runbooks/identity-email.md`.
-- **Cập nhật**: 2026-12-07 14:45 +07:00
-
+- **Trạng thái**: tạm dừng
+- **Mục tiêu**: Identity nhận yêu cầu xuất, các service ghi phần JSON vào bucket riêng, Identity gộp ZIP bằng `fflate` 0.8.4, giữ 7 ngày, báo qua email Resend; tải qua gateway với phiên đã xác thực trong 15 phút rồi chuyển sang URL ký 60 giây.
+- **Tiêu chí xong**: Spec ở scratchpad `task-t11-14b.md` của Claude: yêu cầu lặp trả yêu cầu đang chạy, truy cập chéo 404, cần xác thực mới, dọn khi hết hạn, consumer idempotent, xoá tài khoản huỷ bản xuất.
+- **Đã xong**: Đã commit và đẩy lên PR #37: T10.8 (7cbb0af), T15c (71c5070), Resend (b241aa2), sửa ShellCheck (5f127cc, 91b5099), gộp main (e310565). T11.14 dở dang, chưa commit trên `b241aa2`: migration identity 0014, `modules/exports/`, `export-wire.ts`, `service-kit/data-export.ts`, `export-projection.ts` của 6 service, 7 consumer NATS. Chưa chạy test nào cho phần này.
+- **Còn lại**: Codex hết hạn mức tới 17:22 +07:00. Hoàn thiện T11.14 theo spec, chạy toàn bộ lệnh kiểm tra, review rồi commit `feat(identity): xuất dữ liệu cá nhân thành ZIP (T11.14)`.
+- **Lệnh tiếp tục**: `codex exec ... resume 01a24f77-bc0b-7c31-a791-93675443a90f` với lời nhắc ngắn "tiếp tục T11.14 từ chỗ dừng, xem git status trước".
+- **Cập nhật**: 2026-12-07 15:00 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
