@@ -31,16 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: C1 Campus trên nhánh PR #37, tiếp nối P1 backend.
-- **Agent**: codex
+- **Issue**: P1 backend và campus C1 trên PR #37.
+- **Agent**: claude
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Đánh giá giáo viên, bản đồ quán tuỳ biến và danh sách riêng cho trường thí điểm.
-- **Tiêu chí xong**: Kiểm tra API, quyền, ẩn danh, đóng góp, xuất/xoá, NATS và triển khai tùy chọn. Hai ca PostGIS chạy bằng image PostgreSQL của repo trên CI.
-- **Đã xong**: Campus và kết nối các service, API/runbook, D-049 và D-050. Turbo đạt sau sửa, contracts 79/79, tích hợp cục bộ 83/83, NATS 2.12.4 ACL đạt, kiến trúc và kit đạt. Giữ thay đổi chưa commit.
-- **Còn lại**: CI kiểm hai ca PostGIS và suite Valkey. PostgreSQL 18.4 cục bộ thiếu PostGIS. Kiểm tra deploy đạt 21/22, ca chữ ký bị lỗi quyền khi chạy ssh-keygen trên Windows. Lệnh kiểm tra NATS bằng Docker bị chặn, ma trận native đã chạy đạt.
-- **Lệnh tiếp tục**: `pnpm --filter @ltt/campus test:integration --reporter=dot` sau khi CI dựng image `ltt-campus-postgres:test`.
-- **Cập nhật**: 2026-12-07 22:02 +07:00
-
+- **Mục tiêu**: Gom P1 backend còn lại và campus bản ra mắt sớm (đánh giá giáo viên, bản đồ tuỳ biến, mục đã lưu) vào PR #37.
+- **Tiêu chí xong**: CI xanh (đã xanh ở 8ea93a7, gồm tích hợp Testcontainers có PostGIS), chủ dự án duyệt D-042 bổ sung, D-044 đến D-050, làm các bước ops trong mô tả PR.
+- **Đã xong**: C1 campus (f3f7fbd), sửa check-keys (9ecef8e), thêm MODERATE_PLACES vào mặt nạ quyền community (8ea93a7). Trước đó T11.14, Resend, T15c, T10.8, sharp 0.35.6.
+- **Còn lại**: Giao diện web cho các màn campus (ngoài phạm vi nhánh này). Việc backend kế tiếp có thể làm: nhóm và phạm vi cho bài viết (C1b content), webhook thư dội Resend, hashtag và gắn thẻ (F02). T14b quét ảnh dời lại theo yêu cầu chủ dự án.
+- **Lệnh tiếp tục**: `gh pr checks 37`
+- **Cập nhật**: 2026-12-07 23:10 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

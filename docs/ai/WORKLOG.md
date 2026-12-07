@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 23:10 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Campus C1 cho bản ra mắt sớm theo yêu cầu chủ dự án.
+- **Đã làm**: Codex dựng service campus (f3f7fbd). Claude review ẩn danh của đánh giá giáo viên, sửa check-keys đòi khoá ký media không tồn tại (9ecef8e), sửa mặt nạ quyền community thiếu bit MODERATE_PLACES (8ea93a7).
+- **Kiểm tra**: Codex: tích hợp cục bộ 83/83, contracts 79/79. CI PR #37 xanh toàn bộ ở 8ea93a7, gồm lint/test và Testcontainers có PostGIS.
+- **Quyết định**: D-049 đưa đánh giá giáo viên và bản đồ lên trước P4; D-050 thiết kế bản đồ.
+- **Tiếp theo**: Chủ dự án review PR #37; giao diện web campus; backend kế tiếp xem ACTIVE_TASK.
+- **Rủi ro**: Codex chỉ chạy test của service mình sửa nên bỏ sót test community; lần sau ghi rõ chạy test mọi package import registry quyền.
+
 ## 2026-12-07 21:40 +07:00 · claude · claude/project-thread-jvl8wf
 - **Task**: Hoàn tất T11.14 sau khi máy mất mạng và Codex hết hạn mức.
 - **Đã làm**: Resume Codex cho T11.14, review tuyến tải (chủ sở hữu, phiên mới, URL ký 60 giây), commit 13115a4. Nâng sharp 0.35.6 ở worktree riêng (1698c0b), sửa check-keys thiếu NKey media (c67ba9e), gộp 5aca747.
@@ -217,9 +225,3 @@
 - **Kiểm tra**: Playwright quét 200 màn ở 390/1440 px → 0 lỗi JS, 0 tràn ngang; soi ảnh từng concept; `node --check` mọi file JS → đạt; `node tools/agent-kit/check.mjs` → Kit đạt.
 - **Tiếp theo**: Chủ dự án chọn concept, sau đó làm lại `apps/web` theo concept đó và brand-explorer.
 - **Rủi ro**: Font tải từ Google Fonts nên cần mạng khi xem.
-
-## 2026-12-03 16:20 +07:00 · codex · feat/web/t19-redesign
-- **Task**: Sửa viên splash còn nằm ở đáy màn hình sau khi khởi động.
-- **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
-- **Kiểm tra**: Turbo lint/typecheck/test 11/11, 49 test web. Chromium trên next dev + fixtures kiểm 375/1280 px, giảm chuyển động, JavaScript tắt/trễ, và điều hướng đáy.
-- **Tiếp theo**: Claude review và commit bản sửa trên `4463e04`.
