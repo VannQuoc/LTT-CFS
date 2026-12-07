@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 21:40 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Hoàn tất T11.14 sau khi máy mất mạng và Codex hết hạn mức.
+- **Đã làm**: Resume Codex cho T11.14, review tuyến tải (chủ sở hữu, phiên mới, URL ký 60 giây), commit 13115a4. Nâng sharp 0.35.6 ở worktree riêng (1698c0b), sửa check-keys thiếu NKey media (c67ba9e), gộp 5aca747.
+- **Kiểm tra**: Codex: turbo đạt, tích hợp 176/178, contracts 79/79. Claude: media unit và build đạt với sharp 0.35.6, thử thật ra WebP không còn EXIF; frozen install, typecheck media và identity đạt.
+- **Quyết định**: D-048 bản xuất có nội dung ẩn danh của chính chủ.
+- **Tiếp theo**: Chờ CI PR #37 và chủ dự án review.
+- **Rủi ro**: Độ mới xác thực dựa trên thời điểm tạo phiên, giống xoá tài khoản và MFA.
+
 ## 2026-12-07 15:00 +07:00 · claude · claude/project-thread-jvl8wf
 - **Task**: Điều phối Codex cho P1 backend trên PR #37.
 - **Đã làm**: Commit T10.8 đóng vai tài khoản tổ chức (7cbb0af), T15c nhắc tên (71c5070), email Resend (b241aa2); sửa SC2016 ở 4 script (5f127cc, 91b5099); gộp main vào nhánh để PR hết xung đột (e310565).
@@ -215,11 +223,3 @@
 - **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
 - **Kiểm tra**: Turbo lint/typecheck/test 11/11, 49 test web. Chromium trên next dev + fixtures kiểm 375/1280 px, giảm chuyển động, JavaScript tắt/trễ, và điều hướng đáy.
 - **Tiếp theo**: Claude review và commit bản sửa trên `4463e04`.
-
-## 2026-12-03 16:14 +07:00 · codex · feat/web/t19-redesign
-- **Task**: Giao diện tuỳ chỉnh theo tài khoản trong lát cắt T18/T19.
-- **Đã làm**: Trang `/settings/appearance` cho khách và thành viên, sáu preset AA, font tiêu đề, cỡ chữ, xem trước và khôi phục mặc định. Nối GET/PUT, đồng bộ tab, hoàn tác khi lưu lỗi. Sửa nút liên kết Radix Slot làm trang chủ và trang lỗi hỏng khi render.
-- **Kiểm tra**: Install theo lockfile, Turbo lint/typecheck/test/build 12/12, 47 test web, 15 test token, `test:arch` và `contracts:check` đạt. Playwright trên dev kiểm cookie với JavaScript tắt, khách, ưu tiên server sau login, hoàn tác, hai tab, phiên trình duyệt thứ hai và bàn phím. Ảnh 390/1280 px sáng/tối trong `apps/web/.local/appearance-qa/`. Tra Context7 Next.js 16.4.6 (tài liệu 16.4.5), Radix Slot 1.5.0 (tra kiểu và mã gói đã cài).
-- **Quyết định**: D-031 dùng cookie tuỳ chọn để render trang ngay lần đầu, ưu tiên lựa chọn theo tài khoản.
-- **Tiếp theo**: Claude review và commit thay đổi trên `d522767`. Đối chiếu các ID preset và nghiệm thu GET/PUT khi Identity thật có tuyến preferences.
-- **Rủi ro**: Kiểm tra preferences dùng API giả trong Playwright. Cookie ở layout gốc khiến các trang HTML render theo yêu cầu.

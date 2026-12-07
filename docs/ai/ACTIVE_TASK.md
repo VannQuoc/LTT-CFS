@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T11.14, xuất dữ liệu cá nhân thành ZIP.
-- **Agent**: codex
+- **Issue**: P1 backend trên PR #37 (T11.15c, T17, T16, T15, T14, T10.8, T15c, T11.14, email Resend).
+- **Agent**: claude
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Thu thập JSON, gộp ZIP, báo qua transport Identity và tải qua Gateway với phiên đã xác thực gần đây.
-- **Tiêu chí xong**: Yêu cầu lặp trả cùng ID, truy cập chéo trả 404, phiên tải phải đủ mới, consumer xử lý lặp an toàn và xoá tài khoản huỷ bản xuất.
-- **Đã xong**: T11.14 chưa commit trên `c67ba9e`. Có migration, sáu phần JSON cùng phần Identity, ZIP theo luồng, ba tuyến Gateway, ACL NATS, API/runbook và D-048. Turbo unit đạt 16/16 tác vụ. Contracts đạt 79/79. Tích hợp PostgreSQL 18.4/NATS 2.12.4 đạt 176/178 và ma trận quyền bảy durable đạt khi chạy NATS cục bộ.
-- **Còn lại**: Hai ca Gateway và Settings cần Valkey. Docker bị EPERM và bộ deploy đạt 21/22 vì `ssh-keygen` trả 255. Triển khai cần cấp secret kho xuất theo runbook và nối giao diện Cài đặt.
-- **Lệnh tiếp tục**: Review `git diff` và `ops/runbooks/data-export.md`. Commit đề xuất `feat(identity): xuất dữ liệu cá nhân thành ZIP (T11.14)`.
-- **Cập nhật**: 2026-12-07 20:42 +07:00
+- **Mục tiêu**: Gom phần P1 backend còn lại vào PR #37 để chủ dự án review.
+- **Tiêu chí xong**: CI xanh, chủ dự án duyệt D-042 bổ sung và D-044 đến D-048, làm các bước ops ghi trong mô tả PR trước khi phát hành.
+- **Đã xong**: T11.14 xuất ZIP (13115a4), nâng sharp 0.35.6 (1698c0b), gộp ở 5aca747. Codex: turbo đạt, tích hợp cục bộ 176/178 (2 ca cần Valkey), contracts 79/79. Claude: frozen install và typecheck media, identity đạt.
+- **Còn lại**: Xác nhận CI xanh. Việc kế tiếp có thể làm: T14b quét ảnh (cần duyệt ONNX, ffmpeg), nhóm và phạm vi cho content (C1b), webhook thư dội Resend.
+- **Lệnh tiếp tục**: `gh pr checks 37`
+- **Cập nhật**: 2026-12-07 21:40 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
