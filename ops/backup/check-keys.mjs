@@ -130,7 +130,6 @@ try {
     'gateway',
     'moderation',
     'notification',
-    'media',
     'campus',
   ]) {
     const privateKey = createPrivateKey(
