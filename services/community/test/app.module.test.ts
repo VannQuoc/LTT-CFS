@@ -39,6 +39,7 @@ it('khởi tạo dịch vụ, kiểm tra DB qua health endpoint và đóng kết
     createCommunityService(
       {
         APP_ENV: 'dev',
+        EXPORT_STORE: undefined,
         HTTP_HOST: '127.0.0.1',
         HTTP_PORT: 8080,
         LOG_LEVEL: 'silent',

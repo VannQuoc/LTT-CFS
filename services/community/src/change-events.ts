@@ -1,3 +1,4 @@
+import { exportCompleted, exportCompletedSubject } from '@ltt/contracts';
 import {
   accountPermissionsChangedPayload,
   audienceChangedPayload,
@@ -16,6 +17,10 @@ export function communityEventSender(
   send: (event: OutboxEvent) => Promise<void>,
 ) {
   return async (event: OutboxEvent) => {
+    if (event.subject === exportCompletedSubject('community')) {
+      exportCompleted.parse(event.envelope);
+      return send(event);
+    }
     switch (event.subject) {
       case communityAccountPermissionsChanged:
         accountPermissionsChangedPayload.parse(event.envelope.payload);

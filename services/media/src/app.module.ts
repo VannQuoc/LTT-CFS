@@ -1,3 +1,6 @@
+import { exportCompletedSubject } from '@ltt/contracts';
+import { runExportParticipant } from '@ltt/service-kit';
+import { exportProjection } from './export-projection.js';
 import { erasureCompletionSubjects } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -70,6 +73,7 @@ export function createMediaService(
       scannerEnabled: () => settings.get('safety.scanner.enabled'),
     },
   );
+  let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
@@ -116,6 +120,22 @@ export function createMediaService(
       connection = nats;
       keyFor = await openNatsServiceTokenKeys(nats);
       const publish = createEventPublisher(nats, options.STARTUP_TIMEOUT_MS);
+      if (options.EXPORT_STORE) {
+        exportWorker = runExportParticipant(
+          nats,
+          {
+            signal: controller.signal,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+          },
+          options.EXPORT_STORE,
+          db,
+          'media',
+          exportProjection,
+        ).catch(exited);
+      }
       background = Promise.all([
         runDurableConsumer(nats, {
           name: consumerName,
@@ -133,7 +153,10 @@ export function createMediaService(
           decode: decodeOutboxEvent,
           failed,
           async send(event) {
-            if (event.subject !== erasureCompletionSubjects.media)
+            if (
+              event.subject !== erasureCompletionSubjects.media &&
+              event.subject !== exportCompletedSubject('media')
+            )
               throw new Error('Chủ đề Media không hợp lệ.');
             await publish(event);
           },
@@ -153,6 +176,7 @@ export function createMediaService(
     async stop() {
       controller.abort();
       await background;
+      await exportWorker;
       settings.stop();
     },
     async close() {

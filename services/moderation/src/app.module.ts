@@ -1,3 +1,6 @@
+import { exportCompletedSubject } from '@ltt/contracts';
+import { runExportParticipant } from '@ltt/service-kit';
+import { exportProjection } from './export-projection.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   erasureCompletionSubjects,
@@ -32,6 +35,7 @@ export const serviceName = 'moderation';
 const subjects = new Set<string>([
   moderationActivitySubject,
   erasureCompletionSubjects.moderation,
+  exportCompletedSubject('moderation'),
   moderationCaseOpened,
   moderationCaseClosed,
 ]);
@@ -56,6 +60,7 @@ export function createModerationService(
       if (!keyFor) throw new Error('Nguồn khoá chưa sẵn sàng.');
       return keyFor(kid);
     });
+  let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   const failed = () => logger.log('error', 'service.backgroundFailed');
   let connection: Awaited<ReturnType<typeof open>> | undefined;
@@ -101,6 +106,22 @@ export function createModerationService(
       })().catch(() => {
         if (!controller.signal.aborted) workerFailed();
       });
+      if (options.EXPORT_STORE) {
+        exportWorker = runExportParticipant(
+          connection,
+          {
+            signal: controller.signal,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+          },
+          options.EXPORT_STORE,
+          database,
+          'moderation',
+          exportProjection,
+        ).catch(workerFailed);
+      }
       consumer = runDurableConsumer(connection, {
         signal: controller.signal,
         name: moderationErasureConsumer,
@@ -139,6 +160,7 @@ export function createModerationService(
     async stop() {
       controller.abort();
       await Promise.all([consumer, outbox, cleanup]);
+      await exportWorker;
       settings.stop();
     },
     async close() {

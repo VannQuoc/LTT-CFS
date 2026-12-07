@@ -4,6 +4,7 @@ export * from './settings-api.js';
 export * from './events.js';
 export * from './internal-routes.js';
 export * from './identity-wire.js';
+export * from './export-wire.js';
 export * from './p1-wire.js';
 export * from './community-wire.js';
 export * from './appearance-wire.js';

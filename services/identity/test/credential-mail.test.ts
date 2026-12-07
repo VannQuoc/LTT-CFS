@@ -99,6 +99,27 @@ it('gửi OTP và liên kết đặt mật khẩu dưới dạng văn bản và 
   });
 });
 
+it('thư báo bản xuất chỉ chứa liên kết Cài đặt', async () => {
+  const fetcher = vi.fn<typeof fetch>(async () =>
+    Response.json({ id: 'mail-id' }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  await createResend().send({
+    kind: 'export_ready',
+    email,
+    deliveryId: 'private-export-id',
+  });
+  const body = String(fetcher.mock.calls[0]?.[1]?.body);
+  expect(JSON.parse(body)).toMatchObject({
+    subject: 'Bản xuất dữ liệu LTT Confession đã xong',
+    text: expect.stringContaining('https://example.test/settings/devices'),
+    html: expect.stringContaining(
+      'href="https://example.test/settings/devices"',
+    ),
+  });
+  expect(body).not.toContain('private-export-id');
+});
+
 it('thử lại lỗi tạm thời với cùng khoá chống gửi trùng và che nội dung lỗi nhà cung cấp', async () => {
   const leaked = `re_test_key ${email} ${otp.code} https://example.test/reset-password#token=test`;
   const send = vi

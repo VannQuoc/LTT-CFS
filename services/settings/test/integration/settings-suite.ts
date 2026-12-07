@@ -53,6 +53,7 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
         'settings',
         new URL('../../src/db/migrations/', import.meta.url),
       )),
+      EXPORT_STORE: undefined,
       OPERATOR_ID: randomUUID(),
       SETTINGS_RECONCILE_MS: 60_000,
       SERVICE_SIGNING_KEY: pem(serviceKey),

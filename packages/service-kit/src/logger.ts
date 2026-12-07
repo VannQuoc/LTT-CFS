@@ -18,6 +18,7 @@ const events = [
   'identity.mail.preview.password_reset',
   'identity.mail.preview.password_changed',
   'identity.mail.preview.session_reuse',
+  'identity.mail.preview.export_ready',
 ] as const;
 export type LogEvent = (typeof events)[number];
 type TraceContext = { request_id?: string; trace_id?: string };

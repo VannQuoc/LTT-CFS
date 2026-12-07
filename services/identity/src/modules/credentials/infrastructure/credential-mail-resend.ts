@@ -43,6 +43,16 @@ function render(message: CredentialMailMessage, origin: string) {
         html: `<p>${googleNote}<a href="${escapeHtml(link.href)}">${action}</a></p><p>${note}</p>`,
       };
     }
+    case 'export_ready': {
+      const href = new URL('/settings/devices', origin).href;
+      const subject = 'Bản xuất dữ liệu LTT Confession đã xong';
+      const note = 'Đăng nhập và mở Cài đặt để tải dữ liệu của bạn.';
+      return {
+        subject,
+        text: note + ' ' + href,
+        html: `<p>Đăng nhập và mở <a href="${escapeHtml(href)}">Cài đặt</a> để tải dữ liệu của bạn.</p>`,
+      };
+    }
     case 'password_changed':
     case 'session_reuse': {
       const passwordChanged = message.kind === 'password_changed';

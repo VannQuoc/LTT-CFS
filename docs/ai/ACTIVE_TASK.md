@@ -33,13 +33,13 @@
 ## claude/project-thread-jvl8wf
 - **Issue**: T11.14, xuất dữ liệu cá nhân thành ZIP.
 - **Agent**: codex
-- **Trạng thái**: tạm dừng
-- **Mục tiêu**: Identity nhận yêu cầu xuất, các service ghi phần JSON vào bucket riêng, Identity gộp ZIP bằng `fflate` 0.8.4, giữ 7 ngày, báo qua email Resend; tải qua gateway với phiên đã xác thực trong 15 phút rồi chuyển sang URL ký 60 giây.
-- **Tiêu chí xong**: Spec ở scratchpad `task-t11-14b.md` của Claude: yêu cầu lặp trả yêu cầu đang chạy, truy cập chéo 404, cần xác thực mới, dọn khi hết hạn, consumer idempotent, xoá tài khoản huỷ bản xuất.
-- **Đã xong**: Đã commit và đẩy lên PR #37: T10.8 (7cbb0af), T15c (71c5070), Resend (b241aa2), sửa ShellCheck (5f127cc, 91b5099), gộp main (e310565). T11.14 dở dang, chưa commit trên `b241aa2`: migration identity 0014, `modules/exports/`, `export-wire.ts`, `service-kit/data-export.ts`, `export-projection.ts` của 6 service, 7 consumer NATS. Chưa chạy test nào cho phần này.
-- **Còn lại**: Codex hết hạn mức tới 17:22 +07:00. Hoàn thiện T11.14 theo spec, chạy toàn bộ lệnh kiểm tra, review rồi commit `feat(identity): xuất dữ liệu cá nhân thành ZIP (T11.14)`.
-- **Lệnh tiếp tục**: `codex exec ... resume 01a24f77-bc0b-7c31-a791-93675443a90f` với lời nhắc ngắn "tiếp tục T11.14 từ chỗ dừng, xem git status trước".
-- **Cập nhật**: 2026-12-07 15:00 +07:00
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Thu thập JSON, gộp ZIP, báo qua transport Identity và tải qua Gateway với phiên đã xác thực gần đây.
+- **Tiêu chí xong**: Yêu cầu lặp trả cùng ID, truy cập chéo trả 404, phiên tải phải đủ mới, consumer xử lý lặp an toàn và xoá tài khoản huỷ bản xuất.
+- **Đã xong**: T11.14 chưa commit trên `c67ba9e`. Có migration, sáu phần JSON cùng phần Identity, ZIP theo luồng, ba tuyến Gateway, ACL NATS, API/runbook và D-048. Turbo unit đạt 16/16 tác vụ. Contracts đạt 79/79. Tích hợp PostgreSQL 18.4/NATS 2.12.4 đạt 176/178 và ma trận quyền bảy durable đạt khi chạy NATS cục bộ.
+- **Còn lại**: Hai ca Gateway và Settings cần Valkey. Docker bị EPERM và bộ deploy đạt 21/22 vì `ssh-keygen` trả 255. Triển khai cần cấp secret kho xuất theo runbook và nối giao diện Cài đặt.
+- **Lệnh tiếp tục**: Review `git diff` và `ops/runbooks/data-export.md`. Commit đề xuất `feat(identity): xuất dữ liệu cá nhân thành ZIP (T11.14)`.
+- **Cập nhật**: 2026-12-07 20:42 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

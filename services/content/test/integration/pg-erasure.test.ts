@@ -10,9 +10,39 @@ import type { ServiceDatabase } from '@ltt/db-kit';
 import { decodeOutboxEvent } from '@ltt/service-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { beforeAll, expect, it } from 'vitest';
+import { exportProjection } from '../../src/export-projection.js';
 import { PgComments } from '../../src/modules/comments/infrastructure/pg-comments.js';
 import { receiveErasure } from '../../src/modules/erasure/infrastructure/nats-erasure.js';
 import { eraseUser } from '../../src/modules/erasure/infrastructure/pg-erasure.js';
+
+it('phần xuất Content chứa bài ẩn danh của chính chủ với ID công khai', async () => {
+  const owner = randomUUID();
+  const other = randomUUID();
+  const [mine] = await db.execute<{ id: string; public_id: string }>(sql`
+    INSERT INTO posts (author_id, body, anonymous)
+    VALUES (${owner}, 'Bài của chủ bản xuất', true)
+    RETURNING id, public_id
+  `);
+  if (!mine) throw new Error('Thiếu bài kiểm thử.');
+  await db.execute(sql`
+    INSERT INTO posts (author_id, body, anonymous)
+    VALUES (${other}, 'Bài của người khác', true)
+  `);
+  const projection = exportProjection(owner);
+  const posts = await db.execute(projection.posts);
+  expect(posts).toEqual([
+    expect.objectContaining({
+      id: mine.public_id,
+      body: 'Bài của chủ bản xuất',
+      anonymous: true,
+    }),
+  ]);
+  const exported = JSON.stringify(posts);
+  for (const privateId of [mine.id, owner, other])
+    expect(exported).not.toContain(privateId);
+  expect(await db.execute(projection.comments)).toEqual([]);
+  expect(await db.execute(projection.reactions)).toEqual([]);
+});
 
 let db: ServiceDatabase;
 

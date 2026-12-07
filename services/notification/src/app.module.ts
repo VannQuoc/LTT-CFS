@@ -1,3 +1,6 @@
+import { exportCompletedSubject } from '@ltt/contracts';
+import { runExportParticipant } from '@ltt/service-kit';
+import { exportProjection } from './export-projection.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   erasureCompletionSubjects,
@@ -71,6 +74,7 @@ export function createNotificationService(
   const upstream = createUpstream(options);
   const activityStore = new PgActivity(database);
   const registry = new NotificationTypeRegistry([new CaseOutcome()]);
+  let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
@@ -111,6 +115,22 @@ export function createNotificationService(
         connection,
         options.STARTUP_TIMEOUT_MS,
       );
+      if (options.EXPORT_STORE) {
+        exportWorker = runExportParticipant(
+          connection,
+          {
+            signal: controller.signal,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+          },
+          options.EXPORT_STORE,
+          database,
+          'notification',
+          exportProjection,
+        ).catch(workerFailed);
+      }
       workers = [
         runDurableConsumer(connection, {
           signal: controller.signal,
@@ -146,7 +166,10 @@ export function createNotificationService(
           decode: decodeOutboxEvent,
           failed,
           async send(event) {
-            if (event.subject !== erasureCompletionSubjects.notification)
+            if (
+              event.subject !== erasureCompletionSubjects.notification &&
+              event.subject !== exportCompletedSubject('notification')
+            )
               throw new Error('Chủ đề outbox Notification không hợp lệ.');
             await publish(event);
           },
@@ -236,6 +259,7 @@ export function createNotificationService(
     async stop() {
       controller.abort();
       await Promise.all(workers);
+      await exportWorker;
       settings.stop();
     },
     async close() {

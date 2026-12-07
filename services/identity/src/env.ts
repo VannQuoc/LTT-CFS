@@ -1,3 +1,4 @@
+import { exportStoreEnv } from '@ltt/service-kit';
 import {
   commonServiceEnv,
   consumerEnv,
@@ -23,6 +24,7 @@ const optionalProviderSecret = z
   .transform((value) => (value === 'disabled' ? undefined : value));
 
 export const env = defineEnv({
+  ...exportStoreEnv,
   APP_ENV: commonServiceEnv.APP_ENV,
   HTTP_HOST: commonServiceEnv.HTTP_HOST,
   HTTP_PORT: commonServiceEnv.HTTP_PORT,

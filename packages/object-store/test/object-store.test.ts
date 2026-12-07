@@ -33,6 +33,46 @@ function fakeStore(...bodies: string[]) {
   return { store, handle };
 }
 
+it('tải ZIP theo nhiều phần và giữ thứ tự dữ liệu', async () => {
+  const { store, handle } = fakeStore(
+    '<InitiateMultipartUploadResult><UploadId>fixture</UploadId></InitiateMultipartUploadResult>',
+    '',
+    '',
+    '<CompleteMultipartUploadResult><Key>exports/data.zip</Key></CompleteMultipartUploadResult>',
+  );
+  const respond = handle.getMockImplementation()!;
+  handle.mockImplementation(async (req) => {
+    const result = await respond(req);
+    return req.method === 'PUT'
+      ? {
+          response: { ...result.response, headers: { etag: '"fixture-etag"' } },
+        }
+      : result;
+  });
+  const bytes = 8 * 1024 * 1024;
+  await store.putStream(
+    'exports/data.zip',
+    (async function* () {
+      yield Buffer.alloc(bytes, 1);
+      yield Uint8Array.of(2);
+    })(),
+    'application/zip',
+  );
+  expect(handle.mock.calls.map(([request]) => request.method)).toEqual([
+    'POST',
+    'PUT',
+    'PUT',
+    'POST',
+  ]);
+  expect(handle.mock.calls[1]?.[0].headers['content-length']).toBe(
+    String(bytes),
+  );
+  expect(handle.mock.calls[2]?.[0].headers['content-length']).toBe('1');
+  expect(String(handle.mock.calls[3]?.[0].body)).toContain(
+    '<PartNumber>2</PartNumber>',
+  );
+});
+
 it('gửi PUT theo đường dẫn bucket với checksum MD5 và thời hạn COMPLIANCE', async () => {
   const { store, handle } = fakeStore();
   const body = '{"text":"xoá"}';

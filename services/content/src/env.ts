@@ -1,3 +1,4 @@
+import { exportStoreEnv } from '@ltt/service-kit';
 import {
   commonServiceEnv,
   consumerEnv,
@@ -20,6 +21,7 @@ export const contentOutboxDefaults = {
 };
 
 export const env = defineEnv({
+  ...exportStoreEnv,
   CONTENT_MODERATION_RELEASE_ENABLED: {
     schema: z.enum(['true', 'false']).transform((value) => value === 'true'),
     description: 'Bật consumer giải phóng bằng chứng.',

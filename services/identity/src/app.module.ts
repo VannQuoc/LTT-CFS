@@ -1,6 +1,7 @@
 import { createPublicKey } from 'node:crypto';
 import {
   identityErasureLogged,
+  identityExportRequested,
   identitySessionRevoked,
   identityUserErased,
   p1Routes,
@@ -39,6 +40,8 @@ import {
   ledgerConsumer,
   writeLedgerEvent,
 } from './modules/erasure/infrastructure/object-ledger.js';
+import { exportHandlers } from './modules/exports/http/routes.js';
+import { PgExports } from './modules/exports/infrastructure/pg-exports.js';
 import { registerIdentityRoutes } from './http/routes.js';
 import { createDirectoryHandlers } from './modules/admin/http/routes.js';
 import { PgDirectory } from './modules/admin/infrastructure/pg-directory.js';
@@ -292,6 +295,25 @@ export function createIdentityService(
     }),
   });
 
+  const exportStore =
+    options.EXPORT_STORE && new ObjectStore(options.EXPORT_STORE);
+  const exports =
+    exportStore &&
+    new PgExports(
+      db,
+      exportStore,
+      () => ({
+        requestDays: setting('identity.export.requestDays'),
+        collectionHours: setting('identity.export.collectionHours'),
+        retentionDays: setting('retention.dataExportDays'),
+        reauthMinutes: setting('identity.export.reauthMinutes'),
+        signedUrlSeconds: setting('identity.export.signedUrlSeconds'),
+        retrySeconds: setting('identity.export.retrySeconds'),
+        operationSeconds: setting('identity.export.operationSeconds'),
+      }),
+      mail,
+      signal,
+    );
   const erasure = new PgErasure(
     db,
     options.AUTH_HASH_KEY,
@@ -314,6 +336,7 @@ export function createIdentityService(
   });
   const eventSubjects = new Set<string>([
     identitySessionRevoked,
+    identityExportRequested,
     identityUserErased,
     identityErasureLogged,
   ]);
@@ -333,6 +356,7 @@ export function createIdentityService(
     routes(server) {
       registerIdentityRoutes(server, {
         ...directoryRoutes,
+        ...exportHandlers(exports, verifyService, verifyAccess),
         [p1Routes.erasure.path]: erasureHandler,
         [p1Routes.preferences.path]: preferences,
         '/internal/v1/auth/register': passwords.register,
@@ -371,6 +395,7 @@ export function createIdentityService(
     async initialize() {
       // The release migrator applies the manifest schema before starting app tasks.
       await db.execute(sql`SELECT id FROM erasure_log LIMIT 0`);
+      if (exports) await db.execute(sql`SELECT id FROM data_exports LIMIT 0`);
       nats = await open(true);
       keyFor = await openNatsServiceTokenKeys(nats);
       if (!(await keyFor(kid)))
@@ -393,6 +418,26 @@ export function createIdentityService(
             ),
         }),
       );
+      if (exports) {
+        track(
+          runDurableConsumer(nats, {
+            signal,
+            name: 'identity-export-completions',
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+            handle: (event, subject) => exports.completion(event, subject),
+          }),
+        );
+        track(
+          repeat(
+            () => setting('identity.export.pollSeconds'),
+            () =>
+              exports.maintain(setting('identity.export.batchSize'), failed),
+          ),
+        );
+      }
       if (ledger) {
         track(
           runDurableConsumer(nats, {
@@ -497,6 +542,7 @@ export function createIdentityService(
     },
     async close() {
       ledger?.close();
+      exportStore?.close();
       try {
         await nats?.close();
       } finally {

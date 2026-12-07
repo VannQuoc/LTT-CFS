@@ -1,0 +1,18 @@
+{
+  "name": "identity-export-completions",
+  "durable_name": "identity-export-completions",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 32,
+  "deliver_policy": "all",
+  "replay_policy": "instant",
+  "filter_subjects": [
+    "evt.content.user.export.completed.v1",
+    "evt.community.user.export.completed.v1",
+    "evt.settings.user.export.completed.v1",
+    "evt.moderation.user.export.completed.v1",
+    "evt.notification.user.export.completed.v1",
+    "evt.media.user.export.completed.v1"
+  ]
+}

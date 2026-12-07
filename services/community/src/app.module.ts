@@ -1,3 +1,5 @@
+import { runExportParticipant } from '@ltt/service-kit';
+import { exportProjection } from './export-projection.js';
 import { randomBytes } from 'node:crypto';
 import { settingsRegistry } from '@ltt/contracts';
 import { openNatsUserPreferences } from '@ltt/service-kit';
@@ -69,6 +71,7 @@ export function createCommunityService(
   );
   let consumer: Promise<void> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
+  let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   const failed = () => logger.log('error', 'service.backgroundFailed');
   let outbox: Promise<void> | undefined;
@@ -184,6 +187,25 @@ export function createCommunityService(
       keyFor = await openNatsServiceTokenKeys(connection);
       userPreferences = await openNatsUserPreferences(connection);
       await settings.start();
+      if (options.EXPORT_STORE) {
+        exportWorker = runExportParticipant(
+          connection,
+          {
+            signal: controller.signal,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+          },
+          options.EXPORT_STORE,
+          database,
+          'community',
+          exportProjection,
+        ).catch(() => {
+          workerStopped = true;
+          failed();
+        });
+      }
       consumer = runDurableConsumer(connection, {
         signal: controller.signal,
         name: erasureConsumer,
@@ -221,6 +243,7 @@ export function createCommunityService(
     async stop() {
       controller.abort();
       await Promise.all([outbox, consumer]);
+      await exportWorker;
       settings.stop();
     },
     async close() {

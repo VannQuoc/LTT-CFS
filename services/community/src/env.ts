@@ -1,3 +1,4 @@
+import { exportStoreEnv } from '@ltt/service-kit';
 import {
   commonServiceEnv,
   consumerEnv,
@@ -8,6 +9,7 @@ import {
 const common = commonServiceEnv;
 
 export const env = defineEnv({
+  ...exportStoreEnv,
   APP_ENV: common.APP_ENV,
   HTTP_HOST: common.HTTP_HOST,
   HTTP_PORT: common.HTTP_PORT,

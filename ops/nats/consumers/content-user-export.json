@@ -1,0 +1,11 @@
+{
+  "name": "content-user-export",
+  "durable_name": "content-user-export",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 32,
+  "deliver_policy": "all",
+  "replay_policy": "instant",
+  "filter_subject": "evt.identity.export.requested.v1"
+}

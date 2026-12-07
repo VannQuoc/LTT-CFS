@@ -49,7 +49,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ✓ TOTP tại worktree `feat/identity/t11-google-2fa`, chờ review |
 | T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ (đã đấu nối, chờ review và staging) |
 | T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ✓ trong worktree `feat/content/t13-feed-admin`, chờ review và staging |
-| T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
+| T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ◐ đang review |
 | T11.15a | P1 | Yêu cầu, huỷ, xoá theo lịch, nhật ký và đối soát JSONL trong Identity | T11.6, T11.12 | ◐ đang review |
 | T11.15b | P1 | Consumer xoá, báo hoàn tất, phát lại và cập nhật cấu hình NATS | T11.15a | ◐ đang review |
 | T11.15c | P1 | Nhật ký xoá B2 Object Lock, đối soát B2 và diễn tập khôi phục | T11.15b | ◐ đang review |
@@ -141,7 +141,7 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
   - Runtime, proxy đăng ký/đăng nhập/refresh/OTP/reset, probe, migration, image, Swarm M/L và smoke staging đã có trong worktree. Đã kiểm auth cục bộ qua Gateway với PostgreSQL và NATS. Cần chạy staging Docker, chốt callback Google với policy trường và xác nhận trạng thái seed VPS trước khi ký bản phát hành.
 - **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
   - Đã có lệnh cấp/thu qua Tailscale, thu hồi phiên khi cờ đổi, `/api/identity/me` và kiểm MFA trước các tuyến quản trị. Xem [runbook Content](../../ops/runbooks/content.md).
-- **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
+- **T11.14** · Plan 3 §5.18. Identity và sáu service thu thập JSON qua NATS, gộp ZIP và gửi thư qua transport Identity. Gateway kiểm phiên mới và quyền sở hữu trước khi chuyển hướng. Xem [API](../api/data-export.md) và [runbook](../../ops/runbooks/data-export.md).
 - **T11.15a** · `services/identity/`, `services/gateway/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, huỷ, thực thi xoá, phát sự kiện qua outbox và đối soát JSONL sau khôi phục.
 - **T11.15b** · Consumer xoá trong Content và Community, báo hoàn tất qua outbox, đối soát và phát lại từ Identity, cập nhật JetStream và ACL bằng `apply-nats`.
 - **T11.15c** · Ghi nhật ký vào bucket B2 `ops-erasure` có Object Lock, đối soát đọc từ B2 và diễn tập khôi phục. Đã thêm kiểm tra PostgreSQL với nguồn B2 giả lập. Chủ dự án cấp khoá B2 và diễn tập thật theo `ops/runbooks/erasure.md`.

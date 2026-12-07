@@ -1,3 +1,4 @@
+import { exportStoreEnv } from '@ltt/service-kit';
 import {
   commonServiceEnv,
   consumerEnv,
@@ -13,6 +14,7 @@ const httpOrigin = z
   .refine((value) => new URL(value).origin === value);
 
 export const env = defineEnv({
+  ...exportStoreEnv,
   CONTENT_ORIGIN: {
     schema: z
       .url({ protocol: /^https?$/u })

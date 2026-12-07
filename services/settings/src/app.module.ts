@@ -1,3 +1,6 @@
+import { exportCompletedSubject } from '@ltt/contracts';
+import { runExportParticipant } from '@ltt/service-kit';
+import { exportProjection } from './export-projection.js';
 import { Kvm } from '@nats-io/kv';
 import type { KV } from '@nats-io/kv';
 import type { NatsConnection } from '@nats-io/transport-node';
@@ -56,6 +59,7 @@ export function createSettingsService(
     return keyFor(kid);
   });
   const dependencies = createDependencies(options);
+  let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   const { signal } = controller;
   const workers: Promise<void>[] = [];
@@ -156,6 +160,22 @@ export function createSettingsService(
           await synchronize(userId);
         }
       };
+      if (options.EXPORT_STORE) {
+        exportWorker = runExportParticipant(
+          nats,
+          {
+            signal: signal,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+          },
+          options.EXPORT_STORE,
+          database,
+          'settings',
+          exportProjection,
+        ).catch(failed);
+      }
       await reconcile();
       track(
         runDurableConsumer(nats, {
@@ -177,7 +197,10 @@ export function createSettingsService(
           pollMs: options.OUTBOX_POLL_MS,
           decode: decodeOutboxEvent,
           async send(event, tx) {
-            if (event.subject === erasureCompletionSubjects.settings)
+            if (
+              event.subject === erasureCompletionSubjects.settings ||
+              event.subject === exportCompletedSubject('settings')
+            )
               return publishEvent(js, event);
             if (event.subject !== settingsChanged)
               throw new Error('Sự kiện không thuộc settings.');
@@ -229,6 +252,7 @@ export function createSettingsService(
     async stop() {
       controller.abort();
       await Promise.all(workers);
+      await exportWorker;
     },
     async close() {
       dependencies.redis.disconnect();

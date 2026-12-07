@@ -280,6 +280,17 @@ async function verifyErasurePermissions(dial) {
     },
     publishes: [mediaDone],
   };
+  const exportRequested = 'evt.identity.export.requested.v1';
+  const exportCompleted = [];
+  roles.identity.publishes.push(exportRequested);
+  for (const [service, policy] of Object.entries(roles)) {
+    if (service === 'identity') continue;
+    const completion = 'evt.' + service + '.user.export.completed.v1';
+    exportCompleted.push(completion);
+    policy.publishes.push(completion);
+    policy.consumers[service + '-user-export'] = [exportRequested];
+  }
+  roles.identity.consumers['identity-export-completions'] = exportCompleted;
   const consumers = Object.values(roles).flatMap(({ consumers }) =>
     Object.keys(consumers),
   );
@@ -300,6 +311,8 @@ async function verifyErasurePermissions(dial) {
         caseOpened,
         caseClosed,
         contentExpired,
+        exportRequested,
+        ...exportCompleted,
         ...contentActivity,
         ...communityActivity,
         ...moderationActivity,

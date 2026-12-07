@@ -73,6 +73,7 @@ beforeEach(async () => {
     throw new Error('Origin không xác định');
   });
   const options: ReturnType<typeof env.read> = {
+    EXPORT_STORE: undefined,
     APP_ENV: 'dev',
     HTTP_HOST: '127.0.0.1',
     HTTP_PORT: 3000,

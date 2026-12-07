@@ -17,6 +17,9 @@ import {
   commentQuery,
   erasureEmptyInput,
   erasureState,
+  exportDownload,
+  exportParams,
+  exportState,
   feedPage,
   feedQuery,
   identityMe,
@@ -111,7 +114,54 @@ function upstreamRoute(path: string, route: Upstream) {
   return { path, target: route.target, method: route.method, route };
 }
 
+function emptyInput(request: FastifyRequest) {
+  const { 'content-length': length, 'transfer-encoding': encoding } =
+    request.headers;
+  if (request.method === 'GET' && (encoding || (length && length !== '0')))
+    return;
+  if (
+    erasureEmptyInput.safeParse(request.query).success &&
+    erasureEmptyInput.safeParse(request.body === undefined ? {} : request.body)
+      .success
+  )
+    return {};
+}
+
 export function registerP1Proxies(expose: ExposeRoute) {
+  for (const route of [p1Routes.requestExport, p1Routes.exportState]) {
+    expose(
+      upstreamRoute(p1Paths.exportState, route),
+      async (_request, reply, send) => {
+        const response = await send();
+        if (!response.ok) return reply;
+        return reply
+          .header('cache-control', 'private, no-store')
+          .send(exportState.parse(await response.json()));
+      },
+      true,
+      emptyInput,
+    );
+  }
+  expose(
+    upstreamRoute(p1Paths.exportDownload, p1Routes.exportDownload),
+    async (_request, reply, send) => {
+      const response = await send();
+      if (!response.ok) return reply;
+      const { url } = exportDownload.parse(await response.json());
+      return reply
+        .code(302)
+        .header('location', url)
+        .header('cache-control', 'private, no-store')
+        .header('referrer-policy', 'no-referrer')
+        .send();
+    },
+    true,
+    (request) => {
+      const params = exportParams.safeParse(request.params);
+      if (params.success && emptyInput(request)) return params.data;
+    },
+  );
+
   for (const route of [
     p1Routes.erasure,
     p1Routes.requestErasure,
@@ -129,19 +179,7 @@ export function registerP1Proxies(expose: ExposeRoute) {
         return reply.send(erasureState.parse(await response.json()));
       },
       true,
-      (request) => {
-        const { 'content-length': length, 'transfer-encoding': encoding } =
-          request.headers;
-        if (route.method === 'GET' && (encoding || (length && length !== '0')))
-          return;
-        if (
-          erasureEmptyInput.safeParse(request.query).success &&
-          erasureEmptyInput.safeParse(
-            request.body === undefined ? {} : request.body,
-          ).success
-        )
-          return {};
-      },
+      emptyInput,
     );
   }
 

@@ -1,3 +1,6 @@
+import { exportCompletedSubject } from '@ltt/contracts';
+import { runExportParticipant } from '@ltt/service-kit';
+import { exportProjection } from './export-projection.js';
 import {
   contentActivitySubjects,
   contentItemExpired,
@@ -62,6 +65,7 @@ export function createContentService(
       warn: (event) => logger.log('warn', event),
     },
   );
+  let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   const failed = () => logger.log('error', 'service.backgroundFailed');
   let outbox: Promise<void> | undefined;
@@ -150,6 +154,25 @@ export function createContentService(
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
+      if (options.EXPORT_STORE) {
+        exportWorker = runExportParticipant(
+          connection,
+          {
+            signal: controller.signal,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+          },
+          options.EXPORT_STORE,
+          database,
+          'content',
+          exportProjection,
+        ).catch(() => {
+          workerStopped = true;
+          failed();
+        });
+      }
       consumer = runDurableConsumer(connection, {
         signal: controller.signal,
         name: erasureConsumer,
@@ -217,6 +240,7 @@ export function createContentService(
         async send(event) {
           if (
             event.subject !== erasureCompletionSubjects.content &&
+            event.subject !== exportCompletedSubject('content') &&
             event.subject !== contentItemExpired &&
             event.subject !== mediaPostPublished &&
             !Object.values<string>(contentActivitySubjects).includes(
@@ -246,6 +270,7 @@ export function createContentService(
     async stop() {
       controller.abort();
       await Promise.all([outbox, consumer, releases, purge]);
+      await exportWorker;
       settings.stop();
     },
     async close() {

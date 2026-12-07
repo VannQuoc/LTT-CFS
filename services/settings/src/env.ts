@@ -1,3 +1,4 @@
+import { exportStoreEnv } from '@ltt/service-kit';
 import {
   commonServiceEnv,
   consumerEnv,
@@ -8,6 +9,7 @@ import {
 import { z } from 'zod';
 
 export const env = defineEnv({
+  ...exportStoreEnv,
   ...commonServiceEnv,
   ...operatorEnv,
   ...outboxEnv,

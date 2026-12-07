@@ -338,3 +338,11 @@
 - **Vì sao**: Handle có thể đổi hoặc được cấp lại. Liên kết cũ giữ đúng tài khoản. Sự kiện và thông báo giữ kín danh tính tác giả ẩn danh.
 - **Đừng đảo ngược khi**: Giữ tham chiếu của tài khoản còn xuất hiện xuyên qua lần sửa, kiểm tra quyền ngay khi định tuyến và dùng khoá theo người nhận với dấu xoá tối thiểu để chặn ghi muộn sau erasure.
 - **Nguồn**: T15c, Plan 3 §5.2, Plan 4 §14.
+
+## D-048 · Bản xuất riêng tư chứa nội dung ẩn danh của chính chủ
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Bản xuất chứa bài và bình luận ẩn danh do chính chủ đăng, với `anonymous: true` và ID công khai. Mỗi service chọn trường dữ liệu theo chủ sở hữu. Dùng tiền tố `exports/` trong bucket `media-private`.
+- **Vì sao**: Chủ tài khoản có thể sao lưu phần dữ liệu của mình. Tránh nối nội dung ẩn danh với danh tính tài khoản khác hoặc đưa ID nội bộ của nội dung ẩn danh vào file.
+- **Đừng đảo ngược khi**: Chỉ Identity cấp URL tải sau kiểm phiên mới và đúng chủ. Dùng tên object xác định từ mã lần xuất và tên service. Khi huỷ, ghi dấu huỷ trước khi xoá file để chặn ghi muộn.
+- **Nguồn**: T11.14, Plan 3 §5.18, Plan 4 §9.3 và §15. [Vận hành bản xuất](../../ops/runbooks/data-export.md).

@@ -7,7 +7,7 @@ export type CredentialMailMessage =
       googleOnly: boolean;
     }
   | {
-      kind: 'password_changed' | 'session_reuse';
+      kind: 'password_changed' | 'session_reuse' | 'export_ready';
       email: string;
       deliveryId: string;
     };
