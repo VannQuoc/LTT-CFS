@@ -45,6 +45,7 @@ beforeAll(async () => {
       '0004_user_erasure.sql',
       '0005_moderation_evidence.sql',
       '0006_notification_activity.sql',
+      '0007_media.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${file}`, import.meta.url),

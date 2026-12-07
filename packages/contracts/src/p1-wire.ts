@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaAssetIds } from './media-wire.js';
 
 const dateTime = z.iso.datetime();
 const cursor = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
@@ -11,6 +12,7 @@ export const postStatus = z.enum(['visible', 'hidden']);
 export const newPost = z.strictObject({
   body: z.string().trim().min(1),
   anonymous: z.boolean(),
+  mediaIds: mediaAssetIds.optional(),
 });
 export const postAuthor = z.strictObject({
   id: z.uuid(),
@@ -27,6 +29,7 @@ const postFields = z.strictObject({
   anonymous: z.boolean(),
   author: postAuthor.nullable(),
   mine: z.boolean(),
+  mediaIds: mediaAssetIds.optional(),
 });
 const privateAuthor = (post: { anonymous: boolean; author: unknown }) =>
   post.anonymous ? post.author === null : post.author !== null;

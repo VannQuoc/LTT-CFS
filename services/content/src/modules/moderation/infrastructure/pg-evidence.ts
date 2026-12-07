@@ -14,7 +14,10 @@ import type {
   moderationTarget,
   moderationContentVisibility,
 } from '@ltt/contracts';
-import { matchPostId } from '../../posts/infrastructure/pg-posts.js';
+import {
+  matchPostId,
+  publishPostMedia,
+} from '../../posts/infrastructure/pg-posts.js';
 import { matchCommentId } from '../../comments/infrastructure/pg-comments.js';
 
 type Target = z.output<typeof moderationTarget>;
@@ -80,11 +83,19 @@ async function target(
   return row;
 }
 
+import type { createMediaClient } from '../../posts/infrastructure/media.js';
+
 export class PgEvidence {
   private readonly db: ServiceDatabase;
 
-  constructor(db: ServiceDatabase) {
+  private readonly media: ReturnType<typeof createMediaClient> | undefined;
+
+  constructor(
+    db: ServiceDatabase,
+    media?: ReturnType<typeof createMediaClient>,
+  ) {
     this.db = db;
+    this.media = media;
   }
 
   async version(input: Target) {
@@ -125,6 +136,17 @@ export class PgEvidence {
       `);
       const body = row.revision === input.version ? row.body : historical?.body;
       if (!body) return 'unknown_version' as const;
+      if (input.targetType === 'post') {
+        const [attachment] = await tx.execute(
+          sql`SELECT 1 FROM post_attachments WHERE post_id = ${row.id} LIMIT 1`,
+        );
+        if (
+          attachment &&
+          (!this.media ||
+            !(await this.media.hold(input.caseId, row.canonical_id)))
+        )
+          throw new Error('Chưa giữ được ảnh bằng chứng.');
+      }
       await tx.execute(sql`
         INSERT INTO content_holds (case_id, target_type, target_id, post_id, pinned_version,
           body, anonymous, scope_type, scope_id, reach)
@@ -150,8 +172,14 @@ export class PgEvidence {
       LEFT JOIN comments c ON h.target_type = 'comment' AND c.id = h.target_id
       WHERE h.case_id = ${caseId}
     `);
-    if (contextLimit === undefined || !evidence)
-      return { evidence: evidence ?? null };
+    if (!evidence) return { evidence: null };
+    const [attachment] = await this.db.execute(sql`SELECT 1 FROM content_holds h
+      JOIN post_attachments a ON a.post_id = h.post_id
+      WHERE h.case_id = ${caseId} AND h.target_type = 'post' LIMIT 1`);
+    const media =
+      attachment && this.media ? await this.media.evidence(caseId) : undefined;
+    const result = { evidence, ...(media?.length && { media }) };
+    if (contextLimit === undefined) return result;
     const [post] = await this.db.execute<{ body: string }>(sql`
       SELECT p.body FROM content_holds h JOIN posts p ON p.id = h.post_id
       WHERE h.case_id = ${caseId} AND h.target_type = 'comment'
@@ -166,7 +194,7 @@ export class PgEvidence {
         AND p.status = 'visible' AND (${activePost}) AND c.status = 'visible' AND (${activeComment})
       ORDER BY abs(extract(epoch FROM c.created_at - coalesce(reported.created_at, h.created_at))), c.id
       LIMIT ${contextLimit}`);
-    return { evidence, context: { post: post?.body ?? null, comments } };
+    return { ...result, context: { post: post?.body ?? null, comments } };
   }
 
   async owns(caseId: string, userId: string) {
@@ -234,6 +262,8 @@ export class PgEvidence {
             RETURNING coalesce(public_id, id) AS public_id
           `);
           applied = rows.length === 1;
+          if (applied && held.target_type === 'post')
+            await publishPostMedia(tx, held.post_id);
           const [removed] = rows;
           if (
             removed &&

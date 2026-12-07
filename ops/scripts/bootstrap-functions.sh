@@ -109,6 +109,18 @@ install_notification_secrets() {
   done
 }
 
+install_media_secrets() {
+  local name
+  database_url media_database app
+  database_url media_migrate migrate
+  for name in media_database_url media_migrate_url nats_media r2_access_key_id r2_secret_access_key cloudflare_media_token; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
 load_erasure_ledger_env() {
   local name value
   local -A seen=()
@@ -237,7 +249,7 @@ verify_database_access() {
     password_file="$secrets/${service}_migrate"
     if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
     psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-    for other in sample settings identity content community moderation notification; do
+    for other in sample settings identity content community moderation notification media; do
       [[ $service != "$other" ]] || continue
       if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
         fail "Role ${service}_$role can connect to another database."
@@ -253,10 +265,10 @@ provision_databases() {
   # Chỉ postgres được mở các database bảo trì.
   docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
     'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
-  for service in sample settings identity content community moderation notification; do
+  for service in sample settings identity content community moderation notification media; do
     provision_database "$service"
   done
-  for service in sample settings identity content community moderation notification; do
+  for service in sample settings identity content community moderation notification media; do
     verify_database_access "$service"
   done
 }

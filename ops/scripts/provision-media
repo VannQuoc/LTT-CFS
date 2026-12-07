@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+# shellcheck source=ops/scripts/stack-deploy.sh
+source "$here/stack-deploy.sh"
+require_root
+require_tailnet_ssh
+
+tag=${1:-}
+profile=${2:-}
+[[ $# -eq 2 && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $profile =~ ^[ml]$ ]] ||
+  fail 'Dùng: provision-media vX.Y.Z m|l'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+# Gọi trực tiếp trình xác minh vì thao tác này đã giữ khoá triển khai.
+manifest=$(runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag")
+MEDIA_IMAGE=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["images"].get("media", ""))' <<< "$manifest")
+[[ -n $MEDIA_IMAGE ]] || fail 'Manifest đã ký thiếu image Media.'
+export MEDIA_IMAGE
+
+secrets=/etc/ltt/bootstrap-secrets
+key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --media-only)
+[[ $key =~ ^U[A-Z2-7]{55}$ ]] || fail 'NKey Media không hợp lệ.'
+if docker service inspect ltt_media >/dev/null 2>&1; then
+  install_media_secrets
+  # Bản quay lui đưa Media về 0 replica; khi đó không chờ task khoẻ.
+  replicas=$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_media)
+  if (( replicas >= 1 )); then wait_healthy media media-worker; fi
+  printf '%s\n' 'Media đã có sẵn.'
+  exit 0
+fi
+
+current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/nats/ltt.conf"}}{{.ConfigName}}{{end}}{{end}}' ltt_nats)
+config=$(docker config inspect --format '{{json .Spec.Data}}' "$current" |
+  python3 -c 'import base64, json, sys; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)))') ||
+  fail "Hãy chạy apply-nats $tag trước khi cài Media."
+nats_env=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_nats)
+if ! grep -Eq '^[[:space:]]*nkey: \$NATS_MEDIA_PUB[[:space:]]*$' <<< "$config" ||
+   ! grep -Fxq "NATS_MEDIA_PUB=$key" <<< "$nats_env" ||
+   ! grep -Fxq "NATS_MEDIA_INBOX=_INBOX.$key.>" <<< "$nats_env"; then
+  fail "Hãy chạy apply-nats $tag trước khi cài Media."
+fi
+wait_healthy nats
+
+install_media_secrets
+provision_database media
+verify_database_access media
+runuser -u deploy -- python3 -B "$ops/deploy/release.py" provision-media-schema "$tag" --media-profile "$profile"
+
+set -a
+# shellcheck source=ops/env/production.env
+source "$ops/env/production.env"
+# shellcheck source=/dev/null
+source "$ops/env/profile-$profile.env"
+require_trusted_file /etc/ltt/media.env
+# shellcheck source=/dev/null
+source /etc/ltt/media.env
+set +a
+MEDIA_REPLICAS=1 deploy_stack_file "$ops/stack/media.yml"
+wait_healthy media
+wait_healthy media-worker
+printf '%s\n' 'Media đã sẵn sàng.'

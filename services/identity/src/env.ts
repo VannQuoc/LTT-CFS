@@ -89,6 +89,12 @@ export const env = defineEnv({
     required: false,
     secret: false,
   },
+  MEDIA_ERASURE_ENABLED: {
+    schema: z.enum(['0', '1']).transform((value) => value === '1'),
+    required: false,
+    secret: false,
+    description: 'Chờ xác nhận xoá từ Media khi manifest có Media.',
+  },
   ERASURE_LEDGER_ENDPOINT: {
     schema: redirect,
     description: 'Điểm cuối HTTPS của kho nhật ký xoá.',

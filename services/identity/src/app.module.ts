@@ -263,7 +263,12 @@ export function createIdentityService(
     }),
   });
 
-  const erasure = new PgErasure(db, options.AUTH_HASH_KEY);
+  const erasure = new PgErasure(
+    db,
+    options.AUTH_HASH_KEY,
+    undefined,
+    options.MEDIA_ERASURE_ENABLED,
+  );
   const erasureHandler = createErasureHandler({
     operations: {
       GET: erasure.state,

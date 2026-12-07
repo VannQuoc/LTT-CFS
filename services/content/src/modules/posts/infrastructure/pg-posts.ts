@@ -3,11 +3,14 @@ import {
   activityEvent,
   confessionId,
   contentActivitySubjects,
+  mediaPostPublished,
   postId,
 } from '@ltt/contracts';
 import { publicSlicePost } from '../../moderation/infrastructure/visibility.js';
 import { enqueue, sql } from '@ltt/db-kit';
-import type { ServiceDatabase } from '@ltt/db-kit';
+import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
+import { InvalidPostMedia } from '../application/posts.js';
+import type { createMediaClient } from './media.js';
 import type { PostStore } from '../application/posts.js';
 import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
 
@@ -55,6 +58,7 @@ function mapPost(row: PostRow): Post {
     anonymous: row.anonymous,
     status: row.status,
     mine: row.mine,
+    ...(row.mediaIds?.length && { mediaIds: row.mediaIds }),
     author:
       !row.anonymous && row.authorId && row.authorDisplayName
         ? { id: row.authorId, displayName: row.authorDisplayName }
@@ -62,12 +66,49 @@ function mapPost(row: PostRow): Post {
   };
 }
 
+export async function publishPostMedia(tx: DbSession, postId: string) {
+  const [post] = await tx.execute<{
+    target: string;
+    revision: number;
+    scope: string;
+  }>(sql`
+    UPDATE posts p SET media_revision = media_revision + 1 WHERE p.id = ${postId}
+      AND EXISTS (SELECT 1 FROM post_attachments a WHERE a.post_id = p.id)
+    RETURNING coalesce(p.public_id, p.id) AS target, media_revision AS revision,
+      CASE WHEN p.status = 'visible' AND p.moderation_hidden_at IS NULL
+        AND p.moderation_removed_at IS NULL THEN 'public' ELSE 'hidden' END AS scope
+  `);
+  if (post)
+    await enqueue(tx, {
+      subject: mediaPostPublished,
+      envelope: {
+        event_id: randomUUID(),
+        entity_id: post.target,
+        version: post.revision,
+        payload: {
+          targetId: post.target,
+          revision: post.revision,
+          scope: post.scope,
+          expiresAt: null,
+        },
+      },
+      trace: {},
+    });
+}
+
 export class PgPosts implements PostStore {
   readonly #db: ServiceDatabase;
   readonly #roundingMinutes: () => number;
 
-  constructor(db: ServiceDatabase, roundingMinutes: () => number) {
+  private readonly media: ReturnType<typeof createMediaClient> | undefined;
+
+  constructor(
+    db: ServiceDatabase,
+    roundingMinutes: () => number,
+    media?: ReturnType<typeof createMediaClient>,
+  ) {
     this.#db = db;
+    this.media = media;
     this.#roundingMinutes = roundingMinutes;
   }
 
@@ -79,22 +120,36 @@ export class PgPosts implements PostStore {
         ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName})
     `;
     const returning = sql`RETURNING ${projection(roundingMinutes)}, true AS mine`;
-    if (post.anonymous) {
-      return this.#db.transaction(async (tx) => {
-        const [row] = await tx.execute<PostRow & { internalId: string }>(
-          sql`${insert} ${returning}, p.id AS "internalId"`,
-        );
-        if (!row) throw new Error('Không tạo được bài.');
-        await tx.execute(sql`
-          INSERT INTO anonymous_authorship (content_type, content_id, user_id)
-          VALUES ('post', ${row.internalId}, ${actor})
-        `);
-        return mapPost(row);
-      });
+    if (!post.anonymous && !post.mediaIds?.length) {
+      const [row] = await this.#db.execute<PostRow>(
+        sql`${insert} ${returning}`,
+      );
+      if (!row) throw new Error('Không tạo được bài.');
+      return mapPost(row);
     }
-    const [row] = await this.#db.execute<PostRow>(sql`${insert} ${returning}`);
-    if (!row) throw new Error('Không tạo được bài.');
-    return mapPost(row);
+    return this.#db.transaction(async (tx) => {
+      const [row] = await tx.execute<PostRow & { targetId: string }>(
+        sql`${insert} ${returning}, coalesce(p.public_id, p.id) AS "targetId"`,
+      );
+      if (!row) throw new Error('Không tạo được bài.');
+      if (post.anonymous)
+        await tx.execute(sql`
+        INSERT INTO anonymous_authorship (content_type, content_id, user_id)
+        VALUES ('post', ${row.id}, ${actor})
+      `);
+      if (post.mediaIds?.length) {
+        if (
+          !this.media ||
+          !(await this.media.reserve(actor, row.targetId, post.mediaIds))
+        )
+          throw new InvalidPostMedia();
+        for (const [position, id] of post.mediaIds.entries())
+          await tx.execute(sql`INSERT INTO post_attachments(post_id, position, media_id)
+            VALUES (${row.id}, ${position}, ${id})`);
+        await publishPostMedia(tx, row.id);
+      }
+      return mapPost({ ...row, mediaIds: post.mediaIds });
+    });
   }
 
   async list(
@@ -110,6 +165,7 @@ export class PgPosts implements PostStore {
     const rows = await this.#db.execute<ListedPostRow>(sql`
       SELECT ${projection(this.#roundingMinutes())},
         p.id AS "positionId",
+        ARRAY(SELECT a.media_id FROM post_attachments a WHERE a.post_id = p.id ORDER BY a.position) AS "mediaIds",
         to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "positionCreatedAt",
         CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_id = ${actor} END AS mine
       FROM posts p
@@ -176,6 +232,7 @@ export class PgPosts implements PostStore {
           UPDATE posts SET status = ${next}, hidden_at = ${stamp},
             hidden_by = ${hidden ? actor : null} WHERE id = ${post.id}
         `);
+        await publishPostMedia(tx, post.id);
       }
       return true;
     });

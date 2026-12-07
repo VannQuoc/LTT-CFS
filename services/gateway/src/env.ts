@@ -40,6 +40,12 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ của Content.',
   },
+  MEDIA_ORIGIN: {
+    schema: z.url({ protocol: /^https?$/u }),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Media.',
+  },
   NOTIFICATION_ORIGIN: {
     schema: z
       .url({ protocol: /^https?$/u })

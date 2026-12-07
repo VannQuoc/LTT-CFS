@@ -170,6 +170,12 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `notification` | `GET /internal/v1/notifications/unread` | `OWN_SESSION` | `gateway` |
 | `notification` | `POST /internal/v1/notifications/:id/read` | `OWN_SESSION` | `gateway` |
 | `notification` | `POST /internal/v1/notifications/read-all` | `OWN_SESSION` | `gateway` |
+| `media` | `POST /internal/v1/media/tickets` | `OWN_SESSION` | `gateway` |
+| `media` | `POST /internal/v1/media/tickets/:id/complete` | `OWN_SESSION` | `gateway` |
+| `media` | `GET /internal/v1/media/assets/:id` | `OWN_SESSION` | `gateway` |
+| `media` | `POST /internal/v1/media/post-reservations` | `SERVICE` | `content` |
+| `media` | `POST /internal/v1/media/holds` | `SERVICE` | `content` |
+| `media` | `POST /internal/v1/media/evidence` | `SERVICE` | `content` |
 | `moderation` | `GET /internal/v1/moderation/version` | `OWN_SESSION` | `gateway` |
 | `moderation` | `POST /internal/v1/moderation/reports` | `OWN_SESSION` | `gateway` |
 | `moderation` | `GET /internal/v1/moderation/cases` | `MODERATE_REPORTS` | `gateway` |

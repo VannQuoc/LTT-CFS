@@ -1,0 +1,119 @@
+import { z } from 'zod';
+
+export const mediaVariantWidths = [320, 720, 1080] as const;
+
+const empty = z.strictObject({});
+const id = z.strictObject({ id: z.uuid() });
+export const mediaType = z.enum([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+export const mediaTicketInput = z.strictObject({
+  purpose: z.enum(['post', 'story', 'message', 'view_once', 'avatar', 'cover']),
+  bytes: z.int().positive(),
+  type: mediaType,
+});
+export const mediaAssetIds = z
+  .array(z.uuid())
+  .max(10)
+  .refine((ids) => new Set(ids).size === ids.length);
+export const mediaPostInput = z.strictObject({
+  targetId: z.uuid(),
+  ownerId: z.uuid(),
+  assets: mediaAssetIds,
+});
+export const mediaHoldInput = z.strictObject({
+  caseId: z.uuid(),
+  targetId: z.uuid(),
+});
+export const mediaEvidenceInput = z.strictObject({ caseId: z.uuid() });
+export const mediaAccepted = z.strictObject({ accepted: z.boolean() });
+export const mediaPostPublished = 'content.post.media_published.v1';
+export const mediaPostPayload = z.strictObject({
+  targetId: z.uuid(),
+  scope: z.enum(['public', 'private', 'story', 'ephemeral', 'hidden']),
+  revision: z.int().positive(),
+  expiresAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+const status = z.strictObject({
+  id: z.uuid(),
+  state: z.enum(['ticket', 'queued', 'ready', 'rejected', 'deleted']),
+  scanStatus: z.enum(['pending', 'done', 'failed', 'skipped']),
+  blurhash: z.string().nullable(),
+  variants: z.array(
+    z.strictObject({
+      width: z.int(),
+      height: z.int(),
+      url: z.url(),
+    }),
+  ),
+});
+function route<P, Q, B, R>(
+  method: 'POST' | 'GET',
+  suffix: string,
+  params: z.ZodType<P>,
+  query: z.ZodType<Q>,
+  body: z.ZodType<B>,
+  result: z.ZodType<R>,
+) {
+  return {
+    method,
+    path: `/internal/v1/media${suffix}` as const,
+    publicPath: `/api/media${suffix}` as const,
+    target: 'media',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
+    params,
+    query,
+    body,
+    result,
+  } as const;
+}
+export const mediaRoutes = {
+  ticket: route(
+    'POST',
+    '/tickets',
+    empty,
+    empty,
+    mediaTicketInput,
+    z.strictObject({
+      id: z.uuid(),
+      url: z.url(),
+      expiresAt: z.iso.datetime(),
+      headers: z.strictObject({
+        'content-type': mediaType,
+        'content-length': z.string(),
+        'if-none-match': z.literal('*'),
+      }),
+    }),
+  ),
+  complete: route('POST', '/tickets/:id/complete', id, empty, empty, status),
+  asset: route('GET', '/assets/:id', id, empty, empty, status),
+};
+export const mediaServiceRoutes = {
+  reserve: {
+    method: 'POST',
+    path: '/internal/v1/media/post-reservations',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['content'],
+  },
+  hold: {
+    method: 'POST',
+    path: '/internal/v1/media/holds',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['content'],
+  },
+  evidence: {
+    method: 'POST',
+    path: '/internal/v1/media/evidence',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['content'],
+  },
+} as const;
+export const mediaEvidenceResult = z.array(status);

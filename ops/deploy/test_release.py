@@ -61,8 +61,8 @@ class SignedManifestTest(unittest.TestCase):
                     validate(incomplete, REGISTRY)
 
     def test_optional_services_match_their_own_schema_inventory(self):
-        for absent in ((), ("notification",), ("moderation",), ("community",), ("content",),
-                       ("content", "community", "moderation", "notification")):
+        for absent in ((), ("media",), ("notification",), ("moderation",), ("community",), ("content",),
+                       ("content", "community", "moderation", "notification", "media")):
             with self.subTest(absent=absent):
                 data = manifest("2")
                 for service in absent:
@@ -231,6 +231,7 @@ class DeploymentTest(unittest.TestCase):
             for field in ("images", "source_schema", "target_schema"):
                 del data[field]["moderation"]
                 del data[field]["notification"]
+                del data[field]["media"]
         for field in ("images", "source_schema", "target_schema"):
             del self.old["manifest"][field]["community"]
         self.deploy.save()
@@ -446,3 +447,24 @@ class CapacityTest(unittest.TestCase):
                 args = run_update.call_args.args
                 self.assertEqual(args[args.index("--env-add") + 1],
                                  f"REVOCATION_DURABLE=gateway-revocations-{expected}")
+
+    def test_media_rollout_uses_same_image_with_single_stop_first_worker(self):
+        self.swarm.image = Mock(return_value="current")
+        self.swarm.replicas = Mock(return_value=0)
+        self.swarm.check_capacity = Mock()
+        self.swarm.ready = Mock()
+        with patch("release.run") as run_update:
+            self.swarm.update("media", "target")
+            worker, api = (call.args for call in run_update.call_args_list)
+            self.assertEqual(worker[-1], "ltt_media-worker")
+            self.assertEqual(worker[worker.index("--update-order") + 1], "stop-first")
+            self.assertEqual(worker[worker.index("--replicas") + 1], "1")
+            self.assertEqual(worker[worker.index("--image") + 1], "target")
+            self.assertEqual(api[-1], "ltt_media")
+            self.assertEqual(api[api.index("--update-order") + 1], "start-first")
+            self.assertEqual(api[api.index("--image") + 1], "target")
+        self.swarm.replicas.return_value = 1
+        with patch("release.run") as scale:
+            self.swarm.stop_media()
+            self.assertEqual([call.args[-1] for call in scale.call_args_list],
+                             ["ltt_media=0", "ltt_media-worker=0"])

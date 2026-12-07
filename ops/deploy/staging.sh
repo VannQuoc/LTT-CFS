@@ -36,8 +36,13 @@ source "$ops/env/staging.env"
 source "$ops/env/profile-m.env"
 export OPERATOR_ID=01900000-0000-7000-8000-000000000001
 keys=$(python3 -B "$ops/scripts/bootstrap-keys.py" "$secrets" "$work/public-keys.json")
-read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB <<< "${keys//$'\n'/ }"
-export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB
+read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB <<< "${keys//$'\n'/ }"
+export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB
+export R2_ENDPOINT=https://r2.example.invalid
+export MEDIA_PUBLIC_ORIGIN=https://media.example.invalid
+export MEDIA_PUBLIC_BUCKET=media-public
+export MEDIA_PRIVATE_BUCKET=media-private
+export CLOUDFLARE_MEDIA_ZONE=00000000000000000000000000000000
 set +a
 
 python3 -B "$here/staging.py" fixtures "$selection" "$work"
@@ -57,16 +62,18 @@ expect_refusal() {
 expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
 expect_refusal 'Unapproved image repository or digest' verify v0.0.4
 agent verify v0.0.1 > "$work/baseline.json"
-read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE < <(python3 -c '
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE < <(python3 -c '
 import json, sys
 data = json.load(open(sys.argv[1]))["images"]
-print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community", "moderation", "notification")))
+print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community", "moderation", "notification", "media")))
 ' "$work/baseline.json")
 CONTENT_IMAGE=${CONTENT_IMAGE#-}
 COMMUNITY_IMAGE=${COMMUNITY_IMAGE#-}
 MODERATION_IMAGE=${MODERATION_IMAGE#-}
 NOTIFICATION_IMAGE=${NOTIFICATION_IMAGE#-}
-export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE
+MEDIA_IMAGE=${MEDIA_IMAGE#-}
+if [[ -n $MEDIA_IMAGE ]]; then export MEDIA_ERASURE_ENABLED=1; fi
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE
 
 install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
@@ -77,6 +84,7 @@ wait_healthy postgres nats valkey
 nats_provision
 publish_public_keys "$work/public-keys.json"
 provision_databases
+install_media_secrets
 if [[ -n $CONTENT_IMAGE ]]; then
   CONTENT_REPLICAS=0 deploy_stack_file "$ops/stack/content.yml"
 fi
@@ -88,6 +96,9 @@ if [[ -n $MODERATION_IMAGE ]]; then
 fi
 if [[ -n $NOTIFICATION_IMAGE ]]; then
   NOTIFICATION_REPLICAS=0 deploy_stack_file "$ops/stack/notification.yml"
+fi
+if [[ -n $MEDIA_IMAGE ]]; then
+  MEDIA_REPLICAS=0 deploy_stack_file "$ops/stack/media.yml"
 fi
 agent bootstrap-schema v0.0.1
 deploy_stack_file "$ops/stack/docker-stack.yml"
@@ -112,6 +123,19 @@ fi
 if [[ -n $NOTIFICATION_IMAGE ]]; then
   deploy_stack_file "$ops/stack/notification.yml"
   wait_healthy notification
+fi
+if [[ -n $MEDIA_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/media.yml"
+  wait_healthy media
+  wait_healthy media-worker
+else
+  candidate_media=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("media", ""))')
+  if [[ -n $candidate_media ]]; then
+    agent provision-media-schema v0.0.5 --media-profile m
+    MEDIA_IMAGE="$candidate_media" deploy_stack_file "$ops/stack/media.yml"
+    wait_healthy media
+    wait_healthy media-worker
+  fi
 fi
 agent seed v0.0.1
 if [[ -z $COMMUNITY_IMAGE ]]; then
@@ -266,3 +290,8 @@ test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' l
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_identity)" = "$IDENTITY_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_gateway)" = "$GATEWAY_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_web)" = "$WEB_IMAGE"
+if [[ -n ${candidate_media:-} ]]; then
+  for service in media media-worker; do
+    test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' "ltt_$service")" = 0
+  done
+fi

@@ -1,6 +1,10 @@
 export type PostPosition = { createdAt: string; id: string };
 export type PostStatus = 'visible' | 'hidden';
-export type Draft = { body: string; anonymous: boolean };
+export type Draft = {
+  body: string;
+  anonymous: boolean;
+  mediaIds?: string[] | undefined;
+};
 export type Post = Draft & {
   id: string;
   createdAt: string;

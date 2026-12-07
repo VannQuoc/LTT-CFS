@@ -18,7 +18,7 @@ export const retentionConfig = defineConfigSection(
       180,
       'Nội dung bị mod gỡ',
       'Thời gian giữ để xử lý kháng nghị và xét tái phạm.',
-      ['content', 'messaging', 'moderation'],
+      ['content', 'messaging', 'moderation', 'media'],
       { unit: 'ngày' },
     ),
     'retention.storyHours': config(

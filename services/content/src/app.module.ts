@@ -1,6 +1,7 @@
 import {
   contentActivitySubjects,
   contentItemExpired,
+  mediaPostPublished,
   erasureCompletionSubjects,
   moderationCaseClosed,
 } from '@ltt/contracts';
@@ -31,6 +32,7 @@ import { registerCommentRoutes } from './modules/comments/http/routes.js';
 import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
 import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
+import { createMediaClient } from './modules/posts/infrastructure/media.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
 import { registerReactionRoutes } from './modules/reactions/http/routes.js';
 import { PgReactions } from './modules/reactions/infrastructure/pg-reactions.js';
@@ -62,7 +64,14 @@ export function createContentService(
   let consumer: Promise<void> | undefined;
   let releases: Promise<void> | undefined;
   let purge: Promise<void> | undefined;
-  const evidence = new PgEvidence(database);
+  const media = options.SERVICE_SIGNING_KEY
+    ? createMediaClient(
+        options.MEDIA_ORIGIN ?? 'http://media:3000',
+        options.SERVICE_SIGNING_KEY,
+        options.STARTUP_TIMEOUT_MS,
+      )
+    : undefined;
+  const evidence = new PgEvidence(database, media);
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
@@ -94,7 +103,7 @@ export function createContentService(
         settings.get('content.confession.roundingMinutes');
       registerPostRoutes(server, {
         cursors,
-        store: new PgPosts(database, roundingMinutes),
+        store: new PgPosts(database, roundingMinutes, media),
         confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService,
         verifyAccess,
@@ -198,6 +207,7 @@ export function createContentService(
           if (
             event.subject !== erasureCompletionSubjects.content &&
             event.subject !== contentItemExpired &&
+            event.subject !== mediaPostPublished &&
             !Object.values<string>(contentActivitySubjects).includes(
               event.subject,
             )

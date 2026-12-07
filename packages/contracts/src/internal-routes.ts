@@ -1,3 +1,4 @@
+import { mediaRoutes, mediaServiceRoutes } from './media-wire.js';
 import {
   moderationContentRoutes,
   moderationRoutes,
@@ -93,6 +94,8 @@ export const internalRoutes = defineInternalRoutes([
   appealNotificationRoute,
   moderationNotificationRoute,
   ...Object.values(notificationRoutes),
+  ...Object.values(mediaRoutes),
+  ...Object.values(mediaServiceRoutes),
   ...Object.values(moderationRoutes).map(
     ({ method, path, target, permission, callers }) => ({
       method,

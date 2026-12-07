@@ -94,3 +94,20 @@ it('báo lỗi khi máy chủ báo còn trang nhưng thiếu token', async () =>
     'Không thể đọc trang',
   );
 });
+
+it('ký PUT theo đúng khoá, dung lượng, loại và điều kiện tạo mới', async () => {
+  const { store, handle } = fakeStore();
+  const signed = new URL(
+    await store.presignPut('uploads/fixture', 42, 'image/png', 600),
+  );
+  expect(signed.pathname).toBe('/ops-erasure/uploads/fixture');
+  expect(signed.searchParams.get('X-Amz-Expires')).toBe('600');
+  expect(signed.searchParams.get('X-Amz-SignedHeaders')?.split(';')).toEqual([
+    'content-length',
+    'content-type',
+    'host',
+    'if-none-match',
+  ]);
+  expect(handle).not.toHaveBeenCalled();
+  store.close();
+});

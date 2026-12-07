@@ -9,6 +9,7 @@ const write = (name, data) =>
 
 for (const key of [
   'tunnel_token',
+  'cloudflare_media_token',
   'r2_access_key_id',
   'r2_secret_access_key',
   'b2_key_id',

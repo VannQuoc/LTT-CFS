@@ -12,7 +12,11 @@ import {
 import type { ServiceDefinition } from '@ltt/service-kit';
 import { contentRoute, failure } from '../../../internal-route.js';
 import type { ContentRouteAuth } from '../../../internal-route.js';
-import { listPage, publicPost } from '../application/posts.js';
+import {
+  InvalidPostMedia,
+  listPage,
+  publicPost,
+} from '../application/posts.js';
 import type { PostStore } from '../application/posts.js';
 import type { createCursorCodec } from './cursor.js';
 
@@ -44,12 +48,18 @@ export function registerPostRoutes(
     if (anonymous && !confessionsEnabled())
       return failure(reply, 'p1.forbidden');
     if (!anonymous && !displayName) return failure(reply, 'p1.invalid_request');
-    const post = await store.create(
-      actor,
-      input.data,
-      anonymous ? null : (displayName ?? null),
-    );
-    return reply.code(201).send(postItem.parse(publicPost(post)));
+    try {
+      const post = await store.create(
+        actor,
+        input.data,
+        anonymous ? null : (displayName ?? null),
+      );
+      return reply.code(201).send(postItem.parse(publicPost(post)));
+    } catch (error) {
+      if (error instanceof InvalidPostMedia)
+        return failure(reply, 'p1.invalid_request');
+      throw error;
+    }
   });
 
   route(p1Routes.feed, async (actor, request, reply) => {

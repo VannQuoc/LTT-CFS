@@ -192,6 +192,8 @@ async function verifyErasurePermissions(dial) {
   const contentDone = 'evt.content.user.erasure.completed.v1';
   const settingsDone = 'evt.settings.user.erasure.completed.v1';
   const communityDone = 'evt.community.user.erasure.completed.v1';
+  const mediaDone = 'evt.media.user.erasure.completed.v1';
+  const mediaPublished = 'evt.content.post.media_published.v1';
   const notificationDone = 'evt.notification.user.erasure.completed.v1';
   const moderationDone = 'evt.moderation.user.erasure.completed.v1';
   const caseOpened = 'evt.moderation.case.opened.v1';
@@ -221,6 +223,7 @@ async function verifyErasurePermissions(dial) {
           settingsDone,
           moderationDone,
           notificationDone,
+          mediaDone,
         ],
         'identity-erasure-ledger': [logged],
       },
@@ -231,7 +234,12 @@ async function verifyErasurePermissions(dial) {
         'content-user-erasure': [erased],
         'content-moderation-closed': [caseClosed],
       },
-      publishes: [contentDone, contentExpired, ...contentActivity],
+      publishes: [
+        contentDone,
+        contentExpired,
+        mediaPublished,
+        ...contentActivity,
+      ],
     },
     community: {
       consumers: { 'community-user-erasure': [erased] },
@@ -257,6 +265,19 @@ async function verifyErasurePermissions(dial) {
     },
     publishes: [notificationDone],
   };
+  roles.media = {
+    consumers: {
+      'media-events': [
+        erased,
+        mediaPublished,
+        contentExpired,
+        'evt.content.post.deleted.v1',
+        caseOpened,
+        caseClosed,
+      ],
+    },
+    publishes: [mediaDone],
+  };
   const consumers = Object.values(roles).flatMap(({ consumers }) =>
     Object.keys(consumers),
   );
@@ -272,6 +293,8 @@ async function verifyErasurePermissions(dial) {
         settingsDone,
         moderationDone,
         notificationDone,
+        mediaDone,
+        mediaPublished,
         caseOpened,
         caseClosed,
         contentExpired,
@@ -345,6 +368,7 @@ try {
     'community',
     'moderation',
     'notification',
+    'media',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

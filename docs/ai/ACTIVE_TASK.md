@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T15b theo đặc tả trong phiên (producer và consumer thông báo), PR #37.
+- **Issue**: T14, Media và media-worker.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Đưa bình luận, trả lời, cảm xúc, gỡ và xoá bài, theo dõi, bạn bè, duyệt tham gia và kháng nghị qua outbox đến Notification.
-- **Tiêu chí xong**: Gộp theo loại và đối tượng, kiểm tra chủ phiên và quan hệ, loại tự thông báo, giữ kín tác giả ẩn danh và nhận lặp an toàn.
-- **Đã xong**: Thay đổi chưa commit trên `44a47e2`. Turbo 27/27, contracts 79/79, tích hợp 87/87, E2E T15b 5/5. Ma trận ACL NATS 2.12.4, kiến trúc, bảng tuyến và stack tĩnh đạt. Tích hợp dùng PostgreSQL và NATS cục bộ.
-- **Còn lại**: Review PR và nghiệm thu staging Swarm Linux. Mention chờ Content lưu đích theo ID. Email chờ đường gửi thực và xử lý chính sách gửi.
-- **Lệnh tiếp tục**: `node --test tools/notification-activity.test.mjs` sau khi build các service và packages liên quan. Trình tự triển khai ở `ops/runbooks/notification.md`.
-- **Cập nhật**: 2026-12-07 12:25 +07:00
+- **Mục tiêu**: Tải ảnh trực tiếp vào R2, xử lý tuần tự, gắn vào bài, xoá file và cache CDN, giữ bằng chứng và tham gia xoá tài khoản.
+- **Tiêu chí xong**: Phiếu dùng một lần, ghi ETag, kiểm tra ảnh và xoá EXIF/GPS, WebP 320/720/1080, blurhash, tối đa một tham chiếu mỗi asset, triển khai tuỳ manifest.
+- **Đã xong**: Thay đổi chưa commit trên `af470df`. Turbo đạt sau khi chạy lại Media/Content, contracts 79/79, tích hợp PostgreSQL 34/34, ACL NATS 2.12.4, kiến trúc, bảng tuyến, stack tĩnh và agent kit đạt. Test deploy ký SSH bị lỗi ghi file khoá trên Windows.
+- **Còn lại**: Nghiệm thu R2/CDN và Swarm với bucket và token do chủ dự án cấp. ONNX và ffmpeg sang T14b, giữ quét tắt. Các service sở hữu story, chat và ảnh xem một lần cần nối luồng gắn ảnh và quyền đọc.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/media test:integration -- --reporter=dot`. Quy trình cấp phát ở `ops/runbooks/media.md`.
+- **Cập nhật**: 2026-12-07 13:42 +07:00

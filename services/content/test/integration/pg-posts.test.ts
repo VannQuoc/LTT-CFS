@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { confessionId, postId } from '@ltt/contracts';
+import { confessionId, mediaPostPublished, postId } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { listPage } from '../../src/modules/posts/application/posts.js';
 import { PgPosts } from '../../src/modules/posts/infrastructure/pg-posts.js';
 
@@ -110,6 +111,7 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     '0004_user_erasure.sql',
     '0005_moderation_evidence.sql',
     '0006_notification_activity.sql',
+    '0007_media.sql',
   ]) {
     await migrate(db, file);
   }
@@ -203,3 +205,67 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
   expect(await posts.remove(admin, named.id)).toBe(false);
   expect(await posts.remove(owner, named.id)).toBe(true);
 }, 180_000);
+
+it('gắn ảnh vào bài ẩn danh và phát trạng thái ảnh theo phiên bản', async () => {
+  const postgres = await startPostgres();
+  const db = openPostgres({
+    connectionString: `postgres://ltt:test-only@${portOf(postgres, 5432)}/ltt`,
+    maxConnections: 2,
+    maxWaiting: 4,
+    timeoutMs: 1000,
+    idleTimeoutMs: 1000,
+  });
+  try {
+    for (const file of [
+      '0000_posts.sql',
+      '0001_anonymous_authorship.sql',
+      '0002_comments.sql',
+      '0003_reactions.sql',
+      '0004_user_erasure.sql',
+      '0005_moderation_evidence.sql',
+      '0006_notification_activity.sql',
+      '0007_media.sql',
+    ])
+      await migrate(db, file);
+    const reserve = vi.fn(async () => false);
+    const media = { reserve, hold: async () => true, evidence: async () => [] };
+    const posts = new PgPosts(db, () => 60, media);
+    const id = randomUUID();
+    const draft = { body: 'Ảnh đính kèm', anonymous: true, mediaIds: [id] };
+    await expect(posts.create(owner, draft, null)).rejects.toThrow();
+    expect(await posts.list(owner, undefined, 10)).toEqual([]);
+    reserve.mockResolvedValue(true);
+    const post = await posts.create(owner, draft, null);
+    const canonical = await storedConfessionId(db, post.id);
+    expect(reserve).toHaveBeenLastCalledWith(owner, canonical, [id]);
+    expect((await posts.list(admin, undefined, 10))[0]?.post).toMatchObject({
+      author: null,
+      mediaIds: [id],
+    });
+    expect(await posts.moderate(admin, post.id, true)).toBe(true);
+    const records =
+      await db.execute(sql`SELECT envelope->'payload' AS payload FROM outbox
+      WHERE subject = ${mediaPostPublished} ORDER BY id`);
+    expect(records).toEqual([
+      {
+        payload: {
+          targetId: canonical,
+          scope: 'public',
+          expiresAt: null,
+          revision: 2,
+        },
+      },
+      {
+        payload: {
+          targetId: canonical,
+          scope: 'hidden',
+          expiresAt: null,
+          revision: 3,
+        },
+      },
+    ]);
+  } finally {
+    await db.close();
+    await postgres.stop();
+  }
+});

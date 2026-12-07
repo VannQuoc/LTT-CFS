@@ -1,5 +1,7 @@
 import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
 
+export class InvalidPostMedia extends Error {}
+
 export interface PostStore {
   create(actor: string, post: Draft, displayName: string | null): Promise<Post>;
   list(
@@ -21,6 +23,7 @@ export function publicPost(post: Post) {
     anonymous: post.anonymous,
     author: post.anonymous ? null : post.author,
     mine: post.mine,
+    ...(post.mediaIds?.length && { mediaIds: post.mediaIds }),
   };
 }
 

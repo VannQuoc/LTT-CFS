@@ -103,7 +103,15 @@ export class PgErasure {
   private readonly hashKey: string;
   private readonly clock: () => Date;
 
-  constructor(db: ServiceDatabase, hashKey: string, clock = () => new Date()) {
+  private readonly mediaEnabled: boolean;
+
+  constructor(
+    db: ServiceDatabase,
+    hashKey: string,
+    clock = () => new Date(),
+    mediaEnabled = false,
+  ) {
+    this.mediaEnabled = mediaEnabled;
     this.db = db;
     this.hashKey = hashKey;
     this.clock = clock;
@@ -314,7 +322,9 @@ export class PgErasure {
   async retryIncomplete(now: Date, before: Date, batchSize: number) {
     return this.db.transaction(async (tx) => {
       const participants = sql.join(
-        erasureParticipants.map((service) => sql`(${service}::text)`),
+        erasureParticipants
+          .filter((service) => service !== 'media' || this.mediaEnabled)
+          .map((service) => sql`(${service}::text)`),
         sql`, `,
       );
       const due = await tx.execute<{ id: string; user_id: string }>(sql`

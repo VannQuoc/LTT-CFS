@@ -10,3 +10,4 @@ export * from './appearance-wire.js';
 export * from './permissions.js';
 export * from './moderation-wire.js';
 export * from './notification-wire.js';
+export * from './media-wire.js';

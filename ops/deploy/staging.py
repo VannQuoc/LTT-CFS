@@ -73,11 +73,14 @@ def check(manifest, profile):
         services["moderation"] = "MODERATION"
     if "notification" in manifest["images"]:
         services["notification"] = "NOTIFICATION"
+    if "media" in manifest["images"]:
+        services.update({"media": "MEDIA", "media-worker": "MEDIA_WORKER"})
     edge_networks = {"caddy": {"ltt_edge", "ltt_tunnel", "ltt_api-proxy"},
                      "gateway": {"ltt_api-proxy", "ltt_app", "ltt_data"},
                      "identity": {"ltt_app", "ltt_data"}, "content": {"ltt_app", "ltt_data"},
                      "community": {"ltt_app", "ltt_data"}, "moderation": {"ltt_app", "ltt_data"},
-                     "notification": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
+                     "notification": {"ltt_app", "ltt_data"}, "media": {"ltt_app", "ltt_data"},
+                     "media-worker": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]
@@ -88,11 +91,13 @@ def check(manifest, profile):
         assert resources["MemoryBytes"] == int(memory[:-1]) * 1024 * 1024, service
         assert resources["NanoCPUs"] == int(Decimal(settings[f"{prefix}_CPU"]) * 10**9), service
         # Alloy giữ WAL trong volume riêng nên cũng dừng bản cũ trước (khối stateful của stack).
-        order = "stop-first" if service in ("postgres", "nats", "valkey", "alloy") else "start-first"
+        order = "stop-first" if service in ("postgres", "nats", "valkey", "alloy", "media-worker") else "start-first"
         assert spec["UpdateConfig"]["Order"] == order and spec["UpdateConfig"]["Parallelism"] == 1, service
         assert task["ContainerSpec"]["Healthcheck"]["Test"], service
         assert not info.get("Endpoint", {}).get("Ports"), service
         assert spec["Mode"]["Replicated"]["Replicas"] == (0 if service == "cloudflared" else 1), service
+        if service == "media-worker":
+            swarm.ready(service, manifest["images"]["media"])
         if service in IMAGES:
             swarm.ready(service, manifest["images"][service])
         if service in ROLLOUT_SERVICES:

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaEvidenceResult } from './media-wire.js';
 
 export const moderationTargetType = z.enum(['post', 'comment']);
 export const moderationTarget = z.strictObject({
@@ -94,6 +95,7 @@ export const moderationContentVersion = z.strictObject({
 });
 export const moderationCaseParams = z.strictObject({ caseId: z.uuid() });
 export const moderationEvidence = z.strictObject({
+  media: mediaEvidenceResult.optional(),
   context: z
     .strictObject({
       post: z.string().nullable(),

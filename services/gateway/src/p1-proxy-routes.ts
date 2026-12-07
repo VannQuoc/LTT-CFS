@@ -36,6 +36,7 @@ import type {
   settingsHttpRoutes,
   moderationRoutes,
   notificationRoutes,
+  mediaRoutes,
 } from '@ltt/contracts';
 import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
@@ -49,6 +50,7 @@ type ModerationUpstream =
   (typeof moderationRoutes)[keyof typeof moderationRoutes];
 type NotificationUpstream =
   (typeof notificationRoutes)[keyof typeof notificationRoutes];
+type MediaUpstream = (typeof mediaRoutes)[keyof typeof mediaRoutes];
 type SettingsUpstream = (typeof settingsHttpRoutes)[number];
 type CallOptions = Parameters<ReturnType<typeof createInternalHttp>>[2];
 type ProxyDefinition =
@@ -61,6 +63,7 @@ type ProxyDefinition =
         | SettingsUpstream
         | ModerationUpstream
         | NotificationUpstream
+        | MediaUpstream
       )['target'];
       method: (
         | Upstream
@@ -68,13 +71,15 @@ type ProxyDefinition =
         | SettingsUpstream
         | ModerationUpstream
         | NotificationUpstream
+        | MediaUpstream
       )['method'];
       route:
         | Upstream
         | CommunityUpstream
         | SettingsUpstream
         | ModerationUpstream
-        | NotificationUpstream;
+        | NotificationUpstream
+        | MediaUpstream;
     };
 
 export type ExposeRoute = (
