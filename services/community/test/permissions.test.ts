@@ -66,6 +66,7 @@ const schoolOnly = new Set<string>([
   'GRANT_BADGES',
   'POST_OFFICIAL_NEWS',
   'MANAGE_CAMPUS_DATA',
+  'MODERATE_PLACES',
   'MANAGE_CHILD_GROUPS',
   'MANAGE_SCHOOL_SETTINGS',
 ]);

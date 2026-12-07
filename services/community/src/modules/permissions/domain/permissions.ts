@@ -2,9 +2,10 @@
 const VIEW_SPACE = 1n << 0n;
 const MANAGE_ROLES = 1n << 16n;
 const ADMINISTRATOR = 1n << 29n;
-const ALL = (1n << 30n) - 1n;
+const MODERATE_PLACES = 1n << 30n;
+const ALL = (1n << 31n) - 1n;
 const INTERACTION = ((1n << 8n) - 1n) & ~VIEW_SPACE;
-const SCHOOL_ONLY = ((1n << 8n) - 1n) << 21n;
+const SCHOOL_ONLY = (((1n << 8n) - 1n) << 21n) | MODERATE_PLACES;
 const INHERITABLE = (7n << 8n) | (7n << 13n);
 
 export type GroupSnapshot = {
