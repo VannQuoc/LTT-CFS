@@ -14,6 +14,10 @@ import type { createLogger } from '@ltt/service-kit';
 import { createGatewayAuthentication } from './authentication.js';
 import type { env } from './env.js';
 import { createInternalHttp } from './internal-http.js';
+import {
+  createPermissionCache,
+  subscribePermissionChanges,
+} from './permission-cache.js';
 import { createGatewayRateLimit, readGatewayRates } from './rate-limit.js';
 import { takeValkeyQuota } from './valkey-rate-limit.js';
 
@@ -58,6 +62,11 @@ export function createAuthRuntime(
     ]),
     sign: createServiceTokenSigner('gateway', options.SERVICE_SIGNING_KEY),
     timeoutMs: () => settings.get('ops.gateway.upstreamTimeoutMs'),
+  });
+  const permissions = createPermissionCache({
+    call,
+    ttlMs: () => settings.get('community.permissions.gatewayTtlMs'),
+    maxEntries: () => settings.get('community.permissions.gatewayMaxEntries'),
   });
   const maxLagMs = () =>
     settings.get('auth.session.revocationMaxLagSeconds') * 1000;
@@ -139,10 +148,14 @@ export function createAuthRuntime(
     call,
     authenticate: auth.authenticate,
     rateLimit,
+    permissions,
     async initialize() {
       await settings.start();
       maxLocalKeys = settings.get('ratelimit.gateway.localMaxKeys');
       connection = await open(true);
+      await subscribePermissionChanges(connection, permissions, () =>
+        logger.log('warn', 'service.backgroundFailed'),
+      );
       keyFor = await openNatsServiceTokenKeys(connection);
       const consumer = await openConsumer(connection);
       await auth.hydrate();

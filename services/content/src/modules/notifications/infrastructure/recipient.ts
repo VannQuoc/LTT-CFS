@@ -38,7 +38,7 @@ export async function findNotificationRecipient(
     postId: string;
   }>(sql`
     SELECT source.actor_id AS "actorId",
-      coalesce(a.user_id, CASE WHEN c.id IS NULL THEN p.author_id ELSE c.author_id END) AS "recipientId",
+      coalesce(a.user_id, CASE WHEN c.id IS NOT NULL THEN c.author_id WHEN p.author_account_id IS NULL THEN p.author_id END) AS "recipientId",
       coalesce(c.public_id, c.id, p.public_id, p.id) AS "objectId",
       coalesce(p.public_id, p.id) AS "postId"
     FROM (${source}) source

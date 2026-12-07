@@ -59,7 +59,9 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `content` | `POST /internal/v1/admin/comments/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `GET /internal/v1/content/feed` | `OWN_SESSION` | `gateway` |
 | `content` | `POST /internal/v1/content/posts` | `OWN_SESSION` | `gateway` |
+| `content` | `PATCH /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |
 | `content` | `DELETE /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |
+| `content` | `DELETE /internal/v1/content/posts/:id/acting-account` | `OWN_SESSION` | `gateway` |
 | `content` | `GET /internal/v1/admin/posts` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `POST /internal/v1/admin/posts/:id/hide` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `POST /internal/v1/admin/posts/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
@@ -77,6 +79,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `GET /internal/v1/community/notification-recipient` | `SERVICE` | `notification`, `content` |
 | `community` | `POST /internal/v1/community/moderation/command` | `SERVICE` | `moderation` |
 | `community` | `GET /internal/v1/community/permissions` | `SERVICE` | `gateway`, `content`, `settings`, `moderation` |
+| `community` | `GET /internal/v1/community/manager-permission` | `SERVICE` | `gateway`, `content` |
 | `community` | `GET /internal/v1/community/audience-keys` | `SERVICE` | `gateway`, `content` |
 | `community` | `PUT /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |
 | `community` | `DELETE /internal/v1/community/accounts/:id/follow` | `OWN_SESSION` | `gateway` |

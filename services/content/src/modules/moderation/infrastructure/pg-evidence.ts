@@ -202,7 +202,7 @@ export class PgEvidence {
       SELECT CASE WHEN h.anonymous THEN EXISTS (
         SELECT 1 FROM anonymous_authorship a WHERE a.content_type = h.target_type
           AND a.content_id = h.target_id AND a.user_id = ${userId}
-      ) ELSE coalesce(c.author_id, CASE WHEN h.target_type = 'post' THEN p.author_id END)
+      ) ELSE coalesce(c.author_id, CASE WHEN h.target_type = 'post' THEN coalesce(p.actor_user_id, CASE WHEN p.author_account_id IS NULL THEN p.author_id END) END)
           = ${userId}::uuid END AS owns
       FROM content_holds h JOIN posts p ON h.post_id = p.id
       LEFT JOIN comments c ON h.target_type = 'comment' AND c.id = h.target_id
@@ -213,11 +213,11 @@ export class PgEvidence {
 
   async sanctionSubject(caseId: string) {
     const [row] = await this.db.execute<{ userId: string | null }>(sql`
-      SELECT CASE WHEN h.target_type = 'post' THEN p.author_id ELSE c.author_id END AS "userId"
+      SELECT CASE WHEN h.target_type = 'post' THEN coalesce(p.actor_user_id, CASE WHEN p.author_account_id IS NULL THEN p.author_id END) ELSE c.author_id END AS "userId"
       FROM content_holds h JOIN posts p ON p.id = h.post_id
       LEFT JOIN comments c ON h.target_type = 'comment' AND c.id = h.target_id
       WHERE h.case_id = ${caseId} AND NOT h.anonymous AND p.erased_at IS NULL
-        AND coalesce(c.author_id, p.author_id) <> '00000000-0000-0000-0000-000000000000'
+        AND coalesce(c.author_id, p.actor_user_id, CASE WHEN p.author_account_id IS NULL THEN p.author_id END) <> '00000000-0000-0000-0000-000000000000'
     `);
     return { userId: row?.userId ?? null };
   }

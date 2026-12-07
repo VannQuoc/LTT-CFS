@@ -20,7 +20,7 @@ export async function eraseUser(
 
     const posts = await tx.execute<{
       id: string;
-    }>(sql`SELECT id FROM posts WHERE NOT anonymous AND author_id = ${userId}
+    }>(sql`SELECT id FROM posts WHERE NOT anonymous AND author_account_id IS NULL AND author_id = ${userId}
       ORDER BY id FOR UPDATE`);
     for (const { id } of posts)
       await enqueue(
@@ -33,13 +33,16 @@ export async function eraseUser(
       UPDATE posts p SET erased_at = now(), author_id = ${nilAuthorId},
         author_display_name = 'Người dùng đã xoá', body = 'Bài viết không còn tồn tại',
         status = 'hidden', hidden_at = now(), hidden_by = ${nilAuthorId}
-      WHERE NOT p.anonymous AND p.author_id = ${userId}
+      WHERE NOT p.anonymous AND p.author_account_id IS NULL AND p.author_id = ${userId}
         AND EXISTS (SELECT 1 FROM content_holds h WHERE h.post_id = p.id)
     `);
     await tx.execute(sql`
-      DELETE FROM posts p WHERE NOT p.anonymous AND p.author_id = ${userId}
+      DELETE FROM posts p WHERE NOT p.anonymous AND p.author_account_id IS NULL AND p.author_id = ${userId}
         AND NOT EXISTS (SELECT 1 FROM content_holds h WHERE h.post_id = p.id)
     `);
+    await tx.execute(
+      sql`UPDATE posts SET actor_user_id = NULL WHERE actor_user_id = ${userId}`,
+    );
     await tx.execute(
       sql`DELETE FROM anonymous_authorship WHERE user_id = ${userId}`,
     );

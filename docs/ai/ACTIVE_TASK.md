@@ -64,12 +64,12 @@
 - **Cập nhật**: 2026-12-03 16:20 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T14, Media và media-worker.
+- **Issue**: T10.8, kiểm tra quyền sớm và đăng bài với tư cách trang tổ chức.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Tải ảnh trực tiếp vào R2, xử lý tuần tự, gắn vào bài, xoá file và cache CDN, giữ bằng chứng và tham gia xoá tài khoản.
-- **Tiêu chí xong**: Phiếu dùng một lần, ghi ETag, kiểm tra ảnh và xoá EXIF/GPS, WebP 320/720/1080, blurhash, tối đa một tham chiếu mỗi asset, triển khai tuỳ manifest.
-- **Đã xong**: Thay đổi chưa commit trên `af470df`. Turbo đạt sau khi chạy lại Media/Content, contracts 79/79, tích hợp PostgreSQL 34/34, ACL NATS 2.12.4, kiến trúc, bảng tuyến, stack tĩnh và agent kit đạt. Test deploy ký SSH bị lỗi ghi file khoá trên Windows.
-- **Còn lại**: Nghiệm thu R2/CDN và Swarm với bucket và token do chủ dự án cấp. ONNX và ffmpeg sang T14b, giữ quét tắt. Các service sở hữu story, chat và ảnh xem một lần cần nối luồng gắn ảnh và quyền đọc.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/media test:integration -- --reporter=dot`. Quy trình cấp phát ở `ops/runbooks/media.md`.
-- **Cập nhật**: 2026-12-07 13:42 +07:00
+- **Mục tiêu**: Kiểm tra quyền theo không gian và `X-Act-As` tại Gateway, rồi kiểm tra lại vai trò quản lý tại Content khi ghi.
+- **Tiêu chí xong**: Thu hồi quyền theo sự kiện, khớp đúng trang và không gian, tách tác giả hiển thị khỏi người thao tác, bảo vệ luồng ẩn danh.
+- **Đã xong**: Mã và hai migration cộng thêm chưa commit trên `5f127cc`. Turbo lint, typecheck, test, build đạt cho bốn package. PostgreSQL 18.4 đạt Community 57/57, Content 22/22. Gateway JetStream NATS 2.12.4 đạt 1/1, quyền phát và nhận đạt 2/2 chủ đề. Kiến trúc, contracts, ma trận tuyến, stack tĩnh và agent kit đạt.
+- **Còn lại**: Test tích hợp hạn mức Valkey chưa chạy được do Testcontainers thiếu container runtime trên máy Windows.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration --reporter=dot`.
+- **Cập nhật**: 2026-12-07 14:08 +07:00

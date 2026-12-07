@@ -34,7 +34,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11.7 | ✓ |
 | T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ✓ |
 | T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ✓ |
-| T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ○ |
+| T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ✓ (chờ review, thay đổi trên `5f127cc`) |
 | T11 | P1 | `identity` lõi | T10.3 | ○ |
 | T11.1 | P1 | Lõi đăng ký và kiểm tra thông tin xác thực bằng Argon2id | T10.3 | ✓ |
 | T11.2 | P1 | Hợp đồng HTTP, sự kiện thu hồi phiên và khóa cấu hình xác thực (đăng ký trùng email không được lộ qua HTTP: trả phản hồi chung, Plan 2 §8 chống dò tài khoản) | T11.1, T10.2 | ✓ |

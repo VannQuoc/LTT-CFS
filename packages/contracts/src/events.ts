@@ -19,6 +19,13 @@ export const sampleRecordPayload = z.object({
 });
 
 export const communityPermissionsChanged = 'community.permissions.changed.v1';
+export const communityAccountPermissionsChanged =
+  'community.manager.changed.v1';
+export const accountPermissionsChangedPayload = z.strictObject({
+  accountId: z.uuid(),
+  userId: z.uuid(),
+});
+
 export const communityAudienceChanged = 'community.audience.changed.v1';
 
 export const permissionsChangedPayload = z.strictObject({

@@ -25,6 +25,7 @@ type ProxyRoute = {
   query?: z.ZodType<Query>;
   response: z.ZodType;
   status?: 201 | 204;
+  spacePermission?: { flag: 'MANAGE_ROLES'; spaceParam: 'spaceId' };
 };
 
 const proxyRoutes = {
@@ -277,11 +278,13 @@ const proxyRoutes = {
   },
   overwrites: {
     path: paths.overwrites,
+    spacePermission: { flag: 'MANAGE_ROLES', spaceParam: 'spaceId' },
     params: wire.spaceParams,
     response: wire.overwriteList,
   },
   setOverwrite: {
     path: paths.setOverwrite,
+    spacePermission: { flag: 'MANAGE_ROLES', spaceParam: 'spaceId' },
     params: wire.overwriteParams,
     body: wire.setOverwrite,
     response: empty,
@@ -289,6 +292,7 @@ const proxyRoutes = {
   },
   deleteOverwrite: {
     path: paths.deleteOverwrite,
+    spacePermission: { flag: 'MANAGE_ROLES', spaceParam: 'spaceId' },
     params: wire.overwriteParams,
     response: empty,
     status: 204,
@@ -517,7 +521,15 @@ export function registerCommunityProxies(expose: ExposeRoute) {
     const proxy: ProxyRoute = proxyRoutes[key];
     const route = routes[key];
     expose(
-      { path: proxy.path, target: route.target, method: route.method, route },
+      {
+        path: proxy.path,
+        target: route.target,
+        method: route.method,
+        route,
+        ...(proxy.spacePermission && {
+          spacePermission: proxy.spacePermission,
+        }),
+      },
       async (_request, reply, send) => {
         const response = await send();
         if (!response.ok) return reply;

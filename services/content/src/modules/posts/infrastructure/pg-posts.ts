@@ -11,7 +11,7 @@ import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { InvalidPostMedia } from '../application/posts.js';
 import type { createMediaClient } from './media.js';
-import type { PostStore } from '../application/posts.js';
+import type { PagePostWrite, PostStore } from '../application/posts.js';
 import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
 
 // UUID nil giữ kết quả so sánh của image cũ là boolean. Bản thu gọn sau sẽ dùng NULL.
@@ -39,7 +39,7 @@ function projection(roundingMinutes: number) {
       p.created_at,
       TIMESTAMPTZ '2000-01-01 00:00:00+00'
     ) ELSE p.created_at END) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
-    CASE WHEN NOT p.anonymous THEN p.author_id END AS "authorId",
+    CASE WHEN NOT p.anonymous THEN coalesce(p.author_account_id, p.author_id) END AS "authorId",
     CASE WHEN NOT p.anonymous THEN p.author_display_name END AS "authorDisplayName"`;
 }
 
@@ -64,6 +64,11 @@ function mapPost(row: PostRow): Post {
         ? { id: row.authorId, displayName: row.authorDisplayName }
         : null,
   };
+}
+
+function pageWrite(actor: string, page: PagePostWrite) {
+  return sql`NOT p.anonymous AND p.author_account_id = ${page.accountId}
+    AND (${!page.ownOnly} OR p.actor_user_id = ${actor})`;
 }
 
 export async function publishPostMedia(tx: DbSession, postId: string) {
@@ -112,14 +117,21 @@ export class PgPosts implements PostStore {
     this.#roundingMinutes = roundingMinutes;
   }
 
-  async create(actor: string, post: Draft, displayName: string | null) {
+  async create(
+    actor: string,
+    post: Draft,
+    displayName: string | null,
+    accountId?: string,
+  ) {
     const roundingMinutes = this.#roundingMinutes();
     const insert = sql`
-      INSERT INTO posts AS p (author_id, body, anonymous, author_display_name)
-      VALUES (${post.anonymous ? anonymousAuthorPlaceholder : actor},
-        ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName})
+      INSERT INTO posts AS p (author_id, body, anonymous, author_display_name,
+        author_account_id, actor_user_id)
+      VALUES (${post.anonymous ? anonymousAuthorPlaceholder : (accountId ?? actor)},
+        ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName},
+        ${accountId ?? null}, ${accountId ? actor : null})
     `;
-    const returning = sql`RETURNING ${projection(roundingMinutes)}, true AS mine`;
+    const returning = sql`RETURNING ${projection(roundingMinutes)}, ${!accountId}::boolean AS mine`;
     if (!post.anonymous && !post.mediaIds?.length) {
       const [row] = await this.#db.execute<PostRow>(
         sql`${insert} ${returning}`,
@@ -167,7 +179,7 @@ export class PgPosts implements PostStore {
         p.id AS "positionId",
         ARRAY(SELECT a.media_id FROM post_attachments a WHERE a.post_id = p.id ORDER BY a.position) AS "mediaIds",
         to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "positionCreatedAt",
-        CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_id = ${actor} END AS mine
+        CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_account_id IS NULL AND p.author_id = ${actor} END AS mine
       FROM posts p
       LEFT JOIN anonymous_authorship a
         ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
@@ -180,7 +192,19 @@ export class PgPosts implements PostStore {
     }));
   }
 
-  async remove(actor: string, id: string) {
+  async edit(actor: string, id: string, body: string, page: PagePostWrite) {
+    const match = matchPostId(id);
+    if (!match) return false;
+    const [post] = await this.#db.execute<{ id: string }>(sql`
+      UPDATE posts p SET body = ${body}
+      WHERE ${match} AND ${pageWrite(actor, page)}
+        AND p.withdrawn_at IS NULL AND p.erased_at IS NULL AND p.moderation_removed_at IS NULL
+      RETURNING p.id
+    `);
+    return !!post;
+  }
+
+  async remove(actor: string, id: string, page?: PagePostWrite) {
     const match = matchPostId(id);
     if (!match) return false;
     return this.#db.transaction(async (tx) => {
@@ -189,10 +213,15 @@ export class PgPosts implements PostStore {
         status = 'hidden', hidden_at = now(), hidden_by = ${anonymousAuthorPlaceholder}
       WHERE ${match}
         AND p.withdrawn_at IS NULL AND p.erased_at IS NULL
-        AND CASE WHEN p.anonymous THEN EXISTS (
-          SELECT 1 FROM anonymous_authorship a
-          WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-        ) ELSE p.author_id = ${actor} END
+        AND (${
+          page
+            ? pageWrite(actor, page)
+            : sql`
+          p.author_account_id IS NULL AND CASE WHEN p.anonymous THEN EXISTS (
+            SELECT 1 FROM anonymous_authorship a
+            WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
+          ) ELSE p.author_id = ${actor} END`
+        })
       RETURNING p.id, coalesce(p.public_id, p.id) AS public_id
     `);
       if (!post) return false;

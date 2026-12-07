@@ -7,6 +7,8 @@ import {
   handle,
   handleParams,
   managerList,
+  managerPermissionQuery,
+  managerPermissionResult,
   managerParams,
   myAccount,
   newPageAccount,
@@ -16,11 +18,33 @@ import {
 import type { ServiceDefinition } from '@ltt/service-kit';
 import {
   communityRoute,
+  communityServiceRoute,
   routeInput as input,
 } from '../../../internal-route.js';
 import type { CommunityRouteAuth } from '../../../internal-route.js';
 import type { AccountLimits, Accounts } from '../application/accounts.js';
 import { normaliseHandle } from '../domain/handles.js';
+
+export function registerManagerPermissionRoute(
+  server: Parameters<ServiceDefinition['routes']>[0],
+  verifyService: CommunityRouteAuth['verifyService'],
+  lookup: (userId: string, accountId: string) => Promise<unknown>,
+) {
+  communityServiceRoute(
+    server,
+    communityRoutes.managerPermission,
+    verifyService,
+    async (request) => {
+      const { userId, accountId } = input(
+        managerPermissionQuery,
+        request.query,
+      );
+      return managerPermissionResult.parse({
+        manager: await lookup(userId, accountId),
+      });
+    },
+  );
+}
 
 export function registerAccountRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],

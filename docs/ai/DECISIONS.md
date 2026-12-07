@@ -322,3 +322,11 @@
 - **Vì sao**: Nếu mất phản hồi từ Content hoặc giao dịch cuối không ghi được, yêu cầu thử lại dùng cùng mã để Content có thể nhận diện lần ghim trước. Giao dịch xoá dùng chung khoá người báo cáo với luồng ghi để tránh gắn lại người đã xoá.
 - **Đừng đảo ngược khi**: Giữ hồ sơ chờ ngoài hàng đợi, giữ sự kiện mở không kèm danh tính và chỉ ghi nhận báo cáo sau bước giữ đồng bộ. Cách lấy trường, nhóm và phiên bản từ Content vẫn chờ quyết định.
 - **Nguồn**: T16a, Plan 3 §5.17, Plan 4 §15 và D-043.
+
+## D-046 · Quyền đóng vai tài khoản tổ chức tại Gateway và Content
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Dùng tuyến SERVICE riêng cho vai trò quản lý và sự kiện `community.manager.changed.v1` để giữ nguyên payload quyền theo nhóm. Gateway kiểm tra sớm `MANAGE_ROLES` cho các tuyến ghi đè không gian. Content hỏi lại Community khi tạo, sửa hoặc xoá bài của trang.
+- **Vì sao**: Phân biệt quyền theo cặp người dùng và tài khoản với quyền theo nhóm và không gian. Cache cục bộ nhận sự kiện trực tiếp trên từng Gateway, với TTL tối đa 5 giây khi lỡ sự kiện. Hợp đồng bài giữ nguyên hình dạng phản hồi.
+- **Đừng đảo ngược khi**: Áp dụng vai trò editor với đúng người đã đăng trong điều kiện SQL. Giữ ID trang trong `author_id` để image cũ không nhận người đăng là chủ bài cá nhân. Dùng tuyến nội bộ riêng khi xoá bài của trang để Content phiên bản cũ không xử lý nhầm thành xoá bài cá nhân. Xoá tài khoản gỡ liên kết kiểm toán, giữ bài của trang. Dùng lịch sử phiên bản hiện có khi sửa bài.
+- **Nguồn**: T10.8, Plan 3 §4.3, Plan 4 §4.2 và §4.6.

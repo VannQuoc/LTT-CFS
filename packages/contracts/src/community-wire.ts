@@ -243,6 +243,19 @@ export const permissionResult = z.strictObject({
     .strictObject({ type: groupType, schoolId: z.uuid().nullable() })
     .optional(),
 });
+export const managerPermissionQuery = z.strictObject({
+  userId: z.uuid(),
+  accountId: z.uuid(),
+});
+export const managerPermissionResult = z.strictObject({
+  manager: z
+    .strictObject({
+      role: managerRole,
+      displayName: z.string().min(1).max(100),
+    })
+    .nullable(),
+});
+
 export const audienceQuery = z.strictObject({ userId: z.uuid() });
 export const maxAudienceKeys = 5000;
 export const audienceKeys = z.strictObject({
@@ -285,6 +298,12 @@ export const communityRoutes = {
     ),
     callers: ['gateway', 'content', 'settings', 'moderation'],
   },
+  managerPermission: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/manager-permission',
+    'SERVICE',
+  ),
   audienceKeys: internal(
     'community',
     'GET',

@@ -119,6 +119,7 @@ async function verify(endpoint) {
           assert.notEqual((await prefs.get('probe'))?.operation, 'PUT');
           for (const subject of [
             'evt.community.permissions.changed.v1',
+            'evt.community.manager.changed.v1',
             'evt.community.audience.changed.v1',
           ]) {
             assert.equal(

@@ -18,6 +18,11 @@ export const postAuthor = z.strictObject({
   id: z.uuid(),
   displayName: z.string().min(1),
 });
+export const editPost = newPost.pick({ body: true });
+export const actAsHeader = 'x-act-as';
+export const actingAccountHeader = 'x-acting-account-id';
+export const actingAccountId = z.uuid();
+
 export const internalNewPost = newPost.extend({
   displayName: postAuthor.shape.displayName.optional(),
 });
@@ -138,6 +143,7 @@ export const p1Problems = {
   'p1.reauth_required': 403,
   'p1.not_found': 404,
   'p1.conflict': 409,
+  'gateway.act_as_forbidden': 403,
   'moderation.unknown_version': 409,
   'moderation.report_rate_limited': 429,
   'moderation.appeal_closed': 409,
@@ -159,7 +165,7 @@ export const p1Problem = z
 
 export function internal<
   const Target extends 'identity' | 'content' | 'community',
-  const Method extends 'GET' | 'PUT' | 'POST' | 'DELETE',
+  const Method extends 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE',
   const Path extends `/internal/${string}`,
   const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN' | 'SERVICE',
 >(target: Target, method: Method, path: Path, permission: Permission) {
@@ -283,18 +289,34 @@ export const p1Routes = {
     'SYSTEM_ADMIN',
   ),
   feed: internal('content', 'GET', '/internal/v1/content/feed', 'OWN_SESSION'),
-  createPost: internal(
-    'content',
-    'POST',
-    '/internal/v1/content/posts',
-    'OWN_SESSION',
-  ),
+  createPost: {
+    ...internal('content', 'POST', '/internal/v1/content/posts', 'OWN_SESSION'),
+    actAs: true,
+  },
+  editPost: {
+    ...internal(
+      'content',
+      'PATCH',
+      '/internal/v1/content/posts/:id',
+      'OWN_SESSION',
+    ),
+    actAs: true,
+  },
   deletePost: internal(
     'content',
     'DELETE',
     '/internal/v1/content/posts/:id',
     'OWN_SESSION',
   ),
+  deletePagePost: {
+    ...internal(
+      'content',
+      'DELETE',
+      '/internal/v1/content/posts/:id/acting-account',
+      'OWN_SESSION',
+    ),
+    actAs: true,
+  },
   posts: internal('content', 'GET', '/internal/v1/admin/posts', 'SYSTEM_ADMIN'),
   hide: internal(
     'content',
@@ -380,6 +402,7 @@ export const p1Paths = {
   restoreComment: '/api/admin/comments/:id/restore',
   feed: '/api/content/feed',
   createPost: '/api/content/posts',
+  editPost: '/api/content/posts/:id',
   deletePost: '/api/content/posts/:id',
   posts: '/api/admin/posts',
   hide: '/api/admin/posts/:id/hide',

@@ -112,6 +112,7 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     '0005_moderation_evidence.sql',
     '0006_notification_activity.sql',
     '0007_media.sql',
+    '0008_act_as.sql',
   ]) {
     await migrate(db, file);
   }
@@ -204,6 +205,74 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
   expect(await authorship(db, another.id)).toEqual([]);
   expect(await posts.remove(admin, named.id)).toBe(false);
   expect(await posts.remove(owner, named.id)).toBe(true);
+  const accountId = randomUUID();
+  const otherAccount = randomUUID();
+  const page = await posts.create(
+    owner,
+    { body: 'Bài của trang', anonymous: false },
+    'Trang CLB',
+    accountId,
+  );
+  expect(page).toMatchObject({
+    author: { id: accountId, displayName: 'Trang CLB' },
+    mine: false,
+  });
+  expect(
+    await db.execute(sql`
+    SELECT author_account_id, actor_user_id FROM posts WHERE id = ${page.id}
+  `),
+  ).toEqual([{ author_account_id: accountId, actor_user_id: owner }]);
+  expect(await posts.remove(owner, page.id)).toBe(false);
+  expect(
+    await posts.edit(owner, page.id, 'Sai trang', {
+      accountId: otherAccount,
+      ownOnly: false,
+    }),
+  ).toBe(false);
+  expect(
+    await posts.remove(owner, page.id, {
+      accountId: otherAccount,
+      ownOnly: false,
+    }),
+  ).toBe(false);
+  expect(
+    await posts.edit(admin, page.id, 'Không phải tác giả', {
+      accountId,
+      ownOnly: true,
+    }),
+  ).toBe(false);
+  expect(await posts.remove(admin, page.id, { accountId, ownOnly: true })).toBe(
+    false,
+  );
+  expect(
+    await posts.edit(owner, page.id, 'Editor sửa bài mình', {
+      accountId,
+      ownOnly: true,
+    }),
+  ).toBe(true);
+  expect(
+    await posts.edit(admin, page.id, 'Admin sửa bài trang', {
+      accountId,
+      ownOnly: false,
+    }),
+  ).toBe(true);
+  expect(
+    await db.execute(sql`
+    SELECT revision, body FROM posts WHERE id = ${page.id}
+  `),
+  ).toEqual([{ revision: 3, body: 'Admin sửa bài trang' }]);
+  const secondPagePost = await posts.create(
+    owner,
+    { body: 'Bài thứ hai', anonymous: false },
+    'Trang CLB',
+    accountId,
+  );
+  expect(await posts.remove(owner, page.id, { accountId, ownOnly: true })).toBe(
+    true,
+  );
+  expect(
+    await posts.remove(admin, secondPagePost.id, { accountId, ownOnly: false }),
+  ).toBe(true);
 }, 180_000);
 
 it('gắn ảnh vào bài ẩn danh và phát trạng thái ảnh theo phiên bản', async () => {
@@ -225,6 +294,7 @@ it('gắn ảnh vào bài ẩn danh và phát trạng thái ảnh theo phiên b�
       '0005_moderation_evidence.sql',
       '0006_notification_activity.sql',
       '0007_media.sql',
+      '0008_act_as.sql',
     ])
       await migrate(db, file);
     const reserve = vi.fn(async () => false);

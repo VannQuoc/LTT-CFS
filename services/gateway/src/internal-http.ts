@@ -1,4 +1,8 @@
-import { internalRoutes, notificationActivityHeader } from '@ltt/contracts';
+import {
+  actingAccountHeader,
+  internalRoutes,
+  notificationActivityHeader,
+} from '@ltt/contracts';
 import type { InternalRoute } from '@ltt/contracts';
 import { captureTrace } from '@ltt/service-kit';
 
@@ -25,6 +29,7 @@ export function createInternalHttp({
       cursor?: string;
       query?: Readonly<Record<string, string>>;
       authorization?: string;
+      actingAccountId?: string;
       body?: object;
       requestId?: string;
       idempotencyKey?: string;
@@ -68,6 +73,8 @@ export function createInternalHttp({
     if (tracestate) headers.set('tracestate', tracestate);
     if (options.authorization)
       headers.set('authorization', options.authorization);
+    if (options.actingAccountId && 'actAs' in route && route.actAs === true)
+      headers.set(actingAccountHeader, options.actingAccountId);
     if (options.idempotencyKey)
       headers.set('idempotency-key', options.idempotencyKey);
     if (target === 'notification') headers.set(notificationActivityHeader, '1');

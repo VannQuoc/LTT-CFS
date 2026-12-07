@@ -33,6 +33,7 @@ import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
 import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
+import { createManagerLookup } from './modules/posts/infrastructure/community.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
 import { registerReactionRoutes } from './modules/reactions/http/routes.js';
 import { PgReactions } from './modules/reactions/infrastructure/pg-reactions.js';
@@ -104,6 +105,7 @@ export function createContentService(
       registerPostRoutes(server, {
         cursors,
         store: new PgPosts(database, roundingMinutes, media),
+        managerLookup: createManagerLookup(options),
         confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService,
         verifyAccess,

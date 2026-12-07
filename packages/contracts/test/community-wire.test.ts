@@ -115,6 +115,7 @@ describe('hợp đồng tài khoản Community', () => {
       expect(internalRoutes.allows('community', definition, 'web')).toBe(false);
       const contentAllowed =
         definition === communityRoutes.permissionCheck ||
+        definition === communityRoutes.managerPermission ||
         definition === communityRoutes.audienceKeys ||
         notificationRecipient;
       expect(internalRoutes.allows('community', definition, 'content')).toBe(

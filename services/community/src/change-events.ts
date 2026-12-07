@@ -1,5 +1,7 @@
 import {
+  accountPermissionsChangedPayload,
   audienceChangedPayload,
+  communityAccountPermissionsChanged,
   communityActivityPayload,
   communityActivitySubjects,
   communityAudienceChanged,
@@ -15,6 +17,9 @@ export function communityEventSender(
 ) {
   return async (event: OutboxEvent) => {
     switch (event.subject) {
+      case communityAccountPermissionsChanged:
+        accountPermissionsChangedPayload.parse(event.envelope.payload);
+        break;
       case communityPermissionsChanged:
         permissionsChangedPayload.parse(event.envelope.payload);
         break;

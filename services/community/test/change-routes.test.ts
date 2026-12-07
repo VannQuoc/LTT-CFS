@@ -13,6 +13,7 @@ import {
 } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import { buildAudienceKeys } from '../src/modules/audience/domain/keys.js';
+import { registerManagerPermissionRoute } from '../src/modules/accounts/http/routes.js';
 import { registerAudienceRoutes } from '../src/modules/audience/http/routes.js';
 import type { PermissionSnapshotStore } from '../src/modules/permissions/application/permissions.js';
 import { registerPermissionRoutes } from '../src/modules/permissions/http/routes.js';
@@ -29,6 +30,8 @@ it('kiểm tra quyền token service trên tuyến quyền và khoá người xe
   const userId = randomUUID();
   const groupId = '019aeabc-0000-7000-8000-000000000001';
   const spaceId = randomUUID();
+  const manager = { role: 'editor', displayName: 'Trang CLB' };
+  const lookup = vi.fn(async () => manager);
   const loadKeys = vi.fn(async () => [`group:${groupId}:public`]);
   const load = vi.fn<PermissionSnapshotStore['load']>(async () => ({
     group: {
@@ -45,6 +48,7 @@ it('kiểm tra quyền token service trên tuyến quyền và khoá người xe
     {
       routes(server) {
         registerAudienceRoutes(server, { loadKeys }, verifyService);
+        registerManagerPermissionRoute(server, verifyService, lookup);
         registerPermissionRoutes(server, { load }, verifyService);
       },
       initialize: async () => {},
@@ -58,7 +62,8 @@ it('kiểm tra quyền token service trên tuyến quyền và khoá người xe
   try {
     const audienceUrl = `${communityRoutes.audienceKeys.path}?userId=${userId}`;
     const permissionUrl = `${communityRoutes.permissionCheck.path}?userId=${userId}&groupId=${groupId}&spaceId=${spaceId}`;
-    for (const url of [audienceUrl, permissionUrl]) {
+    const managerUrl = `${communityRoutes.managerPermission.path}?userId=${userId}&accountId=${groupId}`;
+    for (const url of [audienceUrl, permissionUrl, managerUrl]) {
       for (const headers of [
         {},
         { authorization: 'Bearer actor' },
@@ -72,10 +77,15 @@ it('kiểm tra quyền token service trên tuyến quyền và khoá người xe
       }
       expect(load).not.toHaveBeenCalled();
       expect(loadKeys).not.toHaveBeenCalled();
+      expect(lookup).not.toHaveBeenCalled();
     }
 
     for (const caller of ['content', 'gateway']) {
       const headers = { 'x-service-token': token(caller) };
+      const allowed = await app.server.inject({ url: managerUrl, headers });
+      expect(allowed.statusCode).toBe(200);
+      expect(allowed.json()).toEqual({ manager });
+      expect(lookup).toHaveBeenLastCalledWith(userId, groupId);
       const audience = await app.server.inject({ url: audienceUrl, headers });
       expect(audience.statusCode).toBe(200);
       expect(audienceKeys.parse(audience.json())).toEqual({

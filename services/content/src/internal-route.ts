@@ -1,4 +1,8 @@
-import { p1Failure } from '@ltt/contracts';
+import {
+  actingAccountHeader,
+  actingAccountId,
+  p1Failure,
+} from '@ltt/contracts';
 import type { p1Routes, P1ProblemCode } from '@ltt/contracts';
 import type {
   FastifyReply,
@@ -38,6 +42,7 @@ export function contentRoute(
       actor: string,
       request: FastifyRequest,
       reply: FastifyReply,
+      actingAccount?: string,
     ) => Promise<unknown>,
   ) {
     server.route({
@@ -56,6 +61,23 @@ export function contentRoute(
           const actor = access && (await verifyAccess(access));
           if (!actor) return failure(reply, 'p1.invalid_session');
           // Gateway xác minh quyền và MFA hiện tại trước khi gọi tuyến quản trị.
+          if (request.headers[actingAccountHeader] !== undefined) {
+            const parsed = actingAccountId.safeParse(
+              singleHeader(request, actingAccountHeader),
+            );
+            if (
+              !('actAs' in definition) ||
+              !definition.actAs ||
+              !parsed.success
+            )
+              return failure(reply, 'p1.invalid_request');
+            return await handler(
+              actor.userId,
+              request,
+              reply,
+              parsed.data.toLowerCase(),
+            );
+          }
           return await handler(actor.userId, request, reply);
         } catch {
           return failure(reply, 'p1.unavailable');

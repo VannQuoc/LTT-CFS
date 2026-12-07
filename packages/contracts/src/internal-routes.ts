@@ -25,6 +25,7 @@ export type InternalRouteDefinition = InternalRoute & {
   readonly target: string;
   readonly permission: string;
   readonly callers: readonly string[];
+  readonly actAs?: boolean;
 };
 
 function routeKey(target: string, route: InternalRoute) {

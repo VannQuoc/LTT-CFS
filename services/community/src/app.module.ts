@@ -17,10 +17,16 @@ import {
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
 import { communityEventSender } from './change-events.js';
-import { registerAccountRoutes } from './modules/accounts/http/routes.js';
+import {
+  registerAccountRoutes,
+  registerManagerPermissionRoute,
+} from './modules/accounts/http/routes.js';
 import { Accounts } from './modules/accounts/application/accounts.js';
 import { generateHandle } from './modules/accounts/domain/handles.js';
-import { PgAccounts } from './modules/accounts/infrastructure/pg-accounts.js';
+import {
+  findManagerPermission,
+  PgAccounts,
+} from './modules/accounts/infrastructure/pg-accounts.js';
 import { capabilities } from './modules/accounts/domain/account-types.js';
 import { Groups } from './modules/groups/application/groups.js';
 import { registerGroupRoutes } from './modules/groups/http/routes.js';
@@ -156,6 +162,12 @@ export function createCommunityService(
         verifyService,
         verifyAccess,
       });
+      registerManagerPermissionRoute(
+        server,
+        verifyService,
+        (userId, accountId) =>
+          findManagerPermission(database, userId, accountId),
+      );
       registerPermissionRoutes(
         server,
         new PgPermissionSnapshots(database),
