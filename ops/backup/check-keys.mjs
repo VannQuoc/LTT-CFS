@@ -62,6 +62,7 @@ try {
     'community',
     'moderation',
     'notification',
+    'media',
   ];
   const publicKeys = users.map((user) => {
     const seed = readFileSync(join(root, 'nats_' + user));
@@ -128,6 +129,7 @@ try {
     'gateway',
     'moderation',
     'notification',
+    'media',
   ]) {
     const privateKey = createPrivateKey(
       readFileSync(join(root, role + '_signing_key')),
