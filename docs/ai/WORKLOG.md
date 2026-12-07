@@ -15,6 +15,47 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 04:10 +07:00 · claude · chore/web/design-lab
+- **Task**: Trạng thái chờ và phản hồi khi bấm theo yêu cầu chủ dự án.
+- **Đã làm**: `docs/frontend/states.md` (mốc thời gian là config, 7 trạng thái nút, chống gửi trùng ba lớp, optimistic, skeleton, mạng chậm, offline, splash); cập nhật readme, components, screens. Bản mẫu: màn `states`, nút gửi chính (lưu bút, radio, theo dõi, lưu hồ sơ, tham gia, đăng bài, đăng nhập) có trạng thái đang xử lý, chặn bấm lặp, `?net=slow` giả lập mạng chậm.
+- **Kiểm tra**: Playwright 25 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; bấm 3 lần liên tiếp → 1 yêu cầu, 2 lần bị chặn; nút lỗi → "Thử lại".
+- **Quyết định**: Q07 ghi chủ dự án yêu cầu lần hai đặc tả nguồn tải nhạc; agent không viết phần này.
+- **Tiếp theo**: Chủ dự án nhận xét; viết RFC F05–F08, F12; làm lại `apps/web`.
+
+## 2026-12-07 03:45 +07:00 · claude · chore/web/design-lab
+- **Task**: Thêm trang giới thiệu (landing) và ghi quyết định nguồn nhạc radio.
+- **Đã làm**: Màn `landing` trong concept `cfs` (hero, con số, confession hot, 6 tính năng, radio, an toàn, kêu gọi đăng ký, footer); splash chuyển sang landing. Đặc tả F11 §1a, cập nhật screens, navigation, components. Q07 ghi lựa chọn của chủ dự án; agent không viết phần tải nhạc, pipeline nhận nguồn qua registry.
+- **Kiểm tra**: Playwright landing 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; `node tools/agent-kit/check.mjs` → đạt.
+- **Tiếp theo**: Chủ dự án nhận xét landing; viết RFC cho F05–F08, F12; làm lại `apps/web`.
+
+## 2026-12-07 03:20 +07:00 · claude · chore/web/design-lab
+- **Task**: Ghi quyết định của chủ dự án (Q04, Q07, Q09) và thêm liên kết mạng xã hội, link công khai, XP/cấp độ.
+- **Đã làm**: Đặc tả: confession một font, màu giấy ngẫu nhiên do server gán; bài thường được chỉnh nền (F02.R16); radio ghép một file liền mạch, nguồn nhạc là registry hợp pháp, không tải từ Spotify (F07 §3a–3b); liên kết mạng xã hội trong bio (F04 §6); F11 xem không cần đăng nhập; F12 XP và cấp độ; câu hỏi Q17–Q19. Bản mẫu: nút logo mạng xã hội, thanh XP, màn `public` (toast và sheet mời đăng nhập), chọn nền cho bài thường.
+- **Kiểm tra**: Playwright 23 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; `node tools/agent-kit/check.mjs` → đạt. Chromium headless của Playwright MCP đứng animation sau khi dựng lại màn (trình duyệt thật không bị), ảnh chụp tắt animation.
+- **Tiếp theo**: Chủ dự án chốt nguồn nhạc radio (Q07) và các câu còn mở; rồi viết RFC cho F05–F08, F12.
+- **Rủi ro**: Điều khoản Spotify, GIPHY và quyền phát nhạc chưa đối chiếu văn bản chính thức.
+
+## 2026-12-07 02:40 +07:00 · claude · chore/web/design-lab
+- **Task**: Vòng 4 phòng mẫu và bộ đặc tả theo nhận xét vòng 3 của chủ dự án.
+- **Đã làm**: Concept `cfs`: chọn khối và khoá khi đăng ký, lưu bút làm lại (nhận/gửi, gửi ngay hoặc cuối khoá, chia sẻ), màn viết lưu bút, radio Chủ nhật 20:00 nhận lời nhắn kèm bài hát, bộ chọn GIF/sticker/emoji, nhạc, hashtag và gắn thẻ, bảng xếp hạng và thành tựu, thích trang cá nhân (commit 2bcbadf). Viết `docs/product/` (tổng quan, 10 file tính năng, 16 câu hỏi mở) và `docs/frontend/` (điều hướng, ngôn ngữ hình ảnh, bảng màn, component, tương tác).
+- **Kiểm tra**: Playwright 22 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; `node tools/agent-kit/check.mjs` (xem commit).
+- **Quyết định**: Chưa; các chỗ lệch Plan 2 và rủi ro bản quyền Spotify ghi ở `docs/product/open-questions.md` chờ chủ dự án.
+- **Tiếp theo**: Chủ dự án nhận xét vòng 4 và chốt Q01–Q16; sau đó viết RFC cho F05–F08 và làm lại `apps/web`.
+- **Rủi ro**: Điều khoản GIPHY và Spotify chưa kiểm chứng bằng tài liệu chính thức.
+
+## 2026-12-05 16:30 +07:00 · claude · chore/web/design-lab
+- **Task**: Vòng 3 phòng mẫu giao diện theo nhận xét vòng 2 của chủ dự án.
+- **Đã làm**: Đổi `concepts/hub` thành `concepts/cfs` (LTT CFS): nút + ở giữa thanh dưới, bỏ tab Confession riêng, confession giấy note chọn nét chữ tay, đăng ký Google hoặc tên đăng nhập/email/mật khẩu, mục Tôi kiểu menu Facebook (acc quản lý, thẻ Quản lý, lối tắt, nhóm gập), sheet chuyển acc lớp/CLB, trang cá nhân và màn tuỳ biến kiểu Discord, lượt khách ghé bật tắt, cài đặt hai cột. Commit d43ee2c.
+- **Kiểm tra**: `node --check concepts/cfs/app.js` → đạt; Playwright 20 màn × 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; thử chuyển acc, nút +, đổi màu/khung/bố cục ở màn tuỳ biến, độ mạnh mật khẩu → đúng.
+- **Tiếp theo**: Chờ chủ dự án nhận xét `cfs`, rồi làm lại `apps/web`.
+
+## 2026-12-05 14:45 +07:00 · claude · chore/web/design-lab
+- **Task**: Vòng 2 phòng mẫu giao diện theo nhận xét của chủ dự án.
+- **Đã làm**: Thêm `concepts/hub` (hướng chính) và `concepts/pulse` (so sánh), `shared/rx.js` + `rx.css` (thả cảm xúc nhấn giữ), màn riêng theo concept trong trình xem, thư viện chia Đề xuất và Tham khảo; xoá brutal, bento, terminal, swiss.
+- **Kiểm tra**: `node --check` mọi file JS → đạt; Playwright 390 px và 1440 px cho 26 màn mới → 0 lỗi JS, 0 tràn ngang; thử nhấn giữ chọn "Haha" → đổi đúng nút và số đếm.
+- **Quyết định**: Hướng UI tạm theo nhận xét vòng 2, chưa chốt; ghi trong project memory, chưa vào DECISIONS.
+- **Tiếp theo**: Chờ chủ dự án nhận xét `hub` và `pulse`, rồi làm lại `apps/web`.
+
 ## 2026-12-05 04:11 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T11.15b xoá tài khoản xuyên service.
 - **Đã làm**: Migration và consumer Content, Community, Identity. Báo hoàn tất qua outbox, phát lại có giới hạn, ACL JetStream, script `apply-nats` và runbook. Thay đổi chưa commit.
@@ -117,6 +158,13 @@
 - **Tiếp theo**: Claude review và commit. C1b sẽ trả UUID v4 cho bài ẩn danh và ràng buộc phiên bản ID theo loại bài.
 - **Rủi ro**: Content v0.2.0 trả 404 khi chủ bài xoá confession bằng UUID v7 và trả 400 khi nhận UUID v4 trực tiếp. API C1 chỉ phát UUID v7. Testcontainers thiếu Docker. Serena bị chặn khi tra symbol, hai script handoff gặp `spawnSync git EPERM`; đã bàn giao thủ công. Dùng pnpm 10.32.1 có sẵn vì `npx` gặp EPERM khi ghi cache npm.
 
+## 2026-12-03 18:35 +07:00 · claude · chore/web/design-lab
+- **Task**: Phòng mẫu 10 concept giao diện để chủ dự án chọn hướng.
+- **Đã làm**: `prototypes/design-lab/` không phụ thuộc thư viện: server tĩnh, trình xem (phím ←/→, 1–0, D, R, Esc), dữ liệu giả đủ tính năng, 10 concept × 10 màn (notebook, brutal, glass, bento, paper, terminal, clay, chat, swiss, neon), readme.
+- **Kiểm tra**: Playwright quét 200 màn ở 390/1440 px → 0 lỗi JS, 0 tràn ngang; soi ảnh từng concept; `node --check` mọi file JS → đạt; `node tools/agent-kit/check.mjs` → Kit đạt.
+- **Tiếp theo**: Chủ dự án chọn concept, sau đó làm lại `apps/web` theo concept đó và brand-explorer.
+- **Rủi ro**: Font tải từ Google Fonts nên cần mạng khi xem.
+
 ## 2026-12-03 16:20 +07:00 · codex · feat/web/t19-redesign
 - **Task**: Sửa viên splash còn nằm ở đáy màn hình sau khi khởi động.
 - **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
@@ -177,58 +225,3 @@
 - **Quyết định**: D-021 ràng buộc luồng OIDC và D-022 lưu mốc MFA theo phiên.
 - **Tiếp theo**: Claude review. T11.12 đấu nối runtime và callback Google. T10.8 dùng assurance khi kiểm quyền. Nếu cần passkey, duyệt SimpleWebAuthn trước.
 - **Rủi ro**: Chưa chạy Google thật và máy thiếu Docker. Serena bị chặn khi tra symbol. Hai script handoff gặp `spawnSync git EPERM` nên đã đối chiếu và ghi thủ công.
-
-## 2026-12-03 10:54 +07:00 · codex · feat/identity/t11-xac-minh
-- **Task**: T11.8 và T11.10, OTP email và đặt lại mật khẩu.
-- **Đã làm**: Thêm OTP HMAC, link reset dùng một lần, bộ đếm PostgreSQL, cổng gửi thư, tuyến Gateway trong contracts và thu hồi mọi phiên cùng giao dịch đổi mật khẩu. Thay đổi trong worktree trên `d17e2fc`.
-- **Kiểm tra**: Turbo `lint typecheck test build --filter=@ltt/identity --filter=@ltt/contracts` 10/10, `test:arch` và `contracts:check` đạt. Bảy ca tích hợp đạt trên PostgreSQL 18.4 cục bộ với fixture thay trình khởi động container. Context7 tra Zod 4.6.7.
-- **Quyết định**: D-020 tách gửi thư reset khỏi phản hồi HTTP, giữ link còn hạn đến khi đổi mật khẩu thành công.
-- **Tiếp theo**: Claude review và commit. T11.12 nối đăng ký và Gateway, cờ theo trường, lịch gửi/dọn, mail thật và che log của trang reset.
-- **Rủi ro**: Testcontainers thiếu runtime. Serena bị chặn khi tra symbol. Hai script handoff lỗi `spawnSync git EPERM`, đã đối chiếu và ghi bàn giao thủ công.
-
-## 2026-12-03 10:37 +07:00 · codex · feat/web/t18-trien-khai
-- **Task**: T18.3, triển khai Next.js standalone.
-- **Đã làm**: Image non-root, Swarm chỉ nối edge, Caddy chia tuyến, web digest trong bootstrap và phát hành, smoke và Trivy trong CI. Giữ thay đổi chưa commit.
-- **Kiểm tra**: `docker stack config` qua CLI rời đạt production/staging × M/L, `caddy validate` 2.10.2 đạt. Next typegen, TypeScript, ESLint, Prettier, `test-arch`, kiểm tra stack tĩnh, kit và `git diff --check` đạt. Next build qua bước biên dịch rồi gặp spawn EPERM. Deploy unit 11/12 do `ssh-keygen`. Bash bị sandbox chặn. Context7 truy vấn 16.4.6, trả tài liệu 16.4.5. Handoff thực hiện thủ công vì Node gọi Git gặp EPERM.
-- **Tiếp theo**: Chạy CI build/smoke/Trivy và Swarm staging trên Linux có Docker daemon. Xác nhận trạng thái seed của T03.
-- **Rủi ro**: Manifest mới yêu cầu digest web, nên cần xử lý riêng nếu VPS đã seed manifest trước web. Chưa đo RAM runtime thực tế. Sandbox khoá dữ liệu thử SSH còn trong thư mục ignored `node_modules/ltt-test-341b620c-f45e-4215-99a6-e1cff19ce9ed`.
-
-## 2026-12-03 10:19 +07:00 · codex · feat/gateway/t10-xac-thuc
-- **Task**: T10.7 trên nền `11f1262`.
-- **Đã làm**: GCRA theo IP và người dùng trong một lệnh Valkey, trần cục bộ IP/người dùng/tổng, config registry và 429 kèm `Retry-After`. Thêm test Gateway và tích hợp Valkey vào CI, sinh lại tài liệu env. Thay đổi nằm trong worktree.
-- **Kiểm tra**: pnpm 10.32.1 `install --frozen-lockfile`, `turbo run lint typecheck test build` (40/40, Gateway 15 test), `test:arch` và `contracts:check` đạt. `node tools/agent-kit/check.mjs` đạt. `--filter @ltt/gateway test:integration` dừng vì máy thiếu Docker. Context7 đã tra ioredis 6.1.0. Serena bị chặn khi tra symbol nên đọc tệp trực tiếp.
-- **Quyết định**: D-024 ghi thứ tự chạy trần cục bộ và cách tính lượt chung trong Valkey.
-- **Tiếp theo**: Chạy test tích hợp Valkey trên CI, review chéo. Commit dự kiến `feat(gateway): giới hạn tần suất theo IP và người dùng`. Đấu nối T10.4 cùng T11.12.
-- **Rủi ro**: Xác nhận ngưỡng mặc định trên mạng trường có NAT dùng chung khi chạy staging.
-
-## 2026-12-03 01:04 +07:00 · codex · feat/gateway/t10-xac-thuc
-- **Task**: T10.5–T10.6 trên nền T11.4–T11.7 ở `a3e7332`.
-- **Đã làm**: Kiểm access token EdDSA theo kid, nạp snapshot và consumer thu hồi, tra Identity khi trễ. Proxy theo contracts, ký token theo đích, giữ bearer và đặt cookie refresh ở biên. Thay đổi nằm trong worktree.
-- **Kiểm tra**: Turbo `build typecheck lint test --filter='!@ltt/web'` đạt 36/36. Ba ca tích hợp qua Vitest với NATS 2.12.4 cục bộ đạt. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Cài frozen đầy đủ dừng vì pnpm yêu cầu TTY để thay thư mục phụ thuộc, kiểm `--lockfile-only --frozen-lockfile` đạt. Không có Docker. Script bàn giao gọi Git gặp `EPERM`, đã cập nhật thủ công. Context7 đã tra Node 26.4, NATS.js 3.5.0 và Zod 4.6.7.
-- **Quyết định**: D-023 ghi yêu cầu mỗi tiến trình Gateway dùng durable riêng.
-- **Tiếp theo**: Review chéo, commit dự kiến `feat(gateway): xác thực phiên và chuyển tiếp theo hợp đồng`. Chốt phần đấu nối T10.4 và chạy staging sau khi có HTTP/outbox Identity ở T11.12.
-- **Rủi ro**: Cấu hình staging cần xác minh biên Tunnel/Caddy và tên durable khi cập nhật start-first.
-
-## 2026-12-03 00:48 +07:00 · codex · feat/identity/t11-phien
-- **Task**: T11.6–T11.7, thiết bị và nguồn xác thực phiên cho Gateway.
-- **Đã làm**: Liệt kê phiên theo chủ sở hữu, thu hồi nguyên tử với outbox và xử lý gọi lặp. Thêm snapshot, tra cứu trực tiếp, JWKS EdDSA theo revision và bộ nhớ thu hồi nhận được sự kiện phát lại. Thay đổi ở worktree trên `8974fa8`.
-- **Kiểm tra**: pnpm 10.32.1 `turbo run lint typecheck test build --filter=!@ltt/web --force` đạt 36/36, `contracts:check` và `node tools/test-arch.mjs` đạt. Dùng Vitest với fixture cục bộ, PostgreSQL 18.4 đạt 11 ca và NATS 2.12.4 đạt 2 ca. Tra Context7 cho NATS.js 3.5.0.
-- **Quyết định**: D-019 giữ khóa cũ và thời gian snapshot theo trần vòng đời access token.
-- **Tiếp theo**: Review chéo, tách commit theo T11.6/T11.7, chạy Testcontainers trên CI. T10.5 đấu nối Gateway, T11.12 đấu nối Identity và quyền NATS runtime.
-- **Rủi ro**: Thiếu Docker. Script handoff gọi Git gặp `EPERM` nên đối chiếu thủ công. Serena bị chặn phê duyệt khi tra symbol nên đọc file trực tiếp.
-
-## 2026-12-03 00:36 +07:00 · codex · feat/identity/t11-phien
-- **Task**: T11.4–T11.5, mở phiên, ký JWT EdDSA và xoay refresh token.
-- **Đã làm**: Thêm migration, khóa tài khoản/dòng phiên và outbox thu hồi. Refresh lưu bản băm SHA-256 và bản mã AES-256-GCM có hạn, thu hồi cả họ khi dùng lại quá hạn, xếp cảnh báo email và kiểm cookie/Origin ở biên HTTP. Thay đổi nằm trong worktree, trên `d3ee590`.
-- **Kiểm tra**: Turbo `lint typecheck test build --filter='!@ltt/web'` đạt 36/36. `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Tám bài tích hợp phiên đạt trên PostgreSQL 18.4 cục bộ. Kiểm lockfile offline đạt.
-- **Quyết định**: D-018 chốt hạn bản mã tại lần xoay. Access JWT dùng `typ=access+jwt` với `sid` và `jti`.
-- **Tiếp theo**: Review chéo, tách commit T11.4/T11.5 và mở PR riêng. T11.12 đấu nối HTTP, lịch dọn và gửi mail thật.
-- **Rủi ro**: Testcontainers thiếu Docker. Build web, test kit và script handoff gặp `EPERM`. Serena bị chặn khi tra symbol nên đã đọc file trực tiếp. Cài đầy đủ offline bị pnpm từ chối vì store của modules hiện tại khác store trong worktree.
-
-## 2026-12-03 00:21 +07:00 · codex · feat/identity/t11-loi
-- **Task**: T11.2–T11.3, hợp đồng Identity và chống dò mật khẩu.
-- **Đã làm**: Thêm DTO, quyền gọi, phản hồi đăng ký chung HTTP 202, sự kiện thu hồi và khóa registry. Thêm bộ đếm PostgreSQL, Turnstile và dọn theo lô. Tất cả trong worktree, trên T11.1 `ae6b47d`. Context7 đã tra `zod@4.6.7`.
-- **Kiểm tra**: Turbo `lint typecheck test build --filter='!@ltt/web'` 36/36, `contracts:check`, `test:arch`, kit, định dạng và `git diff --check` đạt. Hai bài tích hợp đạt với PostgreSQL 18.4 cục bộ. `--filter @ltt/identity test:integration` thiếu Docker. `--filter @ltt/web build` gặp `spawn EPERM`.
-- **Quyết định**: D-016 giữ khóa ân hạn trong registry. D-017 áp dụng Turnstile theo email và IP, thời gian chờ tăng dần theo IP.
-- **Tiếp theo**: Review chéo, hai commit T11.2 và T11.3 trong cùng PR T11.1, chạy lại Docker và build web trên CI. T11.12 đấu nối các adapter vào runtime.
-- **Rủi ro**: Turnstile đã kiểm bằng phản hồi Siteverify giả lập. Xác nhận widget và bí mật thật khi đấu nối. Script handoff gặp `EPERM` khi gọi Git, đã bàn giao thủ công. Serena bị chặn quyền khi tra symbol.
