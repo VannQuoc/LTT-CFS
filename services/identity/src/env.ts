@@ -71,6 +71,27 @@ export const env = defineEnv({
     required: false,
     secret: true,
   },
+  RESEND_API_KEY: {
+    schema: optionalProviderSecret,
+    description: 'Khoá gửi email giao dịch qua Resend.',
+    required: false,
+    secret: true,
+  },
+  RESEND_FROM_EMAIL: {
+    schema: z.union([
+      z.email(),
+      z.literal('disabled').transform(() => undefined),
+    ]),
+    description: 'Địa chỉ gửi trên tên miền đã xác minh với Resend.',
+    required: false,
+    secret: false,
+  },
+  RESEND_DEBUG: {
+    schema: z.literal('false'),
+    description: 'Giữ log gỡ lỗi của SDK Resend ở trạng thái tắt.',
+    required: false,
+    secret: false,
+  },
   GOOGLE_CLIENT_ID: {
     schema: z.string().min(1),
     description: 'Client ID ứng dụng Google OIDC.',

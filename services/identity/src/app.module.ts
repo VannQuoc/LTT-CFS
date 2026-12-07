@@ -50,6 +50,8 @@ import { createPasswordAuthHandlers } from './modules/credentials/http/password-
 import { createCredentialRecoveryHandlers } from './modules/credentials/http/credential-recovery.js';
 import { Argon2Passwords } from './modules/credentials/infrastructure/argon2-passwords.js';
 import { createCredentialMailLog } from './modules/credentials/infrastructure/credential-mail-log.js';
+import { createCredentialMailResend } from './modules/credentials/infrastructure/credential-mail-resend.js';
+import { selectMailTransport } from './modules/credentials/infrastructure/credential-mail-transport.js';
 import { createCredentialRecovery } from './modules/credentials/infrastructure/credential-recovery.js';
 import { PgAuthThrottle } from './modules/credentials/infrastructure/pg-auth-throttle.js';
 import { PgCredentials } from './modules/credentials/infrastructure/pg-credentials.js';
@@ -86,8 +88,18 @@ export function createIdentityService(
   const controller = new AbortController();
   const { signal } = controller;
   const workers: Promise<void>[] = [];
-  const initialMail = new Set<Promise<unknown>>();
+  const otpJobs = new Set<Promise<unknown>>();
   const failed = () => logger.log('error', 'service.backgroundFailed');
+  const scheduleOtp = (send: () => Promise<unknown>) => {
+    if (otpJobs.size >= setting('auth.throttle.cleanupBatchSize')) {
+      failed();
+      return;
+    }
+    const task = send()
+      .catch(failed)
+      .finally(() => otpJobs.delete(task));
+    otpJobs.add(task);
+  };
   let workerStopped = false;
   const track = (worker: Promise<void>) => {
     workers.push(
@@ -151,7 +163,31 @@ export function createIdentityService(
     registrationEnabled: setting('auth.registration'),
     turnstileEnabled: setting('auth.turnstile'),
   }));
-  const mail = createCredentialMailLog((event) => logger.log('info', event));
+  const { RESEND_API_KEY: resendKey, RESEND_FROM_EMAIL: resendFrom } = options;
+  const mail = selectMailTransport({
+    selected: () => setting('email.transport'),
+    maySend: (email) =>
+      options.APP_ENV !== 'drill' &&
+      (setting('ops.outboundEmail') ||
+        (options.APP_ENV === 'staging' &&
+          setting('email.stagingAllowlist').includes(email))),
+    onFailure: () => logger.log('warn', 'identity.mail.deliveryFailed'),
+    log: createCredentialMailLog((event) => logger.log('info', event)),
+    resend:
+      resendKey && resendFrom
+        ? createCredentialMailResend({
+            apiKey: resendKey,
+            from: resendFrom,
+            origin: options.PUBLIC_ORIGIN,
+            hashKey: options.AUTH_HASH_KEY,
+            policy: () => ({
+              timeoutMs: setting('email.sendTimeoutMs'),
+              retries: setting('email.sendRetries'),
+              retryDelayMs: setting('email.sendRetryDelayMs'),
+            }),
+          })
+        : undefined,
+  });
   const passwordHasher = new Argon2Passwords(() => ({
     maxConcurrent: setting('auth.hash.maxConcurrent'),
     maxQueued: setting('auth.hash.maxQueued'),
@@ -204,20 +240,13 @@ export function createIdentityService(
       ),
     }),
     initialOtp(input) {
-      if (initialMail.size >= setting('auth.throttle.cleanupBatchSize')) {
-        failed();
-        return;
-      }
-      const task = recovery.emailVerification
-        .sendInitial(input)
-        .catch(failed)
-        .finally(() => initialMail.delete(task));
-      initialMail.add(task);
+      scheduleOtp(() => recovery.emailVerification.sendInitial(input));
     },
   });
   const credentialRoutes = createCredentialRecoveryHandlers({
     ...recovery,
     verifyService,
+    scheduleOtp,
   });
   const pageSize = () => setting('auth.session.pageSize');
   const devices = createSessionDeviceHandlers({
@@ -463,7 +492,7 @@ export function createIdentityService(
     },
     async stop() {
       controller.abort();
-      await Promise.all([...workers, ...initialMail]);
+      await Promise.all([...workers, ...otpJobs]);
       settings.stop();
     },
     async close() {

@@ -1,6 +1,6 @@
 import type { ChallengeVerifier } from './password-abuse-gate.js';
 import type {
-  CredentialMail,
+  MailTransport,
   CredentialRequestLimits,
   RequestLimit,
 } from './credential-mail.js';
@@ -33,14 +33,14 @@ type EmailVerificationPolicy = {
 
 export class EmailVerification {
   private readonly store: EmailOtpStore;
-  private readonly mail: CredentialMail;
+  private readonly mail: MailTransport;
   private readonly challenges: ChallengeVerifier;
   private readonly limits: CredentialRequestLimits;
   private readonly policy: EmailVerificationPolicy;
 
   constructor(
     store: EmailOtpStore,
-    mail: CredentialMail,
+    mail: MailTransport,
     challenges: ChallengeVerifier,
     limits: CredentialRequestLimits,
     policy: EmailVerificationPolicy,
@@ -65,7 +65,10 @@ export class EmailVerification {
     return this.send(email, userId);
   }
 
-  async resend(request: PasswordRequest) {
+  async resend(
+    request: PasswordRequest,
+    schedule?: (send: () => Promise<unknown>) => void,
+  ) {
     const email = normalizeEmail(request.email);
     if (!email) return 'accepted';
     const source = canonicalSource(request.source);
@@ -87,6 +90,10 @@ export class EmailVerification {
         )))
     )
       return 'challenge_required';
+    if (schedule) {
+      schedule(() => this.send(email));
+      return 'accepted';
+    }
     return this.send(email);
   }
 

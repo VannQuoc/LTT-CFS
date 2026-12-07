@@ -20,7 +20,7 @@ function readEnv(name) {
       .trim()
       .split('\n')
       .map((line) => {
-        const match = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9._:/-]+)$/.exec(line);
+        const match = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9._:/@-]+)$/.exec(line);
         if (!match) throw new Error('Invalid environment entry in ' + name);
         return match.slice(1);
       }),

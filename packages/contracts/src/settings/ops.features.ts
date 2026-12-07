@@ -22,7 +22,7 @@ export const opsFeatures = defineFeatureSection('ops', 'Vận hành', {
     'Gửi email ra ngoài',
     'Cho phép gửi email ra ngoài danh sách môi trường thử.',
     ['platform'],
-    ['notification'],
+    ['notification', 'identity'],
     {
       risk: 'high',
       failClosedValue: false,

@@ -12,7 +12,7 @@ export type CredentialMailMessage =
       deliveryId: string;
     };
 
-export interface CredentialMail {
+export interface MailTransport {
   send(message: CredentialMailMessage): Promise<void>;
 }
 

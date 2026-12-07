@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T15c, nhắc tên trong bài viết và bình luận.
+- **Issue**: Task A, email giao dịch của Identity qua Resend.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Lưu nhắc tên theo ID tài khoản và gửi thông báo trong app qua tuyến SERVICE.
-- **Tiêu chí xong**: Giới hạn theo nội dung, giữ liên kết khi đổi handle, thông báo cho mục mới, bảo vệ ẩn danh và lọc khi chặn, xoá hoặc mất quyền xem.
-- **Đã xong**: Thay đổi chưa commit trên `e310565`. Turbo đạt 23/23 tác vụ. Tích hợp PostgreSQL 18.4 và NATS 2.12.4 đạt Content 22/22, Community 57/57, Notification 4/4. Luồng liên dịch vụ đạt 6/6, ACL nhắc tên đạt 3/3. Kiến trúc, contracts, ma trận gọi nội bộ và stack tĩnh đạt.
-- **Còn lại**: Review. `check-nats.mjs` cần Docker. `MENTION_EVERYONE` ngoài phạm vi vì chưa có tuyến đăng bài trong nhóm.
-- **Lệnh tiếp tục**: `git diff --check` và review thay đổi chưa commit.
-- **Cập nhật**: 2026-12-07 14:30 +07:00
+- **Mục tiêu**: Chọn kênh log hoặc Resend theo registry để gửi email bảo mật của Identity.
+- **Tiêu chí xong**: Thư tiếng Việt dạng văn bản và HTML, thử lại có giới hạn, giữ kín dữ liệu thư, phản hồi yêu cầu đồng nhất và cấp khoá bằng Swarm secret.
+- **Đã xong**: Thay đổi chưa commit trên `91b5099`. Identity unit 36/36, gồm 5 ca transport, và tích hợp PostgreSQL 18.4 đạt 37/37. Turbo kiểm tra lại Identity và service-kit đạt 12/12. Kiến trúc, contracts, ma trận gọi nội bộ, stack tĩnh và kit đạt.
+- **Còn lại**: Hoàn tất trang web đặt lại mật khẩu và cấu hình miền gửi trước khi bật Resend. Webhook thư dội và báo thư rác thuộc T15b của Notification. `check-nats.mjs` bị Docker chặn, Python deploy đạt 21/22 do `ssh-keygen`.
+- **Lệnh tiếp tục**: `git diff --check` và review thay đổi theo `ops/runbooks/identity-email.md`.
+- **Cập nhật**: 2026-12-07 14:45 +07:00
 
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.

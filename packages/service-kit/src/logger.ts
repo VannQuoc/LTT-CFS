@@ -13,6 +13,7 @@ const events = [
   'erasure.completionIgnored',
   'erasure.ledgerDisabled',
   'erasure.ledgerWriteFailed',
+  'identity.mail.deliveryFailed',
   'identity.mail.preview.email_otp',
   'identity.mail.preview.password_reset',
   'identity.mail.preview.password_changed',

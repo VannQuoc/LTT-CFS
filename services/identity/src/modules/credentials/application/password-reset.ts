@@ -4,7 +4,7 @@ import { splitResetToken } from '../domain/reset-token.js';
 import type { ResetToken } from '../domain/reset-token.js';
 import { canonicalSource } from '../domain/trusted-source.js';
 import type {
-  CredentialMail,
+  MailTransport,
   CredentialRequestLimits,
   RequestLimit,
 } from './credential-mail.js';
@@ -32,7 +32,7 @@ type PasswordResetPolicy = {
 
 export class PasswordReset {
   private readonly store: PasswordResetStore;
-  private readonly mail: CredentialMail;
+  private readonly mail: MailTransport;
   private readonly hasher: PasswordHasher;
   private readonly challenges: ChallengeVerifier;
   private readonly limits: CredentialRequestLimits;
@@ -40,7 +40,7 @@ export class PasswordReset {
 
   constructor(
     store: PasswordResetStore,
-    mail: CredentialMail,
+    mail: MailTransport,
     hasher: PasswordHasher,
     challenges: ChallengeVerifier,
     limits: CredentialRequestLimits,

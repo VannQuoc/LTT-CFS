@@ -166,7 +166,7 @@ install_secrets() {
   install_moderation_secrets
   install_notification_secrets
   install_erasure_ledger_secrets
-  for name in identity_turnstile identity_google_client_secret; do
+  for name in identity_turnstile identity_google_client_secret identity_resend_api_key; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
       printf '%s\n' disabled > "$secrets/$name"
       chmod 0600 "$secrets/$name"
