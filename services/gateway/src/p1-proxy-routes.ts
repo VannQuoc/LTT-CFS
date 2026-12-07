@@ -315,15 +315,27 @@ export function registerP1Proxies(expose: ExposeRoute) {
       const body = editPost.safeParse(request.body);
       if (
         !params.success ||
-        !postId.safeParse(params.data.id).success ||
         !body.success ||
-        !actingAccountId.safeParse(request.headers[actAsHeader]).success
+        (request.headers[actAsHeader] !== undefined &&
+          (!postId.safeParse(params.data.id).success ||
+            !actingAccountId.safeParse(request.headers[actAsHeader]).success))
       )
         return invalid(reply);
       const response = await send({ ...params.data, body: body.data });
       return response.ok ? reply.code(204).send() : reply;
     },
     true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.editComment, p1Routes.editComment),
+    async (request, reply, send) => {
+      const params = commentParams.safeParse(request.params);
+      const body = editPost.safeParse(request.body);
+      if (!params.success || !body.success) return invalid(reply);
+      const response = await send({ ...params.data, body: body.data });
+      return response.ok ? reply.code(204).send() : reply;
+    },
   );
 
   expose(

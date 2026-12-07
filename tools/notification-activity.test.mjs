@@ -10,6 +10,9 @@ import {
   notificationActivityHeader,
   notificationRoutes,
   moderationActivitySubject,
+  commentItem,
+  postItem,
+  communityRoutes,
 } from '../packages/contracts/dist/index.js';
 import { openPostgres, sql } from '../packages/db-kit/dist/index.js';
 import {
@@ -21,12 +24,21 @@ import {
   SettingsClient,
 } from '../packages/service-kit/dist/index.js';
 import { portOf, startPostgres } from '../packages/testing/dist/index.js';
+import { registerMentionLookup } from '../services/community/dist/modules/relations/http/mention-lookup.js';
 import { PgGroupSession } from '../services/community/dist/modules/groups/infrastructure/pg-groups.js';
 import { registerNotificationRecipientRoute } from '../services/community/dist/modules/relations/http/notification-recipient.js';
 import { PgRelations } from '../services/community/dist/modules/relations/infrastructure/pg-relations.js';
 import { PgComments } from '../services/content/dist/modules/comments/infrastructure/pg-comments.js';
 import { PgEvidence } from '../services/content/dist/modules/moderation/infrastructure/pg-evidence.js';
 import { registerContentNotificationRoute } from '../services/content/dist/modules/notifications/http/recipient.js';
+import { publicComment } from '../services/content/dist/modules/comments/application/comments.js';
+import { eraseUser } from '../services/content/dist/modules/erasure/infrastructure/pg-erasure.js';
+import {
+  createMentionLookup,
+  Mentions,
+  mentionTokens,
+} from '../services/content/dist/modules/mentions/infrastructure/mentions.js';
+import { publicPost } from '../services/content/dist/modules/posts/application/posts.js';
 import { PgPosts } from '../services/content/dist/modules/posts/infrastructure/pg-posts.js';
 import { PgReactions } from '../services/content/dist/modules/reactions/infrastructure/pg-reactions.js';
 import { registerModerationRoutes } from '../services/moderation/dist/modules/cases/http/routes.js';
@@ -172,13 +184,14 @@ test(
       actors[name] = { userId, accountId: account.id };
     }
 
-    const communityApp = await serve(cleanup, (server) =>
+    const communityApp = await serve(cleanup, (server) => {
       registerNotificationRecipientRoute(
         server,
         db.community,
         keys.verify('community'),
-      ),
-    );
+      );
+      registerMentionLookup(server, db.community, keys.verify('community'));
+    });
     const contentApp = await serve(cleanup, (server) =>
       registerContentNotificationRoute(
         server,
@@ -597,6 +610,214 @@ test(
           sql`INSERT INTO erased_recipients VALUES (${applicant.userId})`,
         );
         assert.deepEqual(await list(applicant.userId), []);
+      },
+    );
+
+    await t.test(
+      'T15c: nhắc tên theo ID, lọc quyền và phát lại an toàn',
+      async () => {
+        const users = {};
+        for (const handle of [
+          'mentionactor',
+          'mentiontarget',
+          'mentionextra',
+          'mentionblocked',
+          'mentionerased',
+        ]) {
+          const userId = randomUUID();
+          const [account] = await db.community.execute(sql`
+          INSERT INTO accounts (type, user_id, handle, display_name)
+          VALUES ('personal', ${userId}, ${handle}, ${handle}) RETURNING id
+        `);
+          users[handle] = { userId, accountId: account.id };
+        }
+        const actor = users.mentionactor;
+        const target = users.mentiontarget;
+        const extra = users.mentionextra;
+        const blocked = users.mentionblocked;
+        const erased = users.mentionerased;
+        const blockMention = (from, to) =>
+          db.community.execute(sql`
+          INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from.userId}, ${to.userId})
+        `);
+        await blockMention(blocked, actor);
+        await db.community.execute(
+          sql`UPDATE accounts SET status = 'deactivated' WHERE id = ${erased.accountId}`,
+        );
+        const lookup = createMentionLookup({
+          SERVICE_SIGNING_KEY: keys.privateKey('content'),
+          COMMUNITY_ORIGIN: communityApp.origin,
+          STARTUP_TIMEOUT_MS: 5000,
+        });
+        const mentions = new Mentions(lookup, () => 2);
+        const postStore = new PgPosts(
+          db.content,
+          () => 60,
+          undefined,
+          mentions,
+        );
+        const commentStore = new PgComments(db.content, () => 60, mentions);
+        const notices = () => events(db.content, [content.mention]);
+        const invalidCaller = await communityApp.inject({
+          method: 'POST',
+          url: communityRoutes.mentionLookup.path,
+          headers: { 'x-service-token': keys.sign('gateway')('community') },
+          payload: {
+            entries: [
+              {
+                key: 0,
+                actorId: actor.userId,
+                target: { handle: 'mentiontarget' },
+              },
+            ],
+          },
+        });
+        assert.equal(invalidCaller.statusCode, 401);
+        assert.deepEqual(
+          mentionTokens(
+            'mail@abc.com @EVERYONE (@Good_Name). @no..way @other @last',
+            2,
+          ),
+          ['good_name', 'other'],
+        );
+
+        const post = await postStore.create(
+          actor.userId,
+          {
+            anonymous: true,
+            body: '@mentiontarget @MentionTarget @mentionextra @mentionblocked',
+          },
+          null,
+        );
+        assert.deepEqual(
+          postItem
+            .parse(publicPost(post))
+            .mentions?.map((m) => m.id)
+            .sort(),
+          [target.accountId, extra.accountId].sort(),
+        );
+        assert.ok(!JSON.stringify(publicPost(post)).includes(actor.userId));
+        assert.equal(publicPost(post).author, null);
+
+        const plain = await postStore.create(
+          actor.userId,
+          {
+            anonymous: false,
+            body: '@mentionblocked @mentionerased',
+          },
+          'Tác giả',
+        );
+        assert.equal(publicPost(plain).mentions, undefined);
+        const self = await postStore.create(
+          actor.userId,
+          {
+            anonymous: true,
+            body: '@mentionactor',
+          },
+          null,
+        );
+        assert.equal(publicPost(self).mentions, undefined);
+
+        await db.community.execute(
+          sql`UPDATE accounts SET handle = 'mentionrenamed' WHERE id = ${target.accountId}`,
+        );
+        const feed = await postStore.list(target.userId, undefined, 10);
+        const hydrated = feed.find((entry) => entry.post.id === post.id)?.post;
+        assert.deepEqual(
+          hydrated?.mentions?.find((m) => m.id === target.accountId),
+          {
+            id: target.accountId,
+            handle: 'mentionrenamed',
+            displayName: 'mentiontarget',
+            tokens: ['mentiontarget'],
+          },
+        );
+        assert.equal(
+          await postStore.edit(extra.userId, post.id, 'Không được phép'),
+          false,
+        );
+        assert.equal(
+          await postStore.edit(
+            actor.userId,
+            post.id,
+            'Sửa @mentiontarget @mentionrenamed',
+          ),
+          true,
+        );
+        const firstEvents = await notices();
+        assert.equal(firstEvents.length, 2);
+        for (const event of firstEvents) {
+          assert.deepEqual(Object.keys(event.envelope.payload), ['id']);
+          assert.ok(!JSON.stringify(event.envelope).includes(actor.userId));
+          await deliver(event);
+          await deliver(event);
+        }
+        const targetNotices = await list(target.userId);
+        assert.equal(targetNotices.length, 1);
+        assert.equal(targetNotices[0].type, 'mention');
+        assert.equal(targetNotices[0].objectId, post.id);
+        assert.equal(targetNotices[0].count, 1);
+        assert.ok(!JSON.stringify(targetNotices).includes(actor.userId));
+        assert.deepEqual(await list(extra.userId), []);
+
+        const comment = await commentStore.create(actor.userId, post.id, {
+          anonymous: true,
+          body: '@mentiontarget @mentionextra',
+        });
+        const response = commentItem.parse(publicComment(comment));
+        assert.equal(response.author, null);
+        assert.deepEqual(
+          response.mentions?.map((m) => m.id),
+          [extra.accountId],
+        );
+        assert.ok(!JSON.stringify(response).includes(actor.userId));
+        assert.equal(
+          await commentStore.edit(
+            actor.userId,
+            comment.id,
+            '@mentionextra @mentionrenamed',
+          ),
+          true,
+        );
+        assert.equal(
+          await commentStore.edit(
+            actor.userId,
+            comment.id,
+            'Sửa @mentionextra @mentionrenamed',
+          ),
+          true,
+        );
+        const fresh = (await notices()).filter(
+          (event) =>
+            !firstEvents.some(
+              (previous) =>
+                previous.envelope.event_id === event.envelope.event_id,
+            ),
+        );
+        assert.equal(fresh.length, 2);
+
+        await blockMention(extra, actor);
+        await db.community.execute(
+          sql`DELETE FROM accounts WHERE id = ${target.accountId}`,
+        );
+        const eraseEvent = randomUUID();
+        await eraseUser(db.content, target.userId, eraseEvent);
+        await eraseUser(db.content, target.userId, eraseEvent);
+        const [remaining] = await db.content.execute(sql`
+        SELECT count(*)::int AS total FROM content_mentions WHERE user_id = ${target.userId}
+      `);
+        assert.equal(remaining.total, 0);
+        for (const event of fresh) await deliver(event);
+        assert.deepEqual(await list(extra.userId), []);
+        assert.equal((await list(target.userId)).length, 1);
+        const thread = await commentStore.list(
+          actor.userId,
+          'comments',
+          post.id,
+          undefined,
+          10,
+        );
+        assert.equal(thread.rows[0].comment.mentions, undefined);
       },
     );
   },

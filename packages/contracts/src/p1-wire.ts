@@ -18,6 +18,10 @@ export const postAuthor = z.strictObject({
   id: z.uuid(),
   displayName: z.string().min(1),
 });
+export const mentionItem = postAuthor.extend({
+  handle: z.string(),
+  tokens: z.array(z.string()).min(1),
+});
 export const editPost = newPost.pick({ body: true });
 export const actAsHeader = 'x-act-as';
 export const actingAccountHeader = 'x-acting-account-id';
@@ -35,6 +39,7 @@ const postFields = z.strictObject({
   author: postAuthor.nullable(),
   mine: z.boolean(),
   mediaIds: mediaAssetIds.optional(),
+  mentions: z.array(mentionItem).min(1).optional(),
 });
 const privateAuthor = (post: { anonymous: boolean; author: unknown }) =>
   post.anonymous ? post.author === null : post.author !== null;
@@ -78,6 +83,7 @@ const commentFields = z.strictObject({
   mine: z.boolean(),
   removed: z.boolean(),
   replyCount: z.int().nonnegative(),
+  mentions: z.array(mentionItem).min(1).optional(),
 });
 export const commentItem = commentFields.refine((item) => {
   const id = item.anonymous ? confessionId : postId;
@@ -87,7 +93,8 @@ export const commentItem = commentFields.refine((item) => {
       item.body === '' &&
       item.author === null &&
       item.anonymousLabel === null &&
-      !item.mine
+      !item.mine &&
+      item.mentions === undefined
     );
   return item.anonymous
     ? item.author === null && item.anonymousLabel !== null
@@ -270,6 +277,12 @@ export const p1Routes = {
     '/internal/v1/content/comments/:id/replies',
     'OWN_SESSION',
   ),
+  editComment: internal(
+    'content',
+    'PATCH',
+    '/internal/v1/content/comments/:id',
+    'OWN_SESSION',
+  ),
   deleteComment: internal(
     'content',
     'DELETE',
@@ -397,6 +410,7 @@ export const p1Paths = {
   reactions: '/api/content/reactions',
   comments: '/api/content/posts/:id/comments',
   commentReplies: '/api/content/comments/:id/replies',
+  editComment: '/api/content/comments/:id',
   deleteComment: '/api/content/comments/:id',
   hideComment: '/api/admin/comments/:id/hide',
   restoreComment: '/api/admin/comments/:id/restore',

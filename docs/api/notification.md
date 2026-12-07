@@ -34,3 +34,9 @@ Các loại hoạt động dưới đây chỉ gửi trong ứng dụng. `outcom
 Content xác định người nhận trong phạm vi bài và bình luận đang hỗ trợ, dùng ID công khai của nội dung ẩn danh và kiểm tra quan hệ qua Community. Thông báo hoạt động không lưu người thực hiện. Thời điểm bình luận ẩn danh giữ độ làm tròn của Content. Chặn hai chiều, tắt tiếng từ người nhận, chính mình và tài khoản không còn hoạt động đều bị loại. Thông báo gỡ bài do hệ thống gửi riêng đến chủ bài. Xoá bài dọn các thông báo hoạt động liên quan. Mỗi ID sự kiện chỉ thay đổi hộp thông báo một lần.
 
 Mention còn chờ model Content lưu đích theo ID. Chuỗi `@...` tiếp tục hiển thị như văn bản thường. Email còn chờ đường gửi thực, cấu hình giới hạn và xử lý dội thư hoặc huỷ nhận. Đường mail hiện tại của Identity chỉ ghi sự kiện xem trước. WebSocket, đồng bộ `pts` và chặn push theo màn hình đang mở thuộc P2.
+
+## Nhắc tên
+
+`mention` là thông báo trong app và được gộp theo người nhận và nội dung trong cửa sổ hoạt động hiện có. `objectId` trỏ tới bài viết hoặc bình luận được nhắc. Content kiểm tra quyền xem và hỏi Community về trạng thái người nhận, chặn và tắt tiếng trước khi định tuyến. Sự kiện `content.mention.created.v1` chỉ mang ID tham chiếu trong `payload.id`. Phản hồi thông báo chỉ chứa dữ liệu định tuyến và hiển thị của thông báo. Tuỳ chọn Web Push hiện có áp dụng cho kết quả báo cáo.
+
+Khi triển khai, cập nhật hợp đồng ở Gateway và triển khai tuyến tra cứu Community cùng consumer Notification trước khi bật bản Content phát sự kiện mới.

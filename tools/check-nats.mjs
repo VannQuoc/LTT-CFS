@@ -202,6 +202,7 @@ async function verifyErasurePermissions(dial) {
   const caseClosed = 'evt.moderation.case.closed.v1';
   const contentActivity = [
     'evt.content.comment.created.v1',
+    'evt.content.mention.created.v1',
     'evt.content.reply.created.v1',
     'evt.content.reaction.added.v1',
     'evt.content.post.removed.v1',

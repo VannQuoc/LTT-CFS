@@ -34,6 +34,13 @@ export const contentConfig = defineConfigSection(
       'Khoảng chờ để tiếp nhận báo cáo sát giờ.',
       ['content'],
     ),
+    'content.mention.maxPerItem': config(
+      z.int().min(0).max(50),
+      10,
+      'Giới hạn nhắc tên',
+      'Số handle khác nhau tối đa được phân giải trong mỗi bài viết hoặc bình luận.',
+      ['content'],
+    ),
     'content.post.maxLength': config(
       z.int().min(1),
       2000,

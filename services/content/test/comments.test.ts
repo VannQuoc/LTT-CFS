@@ -46,6 +46,7 @@ async function fixture() {
         { comment: { ...leaked, removed: true }, position },
       ],
     }),
+    edit: vi.fn<CommentStore['edit']>().mockResolvedValue(true),
     remove: vi.fn<CommentStore['remove']>().mockResolvedValue(true),
     moderate: vi.fn<CommentStore['moderate']>().mockResolvedValue(true),
   };
@@ -222,6 +223,22 @@ it('trả lỗi gọn khi bình luận không tồn tại hoặc store gặp l�
         ).statusCode,
       ).toBe(status);
     }
+  } finally {
+    await app.close();
+  }
+});
+
+it('chuyển yêu cầu sửa bình luận cho kho dữ liệu của đúng người gọi', async () => {
+  const { app, store } = await fixture();
+  try {
+    const response = await app.server.inject({
+      method: 'PATCH',
+      url: '/internal/v1/content/comments/' + leaked.id,
+      headers,
+      payload: { body: 'Sửa @handle' },
+    });
+    expect(response.statusCode).toBe(204);
+    expect(store.edit).toHaveBeenCalledWith(actor, leaked.id, 'Sửa @handle');
   } finally {
     await app.close();
   }

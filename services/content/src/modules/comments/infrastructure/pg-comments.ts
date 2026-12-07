@@ -15,6 +15,7 @@ import {
   matchPostId,
   publicPostIdSql,
 } from '../../posts/infrastructure/pg-posts.js';
+import type { Mentions } from '../../mentions/infrastructure/mentions.js';
 import type { CommentStore } from '../application/comments.js';
 import type {
   Comment,
@@ -109,6 +110,7 @@ function mapComment(row: CommentRow): Comment {
     mine,
     removed,
     replyCount,
+    ...(!removed && row.mentions?.length && { mentions: row.mentions }),
     author: authorId && displayName ? { id: authorId, displayName } : null,
     anonymousLabel:
       label === 'post_author'
@@ -122,9 +124,15 @@ function mapComment(row: CommentRow): Comment {
 export class PgComments implements CommentStore {
   readonly #db: ServiceDatabase;
   readonly #roundingMinutes: () => number;
+  readonly #mentions: Mentions | undefined;
 
-  constructor(db: ServiceDatabase, roundingMinutes: () => number) {
+  constructor(
+    db: ServiceDatabase,
+    roundingMinutes: () => number,
+    mentions?: Mentions,
+  ) {
     this.#db = db;
+    this.#mentions = mentions;
     this.#roundingMinutes = roundingMinutes;
   }
 
@@ -171,13 +179,24 @@ export class PgComments implements CommentStore {
     `);
     const first = rows[0];
     if (!first) return undefined;
+    const mentions = await this.#mentions?.read(
+      this.#db,
+      'comment',
+      rows.flatMap(({ item }) =>
+        item && !item.removed ? [item.positionId] : [],
+      ),
+      actor,
+    );
     return {
       scopeId: first.scopeId,
       rows: rows.flatMap(({ item }) =>
         item
           ? [
               {
-                comment: mapComment(item),
+                comment: mapComment({
+                  ...item,
+                  mentions: mentions?.get(item.positionId),
+                }),
                 position: {
                   id: item.positionId,
                   createdAt: item.positionCreatedAt,
@@ -283,7 +302,32 @@ export class PgComments implements CommentStore {
         tx,
         activityEvent(randomUUID(), subject, { id: row.id }, row.createdAt),
       );
-      return mapComment(row);
+      await this.#mentions?.save(tx, 'comment', inserted.id, actor, draft.body);
+      const mentions = await this.#mentions?.read(
+        tx,
+        'comment',
+        [inserted.id],
+        actor,
+      );
+      return mapComment({ ...row, mentions: mentions?.get(inserted.id) });
+    });
+  }
+
+  async edit(actor: string, id: string, body: string) {
+    const match = matchCommentId(id);
+    if (!match) return false;
+    return this.#db.transaction(async (tx) => {
+      const [comment] = await tx.execute<{ id: string }>(sql`
+        UPDATE comments c SET body = ${body}
+        FROM posts p
+        WHERE p.id = c.post_id AND p.status = 'visible' AND (${publicSlicePost})
+          AND ${match} AND (${ownsComment(actor)})
+          AND c.status = 'visible' AND (${activeComment})
+        RETURNING c.id
+      `);
+      if (!comment) return false;
+      await this.#mentions?.save(tx, 'comment', comment.id, actor, body, true);
+      return true;
     });
   }
 

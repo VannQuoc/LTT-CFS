@@ -125,7 +125,10 @@ export function registerPostRoutes(
       const params = postParams.safeParse(request.params);
       if (!params.success) return failure(reply, 'p1.invalid_request');
       const { id } = params.data;
-      if (!actingAccount || !postId.safeParse(id).success)
+      if (
+        (actingAccount && !postId.safeParse(id).success) ||
+        (!actingAccount && definition === p1Routes.deletePagePost)
+      )
         return failure(reply, 'p1.invalid_request');
       const input =
         definition === p1Routes.editPost
@@ -136,6 +139,13 @@ export function registerPostRoutes(
         (!input.success || [...input.data.body].length > limits().maxBody)
       )
         return failure(reply, 'p1.invalid_request');
+      if (!actingAccount) {
+        if (!input?.success) return failure(reply, 'p1.invalid_request');
+        const updated = await store.edit(actor, id, input.data.body);
+        return updated
+          ? reply.code(204).send()
+          : failure(reply, 'p1.not_found');
+      }
       const manager = await managerLookup?.(actor, actingAccount, request.id);
       if (!manager) return failure(reply, 'gateway.act_as_forbidden');
       const page = {

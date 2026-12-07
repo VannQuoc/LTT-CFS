@@ -15,7 +15,7 @@ export interface PostStore {
     actor: string,
     id: string,
     body: string,
-    page: PagePostWrite,
+    page?: PagePostWrite,
   ): Promise<boolean>;
   list(
     actor: string,
@@ -36,6 +36,7 @@ export function publicPost(post: Post) {
     anonymous: post.anonymous,
     author: post.anonymous ? null : post.author,
     mine: post.mine,
+    ...(post.mentions?.length && { mentions: post.mentions }),
     ...(post.mediaIds?.length && { mediaIds: post.mediaIds }),
   };
 }

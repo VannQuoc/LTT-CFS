@@ -32,7 +32,7 @@ type Page<T> = { items: T[]; nextCursor: string | null };
 |---|---|---|---|
 | GET | `/api/content/feed?cursor=&limit=` | `limit` mặc định 20, tối đa 50 (khoá config) | `Page<PostItem>`, mới nhất trước, chỉ bài `visible` |
 | POST | `/api/content/posts` | `{ body: string; anonymous: boolean }` | `201` kèm `PostItem` |
-| PATCH | `/api/content/posts/:id` | `{ body: string }`, cần `X-Act-As` | `204` |
+| PATCH | `/api/content/posts/:id` | `{ body: string }`, chủ bài cá nhân hoặc người quản lý trang qua `X-Act-As` | `204` |
 | DELETE | `/api/content/posts/:id` | chủ bài cá nhân hoặc người có quyền quản lý bài của trang qua `X-Act-As` | `204` |
 
 Khi tắt `content.confession.enabled`, yêu cầu `POST` tạo bài ẩn danh trả `403 p1.forbidden`.
@@ -88,6 +88,7 @@ Quyền quản trị đầu tiên được cấp bằng lệnh vận hành chạ
 | GET | `/api/content/posts/:id/comments` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 1 |
 | POST | `/api/content/posts/:id/comments` | `{ body: string; anonymous: boolean; parentId?: string }` | `201` kèm `CommentItem` |
 | GET | `/api/content/comments/:id/replies` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 2 |
+| PATCH | `/api/content/comments/:id` | `{ body: string }`, chỉ chủ bình luận | `204` |
 | DELETE | `/api/content/comments/:id` | chỉ chủ bình luận | `204` |
 | POST | `/api/admin/comments/:id/hide` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
 | POST | `/api/admin/comments/:id/restore` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
@@ -164,3 +165,9 @@ Hai khoá là `display.appearance.allowedAccents` và `display.appearance.allowe
 ### Nội dung sau khi xoá tài khoản
 
 Content xoá bài công khai của người dùng và giữ nội dung ẩn danh sau khi gỡ liên kết tác giả. Bình luận công khai còn lại hiển thị «Người dùng đã xoá», có `author.id` là UUID nil `00000000-0000-0000-0000-000000000000` và `mine` là `false`. ID này không dẫn tới hồ sơ. Tra cứu hồ sơ cá nhân đã xoá trả 404. Khi có tính năng mention, mention tới hồ sơ đã xoá hiển thị dưới dạng văn bản thường và không tạo thông báo.
+
+## Nhắc tên trong bài viết và bình luận
+
+Content phân giải tối đa `content.mention.maxPerItem` handle cá nhân khác nhau theo thứ tự xuất hiện (mặc định 10). Dạng `@handle` không phân biệt hoa thường. Phần vượt giới hạn, nhắc chính mình, tài khoản bị chặn hoặc đã xoá và `@everyone` giữ nguyên dưới dạng văn bản. Khi sửa, chỉ tài khoản mới được nhắc nhận thông báo.
+
+Phản hồi tạo và danh sách chỉ có `mentions` khi còn mục hiển thị. Mỗi mục gồm `id` của tài khoản, `handle` hiện tại, `displayName` và `tokens` là các handle gốc đã chuẩn hoá (bỏ `@`, viết thường) để nhận diện trong `body`. Đổi handle giữ liên kết với cùng tài khoản. Content kiểm tra chặn giữa người được nhắc với tác giả và người xem. Bài hoặc bình luận ẩn danh vẫn trả `author: null`.

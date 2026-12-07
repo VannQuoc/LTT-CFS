@@ -11,7 +11,7 @@ export const contentNotificationRoute = {
 
 export const contentNotificationQuery = z.strictObject({
   id: z.uuid(),
-  kind: z.enum(['comment', 'reply', 'reaction', 'post_removed']),
+  kind: z.enum(['comment', 'reply', 'reaction', 'post_removed', 'mention']),
 });
 export const contentNotificationResult = z.strictObject({
   notice: z
@@ -55,6 +55,7 @@ export const activityNoticeType = z.enum([
   'comment',
   'reply',
   'reaction',
+  'mention',
   'post_removed',
   'follow',
   'friend_request',

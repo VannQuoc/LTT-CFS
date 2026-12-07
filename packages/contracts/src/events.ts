@@ -38,6 +38,7 @@ export const audienceChangedPayload = z.strictObject({ userId: z.uuid() });
 
 export const contentActivitySubjects = {
   comment: 'content.comment.created.v1',
+  mention: 'content.mention.created.v1',
   reply: 'content.reply.created.v1',
   reaction: 'content.reaction.added.v1',
   post_removed: 'content.post.removed.v1',

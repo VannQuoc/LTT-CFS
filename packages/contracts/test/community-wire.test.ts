@@ -100,6 +100,7 @@ describe('hợp đồng tài khoản Community', () => {
 
   it('đăng ký quyền của từng tuyến và lỗi xung đột', () => {
     for (const definition of Object.values(communityRoutes)) {
+      const mentionLookup = definition === communityRoutes.mentionLookup;
       const moderationOnly = definition === communityRoutes.moderationCommand;
       const notificationRecipient =
         definition === communityRoutes.notificationRecipient;
@@ -107,7 +108,7 @@ describe('hợp đồng tài khoản Community', () => {
         internalRoutes.allows('community', definition, 'notification'),
       ).toBe(notificationRecipient);
       expect(internalRoutes.allows('community', definition, 'gateway')).toBe(
-        !moderationOnly && !notificationRecipient,
+        !moderationOnly && !notificationRecipient && !mentionLookup,
       );
       expect(internalRoutes.allows('community', definition, 'moderation')).toBe(
         moderationOnly || definition === communityRoutes.permissionCheck,
@@ -117,7 +118,8 @@ describe('hợp đồng tài khoản Community', () => {
         definition === communityRoutes.permissionCheck ||
         definition === communityRoutes.managerPermission ||
         definition === communityRoutes.audienceKeys ||
-        notificationRecipient;
+        notificationRecipient ||
+        mentionLookup;
       expect(internalRoutes.allows('community', definition, 'content')).toBe(
         contentAllowed,
       );

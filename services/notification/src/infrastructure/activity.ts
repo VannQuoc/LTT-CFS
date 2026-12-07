@@ -83,6 +83,7 @@ export function consumeActivity(
     content('comment', true),
     content('reply', true),
     content('reaction', true),
+    content('mention', true),
     content('post_removed', false),
     community('follow', true),
     community('friend_request'),

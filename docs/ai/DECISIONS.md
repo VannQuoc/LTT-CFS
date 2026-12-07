@@ -330,3 +330,11 @@
 - **Vì sao**: Phân biệt quyền theo cặp người dùng và tài khoản với quyền theo nhóm và không gian. Cache cục bộ nhận sự kiện trực tiếp trên từng Gateway, với TTL tối đa 5 giây khi lỡ sự kiện. Hợp đồng bài giữ nguyên hình dạng phản hồi.
 - **Đừng đảo ngược khi**: Áp dụng vai trò editor với đúng người đã đăng trong điều kiện SQL. Giữ ID trang trong `author_id` để image cũ không nhận người đăng là chủ bài cá nhân. Dùng tuyến nội bộ riêng khi xoá bài của trang để Content phiên bản cũ không xử lý nhầm thành xoá bài cá nhân. Xoá tài khoản gỡ liên kết kiểm toán, giữ bài của trang. Dùng lịch sử phiên bản hiện có khi sửa bài.
 - **Nguồn**: T10.8, Plan 3 §4.3, Plan 4 §4.2 và §4.6.
+
+## D-047 · Nhắc tên lưu theo tài khoản và định tuyến trong Content
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Giữ ID tài khoản và các handle gốc theo từng nội dung. Consumer nhận ID tham chiếu và hỏi Content qua tuyến SERVICE hiện có. Content tra Community theo lô để lấy tên hiện tại và kiểm tra chặn.
+- **Vì sao**: Handle có thể đổi hoặc được cấp lại. Liên kết cũ giữ đúng tài khoản. Sự kiện và thông báo giữ kín danh tính tác giả ẩn danh.
+- **Đừng đảo ngược khi**: Giữ tham chiếu của tài khoản còn xuất hiện xuyên qua lần sửa, kiểm tra quyền ngay khi định tuyến và dùng khoá theo người nhận với dấu xoá tối thiểu để chặn ghi muộn sau erasure.
+- **Nguồn**: T15c, Plan 3 §5.2, Plan 4 §14.

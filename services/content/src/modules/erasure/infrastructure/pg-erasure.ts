@@ -8,6 +8,7 @@ import { enqueue, recordInbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { nilAuthorId } from '../../comments/domain/comment.js';
 
+import { lockMentionRecipient } from '../../mentions/infrastructure/mentions.js';
 import { erasureConsumer } from '../application/erasure.js';
 
 export async function eraseUser(
@@ -60,6 +61,13 @@ export async function eraseUser(
       sql`UPDATE comments SET hidden_by = ${nilAuthorId} WHERE hidden_by = ${userId}`,
     );
     await tx.execute(sql`DELETE FROM reactions WHERE user_id = ${userId}`);
+    await lockMentionRecipient(tx, userId);
+    await tx.execute(
+      sql`INSERT INTO erased_mention_recipients (user_id) VALUES (${userId}) ON CONFLICT DO NOTHING`,
+    );
+    await tx.execute(
+      sql`DELETE FROM content_mentions WHERE user_id = ${userId}`,
+    );
     await enqueue(tx, {
       subject: erasureCompletionSubjects.content,
       envelope: {

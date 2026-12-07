@@ -35,6 +35,10 @@ import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
 import { createManagerLookup } from './modules/posts/infrastructure/community.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
+import {
+  createMentionLookup,
+  Mentions,
+} from './modules/mentions/infrastructure/mentions.js';
 import { registerReactionRoutes } from './modules/reactions/http/routes.js';
 import { PgReactions } from './modules/reactions/infrastructure/pg-reactions.js';
 
@@ -102,9 +106,12 @@ export function createContentService(
       );
       const roundingMinutes = () =>
         settings.get('content.confession.roundingMinutes');
+      const mentions = new Mentions(createMentionLookup(options), () =>
+        settings.get('content.mention.maxPerItem'),
+      );
       registerPostRoutes(server, {
         cursors,
-        store: new PgPosts(database, roundingMinutes, media),
+        store: new PgPosts(database, roundingMinutes, media, mentions),
         managerLookup: createManagerLookup(options),
         confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService,
@@ -117,7 +124,7 @@ export function createContentService(
       });
       registerCommentRoutes(server, {
         cursors,
-        store: new PgComments(database, roundingMinutes),
+        store: new PgComments(database, roundingMinutes, mentions),
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -137,7 +144,9 @@ export function createContentService(
       });
     },
     async initialize() {
-      await database.execute(sql`SELECT 1 FROM posts, outbox LIMIT 0`);
+      await database.execute(sql`
+        SELECT 1 FROM posts, outbox, content_mentions, erased_mention_recipients LIMIT 0
+      `);
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();

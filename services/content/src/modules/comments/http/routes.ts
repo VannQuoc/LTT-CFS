@@ -4,6 +4,7 @@ import {
   commentParams,
   commentQuery,
   internalNewComment,
+  editPost,
   p1Routes,
   postParams,
 } from '@ltt/contracts';
@@ -68,6 +69,19 @@ export function registerCommentRoutes(
     if (result === 'invalid_request')
       return failure(reply, 'p1.invalid_request');
     return reply.code(201).send(commentItem.parse(publicComment(result)));
+  });
+
+  route(p1Routes.editComment, async (actor, request, reply) => {
+    const params = commentParams.safeParse(request.params);
+    const input = editPost.safeParse(request.body);
+    if (
+      !params.success ||
+      !input.success ||
+      [...input.data.body].length > limits().maxBody
+    )
+      return failure(reply, 'p1.invalid_request');
+    const updated = await store.edit(actor, params.data.id, input.data.body);
+    return updated ? reply.code(204).send() : failure(reply, 'p1.not_found');
   });
 
   for (const definition of [

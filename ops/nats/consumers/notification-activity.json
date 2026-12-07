@@ -9,6 +9,7 @@
   "replay_policy": "instant",
   "filter_subjects": [
     "evt.content.comment.created.v1",
+    "evt.content.mention.created.v1",
     "evt.content.reply.created.v1",
     "evt.content.reaction.added.v1",
     "evt.content.post.removed.v1",

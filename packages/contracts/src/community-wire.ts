@@ -270,7 +270,47 @@ export const audienceKeys = z.strictObject({
     .max(maxAudienceKeys),
 });
 
+export const mentionLookupBatchSize = 500;
+export const mentionLookupQuery = z.strictObject({
+  viewerId: z.uuid().optional(),
+  entries: z
+    .array(
+      z.strictObject({
+        key: z.int().nonnegative(),
+        actorId: z.uuid(),
+        target: z.union([
+          z.strictObject({
+            handle: z.string().regex(/^[a-z0-9][a-z0-9_.]{1,28}[a-z0-9]$/u),
+          }),
+          z.strictObject({ accountId: z.uuid() }),
+        ]),
+      }),
+    )
+    .min(1)
+    .max(mentionLookupBatchSize),
+});
+export const mentionLookupResult = z
+  .array(
+    z.strictObject({
+      key: z.int().nonnegative(),
+      id: z.uuid(),
+      userId: z.uuid(),
+      handle: z.string(),
+      displayName: z.string(),
+    }),
+  )
+  .max(mentionLookupBatchSize);
+
 export const communityRoutes = {
+  mentionLookup: {
+    ...internal(
+      'community',
+      'POST',
+      '/internal/v1/community/mentions/lookup',
+      'SERVICE',
+    ),
+    callers: ['content'],
+  },
   notificationRecipient: {
     ...internal(
       'community',

@@ -247,3 +247,7 @@ Gateway giữ kết quả tra quyền theo nhóm và không gian cho các tuyế
 ## Sau khi xoá tài khoản
 
 Tra cứu hồ sơ theo handle cũ trả 404 cho đến khi tài khoản khác đăng ký handle đó. Trong Content, bình luận công khai còn lại hiển thị «Người dùng đã xoá». Community tự chuyển quyền chủ nhóm cho thành viên có vai trò quản trị đủ điều kiện, hoặc cho chủ nhóm trường. Nếu thiếu người thay thế, chủ nhóm để trống. Trang nâng quản lý còn lại được thêm sớm nhất, ưu tiên UUID nhỏ nhất khi cùng thời điểm. Trang có thể còn nguyên với danh sách quản lý trống. Các tuyến chuyển chủ hiện có yêu cầu chủ hiện tại, nên quản trị viên hệ thống chưa có tuyến để gán lại chủ cho nhóm hoặc trang trống.
+
+## Tra cứu nhắc tên
+
+`POST /internal/v1/community/mentions/lookup` chỉ nhận token SERVICE của Content. Body gồm `entries` (tối đa 500) với `key`, `actorId` và `target: { handle }` hoặc `target: { accountId }`, kèm `viewerId` nếu cần lọc lượt chặn của người xem. Kết quả trả `key`, `id`, `userId`, `handle` hiện tại và `displayName` cho tài khoản cá nhân còn hoạt động và đủ điều kiện. Kiểm tra nhận thông báo dùng tuyến `notification-recipient` hiện có để áp dụng cả lượt chặn hai chiều và tắt tiếng.

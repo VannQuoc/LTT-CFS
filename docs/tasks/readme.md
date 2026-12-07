@@ -176,6 +176,8 @@ Plan 3 §5.12. Trong app, Web Push, email; cài đặt theo loại; email dội 
 - **T15a** — Trong app, Web Push VAPID cho kết quả báo cáo, xoá tài khoản và stack tuỳ chọn theo manifest. Xem [API Notification](../api/notification.md) và [runbook](../../ops/runbooks/notification.md).
 - **T15b** — Sự kiện còn thiếu, email và huỷ nhận. Đồng bộ `pts`, presence và WebSocket theo P2.
 
+- **T15c — Chờ review.** Nhắc tài khoản cá nhân trong bài viết và bình luận, thông báo trong app và xoá liên kết theo sự kiện xoá tài khoản. `MENTION_EVERYONE` ngoài phạm vi vì chưa có tuyến đăng bài trong không gian nhóm.
+
 ### T16 — `moderation` (P1)
 Plan 3 §5.17. Báo cáo gộp thành hồ sơ, giữ bằng chứng, hàng đợi, xử lý theo bậc, kháng nghị, hàng đợi ảnh nhạy cảm, nhật ký kiểm toán.
 

@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T10.8, kiểm tra quyền sớm và đăng bài với tư cách trang tổ chức.
+- **Issue**: T15c, nhắc tên trong bài viết và bình luận.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Kiểm tra quyền theo không gian và `X-Act-As` tại Gateway, rồi kiểm tra lại vai trò quản lý tại Content khi ghi.
-- **Tiêu chí xong**: Thu hồi quyền theo sự kiện, khớp đúng trang và không gian, tách tác giả hiển thị khỏi người thao tác, bảo vệ luồng ẩn danh.
-- **Đã xong**: Mã và hai migration cộng thêm chưa commit trên `5f127cc`. Turbo lint, typecheck, test, build đạt cho bốn package. PostgreSQL 18.4 đạt Community 57/57, Content 22/22. Gateway JetStream NATS 2.12.4 đạt 1/1, quyền phát và nhận đạt 2/2 chủ đề. Kiến trúc, contracts, ma trận tuyến, stack tĩnh và agent kit đạt.
-- **Còn lại**: Test tích hợp hạn mức Valkey chưa chạy được do Testcontainers thiếu container runtime trên máy Windows.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration --reporter=dot`.
-- **Cập nhật**: 2026-12-07 14:08 +07:00
+- **Mục tiêu**: Lưu nhắc tên theo ID tài khoản và gửi thông báo trong app qua tuyến SERVICE.
+- **Tiêu chí xong**: Giới hạn theo nội dung, giữ liên kết khi đổi handle, thông báo cho mục mới, bảo vệ ẩn danh và lọc khi chặn, xoá hoặc mất quyền xem.
+- **Đã xong**: Thay đổi chưa commit trên `e310565`. Turbo đạt 23/23 tác vụ. Tích hợp PostgreSQL 18.4 và NATS 2.12.4 đạt Content 22/22, Community 57/57, Notification 4/4. Luồng liên dịch vụ đạt 6/6, ACL nhắc tên đạt 3/3. Kiến trúc, contracts, ma trận gọi nội bộ và stack tĩnh đạt.
+- **Còn lại**: Review. `check-nats.mjs` cần Docker. `MENTION_EVERYONE` ngoài phạm vi vì chưa có tuyến đăng bài trong nhóm.
+- **Lệnh tiếp tục**: `git diff --check` và review thay đổi chưa commit.
+- **Cập nhật**: 2026-12-07 14:30 +07:00
 
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.

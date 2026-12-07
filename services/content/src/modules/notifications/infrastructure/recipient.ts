@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import {
   activeComment,
   activePost,
+  publicSlicePost,
 } from '../../moderation/infrastructure/visibility.js';
 
 export async function findNotificationRecipient(
@@ -12,6 +13,7 @@ export async function findNotificationRecipient(
   { id, kind }: z.output<typeof contentNotificationQuery>,
   allowed: (recipientId: string, actorId: string | null) => Promise<boolean>,
 ) {
+  if (kind === 'mention') return findMentionRecipient(db, id, allowed);
   // Giải mã tác giả ẩn danh trong Content, chỉ trả thông tin định tuyến cho Notification.
   const source =
     kind === 'reaction'
@@ -54,6 +56,55 @@ export async function findNotificationRecipient(
     return { notice: null };
   const { actorId, recipientId, objectId, postId } = target;
   if (recipientId === actorId || !(await allowed(recipientId, actorId)))
+    return { notice: null };
+  return { notice: { recipientId, objectId, postId } };
+}
+
+async function findMentionRecipient(
+  db: DbSession,
+  id: string,
+  allowed: (recipientId: string, actorId: string | null) => Promise<boolean>,
+) {
+  const [row] = await db.execute<{
+    recipientId: string;
+    actorId: string | null;
+    postActorId: string | null;
+    objectId: string;
+    postId: string;
+  }>(sql`
+    SELECT m.user_id AS "recipientId",
+      CASE WHEN c.id IS NOT NULL THEN coalesce(ca.user_id, c.author_id)
+        ELSE post_author.user_id END AS "actorId",
+      post_author.user_id AS "postActorId",
+      coalesce(c.public_id, c.id, p.id) AS "objectId",
+      coalesce(p.public_id, p.id) AS "postId"
+    FROM content_mentions m
+    LEFT JOIN comments c ON c.id = m.comment_id
+    JOIN posts p ON p.id = coalesce(m.post_id, c.post_id)
+    LEFT JOIN comments parent ON parent.id = c.parent_id
+    LEFT JOIN anonymous_authorship ca ON ca.content_type = 'comment' AND ca.content_id = c.id
+    LEFT JOIN anonymous_authorship pa ON pa.content_type = 'post' AND pa.content_id = p.id
+    CROSS JOIN LATERAL (SELECT CASE
+      WHEN p.anonymous THEN pa.user_id
+      WHEN p.author_account_id IS NOT NULL THEN p.actor_user_id
+      ELSE p.author_id END AS user_id) post_author
+    WHERE m.id = ${id} AND p.status = 'visible' AND (${publicSlicePost})
+      AND (c.id IS NULL OR (c.status = 'visible' AND (${activeComment})))
+      AND (parent.id IS NULL OR (parent.moderation_hidden_at IS NULL AND parent.moderation_removed_at IS NULL))
+  `);
+  if (
+    !row?.actorId ||
+    row.actorId === row.recipientId ||
+    !(await allowed(row.recipientId, row.actorId))
+  )
+    return { notice: null };
+  const { recipientId, objectId, postId, postActorId } = row;
+  if (
+    postActorId &&
+    postActorId !== recipientId &&
+    postActorId !== row.actorId &&
+    !(await allowed(recipientId, postActorId))
+  )
     return { notice: null };
   return { notice: { recipientId, objectId, postId } };
 }

@@ -10,6 +10,7 @@ import { publicSlicePost } from '../../moderation/infrastructure/visibility.js';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { InvalidPostMedia } from '../application/posts.js';
+import type { Mentions } from '../../mentions/infrastructure/mentions.js';
 import type { createMediaClient } from './media.js';
 import type { PagePostWrite, PostStore } from '../application/posts.js';
 import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
@@ -58,6 +59,7 @@ function mapPost(row: PostRow): Post {
     anonymous: row.anonymous,
     status: row.status,
     mine: row.mine,
+    ...(row.mentions?.length && { mentions: row.mentions }),
     ...(row.mediaIds?.length && { mediaIds: row.mediaIds }),
     author:
       !row.anonymous && row.authorId && row.authorDisplayName
@@ -69,6 +71,13 @@ function mapPost(row: PostRow): Post {
 function pageWrite(actor: string, page: PagePostWrite) {
   return sql`NOT p.anonymous AND p.author_account_id = ${page.accountId}
     AND (${!page.ownOnly} OR p.actor_user_id = ${actor})`;
+}
+
+function personalWrite(actor: string) {
+  return sql`p.author_account_id IS NULL AND CASE WHEN p.anonymous THEN EXISTS (
+    SELECT 1 FROM anonymous_authorship a
+    WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
+  ) ELSE p.author_id = ${actor} END`;
 }
 
 export async function publishPostMedia(tx: DbSession, postId: string) {
@@ -104,6 +113,7 @@ export async function publishPostMedia(tx: DbSession, postId: string) {
 export class PgPosts implements PostStore {
   readonly #db: ServiceDatabase;
   readonly #roundingMinutes: () => number;
+  readonly #mentions: Mentions | undefined;
 
   private readonly media: ReturnType<typeof createMediaClient> | undefined;
 
@@ -111,9 +121,11 @@ export class PgPosts implements PostStore {
     db: ServiceDatabase,
     roundingMinutes: () => number,
     media?: ReturnType<typeof createMediaClient>,
+    mentions?: Mentions,
   ) {
     this.#db = db;
     this.media = media;
+    this.#mentions = mentions;
     this.#roundingMinutes = roundingMinutes;
   }
 
@@ -132,7 +144,7 @@ export class PgPosts implements PostStore {
         ${accountId ?? null}, ${accountId ? actor : null})
     `;
     const returning = sql`RETURNING ${projection(roundingMinutes)}, ${!accountId}::boolean AS mine`;
-    if (!post.anonymous && !post.mediaIds?.length) {
+    if (!this.#mentions && !post.anonymous && !post.mediaIds?.length) {
       const [row] = await this.#db.execute<PostRow>(
         sql`${insert} ${returning}`,
       );
@@ -160,7 +172,13 @@ export class PgPosts implements PostStore {
             VALUES (${row.id}, ${position}, ${id})`);
         await publishPostMedia(tx, row.id);
       }
-      return mapPost({ ...row, mediaIds: post.mediaIds });
+      await this.#mentions?.save(tx, 'post', row.id, actor, post.body);
+      const mentions = await this.#mentions?.read(tx, 'post', [row.id], actor);
+      return mapPost({
+        ...row,
+        mediaIds: post.mediaIds,
+        mentions: mentions?.get(row.id),
+      });
     });
   }
 
@@ -186,22 +204,36 @@ export class PgPosts implements PostStore {
       WHERE (${publicSlicePost}) ${byStatus} ${before}
       ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
     `);
+    const mentions = await this.#mentions?.read(
+      this.#db,
+      'post',
+      rows.map((row) => row.positionId),
+      actor,
+    );
     return rows.map((row) => ({
-      post: mapPost(row),
+      post: mapPost({ ...row, mentions: mentions?.get(row.positionId) }),
       position: { id: row.positionId, createdAt: row.positionCreatedAt },
     }));
   }
 
-  async edit(actor: string, id: string, body: string, page: PagePostWrite) {
+  async edit(actor: string, id: string, body: string, page?: PagePostWrite) {
     const match = matchPostId(id);
     if (!match) return false;
-    const [post] = await this.#db.execute<{ id: string }>(sql`
-      UPDATE posts p SET body = ${body}
-      WHERE ${match} AND ${pageWrite(actor, page)}
-        AND p.withdrawn_at IS NULL AND p.erased_at IS NULL AND p.moderation_removed_at IS NULL
-      RETURNING p.id
-    `);
-    return !!post;
+    return this.#db.transaction(async (tx) => {
+      const [post] = await tx.execute<{
+        id: string;
+        actorId: string | null;
+      }>(sql`
+        UPDATE posts p SET body = ${body}
+        WHERE ${match} AND ${page ? pageWrite(actor, page) : personalWrite(actor)}
+          AND p.withdrawn_at IS NULL AND p.erased_at IS NULL AND p.moderation_removed_at IS NULL
+        RETURNING p.id, CASE WHEN p.author_account_id IS NULL THEN ${actor}::uuid
+          ELSE p.actor_user_id END AS "actorId"
+      `);
+      if (!post) return false;
+      await this.#mentions?.save(tx, 'post', post.id, post.actorId, body, true);
+      return true;
+    });
   }
 
   async remove(actor: string, id: string, page?: PagePostWrite) {
@@ -213,15 +245,7 @@ export class PgPosts implements PostStore {
         status = 'hidden', hidden_at = now(), hidden_by = ${anonymousAuthorPlaceholder}
       WHERE ${match}
         AND p.withdrawn_at IS NULL AND p.erased_at IS NULL
-        AND (${
-          page
-            ? pageWrite(actor, page)
-            : sql`
-          p.author_account_id IS NULL AND CASE WHEN p.anonymous THEN EXISTS (
-            SELECT 1 FROM anonymous_authorship a
-            WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-          ) ELSE p.author_id = ${actor} END`
-        })
+        AND (${page ? pageWrite(actor, page) : personalWrite(actor)})
       RETURNING p.id, coalesce(p.public_id, p.id) AS public_id
     `);
       if (!post) return false;

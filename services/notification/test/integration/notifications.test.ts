@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import {
+  activityEvent,
+  contentActivitySubjects,
   erasureCompletionSubjects,
   moderationCaseClosed,
   notificationRoutes,
@@ -25,6 +27,11 @@ import {
   consumerName,
   PgNotifications,
 } from '../../src/infrastructure/pg-notifications.js';
+import { consumeActivity } from '../../src/infrastructure/activity.js';
+import {
+  activityConsumerName,
+  PgActivity,
+} from '../../src/infrastructure/pg-activity.js';
 import { PgPush } from '../../src/infrastructure/pg-push.js';
 
 let db: ServiceDatabase;
@@ -281,6 +288,19 @@ it('JetStream giao kết quả đóng hồ sơ và bỏ qua sự kiện phát l�
     stream_name: 'EVENTS',
     config,
   });
+  const activityConfig = JSON.parse(
+    await readFile(
+      new URL(
+        '../../../../ops/nats/consumers/notification-activity.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  ) as object;
+  await admin('$JS.API.CONSUMER.CREATE.EVENTS.' + activityConsumerName, {
+    stream_name: 'EVENTS',
+    config: activityConfig,
+  });
   const { recipientId, objectId, occurredAt } = item();
   const ignored = randomUUID();
   const registry = new NotificationTypeRegistry([new CaseOutcome()]);
@@ -335,5 +355,57 @@ it('JetStream giao kết quả đóng hồ sơ và bỏ qua sự kiện phát l�
   expect(await store.unread(ignored)).toEqual({ count: 0 });
   expect((await store.list(recipientId, undefined, 10)).items).toEqual([
     expect.objectContaining({ objectId, count: 1, outcome: 'violation' }),
+  ]);
+
+  const mentioned = randomUUID();
+  const postId = randomUUID();
+  const ref = randomUUID();
+  const loadContent = vi.fn(async () => ({
+    notice: { recipientId: mentioned, objectId, postId },
+  }));
+  const handledActivity = vi.fn(
+    consumeActivity(
+      new PgActivity(db),
+      {
+        eligible: async () => false,
+        loadContent,
+        loadAppeal: async () => ({ notice: null }),
+      },
+      () => 60,
+    ),
+  );
+  const activity = runDurableConsumer(conn, {
+    signal: controller.signal,
+    name: activityConsumerName,
+    timeout: 3000,
+    maxDeliver: 3,
+    retryMs: 20,
+    failed: vi.fn(),
+    handle: handledActivity,
+  });
+  cleanup.defer(async () => {
+    controller.abort();
+    await activity;
+  });
+  const mention = activityEvent(
+    randomUUID(),
+    contentActivitySubjects.mention,
+    { id: ref },
+    occurredAt,
+  );
+  await publish(mention);
+  await vi.waitFor(async () =>
+    expect((await store.list(mentioned, undefined, 10, true)).items).toEqual([
+      expect.objectContaining({ objectId, type: 'mention', count: 1 }),
+    ]),
+  );
+  await conn.request(
+    'evt.' + mention.subject,
+    JSON.stringify(mention.envelope),
+  );
+  await vi.waitFor(() => expect(handledActivity).toHaveBeenCalledTimes(2));
+  expect(loadContent).toHaveBeenLastCalledWith('mention', ref);
+  expect((await store.list(mentioned, undefined, 10, true)).items).toEqual([
+    expect.objectContaining({ objectId, type: 'mention', count: 1 }),
   ]);
 });
