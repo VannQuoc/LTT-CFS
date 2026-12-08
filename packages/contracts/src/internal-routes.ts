@@ -1,3 +1,17 @@
+import { campusRoutes } from './campus-wire.js';
+import { mediaRoutes, mediaServiceRoutes } from './media-wire.js';
+import {
+  moderationContentRoutes,
+  campusModerationRoutes,
+  moderationRoutes,
+} from './moderation-wire.js';
+import {
+  appealNotificationRoute,
+  contentNotificationRoute,
+  moderationNotificationRoute,
+  notificationRoutes,
+} from './notification-wire.js';
+import { settingsHttpRoutes } from './settings-api.js';
 import { identityRoutes } from './identity-wire.js';
 import { communityRoutes } from './community-wire.js';
 import { p1Routes } from './p1-wire.js';
@@ -13,6 +27,7 @@ export type InternalRouteDefinition = InternalRoute & {
   readonly target: string;
   readonly permission: string;
   readonly callers: readonly string[];
+  readonly actAs?: boolean;
 };
 
 function routeKey(target: string, route: InternalRoute) {
@@ -57,18 +72,6 @@ export function defineInternalRoutes(
   });
 }
 
-const settingsScopes = [
-  { path: '/internal/v1/settings/platform/:key', permission: 'PLATFORM_ADMIN' },
-  {
-    path: '/internal/v1/settings/school/:scopeId/:key',
-    permission: 'MANAGE_SCHOOL_SETTINGS',
-  },
-  {
-    path: '/internal/v1/settings/group/:scopeId/:key',
-    permission: 'MANAGE_GROUP',
-  },
-] as const;
-
 export const internalRoutes = defineInternalRoutes([
   {
     target: 'sample',
@@ -77,23 +80,34 @@ export const internalRoutes = defineInternalRoutes([
     permission: 'PLATFORM_ADMIN',
     callers: [],
   },
-  ...settingsScopes.flatMap(({ path, permission }) => [
-    {
-      target: 'settings',
-      method: 'PUT',
+  ...settingsHttpRoutes.map(
+    ({ method, path, target, permission, callers }) => ({
+      method,
       path,
+      target,
       permission,
-      callers: ['gateway'],
-    } as const,
-    {
-      target: 'settings',
-      method: 'GET',
-      path: `${path}/history`,
-      permission,
-      callers: ['gateway'],
-    } as const,
-  ]),
+      callers,
+    }),
+  ),
   ...identityRoutes.map((route) => ({ ...route, target: 'identity' })),
   ...Object.values(p1Routes),
   ...Object.values(communityRoutes),
+  ...Object.values(campusRoutes),
+  ...Object.values(moderationContentRoutes),
+  ...Object.values(campusModerationRoutes),
+  contentNotificationRoute,
+  appealNotificationRoute,
+  moderationNotificationRoute,
+  ...Object.values(notificationRoutes),
+  ...Object.values(mediaRoutes),
+  ...Object.values(mediaServiceRoutes),
+  ...Object.values(moderationRoutes).map(
+    ({ method, path, target, permission, callers }) => ({
+      method,
+      path,
+      target,
+      permission,
+      callers,
+    }),
+  ),
 ]);

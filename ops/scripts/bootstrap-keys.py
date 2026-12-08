@@ -13,7 +13,7 @@ import tempfile
 directory = Path(sys.argv[1])
 public_file = Path(sys.argv[2])
 os.umask(0o077)
-roles = ("admin", "sample", "settings", "gateway", "identity", "content", "community")
+roles = ("admin", "sample", "settings", "gateway", "identity", "content", "community", "moderation", "notification", "media", "campus")
 ed25519_private_prefix = bytes.fromhex("302e020100300506032b657004220420")
 ed25519_public_prefix = bytes.fromhex("302a300506032b6570032100")
 
@@ -80,29 +80,78 @@ def jwk(role):
     }
 
 
+def notification_vapid():
+    path = directory / "notification_vapid_key"
+    save(path, b"" if path.exists() else openssl("genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"))
+
+
 def main():
     if sys.argv[3:] == ["--content-only"]:
         for kind in ("database", "migrate"):
             save(directory / f"content_{kind}", secrets.token_hex(32).encode())
         save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
+        jwk("content")
         print(nkey("content"))
+        return
+    if sys.argv[3:] == ["--content-jwk"]:
+        print(json.dumps(jwk("content")))
         return
     if sys.argv[3:] == ["--community-only"]:
         for kind in ("database", "migrate"):
             save(directory / f"community_{kind}", secrets.token_hex(32).encode())
         print(nkey("community"))
         return
+    if sys.argv[3:] == ["--campus-only"]:
+        for kind in ("database", "migrate"):
+            save(directory / f"campus_{kind}", secrets.token_hex(32).encode())
+        jwk("campus")
+        print(nkey("campus"))
+        return
+    if sys.argv[3:] == ["--campus-jwk"]:
+        print(json.dumps(jwk("campus")))
+        return
+    if sys.argv[3:] == ["--moderation-only"]:
+        for kind in ("database", "migrate"):
+            save(directory / f"moderation_{kind}", secrets.token_hex(32).encode())
+        jwk("moderation")
+        print(nkey("moderation"))
+        return
+    if sys.argv[3:] == ["--moderation-jwk"]:
+        print(json.dumps(jwk("moderation")))
+        return
+    if sys.argv[3:] == ["--media-only"]:
+        for kind in ("database", "migrate"):
+            save(directory / f"media_{kind}", secrets.token_hex(32).encode())
+        print(nkey("media"))
+        return
+    if sys.argv[3:] == ["--notification-only"]:
+        for kind in ("database", "migrate"):
+            save(directory / f"notification_{kind}", secrets.token_hex(32).encode())
+        jwk("notification")
+        notification_vapid()
+        print(nkey("notification"))
+        return
+    if sys.argv[3:] == ["--notification-jwk"]:
+        print(json.dumps(jwk("notification")))
+        return
     passwords = ["pg_admin", "operator_token", "backup_cipher_pass", "repo_cipher_pass"]
-    passwords += [f"{service}_{kind}" for service in ("sample", "settings", "identity", "content", "community") for kind in ("database", "migrate")]
+    passwords += [f"{service}_{kind}" for service in ("sample", "settings", "identity", "content", "community", "moderation", "notification", "media", "campus") for kind in ("database", "migrate")]
     passwords += ["valkey_sample", "valkey_settings", "valkey_gateway"]
     for name in passwords:
         save(directory / name, secrets.token_hex(32).encode())
     for name in ("auth_hash", "refresh_encryption", "mfa_encryption"):
         save(directory / f"identity_{name}_key", secrets.token_urlsafe(32).encode())
     save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
-    keys = {"keys": [jwk(role) for role in ("jwt", "sample", "settings", "gateway")]}
-    jwks = save(public_file, (json.dumps(keys) + "\n").encode())
-    if json.loads(jwks) != keys:
+    base_keys = [jwk(role) for role in ("jwt", "sample", "settings", "gateway")]
+    keys = {"keys": [*base_keys, jwk("moderation"), jwk("notification"), jwk("content"), jwk("campus")]}
+    notification_vapid()
+    encoded = (json.dumps(keys) + "\n").encode()
+    jwks = json.loads(save(public_file, encoded))
+    if jwks in tuple({"keys": keys["keys"][:end]} for end in range(len(base_keys), len(keys["keys"]))):
+        with tempfile.NamedTemporaryFile(dir=public_file.parent, delete=False) as temporary:
+            temporary.write(encoded)
+        os.replace(temporary.name, public_file)
+    elif jwks != keys:
         raise ValueError("Existing JWKS does not match bootstrap signing keys")
     for role in roles:
         print(nkey(role))

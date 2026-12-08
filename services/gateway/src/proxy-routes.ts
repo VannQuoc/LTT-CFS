@@ -1,5 +1,10 @@
 import { BlockList, isIP } from 'node:net';
 import {
+  actingAccountHeader,
+  actingAccountId,
+  actAsHeader,
+  newPost,
+  hasPermission,
   identityAccess,
   identityGatewayRoutes,
   identityInternalAccess,
@@ -29,6 +34,7 @@ import {
   p1Failure,
   p1Problem,
   p1Routes,
+  settingsProblem,
 } from '@ltt/contracts';
 import type {
   FastifyReply,
@@ -36,6 +42,11 @@ import type {
   ServiceDefinition,
 } from '@ltt/service-kit';
 import type { createGatewayAuthentication } from './authentication.js';
+import { registerMediaProxies } from './media-proxy-routes.js';
+import { registerNotificationProxies } from './notification-proxy-routes.js';
+import { registerCampusProxies } from './campus-proxy-routes.js';
+import { registerModerationProxies } from './moderation-proxy-routes.js';
+import { registerSettingsProxies } from './settings-proxy-routes.js';
 import { registerCommunityProxies } from './community-proxy-routes.js';
 import type { createInternalHttp } from './internal-http.js';
 import { registerP1Proxies } from './p1-proxy-routes.js';
@@ -43,10 +54,13 @@ import type { ExposeRoute } from './p1-proxy-routes.js';
 import { retryAfterSeconds } from './rate-limit.js';
 import type { createGatewayRateLimit } from './rate-limit.js';
 
+import type { createPermissionCache } from './permission-cache.js';
+
 export type GatewayProxy = {
   call: ReturnType<typeof createInternalHttp>;
   authenticate: ReturnType<typeof createGatewayAuthentication>['authenticate'];
   rateLimit: ReturnType<typeof createGatewayRateLimit>;
+  permissions?: ReturnType<typeof createPermissionCache>;
   publicOrigin: string;
   trustedPeers: readonly string[];
 };
@@ -137,7 +151,14 @@ function sendAccess(reply: FastifyReply, body: unknown) {
 
 export function registerProxyRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
-  { call, authenticate, rateLimit, publicOrigin, trustedPeers }: GatewayProxy,
+  {
+    call,
+    authenticate,
+    rateLimit,
+    permissions,
+    publicOrigin,
+    trustedPeers,
+  }: GatewayProxy,
 ) {
   const peers = new BlockList();
   for (const peer of trustedPeers) {
@@ -159,6 +180,10 @@ export function registerProxyRoutes(
   }
 
   const { register, login, refresh, sessions, revoke } = identityGatewayRoutes;
+
+  server.addHook('onRequest', async (request) => {
+    delete request.headers[actingAccountHeader];
+  });
 
   const expose: ExposeRoute = (definition, handler, p1 = false, prepare) => {
     const permission = definition.route.permission;
@@ -186,6 +211,14 @@ export function registerProxyRoutes(
       },
       async handler(request, reply) {
         try {
+          const settings = definition.target === 'settings';
+          let prepared = settings ? prepare?.(request) : undefined;
+          const invalidInput = () =>
+            reply
+              .code(400)
+              .type('application/problem+json')
+              .send(p1Failure('p1.invalid_request'));
+          if (settings && prepare && !prepared) return invalidInput();
           const authorization = header(request, 'authorization');
           const token = accessRequired
             ? /^Bearer ([^\s,]+)$/iu.exec(authorization ?? '')?.[1]
@@ -201,12 +234,74 @@ export function registerProxyRoutes(
           );
           if (wait > 0) return rateLimited(reply, wait);
           if (accessRequired && !principal) return invalidSession(reply);
-          const prepared = prepare?.(request);
-          if (prepare && !prepared)
-            return reply
-              .code(400)
-              .type('application/problem+json')
-              .send(p1Failure('p1.invalid_request'));
+          if (!settings) prepared = prepare?.(request);
+          if (prepare && !prepared) return invalidInput();
+          let actingAccount: string | undefined;
+          if (request.headers[actAsHeader] !== undefined) {
+            const parsed = actingAccountId.safeParse(
+              header(request, actAsHeader),
+            );
+            if (
+              !('actAs' in definition.route) ||
+              !definition.route.actAs ||
+              !parsed.success
+            )
+              return invalidInput();
+            if (definition.route === p1Routes.createPost) {
+              const post = newPost.safeParse(request.body);
+              if (!post.success || post.data.anonymous) return invalidInput();
+            }
+            if (!principal || !permissions)
+              throw new Error('Nguồn quyền chưa sẵn sàng.');
+            const accountId = parsed.data.toLowerCase();
+            if (
+              !(await permissions.manager(
+                principal.userId,
+                accountId,
+                request.id,
+              ))
+            ) {
+              const body = p1Failure('gateway.act_as_forbidden');
+              return reply
+                .code(body.status)
+                .type('application/problem+json')
+                .send(body);
+            }
+            actingAccount = accountId;
+          }
+
+          if (
+            'spacePermission' in definition &&
+            definition.spacePermission &&
+            principal &&
+            permissions
+          ) {
+            const groupId = prepared?.params?.id;
+            const spaceId =
+              prepared?.params?.[definition.spacePermission.spaceParam];
+            if (!groupId || !spaceId) return invalidInput();
+            const result = await permissions.space(
+              principal.userId,
+              groupId,
+              spaceId,
+              request.id,
+            );
+            const code = !result?.member
+              ? 'p1.not_found'
+              : !hasPermission(
+                    BigInt(result.permissions),
+                    definition.spacePermission.flag,
+                  )
+                ? 'p1.forbidden'
+                : undefined;
+            if (code) {
+              const body = p1Failure(code);
+              return reply
+                .code(body.status)
+                .type('application/problem+json')
+                .send(body);
+            }
+          }
           if (permission === 'SYSTEM_ADMIN' && authorization) {
             const access = await call('identity', p1Routes.adminAccess, {
               authorization,
@@ -242,14 +337,21 @@ export function registerProxyRoutes(
               ...prepared,
               ...options,
               requestId: request.id,
+              ...(!upstream &&
+                actingAccount && { actingAccountId: actingAccount }),
               ...(idempotencyKey && { idempotencyKey }),
               ...(accessRequired && authorization && { authorization }),
             });
+            if (response.status === 304 && target === 'campus') return response;
             if (!response.ok) {
               const json: unknown = await response.json();
-              const body = p1
-                ? p1Problem.parse(json)
-                : identityProblem.parse(json);
+              const schema =
+                target === 'settings'
+                  ? settingsProblem
+                  : p1
+                    ? p1Problem
+                    : identityProblem;
+              const body = schema.parse(json);
               if (response.status !== body.status)
                 throw new Error('Status Identity không khớp hợp đồng.');
               if (
@@ -435,4 +537,9 @@ export function registerProxyRoutes(
 
   registerP1Proxies(expose);
   registerCommunityProxies(expose);
+  registerSettingsProxies(expose);
+  registerModerationProxies(expose);
+  registerCampusProxies(expose);
+  registerNotificationProxies(expose);
+  registerMediaProxies(expose);
 }

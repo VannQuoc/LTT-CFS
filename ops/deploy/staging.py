@@ -69,10 +69,20 @@ def check(manifest, profile):
         services["content"] = "CONTENT"
     if "community" in manifest["images"]:
         services["community"] = "COMMUNITY"
+    if "moderation" in manifest["images"]:
+        services["moderation"] = "MODERATION"
+    if "notification" in manifest["images"]:
+        services["notification"] = "NOTIFICATION"
+    if "campus" in manifest["images"]:
+        services["campus"] = "CAMPUS"
+    if "media" in manifest["images"]:
+        services.update({"media": "MEDIA", "media-worker": "MEDIA_WORKER"})
     edge_networks = {"caddy": {"ltt_edge", "ltt_tunnel", "ltt_api-proxy"},
                      "gateway": {"ltt_api-proxy", "ltt_app", "ltt_data"},
                      "identity": {"ltt_app", "ltt_data"}, "content": {"ltt_app", "ltt_data"},
-                     "community": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
+                     "community": {"ltt_app", "ltt_data"}, "moderation": {"ltt_app", "ltt_data"},
+                     "notification": {"ltt_app", "ltt_data"}, "media": {"ltt_app", "ltt_data"},
+                     "media-worker": {"ltt_app", "ltt_data"}, "campus": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]
@@ -83,18 +93,34 @@ def check(manifest, profile):
         assert resources["MemoryBytes"] == int(memory[:-1]) * 1024 * 1024, service
         assert resources["NanoCPUs"] == int(Decimal(settings[f"{prefix}_CPU"]) * 10**9), service
         # Alloy giữ WAL trong volume riêng nên cũng dừng bản cũ trước (khối stateful của stack).
-        order = "stop-first" if service in ("postgres", "nats", "valkey", "alloy") else "start-first"
+        order = "stop-first" if service in ("postgres", "nats", "valkey", "alloy", "media-worker") else "start-first"
         assert spec["UpdateConfig"]["Order"] == order and spec["UpdateConfig"]["Parallelism"] == 1, service
         assert task["ContainerSpec"]["Healthcheck"]["Test"], service
         assert not info.get("Endpoint", {}).get("Ports"), service
         assert spec["Mode"]["Replicated"]["Replicas"] == (0 if service == "cloudflared" else 1), service
+        if service == "media-worker":
+            swarm.ready(service, manifest["images"]["media"])
         if service in IMAGES:
             swarm.ready(service, manifest["images"][service])
         if service in ROLLOUT_SERVICES:
             assert "APP_ENV=staging" in task["ContainerSpec"]["Env"], service
+        if service == "identity":
+            container = task["ContainerSpec"]
+            for env_name, secret_name in (("KEY_ID", "erasure_ledger_key_id"),
+                                          ("APP_KEY", "erasure_ledger_app_key")):
+                assert f"ERASURE_LEDGER_{env_name}_FILE=/run/secrets/{secret_name}" in container["Env"]
+                assert any(secret["SecretName"] == secret_name and secret["File"]["Name"] == secret_name
+                           for secret in container["Secrets"])
+            for env_name in ("ENDPOINT", "REGION", "BUCKET"):
+                assert not any(entry.startswith(f"ERASURE_LEDGER_{env_name}=")
+                               and not entry.endswith("=") for entry in container["Env"])
         if service == "content":
             container = task["ContainerSpec"]
             assert "CONTENT_CURSOR_KEY_FILE=/run/secrets/content_cursor_key" in container["Env"]
+            assert "SERVICE_SIGNING_KEY_FILE=/run/secrets/content_signing_key" in container["Env"]
+            assert any(secret["SecretName"] == "content_signing_key"
+                       and secret["File"]["Name"] == "content_signing_key"
+                       for secret in container["Secrets"])
             assert any(secret["SecretName"] == "content_cursor_key"
                        and secret["File"]["Name"] == "content_cursor_key"
                        for secret in container["Secrets"])
@@ -104,6 +130,34 @@ def check(manifest, profile):
             assert "NATS_CREDS_FILE=/run/secrets/nats_creds" in container["Env"]
             assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
                 ("community_database_url", "database_url"), ("nats_community", "nats_creds")}
+        if service == "moderation":
+            container = task["ContainerSpec"]
+            assert {"DATABASE_URL_FILE=/run/secrets/database_url",
+                    "NATS_CREDS_FILE=/run/secrets/nats_creds",
+                    "SERVICE_SIGNING_KEY_FILE=/run/secrets/moderation_signing_key",
+                    "IDENTITY_ORIGIN=http://identity:3000",
+                    "CONTENT_ORIGIN=http://content:3000",
+                    "COMMUNITY_ORIGIN=http://community:3000"} <= set(container["Env"])
+            assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
+                ("moderation_database_url", "database_url"), ("nats_moderation", "nats_creds"),
+                ("moderation_signing_key", "moderation_signing_key")}
+        if service == "campus":
+            container = task["ContainerSpec"]
+            assert {"DB_POOL_MAX=2", "EXPORT_STORE_FILE=/run/secrets/campus_export_store",
+                    "SERVICE_SIGNING_KEY_FILE=/run/secrets/campus_signing_key"} <= set(container["Env"])
+            assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
+                ("campus_database_url", "database_url"), ("nats_campus", "nats_creds"),
+                ("campus_signing_key", "campus_signing_key"), ("campus_export_store", "campus_export_store")}
+        if service == "notification":
+            container = task["ContainerSpec"]
+            assert {"DATABASE_URL_FILE=/run/secrets/database_url",
+                    "NATS_CREDS_FILE=/run/secrets/nats_creds",
+                    "SERVICE_SIGNING_KEY_FILE=/run/secrets/notification_signing_key",
+                    "MODERATION_ORIGIN=http://moderation:3000",
+                    "COMMUNITY_ORIGIN=http://community:3000"} <= set(container["Env"])
+            assert {(secret["SecretName"], secret["File"]["Name"]) for secret in container["Secrets"]} == {
+                ("notification_database_url", "database_url"), ("nats_notification", "nats_creds"),
+                ("notification_signing_key", "notification_signing_key"), ("notification_vapid_key", "notification_vapid_key")}
         if service != "cloudflared":
             containers = swarm.containers(service)
             assert len(containers) == 1, service

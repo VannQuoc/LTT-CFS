@@ -65,7 +65,7 @@ install_content_secrets() {
   local name
   database_url content_database app
   database_url content_migrate migrate
-  for name in content_database_url content_migrate_url nats_content content_cursor_key; do
+  for name in content_database_url content_migrate_url nats_content content_cursor_key content_signing_key; do
     secret_file "$name"
     if ! secret_exists "$name"; then
       docker secret create "$name" - < "$secrets/$name" >/dev/null
@@ -85,6 +85,84 @@ install_community_secrets() {
   done
 }
 
+install_campus_secrets() {
+  local name
+  database_url campus_database app
+  database_url campus_migrate migrate
+  for name in campus_database_url campus_migrate_url nats_campus campus_signing_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
+install_moderation_secrets() {
+  local name
+  database_url moderation_database app
+  database_url moderation_migrate migrate
+  for name in moderation_database_url moderation_migrate_url nats_moderation moderation_signing_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
+install_notification_secrets() {
+  local name
+  database_url notification_database app
+  database_url notification_migrate migrate
+  for name in notification_database_url notification_migrate_url nats_notification notification_signing_key notification_vapid_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
+install_media_secrets() {
+  local name
+  database_url media_database app
+  database_url media_migrate migrate
+  for name in media_database_url media_migrate_url nats_media r2_access_key_id r2_secret_access_key cloudflare_media_token; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
+load_erasure_ledger_env() {
+  local name value
+  local -A seen=()
+  require_trusted_file "$1"
+  while IFS='=' read -r name value || [[ -n $name ]]; do
+    case "$name" in
+      ERASURE_LEDGER_ENDPOINT|ERASURE_LEDGER_REGION|ERASURE_LEDGER_BUCKET)
+        [[ ! -v seen[$name] ]] || fail "Duplicate bootstrap.env key: $name"
+        seen[$name]=1
+        export "$name=$value"
+        ;;
+    esac
+  done < "$1"
+  [[ ${ERASURE_LEDGER_REGION:-} =~ ^[a-z0-9]+(-[a-z0-9]+)+$ &&
+     ${ERASURE_LEDGER_REGION} != replace-region &&
+     ${ERASURE_LEDGER_ENDPOINT:-} == "https://s3.${ERASURE_LEDGER_REGION}.backblazeb2.com" &&
+     ${ERASURE_LEDGER_BUCKET:-} =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] ||
+    fail 'Điền endpoint, region và bucket B2 cho nhật ký xoá trong bootstrap.env.'
+}
+
+install_erasure_ledger_secrets() {
+  local name
+  for name in erasure_ledger_key_id erasure_ledger_app_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
 install_secrets() {
   local name service
   hex_password pg_admin
@@ -97,7 +175,11 @@ install_secrets() {
   done
   install_content_secrets
   install_community_secrets
-  for name in identity_turnstile identity_google_client_secret; do
+  install_moderation_secrets
+  install_campus_secrets
+  install_notification_secrets
+  install_erasure_ledger_secrets
+  for name in identity_turnstile identity_google_client_secret identity_resend_api_key; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
       printf '%s\n' disabled > "$secrets/$name"
       chmod 0600 "$secrets/$name"
@@ -111,6 +193,7 @@ install_secrets() {
   fi
   while IFS= read -r name; do
     [[ $name == \#* || -z $name ]] && continue
+    [[ $name == erasure_ledger_key_id || $name == erasure_ledger_app_key ]] && continue
     [[ $name =~ ^[a-z0-9_]+$ ]] || fail 'Invalid secret manifest entry.'
     if [[ $name == r2_* && ! -e $secrets/$name && ! -L $secrets/$name ]]; then continue; fi
     secret_file "$name"
@@ -169,6 +252,15 @@ provision_database() {
   } | docker exec -i -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
     fail "Database/role provisioning failed for $service."
   fi
+  if [[ $service == campus ]]; then
+    docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -d campus \
+      -c 'CREATE SCHEMA IF NOT EXISTS postgis;
+          CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA postgis;
+          GRANT USAGE ON SCHEMA postgis TO campus_app, campus_migrate;
+          ALTER ROLE campus_app IN DATABASE campus SET search_path TO public, postgis;
+          ALTER ROLE campus_migrate IN DATABASE campus SET search_path TO public, postgis;' >/dev/null ||
+      fail 'Không cài được PostGIS trong database Campus.'
+  fi
 }
 
 verify_database_access() {
@@ -179,7 +271,7 @@ verify_database_access() {
     password_file="$secrets/${service}_migrate"
     if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
     psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-    for other in sample settings identity content community; do
+    for other in sample settings identity content community moderation notification media campus; do
       [[ $service != "$other" ]] || continue
       if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
         fail "Role ${service}_$role can connect to another database."
@@ -195,10 +287,10 @@ provision_databases() {
   # Chỉ postgres được mở các database bảo trì.
   docker exec -u postgres "$container" psql -Xq -v ON_ERROR_STOP=1 -c \
     'REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC' >/dev/null
-  for service in sample settings identity content community; do
+  for service in sample settings identity content community moderation notification media; do
     provision_database "$service"
   done
-  for service in sample settings identity content community; do
+  for service in sample settings identity content community moderation notification media; do
     verify_database_access "$service"
   done
 }

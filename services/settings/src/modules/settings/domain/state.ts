@@ -13,3 +13,13 @@ export class SettingsFailure extends Error {
     this.code = code;
   }
 }
+
+export class SettingsVersionConflict extends SettingsFailure {
+  readonly current:
+    | { version: number; override: Override; key: string }
+    | { version: number; values: Record<string, Value> };
+  constructor(current: SettingsVersionConflict['current']) {
+    super(412, 'version_mismatch');
+    this.current = current;
+  }
+}

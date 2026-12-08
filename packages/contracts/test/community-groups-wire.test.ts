@@ -65,7 +65,7 @@ it('xác thực trang yêu cầu, quyền dạng chuỗi và không lộ chủ n
   ])
     expect(joinRequestQuery.safeParse(value).success).toBe(false);
   expect(permissionString.parse('0')).toBe('0');
-  for (const value of [0, '01', '-1', '1073741824'])
+  for (const value of [0, '01', '-1', '2147483648'])
     expect(permissionString.safeParse(value).success).toBe(false);
   const school = {
     id,

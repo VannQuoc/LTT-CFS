@@ -19,6 +19,7 @@ vi.mock('@ltt/service-kit', async (load) => {
     createEventPublisher: () => nats.sendEvent,
     runDurableConsumer: async () => {},
     openNatsServiceTokenKeys: async () => () => undefined,
+    openNatsUserPreferences: async () => async () => undefined,
     SettingsClient: class {
       ready = true;
       start = nats.startSettings;
@@ -38,6 +39,7 @@ it('khởi tạo dịch vụ, kiểm tra DB qua health endpoint và đóng kết
     createCommunityService(
       {
         APP_ENV: 'dev',
+        EXPORT_STORE: undefined,
         HTTP_HOST: '127.0.0.1',
         HTTP_PORT: 8080,
         LOG_LEVEL: 'silent',

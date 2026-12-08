@@ -21,7 +21,7 @@ export interface RelationSettings {
   get(
     key: 'privacy.privateAccount',
     context: { user: string },
-  ): boolean | undefined;
+  ): boolean | undefined | Promise<boolean | undefined>;
 }
 
 async function requireTarget(reader: RelationReader, id: string) {
@@ -64,9 +64,11 @@ export class Relations {
     this.#mine = mine;
   }
 
-  #isPrivate(user: string) {
+  async #isPrivate(user: string) {
     try {
-      return this.#settings.get('privacy.privateAccount', { user }) !== false;
+      return (
+        (await this.#settings.get('privacy.privateAccount', { user })) !== false
+      );
     } catch {
       return true;
     }
@@ -112,7 +114,9 @@ export class Relations {
         'community.follow.maxFollowing',
       );
       const status =
-        target.userId && this.#isPrivate(target.userId) ? 'pending' : 'active';
+        target.userId && (await this.#isPrivate(target.userId))
+          ? 'pending'
+          : 'active';
       await tx.addFollow(user, target.id, status);
       return { status };
     });
@@ -223,7 +227,7 @@ export class Relations {
     if (!owner || owner === actor) return;
     await requireUnblocked(reader, actor, owner);
     if (
-      this.#isPrivate(owner) &&
+      (await this.#isPrivate(owner)) &&
       (await reader.followStatus(actor, target.id)) !== 'active'
     )
       throw new RelationFailure('p1.not_found');

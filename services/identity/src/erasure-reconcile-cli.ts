@@ -2,7 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { identityErasureLoggedPayload } from '@ltt/contracts';
 import type { ErasureLedgerEntry } from '@ltt/contracts';
 import { openPostgres } from '@ltt/db-kit';
-import { env } from './env.js';
+import { ObjectStore } from '@ltt/object-store';
+import { env, readErasureLedgerEnv } from './env.js';
+import { readObjectLedger } from './modules/erasure/infrastructure/object-ledger.js';
 import { PgErasure } from './modules/erasure/infrastructure/pg-erasure.js';
 
 export async function readErasureLedger(path: string) {
@@ -32,10 +34,25 @@ export async function reconcileErasureFile(
   await store.reconcile(await readErasureLedger(path));
 }
 
+export async function reconcileErasureSource(
+  store: Pick<PgErasure, 'reconcile'>,
+  source: string,
+  ledger?: Pick<ObjectStore, 'listKeys' | 'getObject'>,
+) {
+  if (source === '--from-ledger') {
+    if (!ledger) throw new Error('Thi?u c?u h?nh kho nh?t k? xo?.');
+    await store.reconcile(await readObjectLedger(ledger));
+    return;
+  }
+  await reconcileErasureFile(store, source);
+}
+
 async function main() {
   const [path, ...rest] = process.argv.slice(2);
   if (!path || rest.length) {
-    console.error('Dùng: node dist/erasure-reconcile-cli.js <ledger.jsonl>');
+    console.error(
+      'Dùng: node dist/erasure-reconcile-cli.js --from-ledger | <ledger.jsonl>',
+    );
     return 1;
   }
   const options = env.read();
@@ -46,11 +63,21 @@ async function main() {
     timeoutMs: options.DB_POOL_TIMEOUT_MS,
     idleTimeoutMs: options.DB_POOL_IDLE_TIMEOUT_MS,
   });
+  let ledger: ObjectStore | undefined;
   try {
-    await reconcileErasureFile(new PgErasure(db, options.AUTH_HASH_KEY), path);
+    if (path === '--from-ledger') {
+      const ledgerOptions = readErasureLedgerEnv(options);
+      if (ledgerOptions) ledger = new ObjectStore(ledgerOptions);
+    }
+    await reconcileErasureSource(
+      new PgErasure(db, options.AUTH_HASH_KEY),
+      path,
+      ledger,
+    );
     console.log('Đã đối soát nhật ký xoá tài khoản.');
     return 0;
   } finally {
+    ledger?.close();
     await db.close();
   }
 }

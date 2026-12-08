@@ -242,6 +242,30 @@ it('trả yêu cầu reset giống nhau kể cả lỗi gửi, và kiểm bên g
   await expect(recovery.passwordReset.deliverNext()).resolves.toBe('idle');
 });
 
+it('trả cùng phản hồi xin OTP trước khi gửi thư cho địa chỉ đã đăng ký', async () => {
+  const jobs: Array<() => Promise<unknown>> = [];
+  const { resendOtp } = createCredentialRecoveryHandlers({
+    ...recovery,
+    verifyService: async (token) => token,
+    scheduleOtp: (send) => jobs.push(send),
+  });
+  const known = await resendOtp(post(request), 'gateway');
+  const unknown = await resendOtp(
+    post({ ...request, email: 'missing@example.test' }),
+    'gateway',
+  );
+  expect(known.status).toBe(202);
+  expect(unknown.status).toBe(known.status);
+  expect(await unknown.json()).toEqual(await known.json());
+  expect(send).not.toHaveBeenCalled();
+
+  send.mockRejectedValueOnce(new Error('Lỗi nhà cung cấp'));
+  expect(jobs).toHaveLength(2);
+  await expect(jobs[0]?.()).resolves.toBe('unavailable');
+  await expect(jobs[1]?.()).resolves.toBe('accepted');
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
 it('tài khoản Google được đặt mật khẩu lần đầu và link hết hạn không còn dùng được', async () => {
   await db.execute(
     sql`UPDATE users SET email_verified_at = clock_timestamp(), password_hash = NULL WHERE id = ${owner}`,

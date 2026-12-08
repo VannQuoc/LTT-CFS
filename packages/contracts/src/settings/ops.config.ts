@@ -18,6 +18,14 @@ export const opsConfig = defineConfigSection('ops', 'Vận hành', {
     ['gateway'],
     { unit: 'ms' },
   ),
+  'ops.settings.importMaxBytes': config(
+    z.int().min(1).max(131072),
+    65536,
+    'Giới hạn tệp YAML cài đặt',
+    'Số byte UTF-8 tối đa của tệp nhập cài đặt.',
+    ['settings'],
+    { unit: 'byte' },
+  ),
   'ops.maintenance.banner': config(
     z.string(),
     '',

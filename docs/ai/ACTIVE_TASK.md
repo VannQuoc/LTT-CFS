@@ -31,16 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T11.15b theo đặc tả trong phiên.
-- **Agent**: codex
+- **Issue**: P1 backend và campus C1 trên PR #37.
+- **Agent**: claude
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Xoá tài khoản ở Content và Community, báo hoàn tất và phát lại qua Identity.
-- **Tiêu chí xong**: Hai consumer xử lý idempotent và báo qua outbox. Identity phát lại theo lô khi thiếu báo cáo. Cập nhật ACL và durable JetStream từ tag đã ký.
-- **Đã xong**: Thay đổi chưa commit trên `4f6fb76`. Turbo đạt 32/32, PostgreSQL 18.4 đạt Identity 34/34, Content 17/17, Community 54/54. Ma trận ACL và việc áp lại consumer giữ vị trí ACK đạt trên NATS 2.12.4 cục bộ. ShellCheck, kiến trúc, contracts, ma trận nội bộ, stack tĩnh và kit đạt.
-- **Còn lại**: Review và kiểm Swarm trên CI vì Docker gặp EPERM. Python đạt 18/19 do ca ký tag lỗi `ssh-keygen`. T11.15c gồm nhật ký B2 Object Lock, đọc B2 để đối soát và diễn tập khôi phục sau khi chốt S3 client và tài khoản B2.
-- **Lệnh tiếp tục**: `git diff` và `node tools/check-nats.mjs` trên máy có Docker. Trình tự triển khai ở `ops/runbooks/erasure.md`.
-- **Cập nhật**: 2026-12-05 04:11 +07:00
-
+- **Mục tiêu**: Gom P1 backend còn lại và campus bản ra mắt sớm (đánh giá giáo viên, bản đồ tuỳ biến, mục đã lưu) vào PR #37.
+- **Tiêu chí xong**: CI xanh (đã xanh ở 8ea93a7, gồm tích hợp Testcontainers có PostGIS), chủ dự án duyệt D-042 bổ sung, D-044 đến D-050, làm các bước ops trong mô tả PR.
+- **Đã xong**: C1 campus (f3f7fbd), sửa check-keys (9ecef8e), thêm MODERATE_PLACES vào mặt nạ quyền community (8ea93a7). Trước đó T11.14, Resend, T15c, T10.8, sharp 0.35.6.
+- **Còn lại**: Giao diện web cho các màn campus (ngoài phạm vi nhánh này). Việc backend kế tiếp có thể làm: nhóm và phạm vi cho bài viết (C1b content), webhook thư dội Resend, hashtag và gắn thẻ (F02). T14b quét ảnh dời lại theo yêu cầu chủ dự án.
+- **Lệnh tiếp tục**: `gh pr checks 37`
+- **Cập nhật**: 2026-12-07 23:10 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

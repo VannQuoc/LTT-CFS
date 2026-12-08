@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaAssetIds } from './media-wire.js';
 
 const dateTime = z.iso.datetime();
 const cursor = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
@@ -11,11 +12,21 @@ export const postStatus = z.enum(['visible', 'hidden']);
 export const newPost = z.strictObject({
   body: z.string().trim().min(1),
   anonymous: z.boolean(),
+  mediaIds: mediaAssetIds.optional(),
 });
 export const postAuthor = z.strictObject({
   id: z.uuid(),
   displayName: z.string().min(1),
 });
+export const mentionItem = postAuthor.extend({
+  handle: z.string(),
+  tokens: z.array(z.string()).min(1),
+});
+export const editPost = newPost.pick({ body: true });
+export const actAsHeader = 'x-act-as';
+export const actingAccountHeader = 'x-acting-account-id';
+export const actingAccountId = z.uuid();
+
 export const internalNewPost = newPost.extend({
   displayName: postAuthor.shape.displayName.optional(),
 });
@@ -27,6 +38,8 @@ const postFields = z.strictObject({
   anonymous: z.boolean(),
   author: postAuthor.nullable(),
   mine: z.boolean(),
+  mediaIds: mediaAssetIds.optional(),
+  mentions: z.array(mentionItem).min(1).optional(),
 });
 const privateAuthor = (post: { anonymous: boolean; author: unknown }) =>
   post.anonymous ? post.author === null : post.author !== null;
@@ -70,6 +83,7 @@ const commentFields = z.strictObject({
   mine: z.boolean(),
   removed: z.boolean(),
   replyCount: z.int().nonnegative(),
+  mentions: z.array(mentionItem).min(1).optional(),
 });
 export const commentItem = commentFields.refine((item) => {
   const id = item.anonymous ? confessionId : postId;
@@ -79,7 +93,8 @@ export const commentItem = commentFields.refine((item) => {
       item.body === '' &&
       item.author === null &&
       item.anonymousLabel === null &&
-      !item.mine
+      !item.mine &&
+      item.mentions === undefined
     );
   return item.anonymous
     ? item.author === null && item.anonymousLabel !== null
@@ -117,6 +132,7 @@ export const identityMe = postAuthor.extend({ systemAdmin: z.boolean() });
 export const identityAdminAccess = z.strictObject({
   systemAdmin: z.boolean(),
   verified: z.boolean(),
+  freshMfa: z.boolean().optional(),
 });
 const count = z.int().nonnegative();
 export const adminUserCount = z.strictObject({ users: count });
@@ -134,6 +150,11 @@ export const p1Problems = {
   'p1.reauth_required': 403,
   'p1.not_found': 404,
   'p1.conflict': 409,
+  'p1.export_rate_limited': 429,
+  'gateway.act_as_forbidden': 403,
+  'moderation.unknown_version': 409,
+  'moderation.report_rate_limited': 429,
+  'moderation.appeal_closed': 409,
   'p1.unavailable': 503,
 } as const;
 export type P1ProblemCode = keyof typeof p1Problems;
@@ -152,7 +173,7 @@ export const p1Problem = z
 
 export function internal<
   const Target extends 'identity' | 'content' | 'community',
-  const Method extends 'GET' | 'PUT' | 'POST' | 'DELETE',
+  const Method extends 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE',
   const Path extends `/internal/${string}`,
   const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN' | 'SERVICE',
 >(target: Target, method: Method, path: Path, permission: Permission) {
@@ -257,6 +278,12 @@ export const p1Routes = {
     '/internal/v1/content/comments/:id/replies',
     'OWN_SESSION',
   ),
+  editComment: internal(
+    'content',
+    'PATCH',
+    '/internal/v1/content/comments/:id',
+    'OWN_SESSION',
+  ),
   deleteComment: internal(
     'content',
     'DELETE',
@@ -276,18 +303,34 @@ export const p1Routes = {
     'SYSTEM_ADMIN',
   ),
   feed: internal('content', 'GET', '/internal/v1/content/feed', 'OWN_SESSION'),
-  createPost: internal(
-    'content',
-    'POST',
-    '/internal/v1/content/posts',
-    'OWN_SESSION',
-  ),
+  createPost: {
+    ...internal('content', 'POST', '/internal/v1/content/posts', 'OWN_SESSION'),
+    actAs: true,
+  },
+  editPost: {
+    ...internal(
+      'content',
+      'PATCH',
+      '/internal/v1/content/posts/:id',
+      'OWN_SESSION',
+    ),
+    actAs: true,
+  },
   deletePost: internal(
     'content',
     'DELETE',
     '/internal/v1/content/posts/:id',
     'OWN_SESSION',
   ),
+  deletePagePost: {
+    ...internal(
+      'content',
+      'DELETE',
+      '/internal/v1/content/posts/:id/acting-account',
+      'OWN_SESSION',
+    ),
+    actAs: true,
+  },
   posts: internal('content', 'GET', '/internal/v1/admin/posts', 'SYSTEM_ADMIN'),
   hide: internal(
     'content',
@@ -308,6 +351,24 @@ export const p1Routes = {
     'SYSTEM_ADMIN',
   ),
   me: internal('identity', 'GET', '/internal/v1/identity/me', 'OWN_SESSION'),
+  exportState: internal(
+    'identity',
+    'GET',
+    '/internal/v1/identity/me/exports',
+    'OWN_SESSION',
+  ),
+  requestExport: internal(
+    'identity',
+    'POST',
+    '/internal/v1/identity/me/exports',
+    'OWN_SESSION',
+  ),
+  exportDownload: internal(
+    'identity',
+    'GET',
+    '/internal/v1/identity/me/exports/:id/download',
+    'OWN_SESSION',
+  ),
   erasure: internal(
     'identity',
     'GET',
@@ -338,12 +399,10 @@ export const p1Routes = {
     '/internal/v1/identity/me/preferences',
     'OWN_SESSION',
   ),
-  adminAccess: internal(
-    'identity',
-    'GET',
-    '/internal/v1/admin/access',
-    'OWN_SESSION',
-  ),
+  adminAccess: {
+    ...internal('identity', 'GET', '/internal/v1/admin/access', 'OWN_SESSION'),
+    callers: ['gateway', 'settings', 'moderation'],
+  },
   users: internal(
     'identity',
     'GET',
@@ -370,11 +429,13 @@ export const p1Paths = {
   reactions: '/api/content/reactions',
   comments: '/api/content/posts/:id/comments',
   commentReplies: '/api/content/comments/:id/replies',
+  editComment: '/api/content/comments/:id',
   deleteComment: '/api/content/comments/:id',
   hideComment: '/api/admin/comments/:id/hide',
   restoreComment: '/api/admin/comments/:id/restore',
   feed: '/api/content/feed',
   createPost: '/api/content/posts',
+  editPost: '/api/content/posts/:id',
   deletePost: '/api/content/posts/:id',
   posts: '/api/admin/posts',
   hide: '/api/admin/posts/:id/hide',
@@ -382,6 +443,8 @@ export const p1Paths = {
   stats: '/api/admin/stats',
   me: '/api/identity/me',
   erasure: '/api/identity/me/erasure',
+  exportState: '/api/identity/me/exports',
+  exportDownload: '/api/identity/me/exports/:id/download',
   preferences: '/api/identity/me/preferences',
   users: '/api/admin/users',
   revokeSessions: '/api/admin/users/:id/revoke-sessions',

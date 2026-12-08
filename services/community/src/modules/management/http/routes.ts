@@ -3,6 +3,7 @@ import {
   badgeList,
   banPage,
   communityRoutes,
+  communityModerationCommand,
   managementGroupParams,
   memberPage,
   memberParams,
@@ -32,7 +33,11 @@ import {
   updateTag,
 } from '@ltt/contracts';
 import type { ServiceDefinition } from '@ltt/service-kit';
-import { communityRoute, routeInput } from '../../../internal-route.js';
+import {
+  communityRoute,
+  communityServiceRoute,
+  routeInput,
+} from '../../../internal-route.js';
 import type { CommunityRouteAuth } from '../../../internal-route.js';
 import type { Management } from '../application/management.js';
 
@@ -42,6 +47,24 @@ export function registerManagementRoutes(
 ) {
   const { management } = options;
   const route = communityRoute(server, options);
+  communityServiceRoute(
+    server,
+    communityRoutes.moderationCommand,
+    options.verifyService,
+    async (request) => {
+      const { actorId, groupId, userId, action, minutes, operationId } =
+        routeInput(communityModerationCommand, request.body);
+      await management.moderate(
+        actorId,
+        groupId,
+        userId,
+        action,
+        minutes,
+        operationId,
+      );
+      return { applied: true };
+    },
+  );
 
   route(communityRoutes.roles, async (actor, request) => {
     const { id } = routeInput(

@@ -7,7 +7,7 @@ import {
 import { sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { revokeAllSessions } from '../../sessions/infrastructure/pg-sessions.js';
-import type { CredentialMail } from '../application/credential-mail.js';
+import type { MailTransport } from '../application/credential-mail.js';
 import type { PasswordResetStore } from '../application/password-reset.js';
 import type { ResetToken } from '../domain/reset-token.js';
 
@@ -145,7 +145,7 @@ export class PgPasswordResets implements PasswordResetStore {
     });
   }
 
-  deliverChangedAlert(mail: CredentialMail, retryAfterSeconds: number) {
+  deliverChangedAlert(mail: MailTransport, retryAfterSeconds: number) {
     return this.db.transaction(async (tx) => {
       const [alert] = await tx.execute<{
         deliveryId: string;

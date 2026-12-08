@@ -1,7 +1,35 @@
 import { z } from 'zod';
+import { mediaType } from '../media-wire.js';
 import { config, defineConfigSection } from './registry.js';
 
-export const mediaConfig = defineConfigSection('media', 'Ảnh và media', {
+const mediaSection = defineConfigSection('media', 'Ảnh và media', {
+  'media.upload.ticketSeconds': config(
+    z.int().min(30).max(600),
+    600,
+    'Hạn phiếu tải ảnh',
+    'Thời hạn URL PUT của một phiếu tải ảnh.',
+    ['media'],
+    { unit: 'giây' },
+  ),
+  'media.worker.sweepSeconds': config(
+    z.int().min(15).max(60),
+    60,
+    'Chu kỳ dọn ảnh',
+    'Chu kỳ dọn ảnh mồ côi và hết hạn.',
+    ['media'],
+    { unit: 'giây' },
+  ),
+  'media.upload.imageTypes': config(
+    z
+      .array(mediaType)
+      .min(1)
+      .max(mediaType.options.length)
+      .refine((types) => new Set(types).size === types.length),
+    [...mediaType.options],
+    'Định dạng ảnh cho phép',
+    'Chỉ cấp phiếu cho các loại ảnh được cấu hình.',
+    ['media'],
+  ),
   'media.upload.maxImageMB': config(
     z.int().min(1).max(25),
     10,
@@ -111,9 +139,9 @@ export const mediaConfig = defineConfigSection('media', 'Ảnh và media', {
 export const scannerThresholds = z
   .object({
     'media.scanner.sensitiveThreshold':
-      mediaConfig.entries['media.scanner.sensitiveThreshold'].schema,
+      mediaSection.entries['media.scanner.sensitiveThreshold'].schema,
     'media.scanner.restrictedThreshold':
-      mediaConfig.entries['media.scanner.restrictedThreshold'].schema,
+      mediaSection.entries['media.scanner.restrictedThreshold'].schema,
   })
   .refine(
     (values) =>
@@ -125,3 +153,8 @@ export const scannerThresholds = z
       path: ['media.scanner.restrictedThreshold'],
     },
   );
+
+export const mediaConfig = {
+  ...mediaSection,
+  constraint: { id: 'media.scanner.thresholds', schema: scannerThresholds },
+};

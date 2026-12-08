@@ -44,6 +44,9 @@ beforeAll(async () => {
       '0000_groups_permissions.sql',
       '0001_accounts.sql',
       '0002_groups_joining.sql',
+      '0003_moderation_tags_badges.sql',
+      '0004_relations.sql',
+      '0005_change_events.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${name}`, import.meta.url),

@@ -64,6 +64,16 @@ async function verify(endpoint) {
           /permission/i,
         );
         assert.deepEqual((await keys.get('signing')).json(), { keys: [] });
+        const prefs = await new Kvm(settings).open('uprefs');
+        await prefs.status();
+        await prefs.put('probe', 'value');
+        const status = await new Kvm(settings).open('svcstat');
+        await status.put('svcstat.settings.probe', '{}');
+        const statusKeys = [];
+        for await (const key of await status.keys('svcstat.>'))
+          statusKeys.push(key);
+        assert.deepEqual(statusKeys, ['svcstat.settings.probe']);
+        assert.equal((await status.get(statusKeys[0])).string(), '{}');
         await verifyErasurePermissions(dial);
         const content = await dial('content');
         try {
@@ -93,8 +103,23 @@ async function verify(endpoint) {
           const signing = await kv.open('keys', { allow_direct: true });
           assert.deepEqual((await signing.get('signing')).json(), { keys: [] });
           await assert.rejects(signing.get('other'), /permission/i);
+          assert.equal(
+            (
+              await (
+                await kv.open('uprefs', { allow_direct: true })
+              ).get('probe')
+            ).string(),
+            'value',
+          );
+          await assert.rejects(
+            community.request('$KV.uprefs.probe', 'write', { timeout: 2000 }),
+            /permission/i,
+          );
+          await prefs.purge('probe');
+          assert.notEqual((await prefs.get('probe'))?.operation, 'PUT');
           for (const subject of [
             'evt.community.permissions.changed.v1',
+            'evt.community.manager.changed.v1',
             'evt.community.audience.changed.v1',
           ]) {
             assert.equal(
@@ -166,29 +191,151 @@ async function verifyErasurePermissions(dial) {
   const erased = 'evt.identity.user.erased.v1';
   const logged = 'evt.identity.erasure.logged.v1';
   const contentDone = 'evt.content.user.erasure.completed.v1';
+  const settingsDone = 'evt.settings.user.erasure.completed.v1';
   const communityDone = 'evt.community.user.erasure.completed.v1';
+  const mediaDone = 'evt.media.user.erasure.completed.v1';
+  const mediaPublished = 'evt.content.post.media_published.v1';
+  const notificationDone = 'evt.notification.user.erasure.completed.v1';
+  const moderationDone = 'evt.moderation.user.erasure.completed.v1';
+  const caseOpened = 'evt.moderation.case.opened.v1';
+  const contentExpired = 'evt.content.item.expired.v1';
+  const caseClosed = 'evt.moderation.case.closed.v1';
+  const contentActivity = [
+    'evt.content.comment.created.v1',
+    'evt.content.mention.created.v1',
+    'evt.content.reply.created.v1',
+    'evt.content.reaction.added.v1',
+    'evt.content.post.removed.v1',
+    'evt.content.post.deleted.v1',
+  ];
+  const communityActivity = [
+    'evt.community.follow.created.v1',
+    'evt.community.friend.requested.v1',
+    'evt.community.friend.accepted.v1',
+    'evt.community.join.approved.v1',
+    'evt.community.join.rejected.v1',
+  ];
+  const campusDone = 'evt.campus.user.erasure.completed.v1';
+  const campusMedia = [
+    'evt.campus.place.media.published.v1',
+    'evt.campus.place.media.removed.v1',
+  ];
+  const campusActivity = [
+    'evt.campus.place.contribution.approved.v1',
+    'evt.campus.place.contribution.rejected.v1',
+  ];
+  const moderationActivity = ['evt.moderation.appeal.decided.v1'];
   const roles = {
     identity: {
-      consumer: 'identity-erasure-completions',
+      consumers: {
+        'identity-erasure-completions': [
+          contentDone,
+          communityDone,
+          settingsDone,
+          moderationDone,
+          campusDone,
+          notificationDone,
+          mediaDone,
+        ],
+        'identity-erasure-ledger': [logged],
+      },
       publishes: [erased, logged],
-      receives: [contentDone, communityDone],
     },
     content: {
-      consumer: 'content-user-erasure',
-      publishes: [contentDone],
-      receives: [erased],
+      consumers: {
+        'content-user-erasure': [erased],
+        'content-moderation-closed': [caseClosed],
+      },
+      publishes: [
+        contentDone,
+        contentExpired,
+        mediaPublished,
+        ...contentActivity,
+      ],
     },
     community: {
-      consumer: 'community-user-erasure',
-      publishes: [communityDone],
-      receives: [erased],
+      consumers: { 'community-user-erasure': [erased] },
+      publishes: [communityDone, ...communityActivity],
     },
   };
+  roles.settings = {
+    consumers: { 'settings-user-erasure': [erased] },
+    publishes: [settingsDone],
+  };
+  roles.moderation = {
+    consumers: { 'moderation-user-erasure': [erased] },
+    publishes: [moderationDone, caseOpened, caseClosed, ...moderationActivity],
+  };
+  roles.campus = {
+    consumers: { 'campus-events': [erased, caseClosed] },
+    publishes: [campusDone, ...campusActivity, ...campusMedia],
+  };
+  roles.notification = {
+    consumers: {
+      'notification-events': [erased, caseClosed],
+      'notification-activity': [
+        ...contentActivity,
+        ...communityActivity,
+        ...moderationActivity,
+        ...campusActivity,
+      ],
+    },
+    publishes: [notificationDone],
+  };
+  roles.media = {
+    consumers: {
+      'media-events': [
+        erased,
+        mediaPublished,
+        contentExpired,
+        'evt.content.post.deleted.v1',
+        caseOpened,
+        caseClosed,
+        ...campusMedia,
+      ],
+    },
+    publishes: [mediaDone],
+  };
+  const exportRequested = 'evt.identity.export.requested.v1';
+  const exportCompleted = [];
+  roles.identity.publishes.push(exportRequested);
+  for (const [service, policy] of Object.entries(roles)) {
+    if (service === 'identity') continue;
+    const completion = 'evt.' + service + '.user.export.completed.v1';
+    exportCompleted.push(completion);
+    policy.publishes.push(completion);
+    policy.consumers[service + '-user-export'] = [exportRequested];
+  }
+  roles.identity.consumers['identity-export-completions'] = exportCompleted;
+  const consumers = Object.values(roles).flatMap(({ consumers }) =>
+    Object.keys(consumers),
+  );
   for (const [role, policy] of Object.entries(roles)) {
     const connection = await dial(role);
     try {
       const js = jetstream(connection);
-      for (const subject of [erased, logged, contentDone, communityDone]) {
+      for (const subject of [
+        erased,
+        logged,
+        contentDone,
+        communityDone,
+        settingsDone,
+        moderationDone,
+        notificationDone,
+        campusDone,
+        mediaDone,
+        mediaPublished,
+        caseOpened,
+        caseClosed,
+        contentExpired,
+        exportRequested,
+        ...exportCompleted,
+        ...contentActivity,
+        ...communityActivity,
+        ...moderationActivity,
+        ...campusActivity,
+        ...campusMedia,
+      ]) {
         if (policy.publishes.includes(subject))
           assert.equal((await js.publish(subject, '{}')).stream, 'EVENTS');
         else
@@ -197,8 +344,8 @@ async function verifyErasurePermissions(dial) {
             /permission/i,
           );
       }
-      for (const { consumer } of Object.values(roles)) {
-        if (consumer === policy.consumer) {
+      for (const consumer of consumers) {
+        if (Object.hasOwn(policy.consumers, consumer)) {
           await js.consumers.get('EVENTS', consumer);
         } else {
           for (const api of ['INFO', 'MSG.NEXT']) {
@@ -217,19 +364,21 @@ async function verifyErasurePermissions(dial) {
       await connection.close();
     }
   }
-  for (const [role, { consumer, receives }] of Object.entries(roles)) {
+  for (const [role, policy] of Object.entries(roles)) {
     const connection = await dial(role);
     try {
-      const durable = await jetstream(connection).consumers.get(
-        'EVENTS',
-        consumer,
-      );
-      for (const subject of receives) {
-        const message = await durable.next({ expires: 1000 });
-        assert.equal(message?.subject, subject);
-        assert.equal(await message.ackAck(), true);
+      for (const [consumer, receives] of Object.entries(policy.consumers)) {
+        const durable = await jetstream(connection).consumers.get(
+          'EVENTS',
+          consumer,
+        );
+        for (const subject of receives) {
+          const message = await durable.next({ expires: 1000 });
+          assert.equal(message?.subject, subject);
+          assert.equal(await message.ackAck(), true);
+        }
+        assert.equal(await durable.next({ expires: 1000 }), null);
       }
-      assert.equal(await durable.next({ expires: 1000 }), null);
     } finally {
       await connection.close();
     }
@@ -251,6 +400,10 @@ try {
     'identity',
     'content',
     'community',
+    'moderation',
+    'notification',
+    'media',
+    'campus',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

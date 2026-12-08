@@ -6,6 +6,7 @@ interface AccountCapabilities {
   canJoinGroups: boolean;
   canReceiveMessages: boolean;
   canPostOfficialNews: boolean;
+  canActAs: boolean;
   canPostAnonymousOnBehalf: boolean;
   canHaveFollowers: boolean;
   searchable: 'user_setting' | 'always';
@@ -17,6 +18,7 @@ const page = {
   canJoinGroups: false,
   canReceiveMessages: true,
   canPostOfficialNews: false,
+  canActAs: true,
   canPostAnonymousOnBehalf: false,
   canHaveFollowers: true,
   searchable: 'always',
@@ -30,6 +32,7 @@ class PersonalAccountType {
     canJoinGroups: true,
     canReceiveMessages: true,
     canPostOfficialNews: false,
+    canActAs: false,
     canPostAnonymousOnBehalf: false,
     canHaveFollowers: true,
     searchable: 'user_setting',
@@ -52,6 +55,7 @@ class ConfessionPageAccountType {
   readonly capabilities = {
     ...page,
     canReceiveMessages: false,
+    canActAs: false,
     canPostAnonymousOnBehalf: true,
   };
 }

@@ -222,11 +222,12 @@ Các đường dẫn trong bảng dùng tiền tố `/api/community` và quyền
 
 Consumer cập nhật cache quyền và khoá người xem thuộc task Gateway tiếp theo. Xử lý `X-Act-As` thuộc task đăng bài với tư cách trang ở Content.
 
-Hai tuyến `SERVICE` nhận `x-service-token` của `gateway` hoặc `content`. Bên gọi truyền `userId` trực tiếp trong query. Phản hồi mang `Cache-Control: no-store`.
+Các tuyến `SERVICE` dưới đây nhận `x-service-token` của `gateway` hoặc `content`. Settings được gọi tuyến quyền. Bên gọi truyền `userId` trực tiếp trong query. Phản hồi mang `Cache-Control: no-store`.
 
 | Tuyến | Query | Thành công |
 |---|---|---|
-| `GET /internal/v1/community/permissions` | `userId`, `groupId`, `spaceId` tuỳ chọn | `{ permissions, member }`. Quyền là chuỗi thập phân. `member` báo tư cách thành viên đang hoạt động trong chính nhóm được hỏi. |
+| `GET /internal/v1/community/permissions` | `userId`, `groupId`, `spaceId` và `includeScope=true` tuỳ chọn | `{ permissions, member }` và `scope: { type, schoolId }` khi yêu cầu. Quyền là chuỗi thập phân. `member` báo tư cách thành viên đang hoạt động trong chính nhóm được hỏi. |
+| `GET /internal/v1/community/manager-permission` | `userId`, `accountId` | `{ manager: { role, displayName } \| null }`. Chỉ trả vai trò cho trang tổ chức đang hoạt động có hỗ trợ đóng vai. |
 | `GET /internal/v1/community/audience-keys` | `userId` | `{ keys }`. Tập khoá đã sắp xếp và bỏ trùng. |
 
 Truy vấn quyền trả `p1.not_found` (404) nếu thiếu nhóm hoặc không gian yêu cầu không thuộc nhóm. Tập khoá luôn có `public`. Thành viên đang hoạt động nhận `school:{schoolId}` cho mỗi nhóm trường và hai khoá `group:{groupId}:public`, `group:{groupId}:members` cho mỗi nhóm khác. Lượt theo dõi đang hoạt động thêm `followers:{accountId}`. Content dùng khoá trường để bao phủ không gian công khai trong trường. Nếu tập khoá vượt 5.000 mục, tuyến trả `p1.unavailable` (503).
@@ -234,12 +235,19 @@ Truy vấn quyền trả `p1.not_found` (404) nếu thiếu nhóm hoặc không 
 | Subject | `entity_id` và bộ đếm `version` | Payload |
 |---|---|---|
 | `community.permissions.changed.v1` | ID nhóm, tăng theo nhóm | `{ groupId, schoolId, userIds }` với tối đa 500 UUID mỗi sự kiện. |
+| `community.manager.changed.v1` | ID tài khoản, phiên bản lấy từ bộ đếm chung | `{ accountId, userId }`. |
 | `community.audience.changed.v1` | ID người dùng, tăng theo người dùng | `{ userId }`. |
 
 Trigger ghi sự kiện vào outbox cùng giao dịch thay đổi dữ liệu. Sự kiện quyền theo người gồm thay đổi tư cách thành viên, timeout, vai trò được gán hoặc ghi đè cho thành viên. Mảng `userIds` rỗng biểu thị phạm vi toàn nhóm và nhóm con khi thay đổi vai trò, không gian, ghi đè vai trò, chủ nhóm, trạng thái hoặc nhóm cha. Xoá nhóm phát một sự kiện toàn nhóm. Sự kiện khoá người xem phát khi thêm hoặc xoá thành viên, đổi trạng thái thành viên, kích hoạt hoặc xoá lượt theo dõi đang hoạt động, và chặn hoặc bỏ chặn. Thay đổi chặn phát cho cả hai người.
 
 Consumer xoá cache trong tiến trình và các khoá Valkey `perm`, `aud`, `feed:{user}:first` cho người được liệt kê hoặc cho toàn nhóm và các nhóm con khi `userIds` rỗng. Sự kiện khoá người xem áp dụng cho `userId` trong payload. Consumer theo dõi phiên bản theo subject và thực thể, bỏ qua `version` nhỏ hơn hoặc bằng phiên bản đã xử lý. Nếu phiên bản quyền nhảy cóc, xoá cache cho toàn nhóm và nhóm con để bao phủ cả các lô đến muộn. Cache trong tiến trình giữ tối đa 5 giây. Thao tác ghi và đọc nhạy cảm hỏi lại Community nếu cache này cũ hơn 1 giây. Community tính trực tiếp khi nhận yêu cầu theo D-040.
 
+Gateway giữ kết quả tra quyền theo nhóm và không gian cho các tuyến ghi đè quyền, cùng kết quả vai trò theo cặp người dùng và tài khoản cho các tuyến đóng vai. Hai loại kết quả nằm trong bộ nhớ Gateway với hạn cấu hình `community.permissions.gatewayTtlMs` (tối đa 5 giây). Trigger phát sự kiện quyền tài khoản khi thêm, đổi vai trò, xoá người quản lý hoặc đổi trạng thái trang. Mỗi Gateway nhận sự kiện trực tiếp để xoá mục tương ứng. Community kiểm tra lại quyền trước khi ghi đè và Content hỏi lại Community trước mỗi lần ghi bài của trang.
+
 ## Sau khi xoá tài khoản
 
 Tra cứu hồ sơ theo handle cũ trả 404 cho đến khi tài khoản khác đăng ký handle đó. Trong Content, bình luận công khai còn lại hiển thị «Người dùng đã xoá». Community tự chuyển quyền chủ nhóm cho thành viên có vai trò quản trị đủ điều kiện, hoặc cho chủ nhóm trường. Nếu thiếu người thay thế, chủ nhóm để trống. Trang nâng quản lý còn lại được thêm sớm nhất, ưu tiên UUID nhỏ nhất khi cùng thời điểm. Trang có thể còn nguyên với danh sách quản lý trống. Các tuyến chuyển chủ hiện có yêu cầu chủ hiện tại, nên quản trị viên hệ thống chưa có tuyến để gán lại chủ cho nhóm hoặc trang trống.
+
+## Tra cứu nhắc tên
+
+`POST /internal/v1/community/mentions/lookup` chỉ nhận token SERVICE của Content. Body gồm `entries` (tối đa 500) với `key`, `actorId` và `target: { handle }` hoặc `target: { accountId }`, kèm `viewerId` nếu cần lọc lượt chặn của người xem. Kết quả trả `key`, `id`, `userId`, `handle` hiện tại và `displayName` cho tài khoản cá nhân còn hoạt động và đủ điều kiện. Kiểm tra nhận thông báo dùng tuyến `notification-recipient` hiện có để áp dụng cả lượt chặn hai chiều và tắt tiếng.

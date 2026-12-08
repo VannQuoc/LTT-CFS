@@ -1,9 +1,11 @@
+import { exportStoreEnv } from '@ltt/service-kit';
 import {
   commonServiceEnv,
   consumerEnv,
   defineEnv,
   outboxEnv,
 } from '@ltt/service-kit';
+import type { ObjectStoreOptions } from '@ltt/object-store';
 import { z } from 'zod';
 
 const key = z
@@ -22,6 +24,7 @@ const optionalProviderSecret = z
   .transform((value) => (value === 'disabled' ? undefined : value));
 
 export const env = defineEnv({
+  ...exportStoreEnv,
   APP_ENV: commonServiceEnv.APP_ENV,
   HTTP_HOST: commonServiceEnv.HTTP_HOST,
   HTTP_PORT: commonServiceEnv.HTTP_PORT,
@@ -70,6 +73,27 @@ export const env = defineEnv({
     required: false,
     secret: true,
   },
+  RESEND_API_KEY: {
+    schema: optionalProviderSecret,
+    description: 'Khoá gửi email giao dịch qua Resend.',
+    required: false,
+    secret: true,
+  },
+  RESEND_FROM_EMAIL: {
+    schema: z.union([
+      z.email(),
+      z.literal('disabled').transform(() => undefined),
+    ]),
+    description: 'Địa chỉ gửi trên tên miền đã xác minh với Resend.',
+    required: false,
+    secret: false,
+  },
+  RESEND_DEBUG: {
+    schema: z.literal('false'),
+    description: 'Giữ log gỡ lỗi của SDK Resend ở trạng thái tắt.',
+    required: false,
+    secret: false,
+  },
   GOOGLE_CLIENT_ID: {
     schema: z.string().min(1),
     description: 'Client ID ứng dụng Google OIDC.',
@@ -87,6 +111,48 @@ export const env = defineEnv({
     description: 'URI HTTPS đã đăng ký với Google OIDC.',
     required: false,
     secret: false,
+  },
+  CAMPUS_ENABLED: {
+    schema: z.enum(['0', '1']).transform((value) => value === '1'),
+    required: false,
+    secret: false,
+    description: 'Campus có mặt trong manifest và tham gia xoá, xuất dữ liệu.',
+  },
+  MEDIA_ERASURE_ENABLED: {
+    schema: z.enum(['0', '1']).transform((value) => value === '1'),
+    required: false,
+    secret: false,
+    description: 'Chờ xác nhận xoá từ Media khi manifest có Media.',
+  },
+  ERASURE_LEDGER_ENDPOINT: {
+    schema: redirect,
+    description: 'Điểm cuối HTTPS của kho nhật ký xoá.',
+    required: false,
+    secret: false,
+  },
+  ERASURE_LEDGER_REGION: {
+    schema: z.string().regex(/^[a-z0-9-]+$/u),
+    description: 'Vùng ký yêu cầu tới kho nhật ký xoá.',
+    required: false,
+    secret: false,
+  },
+  ERASURE_LEDGER_BUCKET: {
+    schema: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u),
+    description: 'Bucket nhật ký xoá.',
+    required: false,
+    secret: false,
+  },
+  ERASURE_LEDGER_KEY_ID: {
+    schema: z.string().min(1),
+    description: 'Mã khoá ứng dụng của bucket nhật ký xoá.',
+    required: false,
+    secret: true,
+  },
+  ERASURE_LEDGER_APP_KEY: {
+    schema: z.string().min(1),
+    description: 'Bí mật khoá ứng dụng của bucket nhật ký xoá.',
+    required: false,
+    secret: true,
   },
   MFA_ENCRYPTION_KEY: {
     schema: key,
@@ -108,4 +174,21 @@ export function readAuthEnv(values: ReturnType<typeof env.read>) {
     google = { clientId, clientSecret, redirectUri };
   }
   return { google, mfaKey: values.MFA_ENCRYPTION_KEY };
+}
+
+export function readErasureLedgerEnv(
+  values: ReturnType<typeof env.read>,
+): ObjectStoreOptions | undefined {
+  const {
+    ERASURE_LEDGER_ENDPOINT: endpoint,
+    ERASURE_LEDGER_REGION: region,
+    ERASURE_LEDGER_BUCKET: bucket,
+    ERASURE_LEDGER_KEY_ID: accessKeyId,
+    ERASURE_LEDGER_APP_KEY: secretAccessKey,
+  } = values;
+  if (endpoint && region && bucket && accessKeyId && secretAccessKey)
+    return { endpoint, region, bucket, accessKeyId, secretAccessKey };
+  if (values.APP_ENV !== 'production' && !endpoint && !region && !bucket)
+    return undefined;
+  throw new Error('Thiếu cấu hình kho nhật ký xoá.');
 }

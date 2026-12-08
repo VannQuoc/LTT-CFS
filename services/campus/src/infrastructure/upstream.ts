@@ -1,0 +1,190 @@
+import {
+  communityRoutes,
+  hasPermission,
+  internalRoutes,
+  permissionResult,
+  mediaAccepted,
+  mediaServiceRoutes,
+  mediaEvidenceResult,
+  identityRoutes,
+  identityStaffAssurance,
+} from '@ltt/contracts';
+import type { PermissionName } from '@ltt/contracts';
+import {
+  createAccessTokenVerifier,
+  createServiceTokenSigner,
+  createServiceTokenVerifier,
+  captureTrace,
+} from '@ltt/service-kit';
+import type { ServiceTokenKeySource } from '@ltt/service-kit';
+import type { z } from 'zod';
+import type { env } from '../env.js';
+import { requireCampus } from '../application/failure.js';
+
+export function createUpstream(
+  options: ReturnType<typeof env.read>,
+  keyFor: ServiceTokenKeySource,
+) {
+  const sign = createServiceTokenSigner('campus', options.SERVICE_SIGNING_KEY);
+  const verifyService = createServiceTokenVerifier('campus', keyFor);
+  const verifyAccess = createAccessTokenVerifier({
+    keyFor,
+    issuer: 'identity',
+    audience: 'ltt',
+  });
+
+  async function permissions(
+    userId: string,
+    schoolId: string,
+    requestId: string,
+  ) {
+    const route = communityRoutes.permissionCheck;
+    requireCampus(
+      internalRoutes.allows(route.target, route, 'campus'),
+      'p1.unavailable',
+    );
+    const url = new URL(
+      route.path,
+      options.COMMUNITY_ORIGIN ?? 'http://community:3000',
+    );
+    url.search = new URLSearchParams({
+      userId,
+      groupId: schoolId,
+      includeScope: 'true',
+    }).toString();
+    const trace = captureTrace(requestId);
+    const result = await fetch(url, {
+      method: route.method,
+      headers: {
+        'x-service-token': sign(route.target),
+        'x-request-id': requestId,
+        ...(trace.traceparent && { traceparent: trace.traceparent }),
+        ...(trace.tracestate && { tracestate: trace.tracestate }),
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+    });
+    if (!result.ok) {
+      await result.body?.cancel();
+      requireCampus(
+        false,
+        result.status === 404 ? 'p1.not_found' : 'p1.unavailable',
+      );
+    }
+    const data = permissionResult.parse(await result.json());
+    requireCampus(data.scope?.type === 'school' && data.member, 'p1.not_found');
+    return BigInt(data.permissions);
+  }
+  async function mediaCall<T>(
+    route:
+      | typeof mediaServiceRoutes.reserveCampus
+      | typeof mediaServiceRoutes.campusPhotos,
+    body: object,
+    schema: z.ZodType<T>,
+  ) {
+    requireCampus(
+      internalRoutes.allows(route.target, route, 'campus'),
+      'p1.unavailable',
+    );
+    const response = await fetch(
+      new URL(route.path, options.MEDIA_ORIGIN ?? 'http://media:3000'),
+      {
+        method: route.method,
+        redirect: 'error',
+        headers: {
+          'x-service-token': sign('media'),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      },
+    );
+    if (!response.ok) {
+      await response.body?.cancel();
+      requireCampus(false, 'p1.unavailable');
+    }
+    return schema.parse(await response.json());
+  }
+  async function reservePhotos(
+    ownerId: string,
+    targetId: string,
+    assets: string[],
+  ) {
+    if (assets.length === 0) return;
+    const response = await mediaCall(
+      mediaServiceRoutes.reserveCampus,
+      { ownerId, targetId, assets },
+      mediaAccepted,
+    );
+    requireCampus(response.accepted, 'p1.invalid_request');
+  }
+  function loadPhotos(targetId: string) {
+    return mediaCall(
+      mediaServiceRoutes.campusPhotos,
+      { targetId },
+      mediaEvidenceResult,
+    );
+  }
+  async function authenticate(
+    authorization: string,
+    requestId: string,
+    schoolId: string,
+    flag: PermissionName,
+  ) {
+    const token = /^Bearer ([^\s,]+)$/iu.exec(authorization)?.[1];
+    const actor = token && (await verifyAccess(token));
+    requireCampus(actor, 'p1.invalid_session');
+    const userId = actor.userId.toLowerCase();
+    const bits = await permissions(userId, schoolId, requestId);
+    requireCampus(hasPermission(bits, 'VIEW_SPACE'), 'p1.not_found');
+    requireCampus(hasPermission(bits, flag), 'p1.forbidden');
+    if (flag === 'MANAGE_CAMPUS_DATA' || flag === 'MODERATE_PLACES') {
+      const route = identityRoutes.find(
+        (candidate) =>
+          candidate.path === '/internal/v1/auth/mfa/staff-assurance',
+      );
+      requireCampus(
+        route && internalRoutes.allows('identity', route, 'campus'),
+        'p1.unavailable',
+      );
+      const response = await fetch(
+        new URL(route.path, options.IDENTITY_ORIGIN ?? 'http://identity:3000'),
+        {
+          method: route.method,
+          redirect: 'error',
+          headers: {
+            authorization,
+            'x-service-token': sign('identity'),
+            'content-type': 'application/json',
+            'x-request-id': requestId,
+          },
+          body: JSON.stringify({
+            hasScopedStaffPermission: true,
+            sensitive: true,
+          }),
+          signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        requireCampus(
+          false,
+          response.status === 401 ? 'p1.invalid_session' : 'p1.unavailable',
+        );
+      }
+      requireCampus(
+        identityStaffAssurance.parse(await response.json()).assurance ===
+          'staff',
+        'p1.reauth_required',
+      );
+    }
+    return { userId, bits };
+  }
+  return {
+    verifyService,
+    authenticate,
+    permissions,
+    reservePhotos,
+    loadPhotos,
+  };
+}

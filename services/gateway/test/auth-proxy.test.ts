@@ -141,6 +141,55 @@ async function fixture(
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('xác minh phiên rồi chuyển hướng tải bản xuất riêng tư', async () => {
+    const { app, fetcher, issue } = await fixture();
+    const id = randomUUID();
+    const url = `/api/identity/me/exports/${id}/download`;
+    const signed = 'https://storage.example.test/data.zip?signature=fake';
+    try {
+      expect((await app.server.inject({ method: 'GET', url })).statusCode).toBe(
+        401,
+      );
+      expect(fetcher).not.toHaveBeenCalled();
+
+      fetcher.mockResolvedValueOnce(Response.json({ url: signed }));
+      const authorization = issue().authorization;
+      const result = await app.server.inject({
+        method: 'GET',
+        url,
+        headers: { authorization },
+      });
+      expect(result.statusCode).toBe(302);
+      expect(result.headers.location).toBe(signed);
+      expect(result.headers['cache-control']).toBe('private, no-store');
+      expect(result.body).toBe('');
+      expect(String(fetcher.mock.calls[0]?.[0])).toBe(
+        `${identityOrigin}/internal/v1/identity/me/exports/${id}/download`,
+      );
+
+      for (const [status, code] of [
+        [403, 'p1.reauth_required'],
+        [404, 'p1.not_found'],
+      ] as const) {
+        fetcher.mockResolvedValueOnce(
+          Response.json(
+            { type: 'about:blank', title: code, status, code },
+            { status },
+          ),
+        );
+        const denied = await app.server.inject({
+          method: 'GET',
+          url,
+          headers: { authorization },
+        });
+        expect(denied.statusCode).toBe(status);
+        expect(denied.headers.location).toBeUndefined();
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it('chuyển tiếp các tuyến cảm xúc, kiểm đầu vào và kiểm lại phản hồi', async () => {
     const { app, fetcher, issue } = await fixture();
     const headers = { authorization: issue().authorization };

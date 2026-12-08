@@ -199,15 +199,18 @@ export class Mfa {
     );
   }
 
-  systemAdminAssurance(actor: SessionActor) {
+  systemAdminAssurance(actor: SessionActor, includeFreshMfa = false) {
     const { reauthMinutes } = this.#policy();
-    return this.#store.withSession(actor, async (session) => ({
-      systemAdmin: session.platformAdmin,
-      verified:
-        session.platformAdmin &&
+    return this.#store.withSession(actor, async (session) => {
+      const freshMfa =
         session.factor?.enrollmentSessionId === null &&
         session.verifiedAt !== null &&
-        fresh(session.verifiedAt, session.now, reauthMinutes),
-    }));
+        fresh(session.verifiedAt, session.now, reauthMinutes);
+      return {
+        systemAdmin: session.platformAdmin,
+        verified: session.platformAdmin && freshMfa,
+        ...(includeFreshMfa && { freshMfa }),
+      };
+    });
   }
 }

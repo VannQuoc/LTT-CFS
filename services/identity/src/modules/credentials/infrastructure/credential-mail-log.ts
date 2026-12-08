@@ -1,11 +1,13 @@
-import type { CredentialMail } from '../application/credential-mail.js';
-import type { CredentialMailMessage } from '../application/credential-mail.js';
+import type {
+  CredentialMailMessage,
+  MailTransport,
+} from '../application/credential-mail.js';
 
 export function createCredentialMailLog(
   log: (
     event: `identity.mail.preview.${CredentialMailMessage['kind']}`,
   ) => void,
-): CredentialMail {
+): MailTransport {
   return {
     async send({ kind }) {
       log(`identity.mail.preview.${kind}`);

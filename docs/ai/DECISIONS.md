@@ -293,10 +293,11 @@
 
 ## D-042 · Xoá tài khoản: chờ, huỷ, xoá theo lịch và đối soát sau khôi phục
 - **Ngày**: 2026-12-05
-- **Quyết định**: Dùng phiên mới để yêu cầu xoá và thu hồi toàn bộ phiên trong giao dịch. Người dùng có thể đăng nhập lại, đọc hạn qua tuyến riêng và huỷ khi còn chờ. Trong thời gian chờ, người dùng có thể đặt lại mật khẩu để đăng nhập lại, và quyền đặt lại mật khẩu chấm dứt khi tài khoản đã xoá. Job khoá tài khoản đến hạn bằng `SKIP LOCKED`, xoá dữ liệu định danh, giữ ID gốc và ghi sự kiện xoá cùng nhật ký có phiên bản qua outbox. Đối soát JSONL trước khi mở lại lưu lượng sau khi khôi phục.
+- **Quyết định**: Dùng phiên mới để yêu cầu xoá và thu hồi toàn bộ phiên trong giao dịch. Người dùng có thể đăng nhập lại, đọc hạn qua tuyến riêng và huỷ khi còn chờ. Trong thời gian chờ, người dùng có thể đặt lại mật khẩu để đăng nhập lại, và quyền đặt lại mật khẩu chấm dứt khi tài khoản đã xoá. Job khoá tài khoản đến hạn bằng `SKIP LOCKED`, xoá dữ liệu định danh, giữ ID gốc và ghi sự kiện xoá cùng nhật ký có phiên bản qua outbox. CLI đối soát trước khi mở lại lưu lượng sau khi khôi phục và hỗ trợ đầu vào JSONL.
 - **Vì sao**: Giữ hợp đồng đăng nhập và `GET me` hiện có. ID gốc cần cho các service đối soát và cho nhật ký xoá. Dấu thu hồi gồm ID phiên và thời điểm thu hồi giúp Gateway nhận biết token cũ sau khi hàng phiên đã xoá.
-- **Đừng đảo ngược khi**: Tiếp tục giữ khả năng đăng nhập trong trạng thái chờ. Khi đối soát, các mục đã có trong nhật ký ngoài cơ sở dữ liệu không phát lại sự kiện nhật ký. Consumer thuộc T11.15b. B2 Object Lock thuộc T11.15c.
+- **Đừng đảo ngược khi**: Tiếp tục giữ khả năng đăng nhập trong trạng thái chờ. Khi đối soát, các mục đã có trong nhật ký ngoài cơ sở dữ liệu không phát lại sự kiện nhật ký. Consumer xoá xuyên service theo D-043.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §14.1, §15, Plan 3 §5.18.
+- **Sổ nhật ký trên B2**: Identity ghi mỗi sự kiện nhật ký qua durable `identity-erasure-ledger` vào bucket `ops-erasure` (tên thật `ltt-ops-erasure-meomeo` vì tên bucket B2 duy nhất toàn cầu), dùng phiên bản trong khoá object và khoá COMPLIANCE tới thời điểm sự kiện cộng `identity.erasure.ledgerRetentionDays` (mặc định 120 ngày). Chỉ ACK sau khi PUT thành công. Khi khôi phục, CLI kiểm tra toàn bộ object, sắp theo thời điểm và phiên bản, rồi đối soát trước khi mở lưu lượng. Phiên bản đọc từ khoá giúp tiếp tục đếm đúng khi các object cũ đã hết hạn.
 
 ## D-043 · Xoá tài khoản xuyên service: ẩn danh hoá, chuyển quyền chủ, báo xong và phát lại
 - **Ngày**: 2026-12-05
@@ -304,3 +305,59 @@
 - **Vì sao**: Giữ nội dung ẩn danh và ngữ cảnh thảo luận, đồng thời dọn liên kết hồ sơ và quyền của tài khoản đã xoá. Giữ lịch sử lời mời và thu hồi lời mời còn hiệu lực. Giữ ID tác nhân và đối tượng trong nhật ký kiểm toán theo Plan 4 §15. Lần chuyển chủ do xoá dùng UUID nil làm tác nhân hệ thống. Các bộ đếm phiên bản Community được giữ để thứ tự sự kiện làm mất hiệu lực cache luôn tăng.
 - **Đừng đảo ngược khi**: Content và Community báo xong bằng sự kiện qua outbox trong giao dịch dọn dữ liệu. Identity phát lại theo lô sau khoảng cấu hình khi thiếu báo cáo. Settings tham gia khi có `user_prefs` (T17), rồi Media, Chat và Notification khi triển khai. `apply-nats` lấy ACL và cấu hình consumer từ tag đã xác minh và định danh Docker config bằng băm nội dung. Hiện chưa có tuyến quản trị gán lại chủ nhóm hoặc trang đang trống.
 - **Nguồn**: Claude điều phối quyết định, chờ chủ dự án duyệt qua PR. Plan 4 §14, §14.1 và §15.
+
+## D-044 · Quyền Settings, cài đặt cá nhân và xuất cấu hình
+
+- **Ngày**: 2026-12-05
+- **Quyết định**: Settings hỏi Identity về phiên và MFA hiện tại. Khi sửa cấp trường hoặc nhóm, Settings gọi tuyến quyền của Community với `includeScope=true` để lấy loại nhóm và trường cha từ nguồn có thẩm quyền. Tuyến đọc khoá người xem giữ các bên gọi như D-040. Đường đọc lịch sử P0 dùng token vận hành qua loopback để bootstrap và smoke test. API ghi dùng JWT và ghi phiên bản trong body, có thể gửi cùng `If-Match`.
+- **Vì sao**: Cùng danh tính và quyền được xác minh tại Gateway và service đích. Trường khác có khoá cùng tên vẫn không giới hạn nhóm ngoài trường đó. Một hàng cá nhân dùng chung cho các không gian, còn phản hồi có thể tính giá trị hiệu lực riêng từng không gian.
+- **Đừng đảo ngược khi**: Cài đặt cá nhân đi vào một khoá KV theo người dùng. Đường ghi thành công khi KV đã có phiên bản, còn outbox đối soát nếu chậm hoặc lỗi. Xoá dùng khoá giao dịch cùng đường đồng bộ, giữ dấu ID đã xoá và kiểm tra inbox để chạy lặp an toàn. Lịch sử giữ thay đổi quản trị. File xuất chỉ chứa giá trị ghi đè và trạng thái khoá hệ thống theo định dạng có phiên bản.
+- **Nguồn**: T17, Plan 3 §13, Plan 4 §14.9, D-040 và D-043. Đã tra Context7 cho `@nats-io/kv` 3.5.0. Chủ dự án đã duyệt khai báo trực tiếp `yaml@2.9.1` trong T17b. Đã tra Context7 cho phiên bản này.
+- **Bổ sung T17b**: Nhập dùng định dạng 1 ở một phạm vi mỗi lần. Bản xem trước gắn với người tạo và phạm vi, lưu băm tệp và diff có phiên bản. Xác nhận kiểm quyền và MFA mới, khoá bản xem trước và áp dụng cả diff cùng lịch sử và outbox trong một giao dịch. Identity chỉ trả thêm `freshMfa` khi bên gọi gửi `includeFreshMfa=true`.
+
+## D-045 · Mã hồ sơ được giữ khi thử lại việc ghim bằng chứng
+
+- **Ngày**: 2026-12-05
+- **Quyết định**: Lưu mã hồ sơ chờ trước khi gọi Content. Khi Content xác nhận đã giữ hoặc nội dung không còn, mở hồ sơ và ghi báo cáo, sự kiện trong cùng giao dịch. Xoá người báo cáo bỏ liên kết và ghi chú, giữ hồ sơ cùng loại báo cáo.
+- **Vì sao**: Nếu mất phản hồi từ Content hoặc giao dịch cuối không ghi được, yêu cầu thử lại dùng cùng mã để Content có thể nhận diện lần ghim trước. Giao dịch xoá dùng chung khoá người báo cáo với luồng ghi để tránh gắn lại người đã xoá.
+- **Đừng đảo ngược khi**: Giữ hồ sơ chờ ngoài hàng đợi, giữ sự kiện mở không kèm danh tính và chỉ ghi nhận báo cáo sau bước giữ đồng bộ. Cách lấy trường, nhóm và phiên bản từ Content vẫn chờ quyết định.
+- **Nguồn**: T16a, Plan 3 §5.17, Plan 4 §15 và D-043.
+
+## D-046 · Quyền đóng vai tài khoản tổ chức tại Gateway và Content
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Dùng tuyến SERVICE riêng cho vai trò quản lý và sự kiện `community.manager.changed.v1` để giữ nguyên payload quyền theo nhóm. Gateway kiểm tra sớm `MANAGE_ROLES` cho các tuyến ghi đè không gian. Content hỏi lại Community khi tạo, sửa hoặc xoá bài của trang.
+- **Vì sao**: Phân biệt quyền theo cặp người dùng và tài khoản với quyền theo nhóm và không gian. Cache cục bộ nhận sự kiện trực tiếp trên từng Gateway, với TTL tối đa 5 giây khi lỡ sự kiện. Hợp đồng bài giữ nguyên hình dạng phản hồi.
+- **Đừng đảo ngược khi**: Áp dụng vai trò editor với đúng người đã đăng trong điều kiện SQL. Giữ ID trang trong `author_id` để image cũ không nhận người đăng là chủ bài cá nhân. Dùng tuyến nội bộ riêng khi xoá bài của trang để Content phiên bản cũ không xử lý nhầm thành xoá bài cá nhân. Xoá tài khoản gỡ liên kết kiểm toán, giữ bài của trang. Dùng lịch sử phiên bản hiện có khi sửa bài.
+- **Nguồn**: T10.8, Plan 3 §4.3, Plan 4 §4.2 và §4.6.
+
+## D-047 · Nhắc tên lưu theo tài khoản và định tuyến trong Content
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Giữ ID tài khoản và các handle gốc theo từng nội dung. Consumer nhận ID tham chiếu và hỏi Content qua tuyến SERVICE hiện có. Content tra Community theo lô để lấy tên hiện tại và kiểm tra chặn.
+- **Vì sao**: Handle có thể đổi hoặc được cấp lại. Liên kết cũ giữ đúng tài khoản. Sự kiện và thông báo giữ kín danh tính tác giả ẩn danh.
+- **Đừng đảo ngược khi**: Giữ tham chiếu của tài khoản còn xuất hiện xuyên qua lần sửa, kiểm tra quyền ngay khi định tuyến và dùng khoá theo người nhận với dấu xoá tối thiểu để chặn ghi muộn sau erasure.
+- **Nguồn**: T15c, Plan 3 §5.2, Plan 4 §14.
+
+## D-048 · Bản xuất riêng tư chứa nội dung ẩn danh của chính chủ
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Bản xuất chứa bài và bình luận ẩn danh do chính chủ đăng, với `anonymous: true` và ID công khai. Mỗi service chọn trường dữ liệu theo chủ sở hữu. Dùng tiền tố `exports/` trong bucket `media-private`.
+- **Vì sao**: Chủ tài khoản có thể sao lưu phần dữ liệu của mình. Tránh nối nội dung ẩn danh với danh tính tài khoản khác hoặc đưa ID nội bộ của nội dung ẩn danh vào file.
+- **Đừng đảo ngược khi**: Chỉ Identity cấp URL tải sau kiểm phiên mới và đúng chủ. Dùng tên object xác định từ mã lần xuất và tên service. Khi huỷ, ghi dấu huỷ trước khi xoá file để chặn ghi muộn.
+- **Nguồn**: T11.14, Plan 3 §5.18, Plan 4 §9.3 và §15. [Vận hành bản xuất](../../ops/runbooks/data-export.md).
+## D-049 · Đưa đánh giá giáo viên và bản đồ lên trước P4
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Đưa đánh giá giáo viên và bản đồ lên trước P4 theo yêu cầu chủ dự án 2026-12-07. Tin trường, TKB, crawler vẫn ở P4.
+- **Vì sao**: Mở tiện ích theo từng trường cho nhóm học sinh dùng sớm.
+- **Đừng đảo ngược khi**: Giữ ranh giới sở hữu dữ liệu của Campus và phát hành theo manifest có cờ trường.
+- **Nguồn**: Yêu cầu C1 của chủ dự án, Plan 1 §3, Plan 2 §8, Plan 4 §5.
+
+## D-050 · Phạm vi trường và định danh đánh giá Campus
+
+- **Ngày**: 2026-12-07
+- **Quyết định**: Campus kiểm tư cách thành viên và cờ quyền ở Community. Đánh giá giáo viên dùng UUIDv4 công khai, lưu tác giả riêng và giữ chế độ ẩn danh khi sửa. Bằng chứng ghim phiên bản bằng UUIDv4. Vị trí lọc khoảng cách đi trong thân yêu cầu. Ghim do người dùng đặt thuộc danh sách riêng.
+- **Vì sao**: Giảm khả năng nối thời điểm hoặc định danh đánh giá ẩn danh. Dữ liệu dùng chung theo trường, còn danh sách và ghi chú thuộc chính chủ.
+- **Đừng đảo ngược khi**: Campus chỉ tham gia bản xuất mới khi manifest có service. Bản xuất đã tạo giữ lựa chọn ban đầu. Ảnh quán cấp URL qua Media sau kiểm quyền trường.
+- **Nguồn**: Plan 3 §3, §5.3 và §5.18, Plan 4 §14–15, quyết định D-048.

@@ -14,6 +14,9 @@ export type Comment = {
   mine: boolean;
   removed: boolean;
   replyCount: number;
+  mentions?:
+    | { id: string; handle: string; displayName: string; tokens: string[] }[]
+    | undefined;
 };
 
 export type CommentDraft = {

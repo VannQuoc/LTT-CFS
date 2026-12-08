@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "id": "expired-uploads",
+      "enabled": true,
+      "conditions": { "prefix": "uploads/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 86400 } }
+    },
+    {
+      "id": "expired-stories",
+      "enabled": true,
+      "conditions": { "prefix": "ephemeral/2d/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 172800 } }
+    },
+    {
+      "id": "expired-temporary-media",
+      "enabled": true,
+      "conditions": { "prefix": "ephemeral/10d/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 864000 } }
+    }
+  ]
+}

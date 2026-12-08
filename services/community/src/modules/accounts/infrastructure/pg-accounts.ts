@@ -10,6 +10,8 @@ import type {
   ProfileUpdate,
   PublicAccount,
 } from '../application/accounts.js';
+import { capabilities } from '../domain/account-types.js';
+import type { AccountType } from '../domain/account-types.js';
 import type { ManagerRole } from '../domain/page-managers.js';
 
 const publicColumns = sql`id, type, handle, display_name AS "displayName", bio, school_id AS "schoolId"`;
@@ -149,6 +151,25 @@ class PgAccountTransaction implements AccountTransaction {
       DELETE FROM account_managers WHERE account_id = ${id} AND user_id = ${userId}
     `);
   }
+}
+
+export async function findManagerPermission(
+  db: DbSession,
+  userId: string,
+  accountId: string,
+) {
+  const [row] = await db.execute<{
+    role: ManagerRole;
+    displayName: string;
+    type: AccountType;
+  }>(sql`
+    SELECT m.role, a.display_name AS "displayName", a.type
+    FROM account_managers m JOIN accounts a ON a.id = m.account_id
+    WHERE m.account_id = ${accountId} AND m.user_id = ${userId} AND a.status = 'active'
+  `);
+  return row && capabilities(row.type).canActAs
+    ? { role: row.role, displayName: row.displayName }
+    : null;
 }
 
 export class PgAccounts implements AccountStore {

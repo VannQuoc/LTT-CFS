@@ -40,6 +40,40 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ của Content.',
   },
+  MEDIA_ORIGIN: {
+    schema: z.url({ protocol: /^https?$/u }),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Media.',
+  },
+  NOTIFICATION_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https?$/u })
+      .refine((value) => new URL(value).origin === value),
+    description: 'Origin HTTP Notification.',
+    secret: false,
+    required: false,
+  },
+  CAMPUS_ORIGIN: {
+    schema: origin(/^https?$/u),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Campus.',
+  },
+  MODERATION_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https?$/u })
+      .refine((value) => new URL(value).origin === value),
+    description: 'Origin HTTP nội bộ của Moderation.',
+    secret: false,
+    required: false,
+  },
+  SETTINGS_ORIGIN: {
+    schema: origin(/^https?$/u),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Settings.',
+  },
   COMMUNITY_ORIGIN: {
     schema: origin(/^https?$/u),
     required: false,

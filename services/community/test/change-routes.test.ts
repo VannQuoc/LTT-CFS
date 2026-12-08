@@ -13,11 +13,12 @@ import {
 } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import { buildAudienceKeys } from '../src/modules/audience/domain/keys.js';
+import { registerManagerPermissionRoute } from '../src/modules/accounts/http/routes.js';
 import { registerAudienceRoutes } from '../src/modules/audience/http/routes.js';
 import type { PermissionSnapshotStore } from '../src/modules/permissions/application/permissions.js';
 import { registerPermissionRoutes } from '../src/modules/permissions/http/routes.js';
 
-it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả hai tuyến', async () => {
+it('kiểm tra quyền token service trên tuyến quyền và khoá người xem', async () => {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
   const token = (caller: string, target = 'community') =>
@@ -29,6 +30,8 @@ it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả h
   const userId = randomUUID();
   const groupId = '019aeabc-0000-7000-8000-000000000001';
   const spaceId = randomUUID();
+  const manager = { role: 'editor', displayName: 'Trang CLB' };
+  const lookup = vi.fn(async () => manager);
   const loadKeys = vi.fn(async () => [`group:${groupId}:public`]);
   const load = vi.fn<PermissionSnapshotStore['load']>(async () => ({
     group: {
@@ -45,6 +48,7 @@ it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả h
     {
       routes(server) {
         registerAudienceRoutes(server, { loadKeys }, verifyService);
+        registerManagerPermissionRoute(server, verifyService, lookup);
         registerPermissionRoutes(server, { load }, verifyService);
       },
       initialize: async () => {},
@@ -58,13 +62,14 @@ it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả h
   try {
     const audienceUrl = `${communityRoutes.audienceKeys.path}?userId=${userId}`;
     const permissionUrl = `${communityRoutes.permissionCheck.path}?userId=${userId}&groupId=${groupId}&spaceId=${spaceId}`;
-    for (const url of [audienceUrl, permissionUrl]) {
+    const managerUrl = `${communityRoutes.managerPermission.path}?userId=${userId}&accountId=${groupId}`;
+    for (const url of [audienceUrl, permissionUrl, managerUrl]) {
       for (const headers of [
         {},
         { authorization: 'Bearer actor' },
         { 'x-service-token': 'invalid' },
         { 'x-service-token': token('gateway', 'identity') },
-        { 'x-service-token': token('settings') },
+        { 'x-service-token': token('identity') },
       ]) {
         const reply = await app.server.inject({ url, headers });
         expect(reply.statusCode).toBe(401);
@@ -72,10 +77,15 @@ it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả h
       }
       expect(load).not.toHaveBeenCalled();
       expect(loadKeys).not.toHaveBeenCalled();
+      expect(lookup).not.toHaveBeenCalled();
     }
 
     for (const caller of ['content', 'gateway']) {
       const headers = { 'x-service-token': token(caller) };
+      const allowed = await app.server.inject({ url: managerUrl, headers });
+      expect(allowed.statusCode).toBe(200);
+      expect(allowed.json()).toEqual({ manager });
+      expect(lookup).toHaveBeenLastCalledWith(userId, groupId);
       const audience = await app.server.inject({ url: audienceUrl, headers });
       expect(audience.statusCode).toBe(200);
       expect(audienceKeys.parse(audience.json())).toEqual({
@@ -94,6 +104,22 @@ it('yêu cầu token service hợp lệ từ gateway hoặc content trên cả h
       expect(load).toHaveBeenLastCalledWith(userId, groupId, spaceId);
       expect(loadKeys).toHaveBeenLastCalledWith(userId);
     }
+
+    const settings = { 'x-service-token': token('settings') };
+    expect(
+      (await app.server.inject({ url: audienceUrl, headers: settings }))
+        .statusCode,
+    ).toBe(401);
+    const scoped = await app.server.inject({
+      url: permissionUrl + '&includeScope=true',
+      headers: settings,
+    });
+    expect(scoped.statusCode).toBe(200);
+    expect(permissionResult.parse(scoped.json())).toEqual({
+      permissions: '1',
+      member: true,
+      scope: { type: 'club', schoolId: null },
+    });
 
     const headers = { 'x-service-token': token('content') };
     const invalid = await app.server.inject({

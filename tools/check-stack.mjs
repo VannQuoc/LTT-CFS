@@ -7,6 +7,10 @@ const stacks = [
   'ops/stack/docker-stack.yml',
   'ops/stack/content.yml',
   'ops/stack/community.yml',
+  'ops/stack/moderation.yml',
+  'ops/stack/campus.yml',
+  'ops/stack/notification.yml',
+  'ops/stack/media.yml',
 ];
 const read = (name) => readFileSync(new URL(name, root), 'utf8');
 const ports = /^\s*ports\s*:/m;
@@ -17,7 +21,7 @@ function readEnv(name) {
       .trim()
       .split('\n')
       .map((line) => {
-        const match = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9._:/-]+)$/.exec(line);
+        const match = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9._:/@-]+)$/.exec(line);
         if (!match) throw new Error('Invalid environment entry in ' + name);
         return match.slice(1);
       }),
@@ -39,6 +43,30 @@ if (
 if (stacks.some((stack) => ports.test(read(stack))))
   throw new Error('Swarm stack must publish zero ports.');
 
+const production = readEnv('ops/env/production.env');
+const staging = readEnv('ops/env/staging.env');
+const identity = read(stacks[0])
+  .split('\n  identity:\n')[1]
+  .split('\n  web:\n')[0];
+for (const key of ['ENDPOINT', 'REGION', 'BUCKET']) {
+  const name = 'ERASURE_LEDGER_' + key;
+  if (!production[name] || staging[name] || !identity.includes(name + ':'))
+    throw new Error('Invalid erasure ledger environment: ' + name);
+}
+for (const [key, secret] of [
+  ['KEY_ID', 'erasure_ledger_key_id'],
+  ['APP_KEY', 'erasure_ledger_app_key'],
+]) {
+  if (
+    !identity.includes(
+      'ERASURE_LEDGER_' + key + '_FILE: /run/secrets/' + secret,
+    ) ||
+    !identity.includes('      - ' + secret + '\n') ||
+    !read(stacks[0]).includes('  ' + secret + ':\n    external: true')
+  )
+    throw new Error('Missing erasure ledger secret: ' + secret);
+}
+
 if (process.argv.includes('--render')) {
   const examples = {
     POSTGRES_IMAGE: 'ltt-postgres:0.0.0',
@@ -47,10 +75,23 @@ if (process.argv.includes('--render')) {
     GATEWAY_IMAGE: 'ltt-gateway:0.0.0',
     IDENTITY_IMAGE: 'ltt-identity:0.0.0',
     COMMUNITY_IMAGE: 'ltt-community:0.0.0',
+    CAMPUS_IMAGE: 'ltt-campus:0.0.0',
+    NATS_CAMPUS_PUB: 'example-campus',
+    MODERATION_IMAGE: 'ltt-moderation:0.0.0',
+    MEDIA_IMAGE: 'ltt-media:0.0.0',
+    R2_ENDPOINT: 'https://example.r2.cloudflarestorage.com',
+    MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
+    MEDIA_PUBLIC_BUCKET: 'media-public',
+    MEDIA_PRIVATE_BUCKET: 'media-private',
+    CLOUDFLARE_MEDIA_ZONE: '00000000000000000000000000000000',
+    NOTIFICATION_IMAGE: 'ltt-notification:0.0.0',
     CONTENT_IMAGE: 'ltt-content:0.0.0',
     NATS_GATEWAY_PUB: 'example-gateway',
     NATS_IDENTITY_PUB: 'example-identity',
     NATS_COMMUNITY_PUB: 'example-community',
+    NATS_MODERATION_PUB: 'example-moderation',
+    NATS_MEDIA_PUB: 'example-media',
+    NATS_NOTIFICATION_PUB: 'example-notification',
     NATS_CONTENT_PUB: 'example-content',
     WEB_IMAGE: 'ltt-web:0.0.0',
     OPERATOR_ID: '01900000-0000-7000-8000-000000000001',
@@ -58,8 +99,6 @@ if (process.argv.includes('--render')) {
     NATS_SAMPLE_PUB: 'example-sample',
     NATS_SETTINGS_PUB: 'example-settings',
   };
-  const production = readEnv('ops/env/production.env');
-  const staging = readEnv('ops/env/staging.env');
   for (const [deployment, profile] of [
     [production, profileM],
     [production, profileL],

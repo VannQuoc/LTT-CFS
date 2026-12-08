@@ -7,20 +7,20 @@ import {
 const route = {
   target: 'settings',
   method: 'PUT',
-  path: '/internal/v1/settings/platform/:key',
-  permission: 'PLATFORM_ADMIN',
+  path: '/internal/v1/admin/settings/platform/values/:key',
+  permission: 'SYSTEM_ADMIN',
   callers: ['gateway'],
 } as const;
 
 describe('ma trận gọi nội bộ', () => {
-  it.each([route.path, '/internal/v1/settings/platform/:name'] as const)(
-    'từ chối hai khai báo cùng tuyến %s',
-    (path) => {
-      expect(() => defineInternalRoutes([route, { ...route, path }])).toThrow(
-        'Tuyến nội bộ trùng',
-      );
-    },
-  );
+  it.each([
+    route.path,
+    '/internal/v1/admin/settings/platform/values/:name',
+  ] as const)('từ chối hai khai báo cùng tuyến %s', (path) => {
+    expect(() => defineInternalRoutes([route, { ...route, path }])).toThrow(
+      'Tuyến nội bộ trùng',
+    );
+  });
 
   it('từ chối khai báo trùng subject NATS và trùng bên gọi', () => {
     const request = {
@@ -52,15 +52,16 @@ describe('ma trận gọi nội bộ', () => {
   });
 
   it.each([
-    ['platform/:key', 'PLATFORM_ADMIN'],
-    ['school/:scopeId/:key', 'MANAGE_SCHOOL_SETTINGS'],
-    ['group/:scopeId/:key', 'MANAGE_GROUP'],
+    ['platform', 'SYSTEM_ADMIN'],
+    ['school/:scopeId', 'MANAGE_SCHOOL_SETTINGS'],
+    ['group/:scopeId', 'MANAGE_GROUP'],
   ] as const)(
-    'cho gateway gọi hai tuyến settings %s theo cờ quyền',
+    'cho gateway gọi các tuyến settings %s theo cờ quyền',
     (suffix, permission) => {
-      const path = `/internal/v1/settings/${suffix}` as const;
+      const path = `/internal/v1/admin/settings/${suffix}` as const;
       for (const endpoint of [
-        { method: 'PUT', path },
+        { method: 'GET', path },
+        { method: 'PUT', path: `${path}/values/:key` },
         { method: 'GET', path: `${path}/history` },
       ] as const) {
         expect(internalRoutes.routes).toContainEqual({

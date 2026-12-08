@@ -6,6 +6,41 @@ export const contentConfig = defineConfigSection(
   'content',
   'Bài viết và confession',
   {
+    'content.moderation.contextComments': config(
+      z.int().min(0).max(20),
+      5,
+      'Bình luận ngữ cảnh',
+      'Số bình luận quanh mục bị báo cáo.',
+      ['content'],
+    ),
+    'content.cleanup.batchSize': config(
+      z.int().min(1).max(1000),
+      100,
+      'Lô dọn nội dung',
+      'Số bản ghi tối đa trong một lô dọn nội dung.',
+      ['content'],
+    ),
+    'content.cleanup.intervalSeconds': config(
+      z.int().min(1),
+      60,
+      'Chu kỳ dọn nội dung',
+      'Khoảng thời gian giữa hai lần dọn nội dung.',
+      ['content'],
+    ),
+    'content.cleanup.expiryGraceHours': config(
+      z.int().min(0).max(1),
+      1,
+      'Thời gian chờ dọn nội dung hết hạn',
+      'Khoảng chờ để tiếp nhận báo cáo sát giờ.',
+      ['content'],
+    ),
+    'content.mention.maxPerItem': config(
+      z.int().min(0).max(50),
+      10,
+      'Giới hạn nhắc tên',
+      'Số handle khác nhau tối đa được phân giải trong mỗi bài viết hoặc bình luận.',
+      ['content'],
+    ),
     'content.post.maxLength': config(
       z.int().min(1),
       2000,

@@ -97,6 +97,12 @@ jobs:
           npx -y pnpm@10.32.1 --filter @ltt/settings test:integration
       - name: PostgreSQL Identity
         run: npx -y pnpm@10.32.1 --filter @ltt/identity test:integration
+      - name: Campus, Moderation và Notification
+        run: |
+          docker build -f ops/images/postgres.dockerfile -t ltt-campus-postgres:test .
+          npx -y pnpm@10.32.1 --filter @ltt/campus test:integration --reporter=dot
+          npx -y pnpm@10.32.1 --filter @ltt/moderation test:integration --reporter=dot
+          npx -y pnpm@10.32.1 --filter @ltt/notification test:integration --reporter=dot
       - name: Valkey Gateway
         run: npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration
 

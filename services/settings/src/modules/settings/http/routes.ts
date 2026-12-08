@@ -1,126 +1,491 @@
-import { authenticateBearer } from '@ltt/service-kit';
 import {
-  configSections,
-  isSettingKey,
+  p1Failure,
   settingsAddress,
-  settingsMutation,
+  settingsIfMatch,
+  settingsRoutes,
   settingsRegistry,
 } from '@ltt/contracts';
-import type { SettingDefinition, SettingsAddress } from '@ltt/contracts';
+import type {
+  AppEnvironment,
+  serviceStatusEntry,
+  settingsHttpRoutes,
+} from '@ltt/contracts';
+import { authenticateBearer } from '@ltt/service-kit';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { FastifyInstance, FastifyReply } from 'fastify';
-import { SettingsFailure } from '../domain/state.js';
-import type { Definition } from '../application/ports.js';
+import { readImportYaml } from './import-yaml.js';
 import type { ChangeSetting } from '../application/change-setting.js';
+import {
+  definitionFor,
+  isForced,
+  preferenceResult,
+  registry,
+  validatePreferences,
+} from './registry.js';
+import { SettingsFailure, SettingsVersionConflict } from '../domain/state.js';
+import { SettingsAccessError } from '../infrastructure/authorization.js';
+import type { createSettingsAuthorization } from '../infrastructure/authorization.js';
+import type { PgPreferences } from '../infrastructure/pg-preferences.js';
+import type { PgSettingsStore } from '../infrastructure/pg-settings.js';
 
-const configKeys = new Set(
-  configSections.flatMap((section) => Object.keys(section.entries)),
-);
-const pagination = z
-  .object({
-    before: z.coerce
-      .number()
-      .int()
-      .positive()
-      .max(2147483648)
-      .default(2147483648),
-    limit: z.coerce.number().int().min(1).max(100).default(25),
-  })
-  .strict();
-const flags = {
-  platform: 'PLATFORM_ADMIN',
-  school: 'MANAGE_SCHOOL_SETTINGS',
-  group: 'MANAGE_GROUP',
-} as const;
+type Route = (typeof settingsHttpRoutes)[number];
+type Auth = ReturnType<typeof createSettingsAuthorization>;
 
-function definitionFor(address: SettingsAddress): Definition {
-  if (address.scope === 'user' || !isSettingKey(address.key))
-    throw new SettingsFailure(404, 'unknown_setting');
-  const setting: SettingDefinition = settingsRegistry[address.key];
-  if (!setting.scopes.includes(address.scope))
-    throw new SettingsFailure(400, 'invalid_scope');
-  return {
-    address: {
-      ...address,
-      scope: address.scope,
-      layer: configKeys.has(address.key) ? 'config' : 'feature',
-    },
-    lockable: setting.lockable === true,
-    highRisk: setting.risk === 'high',
-    requirements: setting.requires ?? [],
-    validate(value) {
-      const parsed = setting.schema.safeParse(value);
-      if (!parsed.success) throw new SettingsFailure(400, 'invalid_value');
-      return z.json().parse(parsed.data);
-    },
-  };
+function singleHeader(request: FastifyRequest, name: string) {
+  const values = request.raw.headersDistinct?.[name];
+  if (values) return values.length === 1 ? (values[0] ?? '') : '';
+  const value = request.headers[name];
+  return typeof value === 'string' ? value : '';
 }
 
-function expectedVersion(header: string | undefined) {
-  if (header === undefined) throw new SettingsFailure(428, 'if_match_required');
-  const match = /^"(0|[1-9]\d*)"$/u.exec(header);
-  const version = Number(match?.[1]);
-  if (!Number.isSafeInteger(version) || version >= 2147483647)
-    throw new SettingsFailure(400, 'invalid_if_match');
-  return version;
+function problem(error: unknown) {
+  if (error instanceof SettingsVersionConflict)
+    return { ...p1Failure('p1.conflict'), current: error.current };
+  if (error instanceof SettingsAccessError) return p1Failure(error.code);
+  if (error instanceof SettingsFailure) {
+    switch (error.status) {
+      case 400:
+        return p1Failure('p1.invalid_request');
+      case 403:
+        return p1Failure('p1.forbidden');
+      case 404:
+        return p1Failure('p1.not_found');
+      case 409:
+      case 412:
+        return p1Failure('p1.conflict');
+    }
+  }
+  return p1Failure('p1.unavailable');
 }
 
-function sendFailure(reply: FastifyReply, error: unknown) {
-  if (error instanceof SettingsFailure)
-    return reply.code(error.status).send({ code: error.code });
-  if (error instanceof z.ZodError)
-    return reply.code(400).send({ code: 'invalid_request' });
-  throw error;
+function checkVersionHeader(request: FastifyRequest, version: number) {
+  if (request.headers['if-match'] === undefined) return;
+  if (parse(settingsIfMatch, singleHeader(request, 'if-match')) !== version)
+    throw new SettingsAccessError('p1.conflict');
+}
+
+function parse<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new SettingsAccessError('p1.invalid_request');
+  return parsed.data;
 }
 
 export function registerSettingsRoutes(
   server: FastifyInstance,
-  useCase: ChangeSetting,
-  operator: { id: string; token: string },
+  deps: {
+    auth: Auth;
+    store: Pick<
+      PgSettingsStore,
+      | 'snapshot'
+      | 'historyPage'
+      | 'history'
+      | 'batch'
+      | 'previewImport'
+      | 'confirmImport'
+    >;
+    prefs: Pick<PgPreferences, 'read' | 'change'>;
+    useCase: Pick<ChangeSetting, 'execute' | 'prepare' | 'validateOverride'>;
+    environment: AppEnvironment;
+    status(): Promise<z.output<typeof serviceStatusEntry>[]>;
+    operatorToken: string;
+    syncPreferences(userId: string): Promise<boolean>;
+  },
 ) {
-  const authenticate = authenticateBearer(operator.token);
-  const actor = { id: operator.id };
-  for (const scope of ['platform', 'school', 'group'] as const) {
-    const path = `/internal/v1/settings/${scope}${scope === 'platform' ? '' : '/:scopeId'}/:key`;
-    const config = { permission: flags[scope] };
-    server.put(path, { config }, async (request, reply) => {
-      if (!authenticate(request.headers.authorization))
-        return reply.code(401).send({ code: 'unauthorized' });
-      try {
-        const address = settingsAddress.parse({
-          ...(request.params as object),
-          scope,
-        });
-        const result = await useCase.execute(
-          definitionFor(address),
-          actor,
-          settingsMutation.parse(request.body),
-          expectedVersion(request.headers['if-match']),
-          request.id,
+  const { auth, store, prefs, useCase, environment } = deps;
+  function register(
+    route: Route,
+    run: (request: FastifyRequest, actor: string) => Promise<unknown>,
+    validateInput?: (request: FastifyRequest) => void,
+    scopedReauth = false,
+  ) {
+    server.route({
+      method: route.method,
+      url: route.path,
+      exposeHeadRoute: false,
+      config: { permission: route.permission, logFailureContext: false },
+      async onRequest(_request, reply) {
+        void reply.header('cache-control', 'no-store');
+      },
+      errorHandler(error, _request, reply) {
+        const body = p1Failure(
+          error.statusCode === 400 || error.statusCode === 413
+            ? 'p1.invalid_request'
+            : 'p1.unavailable',
         );
-        return reply.header('etag', `"${result.version}"`).send(result);
-      } catch (error) {
-        return sendFailure(reply, error);
-      }
-    });
-    server.get(`${path}/history`, { config }, async (request, reply) => {
-      if (!authenticate(request.headers.authorization))
-        return reply.code(401).send({ code: 'unauthorized' });
-      try {
-        const address = settingsAddress.parse({
-          ...(request.params as object),
-          scope,
-        });
-        const { before, limit } = pagination.parse(request.query);
-        return await useCase.history(
-          definitionFor(address),
-          actor,
-          before,
-          limit,
-        );
-      } catch (error) {
-        return sendFailure(reply, error);
-      }
+        return reply
+          .code(body.status)
+          .type('application/problem+json')
+          .send(body);
+      },
+      async handler(request, reply) {
+        try {
+          if (
+            !(await auth.verifyService(
+              singleHeader(request, 'x-service-token'),
+              route,
+            ))
+          )
+            throw new SettingsAccessError('p1.invalid_session');
+          parse(route.params as z.ZodType, request.params ?? {});
+          parse(route.query as z.ZodType, request.query ?? {});
+          parse(
+            route.body as z.ZodType,
+            route.method === 'GET' ? (request.body ?? {}) : request.body,
+          );
+          validateInput?.(request);
+          const actor = await auth.authenticate(
+            singleHeader(request, 'authorization'),
+            route.permission === 'SYSTEM_ADMIN',
+            request.id,
+            scopedReauth,
+          );
+          return route.result.parse(await run(request, actor));
+        } catch (error) {
+          const body = problem(error);
+          return reply
+            .code(body.status)
+            .type('application/problem+json')
+            .send(body);
+        }
+      },
     });
   }
+
+  for (const scope of ['platform', 'school', 'group'] as const) {
+    const routes = settingsRoutes[scope];
+    const access = async (
+      request: FastifyRequest,
+      actor: string,
+      scopeId?: string,
+    ) => {
+      if (scope === 'platform') return {};
+      if (!scopeId) throw new SettingsAccessError('p1.invalid_request');
+      return auth.scope(actor, scope, scopeId, request.id);
+    };
+    register(routes.registry, async (request, actor) => {
+      const { scopeId } = parse(routes.registry.params, request.params) as {
+        scopeId?: string;
+      };
+      const { schoolId, groupKind } = await access(request, actor, scopeId);
+      return registry(
+        scope,
+        await store.snapshot(scope, scopeId, schoolId),
+        environment,
+        groupKind,
+      );
+    });
+    register(
+      routes.change,
+      async (request, actor) => {
+        const { key, scopeId } = parse(
+          routes.change.params,
+          request.params,
+        ) as {
+          key: string;
+          scopeId?: string;
+        };
+        const { schoolId } = await access(request, actor, scopeId);
+        const { version, mutation } = parse(routes.change.body, request.body);
+        checkVersionHeader(request, version);
+        const definition = definitionFor({ scope, key, scopeId, schoolId });
+        if (isForced(key, environment))
+          throw new SettingsAccessError('p1.conflict');
+        return useCase.execute(
+          definition,
+          actor,
+          mutation,
+          version,
+          request.id,
+        );
+      },
+      (request) => {
+        const { key, scopeId } = parse(
+          routes.change.params,
+          request.params,
+        ) as {
+          key: string;
+          scopeId?: string;
+        };
+        const { version, mutation } = parse(routes.change.body, request.body);
+        checkVersionHeader(request, version);
+        if (mutation.action === 'set')
+          definitionFor({ scope, key, scopeId }).validate(mutation.value);
+      },
+    );
+    const importTarget = async (
+      request: FastifyRequest,
+      actor: string,
+      scopeId?: string,
+    ) => {
+      const { schoolId } = await access(request, actor, scopeId);
+      return {
+        scope,
+        scopeId,
+        definition(key: string) {
+          return definitionFor({ scope, scopeId, schoolId, key });
+        },
+      };
+    };
+    register(
+      routes.importPreview,
+      async (request, actor) => {
+        const { scopeId } = parse(
+          routes.importPreview.params,
+          request.params,
+        ) as { scopeId?: string };
+        const target = await importTarget(request, actor, scopeId);
+        const { yaml } = parse(routes.importPreview.body, request.body);
+        const limitKey = 'ops.settings.importMaxBytes';
+        const limitDefinition = settingsRegistry[limitKey];
+        const configured = (await store.snapshot('platform')).find(
+          (row) =>
+            row.scope === 'platform' && row.key === limitKey && !row.deleted,
+        );
+        const limit = limitDefinition.schema.safeParse(configured?.value);
+        const { file, fileHash } = readImportYaml(
+          yaml,
+          limit.success ? limit.data : limitDefinition.default,
+        );
+        for (const [key, value] of Object.entries(file.effective ?? {}))
+          target.definition(key).validate(value);
+        return store.previewImport(
+          target,
+          actor,
+          fileHash,
+          Object.entries(file.overrides).map(([key, override]) => {
+            const definition = target.definition(key);
+            if (override.locked && !definition.lockable)
+              throw new SettingsFailure(400, 'setting_not_lockable');
+            const next = {
+              ...override,
+              value: definition.validate(override.value),
+            };
+            return {
+              address: definition.address,
+              next,
+              validate() {
+                if (isForced(key, environment))
+                  throw new SettingsAccessError('p1.conflict');
+                useCase.validateOverride(definition, next);
+              },
+            };
+          }),
+        );
+      },
+      undefined,
+      scope !== 'platform',
+    );
+    register(
+      routes.importConfirm,
+      async (request, actor) => {
+        const { scopeId, jobId } = parse(
+          routes.importConfirm.params,
+          request.params,
+        ) as { scopeId?: string; jobId: string };
+        const target = await importTarget(request, actor, scopeId);
+        const confirmation = parse(routes.importConfirm.body, request.body);
+        return store.confirmImport(target, actor, jobId, (diff) =>
+          diff.map(({ key, version, after }) => {
+            if (isForced(key, environment))
+              throw new SettingsAccessError('p1.conflict');
+            return useCase.prepare(
+              target.definition(key),
+              actor,
+              { action: 'set', ...after, ...confirmation },
+              version,
+              request.id,
+            );
+          }),
+        );
+      },
+      undefined,
+      scope !== 'platform',
+    );
+    register(routes.history, async (request, actor) => {
+      const { scopeId } = parse(routes.history.params, request.params) as {
+        scopeId?: string;
+      };
+      await access(request, actor, scopeId);
+      return store.historyPage(
+        scope,
+        scopeId,
+        parse(routes.history.query, request.query),
+      );
+    });
+  }
+  register(settingsRoutes.platform.export, async () => {
+    const items = registry(
+      'platform',
+      await store.snapshot('platform'),
+      environment,
+    ).items;
+    const overrides = items
+      .flatMap(({ key, override }) =>
+        'deleted' in override
+          ? []
+          : [`  ${JSON.stringify(key)}: ${JSON.stringify(override)}`],
+      )
+      .sort();
+    const effective = items
+      .map(
+        ({ key, effective }) =>
+          `  ${JSON.stringify(key)}: ${JSON.stringify(effective)}`,
+      )
+      .sort();
+    return {
+      yaml: [
+        'format: 1',
+        overrides.length ? 'overrides:' : 'overrides: {}',
+        ...overrides,
+        'effective:',
+        ...effective,
+        '',
+      ].join('\n'),
+    };
+  });
+  register(
+    settingsRoutes.platform.batch,
+    async (request, actor) => {
+      const { changes } = parse(
+        settingsRoutes.platform.batch.body,
+        request.body,
+      );
+      const prepared = changes.map(({ key, version, mutation }) => {
+        if (isForced(key, environment))
+          throw new SettingsAccessError('p1.conflict');
+        return useCase.prepare(
+          definitionFor({ scope: 'platform', key }),
+          actor,
+          mutation,
+          version,
+          request.id,
+        );
+      });
+      const items = await store.batch(prepared);
+      return {
+        items: items.map((item, index) => ({
+          ...item,
+          key: changes[index]?.key,
+        })),
+      };
+    },
+    (request) => {
+      const { changes } = parse(
+        settingsRoutes.platform.batch.body,
+        request.body,
+      );
+      for (const { key, mutation } of changes) {
+        if (mutation.action === 'set')
+          definitionFor({ scope: 'platform', key }).validate(mutation.value);
+      }
+    },
+  );
+  register(settingsRoutes.status, async () => ({
+    environment,
+    instances: await deps.status(),
+  }));
+  async function preferenceContext(request: FastifyRequest, actor: string) {
+    const query = parse(settingsRoutes.getPreferences.query, request.query);
+    if ('schoolId' in query && typeof query.schoolId === 'string') {
+      const { schoolId } = await auth.scope(
+        actor,
+        'school',
+        query.schoolId,
+        request.id,
+        'member',
+      );
+      return { rows: await store.snapshot('school', query.schoolId, schoolId) };
+    }
+    if ('groupId' in query && typeof query.groupId === 'string') {
+      const { schoolId, groupKind } = await auth.scope(
+        actor,
+        'group',
+        query.groupId,
+        request.id,
+        'member',
+      );
+      return {
+        rows: await store.snapshot('group', query.groupId, schoolId),
+        groupKind,
+      };
+    }
+    return { rows: await store.snapshot('platform') };
+  }
+  register(settingsRoutes.getPreferences, async (request, actor) => {
+    const { rows, groupKind } = await preferenceContext(request, actor);
+    return preferenceResult(
+      await prefs.read(actor),
+      rows,
+      environment,
+      groupKind,
+    );
+  });
+  register(
+    settingsRoutes.putPreferences,
+    async (request, actor) => {
+      const { rows, groupKind } = await preferenceContext(request, actor);
+      const { version, values } = parse(
+        settingsRoutes.putPreferences.body,
+        request.body,
+      );
+      checkVersionHeader(request, version);
+      const validated = validatePreferences(values);
+      const before = preferenceResult(
+        await prefs.read(actor),
+        rows,
+        environment,
+        groupKind,
+      );
+      if (
+        Object.entries(validated).some(
+          ([key, value]) =>
+            Object.hasOwn(before.lockedBy, key) &&
+            JSON.stringify(before.values[key]) !== JSON.stringify(value),
+        )
+      )
+        throw new SettingsAccessError('p1.conflict');
+      const row = await prefs.change(actor, version, validated, request.id);
+      if (!(await deps.syncPreferences(actor)))
+        throw new SettingsAccessError('p1.invalid_session');
+      return preferenceResult(row, rows, environment, groupKind);
+    },
+    (request) => {
+      const { version, values } = parse(
+        settingsRoutes.putPreferences.body,
+        request.body,
+      );
+      checkVersionHeader(request, version);
+      validatePreferences(values);
+    },
+  );
+
+  const operator = authenticateBearer(deps.operatorToken);
+  server.get(
+    '/internal/v1/settings/platform/:key/history',
+    {
+      config: { permission: 'PLATFORM_ADMIN', logFailureContext: false },
+      exposeHeadRoute: false,
+    },
+    async (request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      if (
+        request.raw.socket.remoteAddress !== '127.0.0.1' ||
+        !operator(singleHeader(request, 'authorization'))
+      )
+        return reply.code(401).send({ code: 'unauthorized' });
+      const address = parse(settingsAddress, {
+        ...(request.params as object),
+        scope: 'platform',
+      });
+      try {
+        const result = definitionFor({ scope: 'platform', key: address.key });
+        return store.history(result.address, 2147483648, 25);
+      } catch (error) {
+        return reply.code(404).send({
+          code:
+            error instanceof SettingsFailure ? error.code : 'unknown_setting',
+        });
+      }
+    },
+  );
 }

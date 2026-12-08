@@ -6,6 +6,21 @@ export const communityConfig = defineConfigSection(
   'community',
   'Tài khoản và hồ sơ',
   {
+    'community.permissions.gatewayTtlMs': config(
+      z.int().min(1).max(5000),
+      5000,
+      'Thời gian lưu quyền tại Gateway (ms)',
+      'Thời gian tối đa Gateway giữ kết quả quyền trong bộ nhớ.',
+      ['gateway'],
+      { unit: 'ms' },
+    ),
+    'community.permissions.gatewayMaxEntries': config(
+      z.int().min(1).max(100000),
+      10000,
+      'Số kết quả quyền giữ tại Gateway',
+      'Giới hạn số kết quả giữ trong bộ nhớ cho mỗi loại quyền tài khoản và không gian.',
+      ['gateway'],
+    ),
     'community.handle.reserveDays': config(
       z.int().min(1).max(365),
       30,

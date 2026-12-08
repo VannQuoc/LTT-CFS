@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+require_root
+require_tailnet_ssh
+
+[[ $# -eq 2 ]] || fail 'Dùng: provision-erasure-ledger <file-key-id> <file-app-key>'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+
+# shellcheck source=ops/env/production.env
+source "$ops/env/production.env"
+load_erasure_ledger_env /etc/ltt/bootstrap.env
+secrets=/etc/ltt/bootstrap-secrets
+
+names=(erasure_ledger_key_id erasure_ledger_app_key)
+files=("$1" "$2")
+for i in "${!names[@]}"; do
+  name=${names[i]}
+  file=${files[i]}
+  require_trusted_file "$file"
+  (( (8#$(stat -c %a -- "$file") & 0077) == 0 )) || fail "Đặt quyền 0600 cho file $name."
+  [[ -s $file ]] || fail "File $name rỗng."
+  if [[ -e $secrets/$name || -L $secrets/$name ]]; then
+    secret_file "$name"
+    cmp -s -- "$file" "$secrets/$name" || fail "Khoá $name đã có và khác file đầu vào."
+  elif secret_exists "$name"; then
+    fail "Docker secret $name đã có nhưng thiếu file nguồn trên VPS."
+  fi
+done
+for i in "${!names[@]}"; do
+  name=${names[i]}
+  if [[ ! -e $secrets/$name ]]; then
+    install -m 0600 -- "${files[i]}" "$secrets/$name"
+  fi
+done
+install_erasure_ledger_secrets
+
+attached=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Secrets}}{{println .SecretName}}{{end}}' ltt_identity)
+environment=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_identity)
+updates=()
+for name in "${names[@]}"; do
+  if ! grep -Fxq -- "$name" <<< "$attached"; then
+    updates+=(--secret-add "source=$name,target=$name")
+  fi
+done
+for entry in "ERASURE_LEDGER_ENDPOINT=$ERASURE_LEDGER_ENDPOINT"              "ERASURE_LEDGER_REGION=$ERASURE_LEDGER_REGION"              "ERASURE_LEDGER_BUCKET=$ERASURE_LEDGER_BUCKET"              'ERASURE_LEDGER_KEY_ID_FILE=/run/secrets/erasure_ledger_key_id'              'ERASURE_LEDGER_APP_KEY_FILE=/run/secrets/erasure_ledger_app_key'; do
+  if ! grep -Fxq -- "$entry" <<< "$environment"; then
+    updates+=(--env-add "$entry")
+  fi
+done
+if (( ${#updates[@]} )); then
+  docker service update --detach=false "${updates[@]}" ltt_identity >/dev/null
+fi
+replicas=$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_identity)
+if (( replicas >= 1 )); then wait_healthy identity; fi
+printf '%s\n' 'Đã cấu hình nhật ký xoá cho Identity.'

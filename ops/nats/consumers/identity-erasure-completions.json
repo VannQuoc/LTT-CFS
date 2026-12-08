@@ -9,6 +9,11 @@
   "replay_policy": "instant",
   "filter_subjects": [
     "evt.content.user.erasure.completed.v1",
-    "evt.community.user.erasure.completed.v1"
+    "evt.community.user.erasure.completed.v1",
+    "evt.settings.user.erasure.completed.v1",
+    "evt.moderation.user.erasure.completed.v1",
+    "evt.notification.user.erasure.completed.v1",
+    "evt.media.user.erasure.completed.v1",
+    "evt.campus.user.erasure.completed.v1"
   ]
 }

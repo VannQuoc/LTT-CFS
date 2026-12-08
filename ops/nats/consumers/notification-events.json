@@ -1,0 +1,14 @@
+{
+  "name": "notification-events",
+  "durable_name": "notification-events",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 32,
+  "deliver_policy": "all",
+  "replay_policy": "instant",
+  "filter_subjects": [
+    "evt.identity.user.erased.v1",
+    "evt.moderation.case.closed.v1"
+  ]
+}

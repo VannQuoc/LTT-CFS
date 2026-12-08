@@ -19,7 +19,8 @@ Nhập các file dưới `/etc/ltt/` từ trình quản lý mật khẩu. Thư m
 - Nạp `tunnel_token`, `b2_key_id`, `b2_application_key`, `grafana_otlp_auth` và `telegram_bot_token` vào `bootstrap-secrets/`. Cách dễ nhất: từ máy quản trị chạy `node ops/scripts/load-secrets.mjs ltt-vps-ts`, dán từng giá trị (nhập ẩn); script tự tạo thư mục, đặt quyền và tự đổi token Grafana thành dạng `base64(instance_id:token)`. Grafana dùng chuỗi `base64(instance_id:access_policy_token)`, có thể kèm tiền tố `Basic `. Quyền token gồm ghi metrics, logs và traces. `r2_access_key_id` và `r2_secret_access_key` có thể thiếu ở P0.
 - Cloudflare Tunnel dùng origin `http://caddy:8080`. Caddy nhận `/api/*` qua overlay riêng `ltt_tunnel` và chuyển sang Gateway qua `ltt_api-proxy`. Gateway chỉ tin `CF-Connecting-IP` từ overlay proxy. Giữ hai overlay dành riêng cho các service đã khai báo. Caddy phục vụ `/healthz` và chuyển trang web qua `ltt_edge`. `PUBLIC_ORIGIN` phải khớp chính xác origin HTTPS của trình duyệt. Cấu hình bucket, endpoint B2 và Grafana nằm trong `ops/env/production.env`.
 - Bootstrap tự sinh các mật khẩu DB và Valkey, token vận hành P0, seed NATS riêng, khoá ký Ed25519 và JWKS công khai, `backup_cipher_pass` và `repo_cipher_pass`. File nội bộ đã có được tái sử dụng và không in giá trị. Nếu dùng `bootstrap.env` cũ có các dòng `NATS_*_PUB`, các khoá công khai phải khớp seed. Bootstrap cũng sinh `gateway_signing_key`, `jwt_signing_key`, `identity_auth_hash_key`, `identity_refresh_encryption_key` và `identity_mfa_encryption_key`. Ba khoá Identity dùng base64url 32 byte. Lưu bản ngoại tuyến của các khoá cùng `backup_cipher_pass` và `repo_cipher_pass`. Khi chạy `recover`, nạp lại ba khoá Identity của dữ liệu đã sao lưu. Bootstrap cũng sinh `content_cursor_key` dạng base64url 32 byte.
-- Đăng ký mặc định bật. Google và Turnstile mặc định tắt. Mail chỉ ghi tên loại sự kiện. Khi chuẩn bị bật nhà cung cấp, nạp `identity_turnstile` hoặc `identity_google_client_secret` qua Docker secret. Google cần thêm `GOOGLE_CLIENT_ID` và `GOOGLE_REDIRECT_URI` trong `bootstrap.env`. Hoàn tất callback web và nguồn policy trường trước khi bật Google. Bootstrap dùng giá trị `disabled` cho hai secret nhà cung cấp chưa nạp.
+- Identity production cần hai file `erasure_ledger_key_id` và `erasure_ledger_app_key` trong `/etc/ltt/bootstrap-secrets`, cùng `ERASURE_LEDGER_ENDPOINT`, `ERASURE_LEDGER_REGION` và `ERASURE_LEDGER_BUCKET` trong `bootstrap.env`. Xem [cấp bucket và khoá nhật ký xoá](erasure.md#cấp-kho-nhật-ký-b2). Chế độ `drill` với dữ liệu tổng hợp dùng bucket và khoá riêng.
+- Đăng ký mặc định bật. Google và Turnstile mặc định tắt. Khi chuẩn bị bật nhà cung cấp, nạp `identity_turnstile` hoặc `identity_google_client_secret` qua Docker secret. Google cần thêm `GOOGLE_CLIENT_ID` và `GOOGLE_REDIRECT_URI` trong `bootstrap.env`. Hoàn tất callback web và nguồn policy trường trước khi bật Google. Bootstrap dùng giá trị `disabled` cho secret nhà cung cấp chưa nạp. Email mặc định dùng `log`. Xem [runbook email Identity](identity-email.md) để cấp khoá Resend và địa chỉ gửi.
 
 Từ phiên SSH qua Tailscale, chạy:
 
@@ -33,16 +34,11 @@ Truyền UUID ổ dữ liệu làm đối số thứ năm nếu dùng ổ riêng
 
 Khi chủ dự án tiếp tục diễn tập, dùng đối số thứ bảy `--restore-drill` sau `m '' fresh` (hoặc thay `''` bằng UUID ổ dữ liệu). Chỉ dùng trên bootstrap ban đầu với dữ liệu tổng hợp. Script ghi bước `13-restore` riêng để có thể chạy sau smoke test. Xem [runbook khôi phục](recovery.md).
 
-## Gọi settings trong P0
+## Kiểm tra Settings sau bootstrap
 
-Từ phiên SSH qua Tailscale, chạy:
+Từ phiên SSH qua Tailscale, chạy `settings-cli history auth.passwordPolicy.minLength` theo quyền vận hành trên máy chủ. Token chỉ dùng cho đường đọc lịch sử qua loopback trong container. Dùng access JWT và MFA hiện hành cho thao tác ghi qua Gateway. [API cài đặt](../../docs/api/settings.md)
 
-```sh
-sudo --preserve-env=SSH_CONNECTION bash ops/scripts/settings-cli history auth.passwordPolicy.minLength
-sudo --preserve-env=SSH_CONNECTION bash ops/scripts/settings-cli put auth.passwordPolicy.minLength 0 mutation.json
-```
-
-Số sau tên khoá là phiên bản hiện tại để gửi trong `If-Match`. File JSON tuân theo hợp đồng `settingsMutation`. Token nằm trong container settings. Xoá token vận hành P0 khi identity và gateway tiếp quản.
+Trên cụm đã bootstrap trước T17, dùng quy trình [cập nhật NATS](erasure.md) và xác minh Docker secret `settings_signing_key` đã tồn tại. Trước khi deploy, gắn secret vào service Settings và đặt `SERVICE_SIGNING_KEY_FILE=/run/secrets/settings_signing_key`. Deploy agent cập nhật image và không tự gắn secret vào service đang chạy. Bản bootstrap mới làm bước này qua stack.
 
 ## Tài liệu cú pháp đã đối chiếu
 

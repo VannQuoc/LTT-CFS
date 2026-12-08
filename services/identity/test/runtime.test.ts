@@ -42,6 +42,9 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
     .toString();
   const options: ReturnType<typeof env.read> = {
     APP_ENV: 'staging',
+    EXPORT_STORE: undefined,
+    MEDIA_ERASURE_ENABLED: undefined,
+    CAMPUS_ENABLED: undefined,
     HTTP_HOST: '127.0.0.1',
     HTTP_PORT: 3000,
     LOG_LEVEL: 'silent',
@@ -62,8 +65,16 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
     ACCESS_SIGNING_KEY: pem,
     REFRESH_ENCRYPTION_KEY: Buffer.alloc(32),
     MFA_ENCRYPTION_KEY: Buffer.alloc(32),
+    ERASURE_LEDGER_ENDPOINT: undefined,
+    ERASURE_LEDGER_REGION: undefined,
+    ERASURE_LEDGER_BUCKET: undefined,
+    ERASURE_LEDGER_KEY_ID: undefined,
+    ERASURE_LEDGER_APP_KEY: undefined,
     AUTH_HASH_KEY: 'fixture',
     TURNSTILE_SECRET: undefined,
+    RESEND_API_KEY: undefined,
+    RESEND_FROM_EMAIL: undefined,
+    RESEND_DEBUG: undefined,
     GOOGLE_CLIENT_ID: undefined,
     GOOGLE_CLIENT_SECRET: undefined,
     GOOGLE_REDIRECT_URI: undefined,
@@ -81,6 +92,19 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
     close: vi.fn(async () => {}),
   };
   const logger = createLogger('silent');
+  expect(() =>
+    createIdentityService({ ...options, APP_ENV: 'production' }, db, logger),
+  ).toThrow('Thiếu cấu hình kho nhật ký xoá.');
+  expect(() =>
+    createIdentityService(
+      {
+        ...options,
+        ERASURE_LEDGER_ENDPOINT: 'https://s3.example.test',
+      },
+      db,
+      logger,
+    ),
+  ).toThrow('Thiếu cấu hình kho nhật ký xoá.');
   const app = await createServiceApp(
     createIdentityService(options, db, logger),
     logger,

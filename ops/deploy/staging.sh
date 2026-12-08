@@ -36,8 +36,13 @@ source "$ops/env/staging.env"
 source "$ops/env/profile-m.env"
 export OPERATOR_ID=01900000-0000-7000-8000-000000000001
 keys=$(python3 -B "$ops/scripts/bootstrap-keys.py" "$secrets" "$work/public-keys.json")
-read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB <<< "${keys//$'\n'/ }"
-export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB
+read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB NATS_CAMPUS_PUB <<< "${keys//$'\n'/ }"
+export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB NATS_CAMPUS_PUB
+export R2_ENDPOINT=https://r2.example.invalid
+export MEDIA_PUBLIC_ORIGIN=https://media.example.invalid
+export MEDIA_PUBLIC_BUCKET=media-public
+export MEDIA_PRIVATE_BUCKET=media-private
+export CLOUDFLARE_MEDIA_ZONE=00000000000000000000000000000000
 set +a
 
 python3 -B "$here/staging.py" fixtures "$selection" "$work"
@@ -57,14 +62,20 @@ expect_refusal() {
 expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
 expect_refusal 'Unapproved image repository or digest' verify v0.0.4
 agent verify v0.0.1 > "$work/baseline.json"
-read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE < <(python3 -c '
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE CAMPUS_IMAGE < <(python3 -c '
 import json, sys
 data = json.load(open(sys.argv[1]))["images"]
-print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community")))
+print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community", "moderation", "notification", "media", "campus")))
 ' "$work/baseline.json")
 CONTENT_IMAGE=${CONTENT_IMAGE#-}
 COMMUNITY_IMAGE=${COMMUNITY_IMAGE#-}
-export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE
+MODERATION_IMAGE=${MODERATION_IMAGE#-}
+NOTIFICATION_IMAGE=${NOTIFICATION_IMAGE#-}
+MEDIA_IMAGE=${MEDIA_IMAGE#-}
+CAMPUS_IMAGE=${CAMPUS_IMAGE#-}
+if [[ -n $CAMPUS_IMAGE ]]; then export CAMPUS_ENABLED=1; fi
+if [[ -n $MEDIA_IMAGE ]]; then export MEDIA_ERASURE_ENABLED=1; fi
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE CAMPUS_IMAGE
 
 install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
@@ -75,11 +86,33 @@ wait_healthy postgres nats valkey
 nats_provision
 publish_public_keys "$work/public-keys.json"
 provision_databases
+install_media_secrets
 if [[ -n $CONTENT_IMAGE ]]; then
   CONTENT_REPLICAS=0 deploy_stack_file "$ops/stack/content.yml"
 fi
 if [[ -n $COMMUNITY_IMAGE ]]; then
   COMMUNITY_REPLICAS=0 deploy_stack_file "$ops/stack/community.yml"
+fi
+if [[ -n $MODERATION_IMAGE ]]; then
+  MODERATION_REPLICAS=0 deploy_stack_file "$ops/stack/moderation.yml"
+fi
+if [[ -n $NOTIFICATION_IMAGE ]]; then
+  NOTIFICATION_REPLICAS=0 deploy_stack_file "$ops/stack/notification.yml"
+fi
+if [[ -n $MEDIA_IMAGE ]]; then
+  MEDIA_REPLICAS=0 deploy_stack_file "$ops/stack/media.yml"
+fi
+stage_campus() {
+  if ! secret_exists campus_export_store; then
+    printf '%s' '{"endpoint":"https://export.example.invalid","region":"test","bucket":"test","accessKeyId":"test-only","secretAccessKey":"test-only"}' |
+      docker secret create campus_export_store - >/dev/null
+  fi
+  provision_database campus
+  verify_database_access campus
+}
+if [[ -n $CAMPUS_IMAGE ]]; then
+  stage_campus
+  CAMPUS_REPLICAS=0 deploy_stack_file "$ops/stack/campus.yml"
 fi
 agent bootstrap-schema v0.0.1
 deploy_stack_file "$ops/stack/docker-stack.yml"
@@ -97,13 +130,63 @@ if [[ -n $COMMUNITY_IMAGE ]]; then
   deploy_stack_file "$ops/stack/community.yml"
   wait_healthy community
 fi
+if [[ -n $MODERATION_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/moderation.yml"
+  wait_healthy moderation
+fi
+if [[ -n $NOTIFICATION_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/notification.yml"
+  wait_healthy notification
+fi
+if [[ -n $MEDIA_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/media.yml"
+  wait_healthy media
+  wait_healthy media-worker
+else
+  candidate_media=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("media", ""))')
+  if [[ -n $candidate_media ]]; then
+    agent provision-media-schema v0.0.5 --media-profile m
+    MEDIA_IMAGE="$candidate_media" deploy_stack_file "$ops/stack/media.yml"
+    wait_healthy media
+    wait_healthy media-worker
+  fi
+fi
+if [[ -n $CAMPUS_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/campus.yml"
+  wait_healthy campus
+fi
 agent seed v0.0.1
+if [[ -z $CAMPUS_IMAGE ]]; then
+  candidate_campus=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("campus", ""))')
+  if [[ -n $candidate_campus ]]; then
+    stage_campus
+    agent provision-campus-schema v0.0.5 --campus-profile m
+    CAMPUS_IMAGE="$candidate_campus" deploy_stack_file "$ops/stack/campus.yml"
+    wait_healthy campus
+  fi
+fi
 if [[ -z $COMMUNITY_IMAGE ]]; then
   candidate_community=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("community", ""))')
   if [[ -n $candidate_community ]]; then
     agent provision-community-schema v0.0.5 --community-profile m
     COMMUNITY_IMAGE="$candidate_community" deploy_stack_file "$ops/stack/community.yml"
     wait_healthy community
+  fi
+fi
+if [[ -z $MODERATION_IMAGE ]]; then
+  candidate_moderation=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("moderation", ""))')
+  if [[ -n $candidate_moderation ]]; then
+    agent provision-moderation-schema v0.0.5 --moderation-profile m
+    MODERATION_IMAGE="$candidate_moderation" deploy_stack_file "$ops/stack/moderation.yml"
+    wait_healthy moderation
+  fi
+fi
+if [[ -z $NOTIFICATION_IMAGE ]]; then
+  candidate_notification=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("notification", ""))')
+  if [[ -n $candidate_notification ]]; then
+    agent provision-notification-schema v0.0.5 --notification-profile m
+    NOTIFICATION_IMAGE="$candidate_notification" deploy_stack_file "$ops/stack/notification.yml"
+    wait_healthy notification
   fi
 fi
 
@@ -216,6 +299,15 @@ fi
 if [[ -n ${candidate_community:-} ]]; then
   test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_community)" = 0
 fi
+if [[ -n ${candidate_moderation:-} ]]; then
+  test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_moderation)" = 0
+fi
+if [[ -n ${candidate_campus:-} ]]; then
+  test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_campus)" = 0
+fi
+if [[ -n ${candidate_notification:-} ]]; then
+  test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_notification)" = 0
+fi
 docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_gateway |
   grep -Fx 'REVOCATION_DURABLE=gateway-revocations-a' >/dev/null
 auth_smoke
@@ -228,3 +320,8 @@ test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' l
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_identity)" = "$IDENTITY_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_gateway)" = "$GATEWAY_IMAGE"
 test "$(docker service inspect -f '{{.Spec.TaskTemplate.ContainerSpec.Image}}' ltt_web)" = "$WEB_IMAGE"
+if [[ -n ${candidate_media:-} ]]; then
+  for service in media media-worker; do
+    test "$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' "ltt_$service")" = 0
+  done
+fi

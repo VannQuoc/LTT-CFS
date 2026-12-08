@@ -308,12 +308,15 @@ export class Management {
     user: string,
     action: Moderation,
     minutes: number | null = null,
+    operationId?: string,
   ) {
     return this.write(
       actor,
       id,
       moderationPermissions[action],
       async (tx, scope) => {
+        if (operationId && !(await tx.recordModerationCommand(operationId)))
+          return;
         this.state(user !== scope.ownerUserId);
         this.allow(user !== scope.actor);
         const target = await tx.target(user);

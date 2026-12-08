@@ -15,6 +15,30 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-07 23:10 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Campus C1 cho bản ra mắt sớm theo yêu cầu chủ dự án.
+- **Đã làm**: Codex dựng service campus (f3f7fbd). Claude review ẩn danh của đánh giá giáo viên, sửa check-keys đòi khoá ký media không tồn tại (9ecef8e), sửa mặt nạ quyền community thiếu bit MODERATE_PLACES (8ea93a7).
+- **Kiểm tra**: Codex: tích hợp cục bộ 83/83, contracts 79/79. CI PR #37 xanh toàn bộ ở 8ea93a7, gồm lint/test và Testcontainers có PostGIS.
+- **Quyết định**: D-049 đưa đánh giá giáo viên và bản đồ lên trước P4; D-050 thiết kế bản đồ.
+- **Tiếp theo**: Chủ dự án review PR #37; giao diện web campus; backend kế tiếp xem ACTIVE_TASK.
+- **Rủi ro**: Codex chỉ chạy test của service mình sửa nên bỏ sót test community; lần sau ghi rõ chạy test mọi package import registry quyền.
+
+## 2026-12-07 21:40 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Hoàn tất T11.14 sau khi máy mất mạng và Codex hết hạn mức.
+- **Đã làm**: Resume Codex cho T11.14, review tuyến tải (chủ sở hữu, phiên mới, URL ký 60 giây), commit 13115a4. Nâng sharp 0.35.6 ở worktree riêng (1698c0b), sửa check-keys thiếu NKey media (c67ba9e), gộp 5aca747.
+- **Kiểm tra**: Codex: turbo đạt, tích hợp 176/178, contracts 79/79. Claude: media unit và build đạt với sharp 0.35.6, thử thật ra WebP không còn EXIF; frozen install, typecheck media và identity đạt.
+- **Quyết định**: D-048 bản xuất có nội dung ẩn danh của chính chủ.
+- **Tiếp theo**: Chờ CI PR #37 và chủ dự án review.
+- **Rủi ro**: Độ mới xác thực dựa trên thời điểm tạo phiên, giống xoá tài khoản và MFA.
+
+## 2026-12-07 15:00 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Điều phối Codex cho P1 backend trên PR #37.
+- **Đã làm**: Commit T10.8 đóng vai tài khoản tổ chức (7cbb0af), T15c nhắc tên (71c5070), email Resend (b241aa2); sửa SC2016 ở 4 script (5f127cc, 91b5099); gộp main vào nhánh để PR hết xung đột (e310565).
+- **Kiểm tra**: Codex chạy turbo, tích hợp PostgreSQL và NATS cục bộ, tất cả đạt (T10.8 79/79, T15c Content 22/22, Community 57/57, Notification 4/4, Identity 37/37). Claude chạy lại check-stack, agent-kit, ai-docs, ops/deploy 22/22.
+- **Quyết định**: D-046 đóng vai, D-047 nhắc tên. Chủ dự án duyệt `resend` và `fflate`.
+- **Tiếp theo**: Resume Codex cho T11.14 sau 17:22 (lệnh trong ACTIVE_TASK).
+- **Rủi ro**: T11.14 dở dang chưa commit trong worktree; đừng commit trước khi test xanh.
+
 ## 2026-12-07 04:10 +07:00 · claude · chore/web/design-lab
 - **Task**: Trạng thái chờ và phản hồi khi bấm theo yêu cầu chủ dự án.
 - **Đã làm**: `docs/frontend/states.md` (mốc thời gian là config, 7 trạng thái nút, chống gửi trùng ba lớp, optimistic, skeleton, mạng chậm, offline, splash); cập nhật readme, components, screens. Bản mẫu: màn `states`, nút gửi chính (lưu bút, radio, theo dõi, lưu hồ sơ, tham gia, đăng bài, đăng nhập) có trạng thái đang xử lý, chặn bấm lặp, `?net=slow` giả lập mạng chậm.
@@ -27,6 +51,14 @@
 - **Đã làm**: Màn `landing` trong concept `cfs` (hero, con số, confession hot, 6 tính năng, radio, an toàn, kêu gọi đăng ký, footer); splash chuyển sang landing. Đặc tả F11 §1a, cập nhật screens, navigation, components. Q07 ghi lựa chọn của chủ dự án; agent không viết phần tải nhạc, pipeline nhận nguồn qua registry.
 - **Kiểm tra**: Playwright landing 390/1440 px × sáng/tối → 0 lỗi JS, 0 tràn ngang; `node tools/agent-kit/check.mjs` → đạt.
 - **Tiếp theo**: Chủ dự án nhận xét landing; viết RFC cho F05–F08, F12; làm lại `apps/web`.
+
+## 2026-12-07 03:40 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Điều phối Codex P1 backend: T11.15c, T17, T17b, T16a, T16b, T15, T15b.
+- **Đã làm**: Review và commit 1b773d5 (nhật ký xoá B2), a753ecd (settings), 4224b64 (nhập YAML), c3b6017 (moderation), bfb87c7 (triển khai moderation), 44a47e2 (notification); mở PR #37. Đổi bucket thành `ltt-ops-erasure-meomeo`. Đặt luật tiết kiệm token cho Codex (in ít log, tắt plugin/MCP thừa, `AGENT_KIT_STOP=off`, `resume --last` khi bị ngắt).
+- **Kiểm tra**: Mỗi commit: turbo theo gói, `test:arch`, `contracts:check`, `internal-calls.mjs --check`, `check-stack.mjs`, `agent-kit/check.mjs`, `ai-docs.mjs check`, `python -m unittest` ops/deploy đạt. Docker bị chặn trên máy nên check-nats và Testcontainers chạy ở CI.
+- **Quyết định**: D-044 (settings), D-045 (phạm vi bài NULL xử lý ở cấp hệ thống tạm thời); chủ dự án duyệt `@aws-sdk/client-s3` và `yaml@2.9.1`.
+- **Tiếp theo**: Codex hết hạn mức tới 07:02; tiếp T15b bằng `codex exec resume --last`, review, commit lên PR #37.
+- **Rủi ro**: T15b chưa chạy kiểm tra; chưa thử B2 thật và staging Swarm.
 
 ## 2026-12-07 03:20 +07:00 · claude · chore/web/design-lab
 - **Task**: Ghi quyết định của chủ dự án (Q04, Q07, Q09) và thêm liên kết mạng xã hội, link công khai, XP/cấp độ.
@@ -55,6 +87,35 @@
 - **Kiểm tra**: `node --check` mọi file JS → đạt; Playwright 390 px và 1440 px cho 26 màn mới → 0 lỗi JS, 0 tràn ngang; thử nhấn giữ chọn "Haha" → đổi đúng nút và số đếm.
 - **Quyết định**: Hướng UI tạm theo nhận xét vòng 2, chưa chốt; ghi trong project memory, chưa vào DECISIONS.
 - **Tiếp theo**: Chờ chủ dự án nhận xét `hub` và `pulse`, rồi làm lại `apps/web`.
+
+## 2026-12-05 11:46 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T16a, nền tảng cho báo cáo và kiểm duyệt.
+- **Đã làm**: Khung service, kho báo cáo và hồ sơ, sự kiện, xoá dữ liệu người báo cáo, migration Identity, cấu hình ACL kiểm thử.
+- **Kiểm tra**: Turbo 28/28, kiến trúc, registry, stack tĩnh và kit đạt. PostgreSQL 18.4 đạt Moderation 3/3, Content 17/17, Community 54/54, Identity 35/35. Smoke service và ma trận ACL đạt với NATS 2.12.4 cục bộ. Docker bị `EPERM`.
+- **Quyết định**: D-045 lưu mã hồ sơ chờ để thử lại việc giữ bằng chứng.
+- **Tiếp theo**: Chủ dự án xác nhận phạm vi Content trước khi nối tuyến giữ bằng chứng, xử lý, kiểm toán, kháng nghị và Gateway.
+
+## 2026-12-05 11:35 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: Bổ sung hồi quy T17 theo review Claude.
+- **Đã làm**: Thêm 20 ca xác thực và quyền HTTP, 22 ca PostgreSQL, tách Gateway thành 6 ca. Sửa kiểm đầu vào trước khi gọi upstream, truy vấn khoá cha để mở khoá trường, và thêm `effective` vào YAML định dạng 1. Thay đổi chưa commit trên `1b773d5`.
+- **Kiểm tra**: Turbo lint, typecheck, test và build đạt 15/15. Settings tích hợp 23/23 và Identity 35/35 trên PostgreSQL 18.4 cục bộ, smoke Settings dùng NATS 2.12.4. Kiến trúc, `ai-docs.mjs check` và `git diff --check` đạt. Bộ ca tích hợp dùng fixture cục bộ thay cho Docker.
+- **Tiếp theo**: Review lại và chạy bộ tích hợp mặc định qua Docker trên CI. Việc nhập YAML tiếp tục chờ duyệt phụ thuộc.
+- **Rủi ro**: Script bàn giao gặp `spawnSync git EPERM`, đã ghi bộ nhớ trực tiếp. Khoá hệ thống chặn nhóm được thử ở tầng lưu trữ vì registry chưa có khoá ghi được ở cả hai cấp.
+
+## 2026-12-05 11:20 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T17 Settings phần P1.
+- **Đã làm**: API JWT qua Gateway, quyền theo cấp, ghi lô, khoá, lịch sử, tình trạng, xuất YAML, cài đặt cá nhân và xoá xuyên service. Thay đổi chưa commit trên `1b773d5`.
+- **Kiểm tra**: Turbo lint, typecheck, test và build đạt 30/30. Settings tích hợp 1/1 và Identity 35/35 trên PostgreSQL 18.4, dùng NATS 2.12.4 cục bộ cho Settings. ACL và kiểm ACK khi áp lại consumer, kiến trúc, contracts, stack tĩnh và kit đạt. Docker gặp EPERM. Python đạt 18/19 do lỗi `ssh-keygen`.
+- **Quyết định**: D-044 ghi cơ chế quyền chính thức, loopback P0, đồng bộ và dấu xoá cài đặt cá nhân, định dạng file xuất. Tra Context7 cho NATS.js 3.5.0.
+- **Tiếp theo**: Chủ dự án duyệt phụ thuộc YAML đã khoá trước khi làm nhập YAML, `import_jobs` và test tương ứng. Chạy Docker/Swarm ở CI.
+- **Rủi ro**: Serena bị chặn phê duyệt khi tra symbol. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ trực tiếp.
+
+## 2026-12-05 10:48 +07:00 · codex · claude/project-thread-jvl8wf
+- **Task**: T11.15c nhật ký xoá B2 Object Lock và đối soát sau khôi phục.
+- **Đã làm**: Package object-store, durable Identity, CLI đọc B2, cấu hình và cài secret, kiểm tra staging và runbook. Thay đổi chưa commit trên `13535eb`.
+- **Kiểm tra**: Turbo 19/19 với pnpm 10.32.1 từ cache, PostgreSQL 18.4 tích hợp Identity 35/35, ACL và áp lại durable giữ vị trí ACK trên NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack tĩnh, kit, ai-docs và ShellCheck đạt. Unit service-kit 32/32. Docker gặp EPERM, Python 18/19 vì lỗi `ssh-keygen`.
+- **Quyết định**: D-042 bổ sung B2 COMPLIANCE, 120 ngày mặc định. Tra API `@aws-sdk/client-s3` bằng Context7 và ghim bản stable `3.1185.0` theo npm registry. Context7 trả tài liệu hiện hành vì chưa có chỉ mục riêng cho phiên bản này. Đối chiếu tài liệu API S3 của Backblaze về đường dẫn và Object Lock.
+- **Tiếp theo**: Review, kiểm Swarm trên CI, cấp kho B2 và chạy diễn tập thật. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ trực tiếp.
 
 ## 2026-12-05 04:11 +07:00 · codex · claude/project-thread-jvl8wf
 - **Task**: T11.15b xoá tài khoản xuyên service.
@@ -164,64 +225,3 @@
 - **Kiểm tra**: Playwright quét 200 màn ở 390/1440 px → 0 lỗi JS, 0 tràn ngang; soi ảnh từng concept; `node --check` mọi file JS → đạt; `node tools/agent-kit/check.mjs` → Kit đạt.
 - **Tiếp theo**: Chủ dự án chọn concept, sau đó làm lại `apps/web` theo concept đó và brand-explorer.
 - **Rủi ro**: Font tải từ Google Fonts nên cần mạng khi xem.
-
-## 2026-12-03 16:20 +07:00 · codex · feat/web/t19-redesign
-- **Task**: Sửa viên splash còn nằm ở đáy màn hình sau khi khởi động.
-- **Đã làm**: Mặc định `display: none`, chỉ hiện nhờ biến CSS trong một lượt hiệu ứng. Hai test hồi quy đỏ trước sửa và xanh sau sửa.
-- **Kiểm tra**: Turbo lint/typecheck/test 11/11, 49 test web. Chromium trên next dev + fixtures kiểm 375/1280 px, giảm chuyển động, JavaScript tắt/trễ, và điều hướng đáy.
-- **Tiếp theo**: Claude review và commit bản sửa trên `4463e04`.
-
-## 2026-12-03 16:14 +07:00 · codex · feat/web/t19-redesign
-- **Task**: Giao diện tuỳ chỉnh theo tài khoản trong lát cắt T18/T19.
-- **Đã làm**: Trang `/settings/appearance` cho khách và thành viên, sáu preset AA, font tiêu đề, cỡ chữ, xem trước và khôi phục mặc định. Nối GET/PUT, đồng bộ tab, hoàn tác khi lưu lỗi. Sửa nút liên kết Radix Slot làm trang chủ và trang lỗi hỏng khi render.
-- **Kiểm tra**: Install theo lockfile, Turbo lint/typecheck/test/build 12/12, 47 test web, 15 test token, `test:arch` và `contracts:check` đạt. Playwright trên dev kiểm cookie với JavaScript tắt, khách, ưu tiên server sau login, hoàn tác, hai tab, phiên trình duyệt thứ hai và bàn phím. Ảnh 390/1280 px sáng/tối trong `apps/web/.local/appearance-qa/`. Tra Context7 Next.js 16.4.6 (tài liệu 16.4.5), Radix Slot 1.5.0 (tra kiểu và mã gói đã cài).
-- **Quyết định**: D-031 dùng cookie tuỳ chọn để render trang ngay lần đầu, ưu tiên lựa chọn theo tài khoản.
-- **Tiếp theo**: Claude review và commit thay đổi trên `d522767`. Đối chiếu các ID preset và nghiệm thu GET/PUT khi Identity thật có tuyến preferences.
-- **Rủi ro**: Kiểm tra preferences dùng API giả trong Playwright. Cookie ở layout gốc khiến các trang HTML render theo yêu cầu.
-
-## 2026-12-03 16:04 +07:00 · codex · feat/content/t13-feed-admin
-- **Task**: GET/PUT tuỳ chọn giao diện theo tài khoản ở lát cắt P1.
-- **Đã làm**: Lưu JSONB qua migration `0007`, kiểm quyền theo phiên, xác thực Zod và preset theo hai khoá registry, cập nhật ma trận bên gọi và thêm smoke qua Caddy.
-- **Kiểm tra**: pnpm frozen, Turbo 44/44, kiến trúc, contracts, stack tĩnh, Python deploy 14/14 và PostgreSQL 18.4 cục bộ 9/9. Fixture PostgreSQL thay Testcontainers.
-- **Quyết định**: D-029 lưu riêng lựa chọn giao diện P1 trong Identity và kiểm danh sách cho phép khi ghi.
-- **Tiếp theo**: Claude review và commit từ worktree trên `d0b563a`. CI chạy tích hợp Docker và staging.
-- **Rủi ro**: Máy chưa có Docker để chạy stack render và staging.
-
-## 2026-12-03 15:56 +07:00 · codex · feat/content/t13-feed-admin
-- **Task**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
-- **Đã làm**: Feed theo con trỏ, đăng/xoá bài, kiểm ẩn danh, thống kê và API quản trị. Đấu nối TOTP, CLI cấp/thu quyền, image, Swarm M/L và đường nâng từ v0.1.1. Worktree trên `8ec013a`, chờ Claude review và commit. Đã tra Context7 cho Zod 4.6.7.
-- **Kiểm tra**: pnpm frozen, `test:arch`, `contracts:check`, kiểm stack tĩnh, kit và ai-docs đạt. Turbo đạt 43/44, build web bị `spawn EPERM`. PostgreSQL 18.4 cục bộ đạt 8/8 với fixture thay Testcontainers. Python deploy đạt 13/14, ca chữ ký gặp lỗi `ssh-keygen` trên sandbox.
-- **Quyết định**: D-027 kiểm quyền và MFA hiện tại qua Identity. D-028 chuẩn bị Content ở 0 replica và giữ schema khi rollback.
-- **Tiếp theo**: Claude review, CI Linux chạy tích hợp và staging với Docker. Chủ dự án chạy `ops/runbooks/content.md` sau khi ký bản phát hành.
-- **Rủi ro**: Chưa triển khai VPS. Serena bị chặn khi tra symbol, hai script handoff lỗi `spawnSync git EPERM`, Bash của Git for Windows lỗi tạo mapping. Dùng đọc và ghi bàn giao trực tiếp.
-
-## 2026-12-03 15:54 +07:00 · codex · feat/web/t19-redesign
-- **Task**: Lát cắt web T18/T19 và quản trị tối thiểu theo hợp đồng P1.
-- **Đã làm**: Trang khách, splash và thanh tải, màn tài khoản, khung app sáng/tối, bảng tin, cổng và màn quản trị, trang lỗi, metadata và Open Graph. Dữ liệu thử chỉ bật trong dev. Mọi thay đổi chưa commit.
-- **Kiểm tra**: Install theo lockfile, Turbo lint/typecheck/test (39 test web), `test:arch`, `contracts:check` và smoke luồng dữ liệu thử đạt. Next biên dịch được nhưng build dừng ở bước TypeScript với `spawn EPERM`. Preview qua API Next trả 200 cho các route và ảnh Open Graph, 404 cho đường dẫn lạ. Playwright MCP và Chrome bị chặn quyền. Tra Context7 Next.js 16.4.6 (trả tài liệu 16.4.5).
-- **Quyết định**: D-030 ghi cách hiển thị confession khi DTO P1 chưa có số thứ tự.
-- **Tiếp theo**: Claude review/commit. Chạy build và kiểm tra 390/1280 px sáng/tối, bàn phím ngoài sandbox. Thử với backend thật khi Gateway mở các tuyến P1.
-- **Rủi ro**: Chưa có tuyến web công khai cho bước xác thực lại của quản trị. Serena bị chặn truy vấn symbol. Script bàn giao lỗi `spawnSync git EPERM`, đã đọc và ghi trực tiếp.
-
-## 2026-12-03 15:30 +07:00 · claude · docs/ai/production-live
-- **Task**: đưa production lên VPS với miền lttcfs.xyz (T03).
-- **Đã làm**: sửa các lỗi lộ ra khi bootstrap thật qua PR #21–#29. Mật khẩu Valkey với ioredis 6, ngưỡng đĩa theo hồ sơ (M 35 GB), cờ `swapon`, CA cho pgBackRest, `init: true` cho PostgreSQL (tiến trình archive-async mồ côi làm sập postmaster), `task_container` chọn đúng task, thử lại `stanza-create` khi gặp lỗi khoá [050]. Phát hành lại thành `v0.1.1`. Chủ dự án chạy bootstrap, scale `ltt_cloudflared=2`, bật `ltt-deploy.timer`.
-- **Kiểm tra**: bootstrap báo "P0 bootstrap checks passed", 11 service khoẻ, `deploy.sh status` cho active `v0.1.1`. Từ Internet, `https://lttcfs.xyz/healthz`, `/` và `/login` đều trả 200.
-- **Tiếp theo**: chủ dự án xoá `/opt/ltt/setup-agent.sh`, xem Grafana và cảnh báo Telegram, xoay các bí mật đã lộ ngày 02/12. Có thể dùng `docker stack deploy --detach=false` để đóng hẳn khe race sau khi cập nhật stack.
-- **Rủi ro**: chưa diễn tập khôi phục từ B2 (chủ dự án tạm hoãn).
-
-## 2026-12-03 11:37 +07:00 · codex · feat/identity/t11-dau-noi
-- **Task**: T11.12, chạy auth qua Caddy, Gateway và Identity.
-- **Đã làm**: Runtime và probe, migration trước khi chạy task bằng release agent, job nền qua config, nguồn IP qua overlay riêng, secrets và ACL, image M/L, release và smoke CI. Tra Context7 cho CIDR của Zod 4.6.7. Các thay đổi nằm trong worktree trên `b0e3ee0`.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 40/40, `test:arch`, `contracts:check`, stack M/L, Caddy validate, ShellCheck, kit và ai-docs đạt. Python deploy đạt 12/13, ca SSH ký tag gặp lỗi `ssh-keygen` trong sandbox. Luồng đăng ký, login, refresh, thiết bị và thu hồi qua Caddy cục bộ đạt với PostgreSQL 18.4 và NATS 2.12.4. JetStream xác nhận ACK sự kiện thu hồi.
-- **Quyết định**: D-026 cấp hai durable và đổi slot cho Gateway khi đổi digest.
-- **Tiếp theo**: Claude review, chạy ops CI và release-staging, xác nhận có cần nâng topology từ VPS đã seed. Chốt callback Google, nguồn trường và adapter mail thật trước khi bật.
-- **Rủi ro**: Máy thiếu Docker daemon. Serena bị chặn truy vấn symbol và hai script handoff gặp `spawnSync git EPERM`, đã đọc và ghi thủ công.
-
-## 2026-12-03 11:16 +07:00 · codex · feat/identity/t11-google-2fa
-- **Task**: T11.9 và T11.11, Google OIDC, liên kết tài khoản và MFA cho staff.
-- **Đã làm**: Thêm state dùng một lần, kiểm ID token RS256 bằng service-kit, PKCE, cờ trường, TOTP AES-256-GCM, mã khôi phục băm, xác thực lại theo phiên và tám tuyến nội bộ. Tái dùng Zod 4.6.7 và service-kit đã có trong workspace. Thay đổi chưa commit trên `fbee743`.
-- **Kiểm tra**: pnpm 10.32.1 `turbo run lint typecheck test build` cho identity, contracts và service-kit đạt 14/14. `test:arch`, `contracts:check` và `ai-docs.mjs check` đạt. Năm ca tích hợp đạt trên PostgreSQL 18.4 cục bộ với fixture thay trình khởi động container. Tra Context7 cho Zod 4.6.7.
-- **Quyết định**: D-021 ràng buộc luồng OIDC và D-022 lưu mốc MFA theo phiên.
-- **Tiếp theo**: Claude review. T11.12 đấu nối runtime và callback Google. T10.8 dùng assurance khi kiểm quyền. Nếu cần passkey, duyệt SimpleWebAuthn trước.
-- **Rủi ro**: Chưa chạy Google thật và máy thiếu Docker. Serena bị chặn khi tra symbol. Hai script handoff gặp `spawnSync git EPERM` nên đã đối chiếu và ghi thủ công.

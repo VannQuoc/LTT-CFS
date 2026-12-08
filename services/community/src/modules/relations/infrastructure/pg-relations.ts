@@ -1,4 +1,6 @@
-import { sql } from '@ltt/db-kit';
+import { randomUUID } from 'node:crypto';
+import { activityEvent, communityActivitySubjects } from '@ltt/contracts';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { capabilities } from '../../accounts/domain/account-types.js';
 import type { AccountType } from '../../accounts/domain/account-types.js';
@@ -114,10 +116,20 @@ class PgRelationSession implements RelationTransaction {
     id: string,
     status: Exclude<FollowStatus, 'none'>,
   ) {
-    await this.db.execute(sql`
+    const [owner] = await this.db.execute<{ user_id: string | null }>(sql`
       INSERT INTO follows (follower_user_id, account_id, status, approved_at)
       VALUES (${actor}, ${id}, ${status}, CASE WHEN ${status} = 'active' THEN clock_timestamp() END)
+      RETURNING (SELECT user_id FROM accounts WHERE accounts.id = follows.account_id) AS user_id
     `);
+    if (owner?.user_id && owner.user_id !== actor)
+      await enqueue(
+        this.db,
+        activityEvent(randomUUID(), communityActivitySubjects.follow, {
+          id,
+          actorId: actor,
+          recipientId: owner.user_id,
+        }),
+      );
   }
 
   async approveFollow(actor: string, id: string) {
@@ -161,12 +173,28 @@ class PgRelationSession implements RelationTransaction {
     await this.db.execute(sql`
       INSERT INTO friend_requests (from_user_id, to_user_id) VALUES (${actor}, ${other})
     `);
+    await enqueue(
+      this.db,
+      activityEvent(randomUUID(), communityActivitySubjects.friend_request, {
+        id: actor,
+        actorId: actor,
+        recipientId: other,
+      }),
+    );
   }
 
   async addFriendship(actor: string, other: string) {
     await this.db.execute(sql`
       INSERT INTO friendships (user_low, user_high) VALUES ${pair(actor, other)}
     `);
+    await enqueue(
+      this.db,
+      activityEvent(randomUUID(), communityActivitySubjects.friend_accept, {
+        id: actor,
+        actorId: actor,
+        recipientId: other,
+      }),
+    );
   }
 
   async deleteFriendRelations(actor: string, other: string) {

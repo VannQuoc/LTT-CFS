@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+# shellcheck source=ops/scripts/stack-deploy.sh
+source "$here/stack-deploy.sh"
+require_root
+require_tailnet_ssh
+
+tag=${1:-}
+profile=${2:-}
+[[ $# -eq 2 && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $profile =~ ^[ml]$ ]] ||
+  fail 'Dùng: provision-campus vX.Y.Z m|l'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+# Gọi trực tiếp trình xác minh vì thao tác này đã giữ khoá triển khai.
+manifest=$(runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag")
+CAMPUS_IMAGE=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["images"].get("campus", ""))' <<< "$manifest")
+[[ -n $CAMPUS_IMAGE ]] || fail 'Manifest đã ký thiếu image Campus.'
+export CAMPUS_IMAGE
+secret_exists campus_export_store || fail 'Thiếu secret campus_export_store.'
+
+secrets=/etc/ltt/bootstrap-secrets
+key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --campus-only)
+[[ $key =~ ^U[A-Z2-7]{55}$ ]] || fail 'NKey Campus không hợp lệ.'
+if docker service inspect ltt_campus >/dev/null 2>&1; then
+  install_campus_secrets
+  # Bản quay lui đưa Campus về 0 replica; khi đó không chờ task khoẻ.
+  replicas=$(docker service inspect -f '{{.Spec.Mode.Replicated.Replicas}}' ltt_campus)
+  if (( replicas >= 1 )); then wait_healthy campus; fi
+  printf '%s\n' 'Campus đã có sẵn.'
+  exit 0
+fi
+
+current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/nats/ltt.conf"}}{{.ConfigName}}{{end}}{{end}}' ltt_nats)
+config=$(docker config inspect --format '{{json .Spec.Data}}' "$current" |
+  python3 -c 'import base64, json, sys; sys.stdout.buffer.write(base64.b64decode(json.load(sys.stdin)))') ||
+  fail "Hãy chạy apply-nats $tag trước khi cài Campus."
+nats_env=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_nats)
+# shellcheck disable=SC2016 # khớp chuỗi $NATS_ nguyên văn trong server.conf
+if ! grep -Eq '^[[:space:]]*nkey: \$NATS_CAMPUS_PUB[[:space:]]*$' <<< "$config" ||
+   ! grep -Fxq "NATS_CAMPUS_PUB=$key" <<< "$nats_env" ||
+   ! grep -Fxq "NATS_CAMPUS_INBOX=_INBOX.$key.>" <<< "$nats_env"; then
+  fail "Hãy chạy apply-nats $tag trước khi cài Campus."
+fi
+wait_healthy nats
+
+install_campus_secrets
+provision_database campus
+verify_database_access campus
+runuser -u deploy -- python3 -B "$ops/deploy/release.py" provision-campus-schema "$tag" --campus-profile "$profile"
+
+set -a
+# shellcheck source=ops/env/production.env
+source "$ops/env/production.env"
+# shellcheck source=/dev/null
+source "$ops/env/profile-$profile.env"
+set +a
+CAMPUS_REPLICAS=1 deploy_stack_file "$ops/stack/campus.yml"
+wait_healthy campus
+printf '%s\n' 'Campus đã sẵn sàng.'

@@ -61,17 +61,19 @@ class SignedManifestTest(unittest.TestCase):
                     validate(incomplete, REGISTRY)
 
     def test_optional_services_match_their_own_schema_inventory(self):
-        for absent in ((), ("community",), ("content",), ("content", "community")):
+        for absent in ((), ("campus",), ("media",), ("notification",), ("moderation",), ("community",), ("content",),
+                       ("content", "community", "moderation", "notification", "media", "campus")):
             with self.subTest(absent=absent):
                 data = manifest("2")
                 for service in absent:
                     for field in ("images", "source_schema", "target_schema"):
                         del data[field][service]
                 self.assertEqual(validate(data, REGISTRY), data)
-                if "community" in absent:
-                    data["target_schema"]["community"] = EMPTY
+                for service in absent:
+                    data["target_schema"][service] = EMPTY
                     with self.assertRaisesRegex(Refused, "schema fingerprints"):
                         validate(data, REGISTRY)
+                    del data["target_schema"][service]
 
     def test_verify_can_return_the_verified_tag_object_without_changing_manifest_output(self):
         oid = "1" * 40
@@ -225,6 +227,12 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual(self.images, self.new["manifest"]["images"])
 
     def test_add_community_then_rollback_in_reverse_order(self):
+        for data in (self.old["manifest"], self.new["manifest"]):
+            for field in ("images", "source_schema", "target_schema"):
+                del data[field]["moderation"]
+                del data[field]["notification"]
+                del data[field]["media"]
+                del data[field]["campus"]
         for field in ("images", "source_schema", "target_schema"):
             del self.old["manifest"][field]["community"]
         self.deploy.save()
@@ -322,6 +330,81 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual(self.deploy.state["active"], self.old)
         self.assertEqual(self.deploy.state["highest"], self.new["tag"])
 
+    def test_provision_moderation_then_rollback_to_zero_replicas(self):
+        for field in ("images", "source_schema", "target_schema"):
+            del self.old["manifest"][field]["moderation"]
+        self.deploy.save()
+        data = self.new["manifest"]
+        data["source_schema"]["moderation"] = EMPTY
+        data["migrations"] = ["moderation"]
+        schemas = dict(data["source_schema"])
+        self.swarm.schema.side_effect = schemas.__getitem__
+        self.swarm.replicas.return_value = 1
+
+        def migrate(service, image, source, target, *, resources):
+            self.assertEqual((service, image, source), ("moderation", data["images"]["moderation"], EMPTY))
+            self.assertEqual(resources[0], "160M")
+            schemas[service] = target
+
+        self.swarm.migrate.side_effect = migrate
+        self.deploy.provision_optional_schema("moderation", self.new, "m")
+        self.deploy.provision_optional_schema("moderation", self.new, "m")
+        with self.assertRaisesRegex(Refused, "moderation: provisioned digest"):
+            self.deploy.apply(self.new)
+        self.images["moderation"] = data["images"]["moderation"]
+        self.deploy.apply(self.new)
+        self.swarm.migrate.assert_called_once()
+
+        swarm = Swarm(15, 180)
+        with patch.object(swarm, "replicas", return_value=1), patch("release.run") as docker:
+            self.swarm.stop_moderation.side_effect = swarm.stop_moderation
+            self.deploy.rollback(manual=True)
+            docker.assert_called_once_with("docker", "service", "scale", "--detach=false",
+                                           "ltt_moderation=0", capture=False, timeout=180)
+        self.swarm.stop_community.assert_not_called()
+        self.swarm.stop_content.assert_not_called()
+        self.assertEqual(schemas["moderation"], data["target_schema"]["moderation"])
+        self.assertEqual(self.deploy.state["active"], self.old)
+        self.assertEqual(self.deploy.state["highest"], self.new["tag"])
+
+
+    def test_provision_notification_then_rollback_to_zero_replicas(self):
+        for field in ("images", "source_schema", "target_schema"):
+            del self.old["manifest"][field]["notification"]
+        self.deploy.save()
+        data = self.new["manifest"]
+        data["source_schema"]["notification"] = EMPTY
+        data["migrations"] = ["notification"]
+        schemas = dict(data["source_schema"])
+        self.swarm.schema.side_effect = schemas.__getitem__
+        self.swarm.replicas.return_value = 1
+
+        def migrate(service, image, source, target, *, resources):
+            self.assertEqual((service, image, source), ("notification", data["images"]["notification"], EMPTY))
+            self.assertEqual(resources[0], "160M")
+            schemas[service] = target
+
+        self.swarm.migrate.side_effect = migrate
+        self.deploy.provision_optional_schema("notification", self.new, "m")
+        self.deploy.provision_optional_schema("notification", self.new, "m")
+        with self.assertRaisesRegex(Refused, "notification: provisioned digest"):
+            self.deploy.apply(self.new)
+        self.images["notification"] = data["images"]["notification"]
+        self.deploy.apply(self.new)
+        self.swarm.migrate.assert_called_once()
+
+        swarm = Swarm(15, 180)
+        with patch.object(swarm, "replicas", return_value=1), patch("release.run") as docker:
+            self.swarm.stop_notification.side_effect = swarm.stop_notification
+            self.deploy.rollback(manual=True)
+            docker.assert_called_once_with("docker", "service", "scale", "--detach=false",
+                                           "ltt_notification=0", capture=False, timeout=180)
+        self.swarm.stop_community.assert_not_called()
+        self.swarm.stop_content.assert_not_called()
+        self.assertEqual(schemas["notification"], data["target_schema"]["notification"])
+        self.assertEqual(self.deploy.state["active"], self.old)
+        self.assertEqual(self.deploy.state["highest"], self.new["tag"])
+
 
 class CapacityTest(unittest.TestCase):
     def setUp(self):
@@ -365,3 +448,24 @@ class CapacityTest(unittest.TestCase):
                 args = run_update.call_args.args
                 self.assertEqual(args[args.index("--env-add") + 1],
                                  f"REVOCATION_DURABLE=gateway-revocations-{expected}")
+
+    def test_media_rollout_uses_same_image_with_single_stop_first_worker(self):
+        self.swarm.image = Mock(return_value="current")
+        self.swarm.replicas = Mock(return_value=0)
+        self.swarm.check_capacity = Mock()
+        self.swarm.ready = Mock()
+        with patch("release.run") as run_update:
+            self.swarm.update("media", "target")
+            worker, api = (call.args for call in run_update.call_args_list)
+            self.assertEqual(worker[-1], "ltt_media-worker")
+            self.assertEqual(worker[worker.index("--update-order") + 1], "stop-first")
+            self.assertEqual(worker[worker.index("--replicas") + 1], "1")
+            self.assertEqual(worker[worker.index("--image") + 1], "target")
+            self.assertEqual(api[-1], "ltt_media")
+            self.assertEqual(api[api.index("--update-order") + 1], "start-first")
+            self.assertEqual(api[api.index("--image") + 1], "target")
+        self.swarm.replicas.return_value = 1
+        with patch("release.run") as scale:
+            self.swarm.stop_media()
+            self.assertEqual([call.args[-1] for call in scale.call_args_list],
+                             ["ltt_media=0", "ltt_media-worker=0"])

@@ -7,6 +7,7 @@ export * from './bootstrap.js';
 export * from './trace.js';
 export * from './jetstream-events.js';
 export * from './dependencies.js';
+export * from './data-export.js';
 export * from './service-env.js';
 export * from './service-token.js';
 export * from './nats-service-keys.js';

@@ -47,7 +47,7 @@ it('đọc JWKS từ NATS KV, nhận hai khóa khi xoay và từ chối khóa đ
     );
     const route = {
       method: 'PUT',
-      path: '/internal/v1/settings/platform/:key',
+      path: '/internal/v1/admin/settings/platform/values/:key',
     } as const;
     const old = generate();
     const next = generate();

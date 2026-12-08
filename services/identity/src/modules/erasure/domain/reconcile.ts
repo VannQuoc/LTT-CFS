@@ -1,5 +1,5 @@
 export function latestErasureEntries<
-  Entry extends { userId: string; action: string },
+  Entry extends { userId: string; action: string; version?: number },
 >(entries: readonly Entry[]) {
   const latest = new Map<
     string,
@@ -14,7 +14,10 @@ export function latestErasureEntries<
     latest.set(entry.userId, {
       entry,
       request: entry.action === 'requested' ? entry : previous?.request,
-      version: (previous?.version ?? 0) + 1,
+      version: Math.max(
+        previous?.version ?? 0,
+        entry.version ?? (previous?.version ?? 0) + 1,
+      ),
     });
   }
   return latest.values();

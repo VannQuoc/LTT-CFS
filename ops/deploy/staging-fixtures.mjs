@@ -9,10 +9,13 @@ const write = (name, data) =>
 
 for (const key of [
   'tunnel_token',
+  'cloudflare_media_token',
   'r2_access_key_id',
   'r2_secret_access_key',
   'b2_key_id',
   'b2_application_key',
+  'erasure_ledger_key_id',
+  'erasure_ledger_app_key',
   'telegram_bot_token',
 ]) {
   write(key, hex() + '\n');

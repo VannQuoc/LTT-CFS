@@ -21,6 +21,8 @@
   },
   "dependencies": {
     "@ltt/contracts": "workspace:*",
+    "@ltt/db-kit": "workspace:*",
+    "@ltt/object-store": "workspace:*",
     "@nats-io/jetstream": "3.5.0",
     "@nats-io/kv": "3.5.0",
     "@nats-io/transport-node": "3.5.0",

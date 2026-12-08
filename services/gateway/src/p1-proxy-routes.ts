@@ -1,4 +1,7 @@
 import {
+  actingAccountId,
+  actAsHeader,
+  editPost,
   adminPostCounts,
   adminPostPage,
   adminPostQuery,
@@ -14,6 +17,9 @@ import {
   commentQuery,
   erasureEmptyInput,
   erasureState,
+  exportDownload,
+  exportParams,
+  exportState,
   feedPage,
   feedQuery,
   identityMe,
@@ -24,13 +30,22 @@ import {
   p1Paths,
   p1Routes,
   postItem,
+  postId,
   postParams,
   reactionQuery,
   reactionSummaries,
   reactionSummary,
   setReaction,
 } from '@ltt/contracts';
-import type { communityRoutes, identityGatewayRoutes } from '@ltt/contracts';
+import type {
+  communityRoutes,
+  identityGatewayRoutes,
+  settingsHttpRoutes,
+  moderationRoutes,
+  campusRoutes,
+  notificationRoutes,
+  mediaRoutes,
+} from '@ltt/contracts';
 import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
 
@@ -39,14 +54,45 @@ type CommunityUpstream = Exclude<
   (typeof communityRoutes)[keyof typeof communityRoutes],
   { permission: 'SERVICE' }
 >;
+type ModerationUpstream =
+  (typeof moderationRoutes)[keyof typeof moderationRoutes];
+type NotificationUpstream =
+  (typeof notificationRoutes)[keyof typeof notificationRoutes];
+type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];
+type MediaUpstream = (typeof mediaRoutes)[keyof typeof mediaRoutes];
+type SettingsUpstream = (typeof settingsHttpRoutes)[number];
 type CallOptions = Parameters<ReturnType<typeof createInternalHttp>>[2];
 type ProxyDefinition =
   | (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes]
   | {
       path: string;
-      target: (Upstream | CommunityUpstream)['target'];
-      method: (Upstream | CommunityUpstream)['method'];
-      route: Upstream | CommunityUpstream;
+      target: (
+        | Upstream
+        | CommunityUpstream
+        | SettingsUpstream
+        | ModerationUpstream
+        | NotificationUpstream
+        | CampusUpstream
+        | MediaUpstream
+      )['target'];
+      method: (
+        | Upstream
+        | CommunityUpstream
+        | SettingsUpstream
+        | ModerationUpstream
+        | NotificationUpstream
+        | CampusUpstream
+        | MediaUpstream
+      )['method'];
+      spacePermission?: { flag: 'MANAGE_ROLES'; spaceParam: 'spaceId' };
+      route:
+        | Upstream
+        | CommunityUpstream
+        | SettingsUpstream
+        | ModerationUpstream
+        | NotificationUpstream
+        | CampusUpstream
+        | MediaUpstream;
     };
 
 export type ExposeRoute = (
@@ -73,7 +119,54 @@ function upstreamRoute(path: string, route: Upstream) {
   return { path, target: route.target, method: route.method, route };
 }
 
+function emptyInput(request: FastifyRequest) {
+  const { 'content-length': length, 'transfer-encoding': encoding } =
+    request.headers;
+  if (request.method === 'GET' && (encoding || (length && length !== '0')))
+    return;
+  if (
+    erasureEmptyInput.safeParse(request.query).success &&
+    erasureEmptyInput.safeParse(request.body === undefined ? {} : request.body)
+      .success
+  )
+    return {};
+}
+
 export function registerP1Proxies(expose: ExposeRoute) {
+  for (const route of [p1Routes.requestExport, p1Routes.exportState]) {
+    expose(
+      upstreamRoute(p1Paths.exportState, route),
+      async (_request, reply, send) => {
+        const response = await send();
+        if (!response.ok) return reply;
+        return reply
+          .header('cache-control', 'private, no-store')
+          .send(exportState.parse(await response.json()));
+      },
+      true,
+      emptyInput,
+    );
+  }
+  expose(
+    upstreamRoute(p1Paths.exportDownload, p1Routes.exportDownload),
+    async (_request, reply, send) => {
+      const response = await send();
+      if (!response.ok) return reply;
+      const { url } = exportDownload.parse(await response.json());
+      return reply
+        .code(302)
+        .header('location', url)
+        .header('cache-control', 'private, no-store')
+        .header('referrer-policy', 'no-referrer')
+        .send();
+    },
+    true,
+    (request) => {
+      const params = exportParams.safeParse(request.params);
+      if (params.success && emptyInput(request)) return params.data;
+    },
+  );
+
   for (const route of [
     p1Routes.erasure,
     p1Routes.requestErasure,
@@ -91,19 +184,7 @@ export function registerP1Proxies(expose: ExposeRoute) {
         return reply.send(erasureState.parse(await response.json()));
       },
       true,
-      (request) => {
-        const { 'content-length': length, 'transfer-encoding': encoding } =
-          request.headers;
-        if (route.method === 'GET' && (encoding || (length && length !== '0')))
-          return;
-        if (
-          erasureEmptyInput.safeParse(request.query).success &&
-          erasureEmptyInput.safeParse(
-            request.body === undefined ? {} : request.body,
-          ).success
-        )
-          return {};
-      },
+      emptyInput,
     );
   }
 
@@ -251,7 +332,7 @@ export function registerP1Proxies(expose: ExposeRoute) {
       const parsed = newPost.safeParse(request.body);
       if (!parsed.success) return invalid(reply);
       let body: typeof parsed.data & { displayName?: string } = parsed.data;
-      if (!body.anonymous) {
+      if (!body.anonymous && request.headers[actAsHeader] === undefined) {
         const me = await send({}, p1Routes.me);
         if (!me.ok) return reply;
         body = {
@@ -268,6 +349,36 @@ export function registerP1Proxies(expose: ExposeRoute) {
       return reply.code(201).send(postItem.parse(await response.json()));
     },
     true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.editPost, p1Routes.editPost),
+    async (request, reply, send) => {
+      const params = postParams.safeParse(request.params);
+      const body = editPost.safeParse(request.body);
+      if (
+        !params.success ||
+        !body.success ||
+        (request.headers[actAsHeader] !== undefined &&
+          (!postId.safeParse(params.data.id).success ||
+            !actingAccountId.safeParse(request.headers[actAsHeader]).success))
+      )
+        return invalid(reply);
+      const response = await send({ ...params.data, body: body.data });
+      return response.ok ? reply.code(204).send() : reply;
+    },
+    true,
+  );
+
+  expose(
+    upstreamRoute(p1Paths.editComment, p1Routes.editComment),
+    async (request, reply, send) => {
+      const params = commentParams.safeParse(request.params);
+      const body = editPost.safeParse(request.body);
+      if (!params.success || !body.success) return invalid(reply);
+      const response = await send({ ...params.data, body: body.data });
+      return response.ok ? reply.code(204).send() : reply;
+    },
   );
 
   expose(
@@ -338,7 +449,7 @@ export function registerP1Proxies(expose: ExposeRoute) {
   );
 
   for (const [path, route, params] of [
-    [p1Paths.deletePost, p1Routes.deletePost, postParams],
+    [p1Paths.deletePost, p1Routes.deletePagePost, postParams],
     [p1Paths.hide, p1Routes.hide, postParams],
     [p1Paths.restore, p1Routes.restore, postParams],
     [p1Paths.deleteComment, p1Routes.deleteComment, commentParams],
@@ -351,7 +462,14 @@ export function registerP1Proxies(expose: ExposeRoute) {
       async (request, reply, send) => {
         const input = params.safeParse(request.params);
         if (!input.success) return invalid(reply);
-        const response = await send(input.data);
+        const pageDelete = route === p1Routes.deletePagePost;
+        const actAs = request.headers[actAsHeader] !== undefined;
+        if (pageDelete && actAs && !postId.safeParse(input.data.id).success)
+          return invalid(reply);
+        const response = await send(
+          input.data,
+          pageDelete && !actAs ? p1Routes.deletePost : undefined,
+        );
         if (!response.ok) return reply;
         if (response.status !== 204) {
           await response.body?.cancel();

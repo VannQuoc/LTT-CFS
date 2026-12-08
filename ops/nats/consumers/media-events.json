@@ -1,0 +1,20 @@
+{
+  "name": "media-events",
+  "durable_name": "media-events",
+  "ack_policy": "explicit",
+  "ack_wait": 120000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 1,
+  "deliver_policy": "all",
+  "replay_policy": "instant",
+  "filter_subjects": [
+    "evt.identity.user.erased.v1",
+    "evt.content.post.media_published.v1",
+    "evt.content.post.deleted.v1",
+    "evt.content.item.expired.v1",
+    "evt.moderation.case.opened.v1",
+    "evt.moderation.case.closed.v1",
+    "evt.campus.place.media.published.v1",
+    "evt.campus.place.media.removed.v1"
+  ]
+}

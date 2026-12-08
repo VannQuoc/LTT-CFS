@@ -1,14 +1,29 @@
 import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
 
+export class InvalidPostMedia extends Error {}
+
+export type PagePostWrite = { accountId: string; ownOnly: boolean };
+
 export interface PostStore {
-  create(actor: string, post: Draft, displayName: string | null): Promise<Post>;
+  create(
+    actor: string,
+    post: Draft,
+    displayName: string | null,
+    accountId?: string,
+  ): Promise<Post>;
+  edit(
+    actor: string,
+    id: string,
+    body: string,
+    page?: PagePostWrite,
+  ): Promise<boolean>;
   list(
     actor: string,
     cursor: PostPosition | undefined,
     limit: number,
     status?: PostStatus,
   ): Promise<{ post: Post; position: PostPosition }[]>;
-  remove(actor: string, id: string): Promise<boolean>;
+  remove(actor: string, id: string, page?: PagePostWrite): Promise<boolean>;
   moderate(actor: string, id: string, hidden: boolean): Promise<boolean>;
   counts(): Promise<{ posts: number; postsToday: number; hiddenPosts: number }>;
 }
@@ -21,6 +36,8 @@ export function publicPost(post: Post) {
     anonymous: post.anonymous,
     author: post.anonymous ? null : post.author,
     mine: post.mine,
+    ...(post.mentions?.length && { mentions: post.mentions }),
+    ...(post.mediaIds?.length && { mediaIds: post.mediaIds }),
   };
 }
 

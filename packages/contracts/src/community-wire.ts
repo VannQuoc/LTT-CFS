@@ -234,11 +234,28 @@ export const permissionQuery = z.strictObject({
   userId: z.uuid(),
   groupId,
   spaceId: z.uuid().optional(),
+  includeScope: z.literal('true').optional(),
 });
 export const permissionResult = z.strictObject({
   permissions: permissionsWire,
   member: z.boolean(),
+  scope: z
+    .strictObject({ type: groupType, schoolId: z.uuid().nullable() })
+    .optional(),
 });
+export const managerPermissionQuery = z.strictObject({
+  userId: z.uuid(),
+  accountId: z.uuid(),
+});
+export const managerPermissionResult = z.strictObject({
+  manager: z
+    .strictObject({
+      role: managerRole,
+      displayName: z.string().min(1).max(100),
+    })
+    .nullable(),
+});
+
 export const audienceQuery = z.strictObject({ userId: z.uuid() });
 export const maxAudienceKeys = 5000;
 export const audienceKeys = z.strictObject({
@@ -253,11 +270,78 @@ export const audienceKeys = z.strictObject({
     .max(maxAudienceKeys),
 });
 
+export const mentionLookupBatchSize = 500;
+export const mentionLookupQuery = z.strictObject({
+  viewerId: z.uuid().optional(),
+  entries: z
+    .array(
+      z.strictObject({
+        key: z.int().nonnegative(),
+        actorId: z.uuid(),
+        target: z.union([
+          z.strictObject({
+            handle: z.string().regex(/^[a-z0-9][a-z0-9_.]{1,28}[a-z0-9]$/u),
+          }),
+          z.strictObject({ accountId: z.uuid() }),
+        ]),
+      }),
+    )
+    .min(1)
+    .max(mentionLookupBatchSize),
+});
+export const mentionLookupResult = z
+  .array(
+    z.strictObject({
+      key: z.int().nonnegative(),
+      id: z.uuid(),
+      userId: z.uuid(),
+      handle: z.string(),
+      displayName: z.string(),
+    }),
+  )
+  .max(mentionLookupBatchSize);
+
 export const communityRoutes = {
-  permissionCheck: internal(
+  mentionLookup: {
+    ...internal(
+      'community',
+      'POST',
+      '/internal/v1/community/mentions/lookup',
+      'SERVICE',
+    ),
+    callers: ['content'],
+  },
+  notificationRecipient: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/notification-recipient',
+      'SERVICE',
+    ),
+    callers: ['notification', 'content'],
+  },
+  moderationCommand: {
+    ...internal(
+      'community',
+      'POST',
+      '/internal/v1/community/moderation/command',
+      'SERVICE',
+    ),
+    callers: ['moderation'],
+  },
+  permissionCheck: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/permissions',
+      'SERVICE',
+    ),
+    callers: ['gateway', 'content', 'settings', 'moderation', 'campus'],
+  },
+  managerPermission: internal(
     'community',
     'GET',
-    '/internal/v1/community/permissions',
+    '/internal/v1/community/manager-permission',
     'SERVICE',
   ),
   audienceKeys: internal(

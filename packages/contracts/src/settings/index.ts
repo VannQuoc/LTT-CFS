@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createRegistry } from './registry.js';
 import { authConfig, identityConfig } from './auth.config.js';
-import { campusConfig } from './campus.config.js';
+import { campusConfig, campusFeatures } from './campus.config.js';
 import { communityConfig } from './community.config.js';
 import { contentConfig } from './content.config.js';
 import { displayConfig } from './display.config.js';
@@ -27,6 +27,7 @@ import { safetyFeatures } from './safety.features.js';
 
 export * from './registry.js';
 export { scannerThresholds } from './media.config.js';
+export const configConstraints = [mediaConfig.constraint];
 
 export const configSections = [
   authConfig,
@@ -52,6 +53,7 @@ export const featureSections = [
   displayFeatures,
   groupFeatures,
   notificationFeatures,
+  campusFeatures,
   opsFeatures,
   privacyFeatures,
   releaseFeatures,
@@ -69,3 +71,5 @@ export type SettingValue<K extends SettingKey> = z.output<
 export function isSettingKey(value: string): value is SettingKey {
   return Object.hasOwn(settingsRegistry, value);
 }
+
+export { notificationQuietHours } from './notification.features.js';

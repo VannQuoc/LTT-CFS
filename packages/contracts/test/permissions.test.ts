@@ -42,6 +42,7 @@ it('giữ nguyên thứ tự và vị trí của các bit quyền đã đăng k�
     'MANAGE_CHILD_GROUPS',
     'MANAGE_SCHOOL_SETTINGS',
     'ADMINISTRATOR',
+    'MODERATE_PLACES',
   ];
   expect(permissionFlags).toEqual(expected);
   expect(Object.isFrozen(permissionFlags)).toBe(true);
@@ -64,7 +65,7 @@ it.each([
   '-1',
   '00',
   '01',
-  '1073741824',
+  '2147483648',
   '9223372036854775808',
   '10000000000000000000',
   'abc',
@@ -83,7 +84,7 @@ it.each([0n, permissionSets.all])(
   'chuyển đổi hai chiều bit quyền %s',
   (bits) => {
     const value = toPermissionString(bits);
-    expect(value).toBe(bits === 0n ? '0' : '1073741823');
+    expect(value).toBe(bits === 0n ? '0' : '2147483647');
     expect(permissionsWire.parse(value)).toBe(value);
     expect(permissionsFromWire.parse(value)).toBe(bits);
     expect(parsePermissionString(value)).toBe(bits);

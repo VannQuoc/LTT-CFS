@@ -1,3 +1,4 @@
+import { exportStoreEnv } from '@ltt/service-kit';
 import {
   commonServiceEnv,
   consumerEnv,
@@ -20,6 +21,33 @@ export const contentOutboxDefaults = {
 };
 
 export const env = defineEnv({
+  ...exportStoreEnv,
+  CONTENT_MODERATION_RELEASE_ENABLED: {
+    schema: z.enum(['true', 'false']).transform((value) => value === 'true'),
+    description: 'Bật consumer giải phóng bằng chứng.',
+    secret: false,
+    required: false,
+  },
+  MEDIA_ORIGIN: {
+    schema: z.url({ protocol: /^https?$/u }),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Media.',
+  },
+  COMMUNITY_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https?$/u })
+      .refine((value) => new URL(value).origin === value),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ.',
+  },
+  SERVICE_SIGNING_KEY: {
+    schema: z.string().min(1),
+    required: true,
+    secret: true,
+    description: 'Khoá riêng Ed25519 của Content.',
+  },
   APP_ENV: common.APP_ENV,
   HTTP_HOST: common.HTTP_HOST,
   HTTP_PORT: common.HTTP_PORT,

@@ -11,10 +11,32 @@ import type {
 } from '../src/modules/accounts/domain/page-managers.js';
 
 it.each([
-  ['personal', true, true, true, false, false, true, 'user_setting', false],
-  ['school_page', false, false, true, true, false, true, 'always', true],
-  ['group_page', false, false, true, false, false, true, 'always', true],
-  ['confession_page', false, false, false, false, true, true, 'always', true],
+  [
+    'personal',
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    'user_setting',
+    false,
+    false,
+  ],
+  ['school_page', false, false, true, true, false, true, 'always', true, true],
+  ['group_page', false, false, true, false, false, true, 'always', true, true],
+  [
+    'confession_page',
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+    'always',
+    true,
+    false,
+  ],
 ] as const)(
   'khai báo đủ năng lực của %s',
   (
@@ -27,6 +49,7 @@ it.each([
     canHaveFollowers,
     searchable,
     hasManagers,
+    canActAs,
   ) => {
     expect(capabilities(type)).toEqual({
       canLogin,
@@ -37,6 +60,7 @@ it.each([
       canHaveFollowers,
       searchable,
       hasManagers,
+      canActAs,
     });
     expect(Object.isFrozen(capabilities(type))).toBe(true);
   },

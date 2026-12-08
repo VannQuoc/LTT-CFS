@@ -1,6 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { newPageAccount, settingsRegistry } from '@ltt/contracts';
+import {
+  accountPermissionsChangedPayload,
+  communityAccountPermissionsChanged,
+  newPageAccount,
+  settingsRegistry,
+} from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
@@ -8,7 +13,10 @@ import { beforeAll, expect, it } from 'vitest';
 import { Accounts } from '../../src/modules/accounts/application/accounts.js';
 import type { PageInput } from '../../src/modules/accounts/application/accounts.js';
 import { generateHandle } from '../../src/modules/accounts/domain/handles.js';
-import { PgAccounts } from '../../src/modules/accounts/infrastructure/pg-accounts.js';
+import {
+  findManagerPermission,
+  PgAccounts,
+} from '../../src/modules/accounts/infrastructure/pg-accounts.js';
 
 const limits = {
   reserveDays: settingsRegistry['community.handle.reserveDays'].default,
@@ -37,7 +45,11 @@ beforeAll(async () => {
     for (const name of [
       '0000_groups_permissions.sql',
       '0001_accounts.sql',
+      '0002_groups_joining.sql',
+      '0003_moderation_tags_badges.sql',
       '0004_relations.sql',
+      '0005_change_events.sql',
+      '0008_manager_permissions.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${name}`, import.meta.url),
@@ -92,6 +104,50 @@ it('tạo tài khoản khi gọi lần đầu, lặp lại giữ nguyên UUIDv7 
   expect(first.id).not.toBe(user);
   expect(first.displayName).toBe(first.handle);
   expect(await accounts.getOrCreateMine(user)).toEqual(first);
+});
+
+it('tra vai trò theo đúng trang và ghi sự kiện ở mỗi lần đổi người quản lý', async () => {
+  const input = pageInput('trang_quyen');
+  const page = await accounts.createPage(input, limits.reserved);
+  const user = randomUUID();
+  const other = await accounts.createPage(
+    pageInput('trang_khac'),
+    limits.reserved,
+  );
+  const confession = await accounts.createPage(
+    pageInput('trang_confession', {
+      type: 'confession_page',
+      ownerUserId: user,
+    }),
+    limits.reserved,
+  );
+  expect(await findManagerPermission(db, user, confession.id)).toBeNull();
+  expect(await findManagerPermission(db, user, page.id)).toBeNull();
+  await accounts.addManager(input.ownerUserId, page.id, user, 'editor', 10);
+  expect(await findManagerPermission(db, user, page.id)).toEqual({
+    role: 'editor',
+    displayName: page.displayName,
+  });
+  expect(await findManagerPermission(db, user, other.id)).toBeNull();
+  await accounts.changeManagerRole(input.ownerUserId, page.id, user, 'admin');
+  expect(await findManagerPermission(db, user, page.id)).toMatchObject({
+    role: 'admin',
+  });
+  await accounts.removeManager(input.ownerUserId, page.id, user);
+  expect(await findManagerPermission(db, user, page.id)).toBeNull();
+  const events = await db.execute<{ payload: unknown; version: number }>(sql`
+    SELECT envelope->'payload' AS payload, (envelope->>'version')::int AS version
+    FROM outbox WHERE subject = ${communityAccountPermissionsChanged}
+      AND envelope->>'entity_id' = ${page.id} AND envelope->'payload'->>'userId' = ${user}
+    ORDER BY id
+  `);
+  expect(events).toHaveLength(3);
+  expect(
+    events.map(({ payload }) =>
+      accountPermissionsChangedPayload.parse(payload),
+    ),
+  ).toEqual(Array(3).fill({ accountId: page.id, userId: user }));
+  expect(events[2]!.version).toBeGreaterThan(events[1]!.version);
 });
 
 it('20 lượt tạo đồng thời chỉ tạo một hàng', async () => {

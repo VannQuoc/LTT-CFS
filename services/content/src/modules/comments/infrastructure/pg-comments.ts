@@ -1,10 +1,21 @@
-import { confessionId, postId } from '@ltt/contracts';
-import { sql } from '@ltt/db-kit';
+import { randomUUID } from 'node:crypto';
+import {
+  activityEvent,
+  confessionId,
+  contentActivitySubjects,
+  postId,
+} from '@ltt/contracts';
+import {
+  publicSlicePost,
+  activeComment,
+} from '../../moderation/infrastructure/visibility.js';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
   matchPostId,
   publicPostIdSql,
 } from '../../posts/infrastructure/pg-posts.js';
+import type { Mentions } from '../../mentions/infrastructure/mentions.js';
 import type { CommentStore } from '../application/comments.js';
 import type {
   Comment,
@@ -99,6 +110,7 @@ function mapComment(row: CommentRow): Comment {
     mine,
     removed,
     replyCount,
+    ...(!removed && row.mentions?.length && { mentions: row.mentions }),
     author: authorId && displayName ? { id: authorId, displayName } : null,
     anonymousLabel:
       label === 'post_author'
@@ -112,9 +124,15 @@ function mapComment(row: CommentRow): Comment {
 export class PgComments implements CommentStore {
   readonly #db: ServiceDatabase;
   readonly #roundingMinutes: () => number;
+  readonly #mentions: Mentions | undefined;
 
-  constructor(db: ServiceDatabase, roundingMinutes: () => number) {
+  constructor(
+    db: ServiceDatabase,
+    roundingMinutes: () => number,
+    mentions?: Mentions,
+  ) {
     this.#db = db;
+    this.#mentions = mentions;
     this.#roundingMinutes = roundingMinutes;
   }
 
@@ -129,17 +147,17 @@ export class PgComments implements CommentStore {
     const match = topLevel ? matchPostId(id) : matchCommentId(id);
     if (!match) return undefined;
     const scope = topLevel
-      ? sql`SELECT p.id, p.id AS post_id FROM posts p WHERE ${match} AND p.status = 'visible'`
+      ? sql`SELECT p.id, p.id AS post_id FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost})`
       : sql`SELECT c.id, p.id AS post_id FROM comments c JOIN posts p ON p.id = c.post_id
         WHERE ${match} AND c.parent_id IS NULL AND c.status IN ('visible', 'removed')
-          AND p.status = 'visible'`;
+          AND p.status = 'visible' AND (${publicSlicePost})`;
     const inThread = topLevel
       ? sql`c.post_id = scope.id AND c.parent_id IS NULL AND (
-          c.status = 'visible' OR (c.status = 'removed' AND EXISTS (
+          c.status = 'visible' AND (${activeComment}) OR (c.status = 'removed' AND EXISTS (
             SELECT 1 FROM comments r WHERE r.parent_id = c.id AND r.status = 'visible'
           ))
         )`
-      : sql`c.parent_id = scope.id AND c.status = 'visible'`;
+      : sql`c.parent_id = scope.id AND c.status = 'visible' AND (${activeComment})`;
     const after = cursor
       ? sql`AND (c.created_at, c.id) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
       : sql``;
@@ -161,13 +179,24 @@ export class PgComments implements CommentStore {
     `);
     const first = rows[0];
     if (!first) return undefined;
+    const mentions = await this.#mentions?.read(
+      this.#db,
+      'comment',
+      rows.flatMap(({ item }) =>
+        item && !item.removed ? [item.positionId] : [],
+      ),
+      actor,
+    );
     return {
       scopeId: first.scopeId,
       rows: rows.flatMap(({ item }) =>
         item
           ? [
               {
-                comment: mapComment(item),
+                comment: mapComment({
+                  ...item,
+                  mentions: mentions?.get(item.positionId),
+                }),
                 position: {
                   id: item.positionId,
                   createdAt: item.positionCreatedAt,
@@ -192,7 +221,7 @@ export class PgComments implements CommentStore {
           SELECT 1 FROM anonymous_authorship a
           WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
         ) AS mine
-        FROM posts p WHERE ${match} AND p.status = 'visible' FOR NO KEY UPDATE OF p
+        FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost}) FOR NO KEY UPDATE OF p
       `);
       if (!post) return 'not_found';
       let parentId = null;
@@ -205,7 +234,7 @@ export class PgComments implements CommentStore {
           parent_id: string | null;
         }>(sql`
           SELECT c.id, c.parent_id FROM comments c
-          WHERE ${parentMatch} AND c.post_id = ${post.id} AND c.status = 'visible'
+          WHERE ${parentMatch} AND c.post_id = ${post.id} AND c.status = 'visible' AND (${activeComment})
           FOR NO KEY UPDATE OF c
         `);
         if (!parent) return 'not_found';
@@ -266,7 +295,39 @@ export class PgComments implements CommentStore {
         WHERE c.id = ${inserted.id}
       `);
       if (!row) throw new Error('Không đọc được bình luận vừa tạo.');
-      return mapComment(row);
+      const subject = parentId
+        ? contentActivitySubjects.reply
+        : contentActivitySubjects.comment;
+      await enqueue(
+        tx,
+        activityEvent(randomUUID(), subject, { id: row.id }, row.createdAt),
+      );
+      await this.#mentions?.save(tx, 'comment', inserted.id, actor, draft.body);
+      const mentions = await this.#mentions?.read(
+        tx,
+        'comment',
+        [inserted.id],
+        actor,
+      );
+      return mapComment({ ...row, mentions: mentions?.get(inserted.id) });
+    });
+  }
+
+  async edit(actor: string, id: string, body: string) {
+    const match = matchCommentId(id);
+    if (!match) return false;
+    return this.#db.transaction(async (tx) => {
+      const [comment] = await tx.execute<{ id: string }>(sql`
+        UPDATE comments c SET body = ${body}
+        FROM posts p
+        WHERE p.id = c.post_id AND p.status = 'visible' AND (${publicSlicePost})
+          AND ${match} AND (${ownsComment(actor)})
+          AND c.status = 'visible' AND (${activeComment})
+        RETURNING c.id
+      `);
+      if (!comment) return false;
+      await this.#mentions?.save(tx, 'comment', comment.id, actor, body, true);
+      return true;
     });
   }
 
@@ -276,6 +337,7 @@ export class PgComments implements CommentStore {
     return this.#db.transaction(async (tx) => {
       const [row] = await tx.execute<{ id: string }>(sql`
         UPDATE comments c SET status = 'removed', body = '', author_display_name = NULL,
+          withdrawn_at = now(),
           hidden_at = NULL, hidden_by = NULL
         WHERE ${match} AND c.status <> 'removed' AND (${ownsComment(actor)})
         RETURNING c.id

@@ -1,6 +1,6 @@
 import type { SettingKey, SettingValue } from '@ltt/contracts';
 import type { ServiceDatabase } from '@ltt/db-kit';
-import type { CredentialMail } from '../application/credential-mail.js';
+import type { MailTransport } from '../application/credential-mail.js';
 import { EmailVerification } from '../application/email-verification.js';
 import type { ChallengeVerifier } from '../application/password-abuse-gate.js';
 import { PasswordReset } from '../application/password-reset.js';
@@ -19,7 +19,7 @@ export function createCredentialRecovery({
   emailOtpEnabled,
 }: {
   db: ServiceDatabase;
-  mail: CredentialMail;
+  mail: MailTransport;
   passwords: PasswordHasher;
   challenges: ChallengeVerifier;
   secret: string;

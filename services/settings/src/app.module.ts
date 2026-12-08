@@ -1,14 +1,24 @@
+import { exportCompletedSubject } from '@ltt/contracts';
+import { runExportParticipant } from '@ltt/service-kit';
+import { exportProjection } from './export-projection.js';
 import { Kvm } from '@nats-io/kv';
 import type { KV } from '@nats-io/kv';
 import type { NatsConnection } from '@nats-io/transport-node';
 import { jetstream } from '@nats-io/jetstream';
-import { settingsChanged, settingsChangedPayload } from '@ltt/contracts';
+import {
+  erasureCompletionSubjects,
+  serviceStatusEntry,
+  settingsChanged,
+  settingsChangedPayload,
+} from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
-import type { ServiceDatabase } from '@ltt/db-kit';
+import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import {
   checkDependencies,
   createDependencies,
   decodeOutboxEvent,
+  openNatsServiceTokenKeys,
+  runDurableConsumer,
   publishEvent,
   settingsKvKey,
   waitBetweenRuns,
@@ -24,6 +34,11 @@ import {
   settingsRows,
 } from './modules/settings/infrastructure/pg-settings.js';
 import { registerSettingsRoutes } from './modules/settings/http/routes.js';
+import { createSettingsAuthorization } from './modules/settings/infrastructure/authorization.js';
+import {
+  erasureConsumer,
+  PgPreferences,
+} from './modules/settings/infrastructure/pg-preferences.js';
 
 const layers = { cfg: 'config', feat: 'feature' } as const;
 
@@ -33,13 +48,18 @@ export function createSettingsService(
   logger: ReturnType<typeof createLogger>,
 ): ServiceDefinition {
   const store = new PgSettingsStore(database);
-  const useCase = new ChangeSetting(
-    store,
-    async (actor, permission) =>
-      actor.id === options.OPERATOR_ID && permission === 'PLATFORM_ADMIN',
-    new Set(),
-  );
+  const useCase = new ChangeSetting(store, new Set());
+  const prefs = new PgPreferences(database);
+  let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
+  let svcstat: KV | undefined;
+  let syncUser:
+    ((userId: string, tx?: DbSession) => Promise<boolean>) | undefined;
+  const auth = createSettingsAuthorization(options, async (kid) => {
+    if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
+    return keyFor(kid);
+  });
   const dependencies = createDependencies(options);
+  let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   const { signal } = controller;
   const workers: Promise<void>[] = [];
@@ -56,9 +76,40 @@ export function createSettingsService(
 
   return {
     routes(server) {
-      registerSettingsRoutes(server, useCase, {
-        id: options.OPERATOR_ID,
-        token: options.OPERATOR_TOKEN,
+      registerSettingsRoutes(server, {
+        auth,
+        store,
+        prefs,
+        useCase,
+        environment: options.APP_ENV,
+        operatorToken: options.OPERATOR_TOKEN,
+        syncPreferences(userId) {
+          if (!syncUser) throw new Error('Chưa kết nối uprefs.');
+          return syncUser(userId);
+        },
+        async status() {
+          if (!svcstat) throw new Error('Chưa kết nối svcstat.');
+          const instances = [];
+          for await (const key of await svcstat.keys('svcstat.>')) {
+            const entry = await svcstat.get(key);
+            if (entry?.operation !== 'PUT') continue;
+            try {
+              const status = serviceStatusEntry.safeParse(entry.json());
+              if (
+                status.success &&
+                key === `svcstat.${status.data.service}.${status.data.instance}`
+              )
+                instances.push(status.data);
+            } catch {
+              failed();
+            }
+          }
+          return instances.sort(
+            (a, b) =>
+              a.service.localeCompare(b.service) ||
+              a.instance.localeCompare(b.instance),
+          );
+        },
       });
     },
     async initialize() {
@@ -71,7 +122,21 @@ export function createSettingsService(
         cfg: await manager.open('cfg'),
         feat: await manager.open('feat'),
       };
-      await Promise.all(Object.values(kv).map((bucket) => bucket.status()));
+      const uprefs = await manager.open('uprefs');
+      svcstat = await manager.open('svcstat');
+      keyFor = await openNatsServiceTokenKeys(nats);
+      await Promise.all(
+        [...Object.values(kv), uprefs, svcstat].map((bucket) =>
+          bucket.status(),
+        ),
+      );
+      const synchronize = (userId: string, tx?: DbSession) =>
+        prefs.sync(
+          userId,
+          (row) => writeVersionedKv(uprefs, userId, row, signal),
+          tx,
+        );
+      syncUser = synchronize;
 
       const reconcile = async () => {
         for (const layer of ['config', 'feature'] as const) {
@@ -90,8 +155,40 @@ export function createSettingsService(
             await markSynced(database, layer, row);
           }
         }
+        for await (const userId of prefs.users(options.OUTBOX_BATCH_SIZE)) {
+          if (signal.aborted) return;
+          await synchronize(userId);
+        }
       };
+      if (options.EXPORT_STORE) {
+        exportWorker = runExportParticipant(
+          nats,
+          {
+            signal: signal,
+            timeout: options.STARTUP_TIMEOUT_MS,
+            maxDeliver: Infinity,
+            retryMs: options.CONSUMER_RETRY_MS,
+            failed,
+          },
+          options.EXPORT_STORE,
+          database,
+          'settings',
+          exportProjection,
+        ).catch(failed);
+      }
       await reconcile();
+      track(
+        runDurableConsumer(nats, {
+          signal,
+          name: erasureConsumer,
+          timeout: options.STARTUP_TIMEOUT_MS,
+          maxDeliver: options.CONSUMER_MAX_DELIVER,
+          retryMs: options.CONSUMER_RETRY_MS,
+          failed,
+          handle: (event) =>
+            prefs.erase(event, (userId) => uprefs.purge(userId)),
+        }),
+      );
 
       track(
         runOutbox(database, {
@@ -99,21 +196,32 @@ export function createSettingsService(
           batchSize: options.OUTBOX_BATCH_SIZE,
           pollMs: options.OUTBOX_POLL_MS,
           decode: decodeOutboxEvent,
-          async send(event) {
+          async send(event, tx) {
+            if (
+              event.subject === erasureCompletionSubjects.settings ||
+              event.subject === exportCompletedSubject('settings')
+            )
+              return publishEvent(js, event);
             if (event.subject !== settingsChanged)
               throw new Error('Sự kiện không thuộc settings.');
-            // Consumers may read settings as soon as they receive the event.
-            const { bucket, row } = settingsChangedPayload.parse(
-              event.envelope.payload,
-            );
-            await writeVersionedKv(kv[bucket], settingsKvKey(row), row, signal);
+            const change = settingsChangedPayload.parse(event.envelope.payload);
+            if (change.bucket === 'uprefs') {
+              if (!(await synchronize(change.userId, tx))) return;
+            } else {
+              await writeVersionedKv(
+                kv[change.bucket],
+                settingsKvKey(change.row),
+                change.row,
+                signal,
+              );
+            }
             await publishEvent(js, event);
           },
           async afterPublish(tx, event) {
-            const { bucket, row } = settingsChangedPayload.parse(
-              event.envelope.payload,
-            );
-            await markSynced(tx, layers[bucket], row);
+            if (event.subject !== settingsChanged) return;
+            const change = settingsChangedPayload.parse(event.envelope.payload);
+            if (change.bucket !== 'uprefs')
+              await markSynced(tx, layers[change.bucket], change.row);
           },
           failed,
         }),
@@ -144,6 +252,7 @@ export function createSettingsService(
     async stop() {
       controller.abort();
       await Promise.all(workers);
+      await exportWorker;
     },
     async close() {
       dependencies.redis.disconnect();

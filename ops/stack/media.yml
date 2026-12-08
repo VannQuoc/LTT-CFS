@@ -1,0 +1,106 @@
+version: '3.9'
+
+x-update: &update
+  order: start-first
+  failure_action: rollback
+  monitor: 30s
+  parallelism: 1
+
+services:
+  media: &media
+    image: "${MEDIA_IMAGE:?versioned image required}"
+    networks: [app, data]
+    read_only: true
+    stop_grace_period: 35s
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    environment: &media-env
+      MEDIA_ROLE: api
+      APP_ENV: "${APP_ENV:?environment required}"
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: '3000'
+      LOG_LEVEL: info
+      OTLP_TRACES_URL: http://alloy:4318/v1/traces
+      SHUTDOWN_TIMEOUT_MS: '30000'
+      STARTUP_TIMEOUT_MS: '5000'
+      NODE_OPTIONS: "--max-old-space-size=${APP_NODE_HEAP:?profile required}"
+      DATABASE_URL_FILE: /run/secrets/media_database_url
+      DB_POOL_MAX: "${DB_POOL_MAX:?profile required}"
+      DB_POOL_MAX_WAITING: '24'
+      DB_POOL_TIMEOUT_MS: '1500'
+      DB_POOL_IDLE_TIMEOUT_MS: '10000'
+      NATS_URL: nats://nats:4222
+      NATS_CREDS_FILE: /run/secrets/nats_media
+      OUTBOX_BATCH_SIZE: '50'
+      OUTBOX_POLL_MS: '1000'
+      R2_ENDPOINT: "${R2_ENDPOINT:?R2 endpoint required}"
+      R2_ACCESS_KEY_ID_FILE: /run/secrets/r2_access_key_id
+      R2_SECRET_ACCESS_KEY_FILE: /run/secrets/r2_secret_access_key
+      MEDIA_PRIVATE_BUCKET: "${MEDIA_PRIVATE_BUCKET:?private bucket required}"
+      MEDIA_PUBLIC_BUCKET: "${MEDIA_PUBLIC_BUCKET:?public bucket required}"
+      MEDIA_PUBLIC_ORIGIN: "${MEDIA_PUBLIC_ORIGIN:?media origin required}"
+      CLOUDFLARE_MEDIA_ZONE: "${CLOUDFLARE_MEDIA_ZONE:?Cloudflare zone required}"
+      CLOUDFLARE_MEDIA_TOKEN_FILE: /run/secrets/cloudflare_media_token
+    secrets:
+      - media_database_url
+      - nats_media
+      - r2_access_key_id
+      - r2_secret_access_key
+      - cloudflare_media_token
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>{if(!r.ok)process.exitCode=1})"]
+    deploy: &media-deploy
+      replicas: ${MEDIA_REPLICAS:-1}
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+        window: 60s
+      update_config: *update
+      rollback_config: *update
+      resources:
+        limits:
+          cpus: "${MEDIA_CPU:?profile required}"
+          memory: "${MEDIA_MEMORY:?profile required}"
+  media-worker:
+    <<: *media
+    environment:
+      <<: *media-env
+      MEDIA_ROLE: worker
+      NODE_OPTIONS: "--max-old-space-size=${MEDIA_WORKER_NODE_HEAP:?profile required}"
+    deploy:
+      <<: *media-deploy
+      update_config: &worker-update
+        <<: *update
+        order: stop-first
+      rollback_config: *worker-update
+      resources:
+        limits:
+          cpus: "${MEDIA_WORKER_CPU:?profile required}"
+          memory: "${MEDIA_WORKER_MEMORY:?profile required}"
+
+secrets:
+  media_database_url:
+    external: true
+  nats_media:
+    external: true
+  r2_access_key_id:
+    external: true
+  r2_secret_access_key:
+    external: true
+  cloudflare_media_token:
+    external: true
+networks:
+  app:
+    external: true
+    name: ltt_app
+  data:
+    external: true
+    name: ltt_data

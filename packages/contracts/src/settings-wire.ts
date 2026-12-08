@@ -18,10 +18,15 @@ export const settingsUpdate = z.intersection(
 );
 
 export const settingsChanged = 'settings.value.changed.v1';
-export const settingsChangedPayload = z.object({
-  bucket: z.enum(['cfg', 'feat']),
-  row: settingsUpdate,
+export const userPreferenceRow = z.strictObject({
+  userId: scopeId,
+  version,
+  values: z.record(z.string(), z.json()),
 });
+export const settingsChangedPayload = z.discriminatedUnion('bucket', [
+  z.object({ bucket: z.enum(['cfg', 'feat']), row: settingsUpdate }),
+  z.object({ bucket: z.literal('uprefs'), userId: scopeId }),
+]);
 export const settingsMutation = z.discriminatedUnion('action', [
   z
     .object({

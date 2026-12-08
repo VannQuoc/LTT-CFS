@@ -1,7 +1,18 @@
-import { confessionId, postId } from '@ltt/contracts';
-import { sql } from '@ltt/db-kit';
-import type { ServiceDatabase } from '@ltt/db-kit';
-import type { PostStore } from '../application/posts.js';
+import { randomUUID } from 'node:crypto';
+import {
+  activityEvent,
+  confessionId,
+  contentActivitySubjects,
+  mediaPostPublished,
+  postId,
+} from '@ltt/contracts';
+import { publicSlicePost } from '../../moderation/infrastructure/visibility.js';
+import { enqueue, sql } from '@ltt/db-kit';
+import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
+import { InvalidPostMedia } from '../application/posts.js';
+import type { Mentions } from '../../mentions/infrastructure/mentions.js';
+import type { createMediaClient } from './media.js';
+import type { PagePostWrite, PostStore } from '../application/posts.js';
 import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
 
 // UUID nil giữ kết quả so sánh của image cũ là boolean. Bản thu gọn sau sẽ dùng NULL.
@@ -29,7 +40,7 @@ function projection(roundingMinutes: number) {
       p.created_at,
       TIMESTAMPTZ '2000-01-01 00:00:00+00'
     ) ELSE p.created_at END) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
-    CASE WHEN NOT p.anonymous THEN p.author_id END AS "authorId",
+    CASE WHEN NOT p.anonymous THEN coalesce(p.author_account_id, p.author_id) END AS "authorId",
     CASE WHEN NOT p.anonymous THEN p.author_display_name END AS "authorDisplayName"`;
 }
 
@@ -48,6 +59,8 @@ function mapPost(row: PostRow): Post {
     anonymous: row.anonymous,
     status: row.status,
     mine: row.mine,
+    ...(row.mentions?.length && { mentions: row.mentions }),
+    ...(row.mediaIds?.length && { mediaIds: row.mediaIds }),
     author:
       !row.anonymous && row.authorId && row.authorDisplayName
         ? { id: row.authorId, displayName: row.authorDisplayName }
@@ -55,39 +68,118 @@ function mapPost(row: PostRow): Post {
   };
 }
 
+function pageWrite(actor: string, page: PagePostWrite) {
+  return sql`NOT p.anonymous AND p.author_account_id = ${page.accountId}
+    AND (${!page.ownOnly} OR p.actor_user_id = ${actor})`;
+}
+
+function personalWrite(actor: string) {
+  return sql`p.author_account_id IS NULL AND CASE WHEN p.anonymous THEN EXISTS (
+    SELECT 1 FROM anonymous_authorship a
+    WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
+  ) ELSE p.author_id = ${actor} END`;
+}
+
+export async function publishPostMedia(tx: DbSession, postId: string) {
+  const [post] = await tx.execute<{
+    target: string;
+    revision: number;
+    scope: string;
+  }>(sql`
+    UPDATE posts p SET media_revision = media_revision + 1 WHERE p.id = ${postId}
+      AND EXISTS (SELECT 1 FROM post_attachments a WHERE a.post_id = p.id)
+    RETURNING coalesce(p.public_id, p.id) AS target, media_revision AS revision,
+      CASE WHEN p.status = 'visible' AND p.moderation_hidden_at IS NULL
+        AND p.moderation_removed_at IS NULL THEN 'public' ELSE 'hidden' END AS scope
+  `);
+  if (post)
+    await enqueue(tx, {
+      subject: mediaPostPublished,
+      envelope: {
+        event_id: randomUUID(),
+        entity_id: post.target,
+        version: post.revision,
+        payload: {
+          targetId: post.target,
+          revision: post.revision,
+          scope: post.scope,
+          expiresAt: null,
+        },
+      },
+      trace: {},
+    });
+}
+
 export class PgPosts implements PostStore {
   readonly #db: ServiceDatabase;
   readonly #roundingMinutes: () => number;
+  readonly #mentions: Mentions | undefined;
 
-  constructor(db: ServiceDatabase, roundingMinutes: () => number) {
+  private readonly media: ReturnType<typeof createMediaClient> | undefined;
+
+  constructor(
+    db: ServiceDatabase,
+    roundingMinutes: () => number,
+    media?: ReturnType<typeof createMediaClient>,
+    mentions?: Mentions,
+  ) {
     this.#db = db;
+    this.media = media;
+    this.#mentions = mentions;
     this.#roundingMinutes = roundingMinutes;
   }
 
-  async create(actor: string, post: Draft, displayName: string | null) {
+  async create(
+    actor: string,
+    post: Draft,
+    displayName: string | null,
+    accountId?: string,
+  ) {
     const roundingMinutes = this.#roundingMinutes();
     const insert = sql`
-      INSERT INTO posts AS p (author_id, body, anonymous, author_display_name)
-      VALUES (${post.anonymous ? anonymousAuthorPlaceholder : actor},
-        ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName})
+      INSERT INTO posts AS p (author_id, body, anonymous, author_display_name,
+        author_account_id, actor_user_id)
+      VALUES (${post.anonymous ? anonymousAuthorPlaceholder : (accountId ?? actor)},
+        ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName},
+        ${accountId ?? null}, ${accountId ? actor : null})
     `;
-    const returning = sql`RETURNING ${projection(roundingMinutes)}, true AS mine`;
-    if (post.anonymous) {
-      return this.#db.transaction(async (tx) => {
-        const [row] = await tx.execute<PostRow & { internalId: string }>(
-          sql`${insert} ${returning}, p.id AS "internalId"`,
-        );
-        if (!row) throw new Error('Không tạo được bài.');
-        await tx.execute(sql`
-          INSERT INTO anonymous_authorship (content_type, content_id, user_id)
-          VALUES ('post', ${row.internalId}, ${actor})
-        `);
-        return mapPost(row);
-      });
+    const returning = sql`RETURNING ${projection(roundingMinutes)}, ${!accountId}::boolean AS mine`;
+    if (!this.#mentions && !post.anonymous && !post.mediaIds?.length) {
+      const [row] = await this.#db.execute<PostRow>(
+        sql`${insert} ${returning}`,
+      );
+      if (!row) throw new Error('Không tạo được bài.');
+      return mapPost(row);
     }
-    const [row] = await this.#db.execute<PostRow>(sql`${insert} ${returning}`);
-    if (!row) throw new Error('Không tạo được bài.');
-    return mapPost(row);
+    return this.#db.transaction(async (tx) => {
+      const [row] = await tx.execute<PostRow & { targetId: string }>(
+        sql`${insert} ${returning}, coalesce(p.public_id, p.id) AS "targetId"`,
+      );
+      if (!row) throw new Error('Không tạo được bài.');
+      if (post.anonymous)
+        await tx.execute(sql`
+        INSERT INTO anonymous_authorship (content_type, content_id, user_id)
+        VALUES ('post', ${row.id}, ${actor})
+      `);
+      if (post.mediaIds?.length) {
+        if (
+          !this.media ||
+          !(await this.media.reserve(actor, row.targetId, post.mediaIds))
+        )
+          throw new InvalidPostMedia();
+        for (const [position, id] of post.mediaIds.entries())
+          await tx.execute(sql`INSERT INTO post_attachments(post_id, position, media_id)
+            VALUES (${row.id}, ${position}, ${id})`);
+        await publishPostMedia(tx, row.id);
+      }
+      await this.#mentions?.save(tx, 'post', row.id, actor, post.body);
+      const mentions = await this.#mentions?.read(tx, 'post', [row.id], actor);
+      return mapPost({
+        ...row,
+        mediaIds: post.mediaIds,
+        mentions: mentions?.get(row.id),
+      });
+    });
   }
 
   async list(
@@ -103,32 +195,79 @@ export class PgPosts implements PostStore {
     const rows = await this.#db.execute<ListedPostRow>(sql`
       SELECT ${projection(this.#roundingMinutes())},
         p.id AS "positionId",
+        ARRAY(SELECT a.media_id FROM post_attachments a WHERE a.post_id = p.id ORDER BY a.position) AS "mediaIds",
         to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "positionCreatedAt",
-        CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_id = ${actor} END AS mine
+        CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_account_id IS NULL AND p.author_id = ${actor} END AS mine
       FROM posts p
       LEFT JOIN anonymous_authorship a
         ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-      WHERE true ${byStatus} ${before}
+      WHERE (${publicSlicePost}) ${byStatus} ${before}
       ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
     `);
+    const mentions = await this.#mentions?.read(
+      this.#db,
+      'post',
+      rows.map((row) => row.positionId),
+      actor,
+    );
     return rows.map((row) => ({
-      post: mapPost(row),
+      post: mapPost({ ...row, mentions: mentions?.get(row.positionId) }),
       position: { id: row.positionId, createdAt: row.positionCreatedAt },
     }));
   }
 
-  async remove(actor: string, id: string) {
+  async edit(actor: string, id: string, body: string, page?: PagePostWrite) {
     const match = matchPostId(id);
     if (!match) return false;
-    const rows = await this.#db.execute(sql`
-      DELETE FROM posts p WHERE ${match}
-        AND CASE WHEN p.anonymous THEN EXISTS (
-          SELECT 1 FROM anonymous_authorship a
-          WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-        ) ELSE p.author_id = ${actor} END
-      RETURNING 1
+    return this.#db.transaction(async (tx) => {
+      const [post] = await tx.execute<{
+        id: string;
+        actorId: string | null;
+      }>(sql`
+        UPDATE posts p SET body = ${body}
+        WHERE ${match} AND ${page ? pageWrite(actor, page) : personalWrite(actor)}
+          AND p.withdrawn_at IS NULL AND p.erased_at IS NULL AND p.moderation_removed_at IS NULL
+        RETURNING p.id, CASE WHEN p.author_account_id IS NULL THEN ${actor}::uuid
+          ELSE p.actor_user_id END AS "actorId"
+      `);
+      if (!post) return false;
+      await this.#mentions?.save(tx, 'post', post.id, post.actorId, body, true);
+      return true;
+    });
+  }
+
+  async remove(actor: string, id: string, page?: PagePostWrite) {
+    const match = matchPostId(id);
+    if (!match) return false;
+    return this.#db.transaction(async (tx) => {
+      const [post] = await tx.execute<{ id: string; public_id: string }>(sql`
+      UPDATE posts p SET withdrawn_at = now(), body = 'Bài viết không còn tồn tại',
+        status = 'hidden', hidden_at = now(), hidden_by = ${anonymousAuthorPlaceholder}
+      WHERE ${match}
+        AND p.withdrawn_at IS NULL AND p.erased_at IS NULL
+        AND (${page ? pageWrite(actor, page) : personalWrite(actor)})
+      RETURNING p.id, coalesce(p.public_id, p.id) AS public_id
     `);
-    return rows.length === 1;
+      if (!post) return false;
+      await enqueue(
+        tx,
+        activityEvent(randomUUID(), contentActivitySubjects.post_deleted, {
+          id: post.public_id,
+        }),
+      );
+      await tx.execute(sql`DELETE FROM anonymous_authorship
+        WHERE (content_type = 'post' AND content_id = ${post.id})
+          OR (content_type = 'comment' AND content_id IN (
+            SELECT id FROM comments WHERE post_id = ${post.id}))`);
+      await tx.execute(
+        sql`DELETE FROM confession_aliases WHERE post_id = ${post.id}`,
+      );
+      await tx.execute(sql`DELETE FROM reactions
+        WHERE (target_type = 'post' AND target_id = ${post.id})
+          OR (target_type = 'comment' AND target_id IN (
+            SELECT id FROM comments WHERE post_id = ${post.id}))`);
+      return true;
+    });
   }
 
   async moderate(actor: string, id: string, hidden: boolean) {
@@ -136,7 +275,7 @@ export class PgPosts implements PostStore {
     if (!match) return false;
     return this.#db.transaction(async (tx) => {
       const [post] = await tx.execute<{ id: string; status: PostStatus }>(sql`
-        SELECT p.id, p.status FROM posts p WHERE ${match} FOR UPDATE
+        SELECT p.id, p.status FROM posts p WHERE ${match} AND p.withdrawn_at IS NULL AND p.erased_at IS NULL FOR UPDATE
       `);
       if (!post) return false;
       const next = hidden ? 'hidden' : 'visible';
@@ -146,6 +285,7 @@ export class PgPosts implements PostStore {
           UPDATE posts SET status = ${next}, hidden_at = ${stamp},
             hidden_by = ${hidden ? actor : null} WHERE id = ${post.id}
         `);
+        await publishPostMedia(tx, post.id);
       }
       return true;
     });
@@ -159,7 +299,7 @@ export class PgPosts implements PostStore {
         (count(*) FILTER (WHERE created_at >=
           date_trunc('day', statement_timestamp(), 'Asia/Ho_Chi_Minh')))::float8 AS "postsToday",
         (count(*) FILTER (WHERE status = 'hidden'))::float8 AS "hiddenPosts"
-      FROM posts
+      FROM posts p WHERE p.withdrawn_at IS NULL AND p.erased_at IS NULL
     `);
     if (!row) throw new Error('Không đọc được số bài.');
     return row;

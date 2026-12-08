@@ -103,7 +103,18 @@ export class PgErasure {
   private readonly hashKey: string;
   private readonly clock: () => Date;
 
-  constructor(db: ServiceDatabase, hashKey: string, clock = () => new Date()) {
+  private readonly mediaEnabled: boolean;
+  private readonly campusEnabled: boolean;
+
+  constructor(
+    db: ServiceDatabase,
+    hashKey: string,
+    clock = () => new Date(),
+    mediaEnabled = false,
+    campusEnabled = false,
+  ) {
+    this.mediaEnabled = mediaEnabled;
+    this.campusEnabled = campusEnabled;
     this.db = db;
     this.hashKey = hashKey;
     this.clock = clock;
@@ -314,7 +325,10 @@ export class PgErasure {
   async retryIncomplete(now: Date, before: Date, batchSize: number) {
     return this.db.transaction(async (tx) => {
       const participants = sql.join(
-        erasureParticipants.map((service) => sql`(${service}::text)`),
+        erasureParticipants
+          .filter((service) => service !== 'media' || this.mediaEnabled)
+          .filter((service) => service !== 'campus' || this.campusEnabled)
+          .map((service) => sql`(${service}::text)`),
         sql`, `,
       );
       const due = await tx.execute<{ id: string; user_id: string }>(sql`
@@ -342,7 +356,9 @@ export class PgErasure {
     });
   }
 
-  async reconcile(entries: readonly ErasureLedgerEntry[]) {
+  async reconcile(
+    entries: readonly (ErasureLedgerEntry & { version?: number })[],
+  ) {
     for (const { entry, request, version } of latestErasureEntries(entries)) {
       const { userId, action } = entry;
       const at = new Date(entry.at);

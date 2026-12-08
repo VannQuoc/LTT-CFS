@@ -24,6 +24,7 @@ export interface CommentStore {
       }
     | undefined
   >;
+  edit(actor: string, id: string, body: string): Promise<boolean>;
   remove(actor: string, id: string): Promise<boolean>;
   moderate(actor: string, id: string, hidden: boolean): Promise<boolean>;
 }
@@ -43,5 +44,7 @@ export function publicComment(comment: Comment): Comment {
     mine: !comment.removed && comment.mine,
     removed: comment.removed,
     replyCount: comment.replyCount,
+    ...(!comment.removed &&
+      comment.mentions?.length && { mentions: comment.mentions }),
   };
 }

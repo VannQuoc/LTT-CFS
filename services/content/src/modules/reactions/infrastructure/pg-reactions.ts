@@ -1,5 +1,14 @@
-import { confessionId } from '@ltt/contracts';
-import { sql } from '@ltt/db-kit';
+import { randomUUID } from 'node:crypto';
+import {
+  activityEvent,
+  contentActivitySubjects,
+  confessionId,
+} from '@ltt/contracts';
+import {
+  publicSlicePost,
+  activeComment,
+} from '../../moderation/infrastructure/visibility.js';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { matchCommentId } from '../../comments/infrastructure/pg-comments.js';
 import { matchPostId } from '../../posts/infrastructure/pg-posts.js';
@@ -46,7 +55,7 @@ async function lockTarget(tx: DbSession, target: ReactionTarget, id: string) {
     const match = matchPostId(id);
     if (!match) return undefined;
     const [row] = await tx.execute<{ id: string }>(sql`
-      SELECT p.id FROM posts p WHERE ${match} AND p.status = 'visible' FOR SHARE`);
+      SELECT p.id FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost}) FOR SHARE`);
     return row?.id;
   }
 
@@ -56,12 +65,12 @@ async function lockTarget(tx: DbSession, target: ReactionTarget, id: string) {
   const [post] = await tx.execute<{ id: string }>(sql`
     SELECT p.id FROM posts p
     WHERE p.id = (SELECT c.post_id FROM comments c WHERE ${match})
-      AND p.status = 'visible'
+      AND p.status = 'visible' AND (${publicSlicePost})
     FOR SHARE`);
   if (!post) return undefined;
   const [row] = await tx.execute<{ id: string }>(sql`
     SELECT c.id FROM comments c
-    WHERE c.post_id = ${post.id} AND ${match} AND c.status = 'visible'
+    WHERE c.post_id = ${post.id} AND ${match} AND c.status = 'visible' AND (${activeComment})
     FOR SHARE`);
   return row?.id;
 }
@@ -88,12 +97,21 @@ export class PgReactions implements ReactionStore {
           DELETE FROM reactions WHERE target_type = ${target}
             AND target_id = ${internalId} AND user_id = ${actor}`);
       } else {
-        await tx.execute(sql`
-          INSERT INTO reactions (target_type, target_id, user_id, kind)
-          VALUES (${target}, ${internalId}, ${actor}, ${kind})
+        const notificationId = randomUUID();
+        const [changed] = await tx.execute<{ is_new: boolean }>(sql`
+          INSERT INTO reactions (target_type, target_id, user_id, kind, notification_id)
+          VALUES (${target}, ${internalId}, ${actor}, ${kind}, ${notificationId})
           ON CONFLICT (target_type, target_id, user_id)
           DO UPDATE SET kind = EXCLUDED.kind, updated_at = clock_timestamp()
-          WHERE reactions.kind <> EXCLUDED.kind`);
+          WHERE reactions.kind <> EXCLUDED.kind
+          RETURNING notification_id = ${notificationId} AS is_new`);
+        if (changed?.is_new)
+          await enqueue(
+            tx,
+            activityEvent(randomUUID(), contentActivitySubjects.reaction, {
+              id: notificationId,
+            }),
+          );
       }
       const [counts] = await tx.execute<Counts>(sql`
         SELECT tally.* FROM (SELECT ${internalId}::uuid AS id) resolved
@@ -132,14 +150,14 @@ export class PgReactions implements ReactionStore {
       target === 'post'
         ? sql`
           SELECT p.id, p.id AS request_id, p.public_id FROM posts p
-          WHERE p.status = 'visible' AND (
+          WHERE p.status = 'visible' AND (${publicSlicePost}) AND (
             p.id = ANY(${internalIds}::uuid[]) OR
             (p.anonymous AND p.public_id = ANY(${publicIds}::uuid[]))
           )`
         : sql`
           SELECT c.id, COALESCE(c.public_id, c.id) AS request_id, NULL::uuid AS public_id
           FROM comments c JOIN posts p ON p.id = c.post_id
-          WHERE c.status = 'visible' AND p.status = 'visible' AND (
+          WHERE c.status = 'visible' AND (${activeComment}) AND p.status = 'visible' AND (${publicSlicePost}) AND (
             (NOT c.anonymous AND c.id = ANY(${internalIds}::uuid[])) OR
             (c.anonymous AND c.public_id = ANY(${publicIds}::uuid[]))
           )`;

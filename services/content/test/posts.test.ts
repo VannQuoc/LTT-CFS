@@ -1,5 +1,6 @@
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
+import type { ManagerLookup } from '../src/modules/posts/infrastructure/community.js';
 import type { PostStore } from '../src/modules/posts/application/posts.js';
 import { createCursorCodec } from '../src/modules/posts/http/cursor.js';
 import { registerPostRoutes } from '../src/modules/posts/http/routes.js';
@@ -20,13 +21,18 @@ const anonymous = {
   status: 'visible',
 } as const;
 
-async function fixture(confessionsEnabled = () => true) {
+async function fixture(
+  confessionsEnabled = () => true,
+  managerLookup?: ManagerLookup,
+) {
   let log = '';
   const store: PostStore = {
-    create: vi.fn(async (_actor, draft) => ({
+    create: vi.fn(async (_actor, draft, displayName, accountId) => ({
       ...anonymous,
       ...draft,
-      mine: true,
+      author:
+        accountId && displayName ? { id: accountId, displayName } : author,
+      mine: !accountId,
     })),
     list: vi.fn(async (actor) => [
       {
@@ -34,6 +40,7 @@ async function fixture(confessionsEnabled = () => true) {
         position,
       },
     ]),
+    edit: vi.fn(async () => true),
     remove: vi.fn(async (actor) => actor === owner),
     moderate: vi.fn(async () => true),
     counts: vi.fn(async () => ({ posts: 1, postsToday: 1, hiddenPosts: 0 })),
@@ -45,6 +52,7 @@ async function fixture(confessionsEnabled = () => true) {
           store,
           cursors,
           confessionsEnabled,
+          ...(managerLookup && { managerLookup }),
           verifyService: async (token) =>
             token === 'service-gateway' ? 'gateway' : undefined,
           verifyAccess: async (token) =>
@@ -65,6 +73,67 @@ async function fixture(confessionsEnabled = () => true) {
   );
   return { app, store, log: () => log };
 }
+
+const organisation = '01900000-0000-7000-8000-000000000032';
+
+it('Content kiểm lại vai trò khi ghi và lấy tên hiển thị từ Community', async () => {
+  const lookup = vi.fn<ManagerLookup>();
+  const { app, store } = await fixture(() => true, lookup);
+  const hdr = { ...headers(owner), 'x-acting-account-id': organisation };
+  const post = (anonymous: boolean) =>
+    app.server.inject({
+      method: 'POST',
+      url: '/internal/v1/content/posts',
+      headers: hdr,
+      payload: { anonymous, body: 'Nội dung', displayName: 'Tên giả' },
+    });
+  const update = (method: 'PATCH' | 'DELETE') =>
+    app.server.inject({
+      method,
+      url:
+        '/internal/v1/content/posts/' +
+        id +
+        (method === 'DELETE' ? '/acting-account' : ''),
+      headers: hdr,
+      ...(method === 'PATCH' && { payload: { body: 'Nội dung mới' } }),
+    });
+  try {
+    expect((await post(true)).statusCode).toBe(400);
+    expect(lookup).not.toHaveBeenCalled();
+    lookup.mockResolvedValue(null);
+    for (const res of [
+      await post(false),
+      await update('PATCH'),
+      await update('DELETE'),
+    ])
+      expect(res.json()).toMatchObject({
+        status: 403,
+        code: 'gateway.act_as_forbidden',
+      });
+    expect(store.create).not.toHaveBeenCalled();
+    expect(store.edit).not.toHaveBeenCalled();
+    expect(store.remove).not.toHaveBeenCalled();
+
+    for (const role of ['owner', 'admin', 'editor'] as const) {
+      lookup.mockResolvedValue({ role, displayName: 'Trang trường' });
+      expect((await post(false)).json()).toMatchObject({
+        author: { id: organisation, displayName: 'Trang trường' },
+      });
+      expect((await update('PATCH')).statusCode).toBe(204);
+      expect(store.edit).toHaveBeenLastCalledWith(owner, id, 'Nội dung mới', {
+        accountId: organisation,
+        ownOnly: role === 'editor',
+      });
+      expect((await update('DELETE')).statusCode).toBe(204);
+      expect(store.remove).toHaveBeenLastCalledWith(owner, id, {
+        accountId: organisation,
+        ownOnly: role === 'editor',
+      });
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 const headers = (actor: string) => ({
   'x-service-token': 'service-gateway',

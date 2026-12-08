@@ -27,10 +27,12 @@ export function createCredentialRecoveryHandlers({
   emailVerification,
   passwordReset,
   verifyService,
+  scheduleOtp,
 }: {
   emailVerification: EmailVerification;
   passwordReset: PasswordReset;
   verifyService: VerifyService;
+  scheduleOtp?: (send: () => Promise<unknown>) => void;
 }) {
   function handler(
     route: InternalRoute,
@@ -69,7 +71,7 @@ export function createCredentialRecoveryHandlers({
     resendOtp: handler(identityGatewayRoutes.resendOtp.route, async (body) => {
       const input = identityInternalEmailRequest.safeParse(body);
       if (!input.success) return identityFailure('identity.invalid_request');
-      const result = await emailVerification.resend(input.data);
+      const result = await emailVerification.resend(input.data, scheduleOtp);
       return result === 'challenge_required'
         ? identityFailure('identity.challenge_required')
         : accepted();

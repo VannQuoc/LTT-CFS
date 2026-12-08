@@ -47,6 +47,12 @@ class PgManagementSession implements ManagementSession {
     this.snapshots = new PgPermissionSnapshots(database, db);
   }
 
+  async recordModerationCommand(id: string) {
+    const rows = await this.db.execute(sql`INSERT INTO moderation_commands (id)
+      VALUES (${id}) ON CONFLICT DO NOTHING RETURNING id`);
+    return rows.length === 1;
+  }
+
   async actor(user: string, space?: string): Promise<ActorState | undefined> {
     if (!this.group) return undefined;
     const snapshot = await this.snapshots.load(user, this.group, space);

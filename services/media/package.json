@@ -1,0 +1,29 @@
+{
+  "name": "@ltt/media",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "start": "node dist/main.js",
+    "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --pool=threads --exclude 'test/integration/**'",
+    "test:integration": "vitest run --pool=threads test/integration",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ltt/contracts": "workspace:*",
+    "@ltt/db-kit": "workspace:*",
+    "@ltt/object-store": "workspace:*",
+    "@ltt/service-kit": "workspace:*",
+    "blurhash": "2.0.5",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@ltt/testing": "workspace:*"
+  }
+}

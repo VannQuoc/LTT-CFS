@@ -34,7 +34,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T10.5 | P1 | Xác thực access token và thu hồi phiên | T10.3, T11.7 | ✓ |
 | T10.6 | P1 | Proxy HTTP theo hợp đồng | T10.2, T10.3, T10.5 | ✓ |
 | T10.7 | P1 | Rate limit theo IP/người dùng với Valkey và trần trong process | T10.4, T10.6 | ✓ |
-| T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ○ |
+| T10.8 | P1 | Kiểm tra sớm quyền theo không gian và tài khoản đóng vai | T10.6, T12 (cache quyền) | ✓ (chờ review, thay đổi trên `5f127cc`) |
 | T11 | P1 | `identity` lõi | T10.3 | ○ |
 | T11.1 | P1 | Lõi đăng ký và kiểm tra thông tin xác thực bằng Argon2id | T10.3 | ✓ |
 | T11.2 | P1 | Hợp đồng HTTP, sự kiện thu hồi phiên và khóa cấu hình xác thực (đăng ký trùng email không được lộ qua HTTP: trả phản hồi chung, Plan 2 §8 chống dò tài khoản) | T11.1, T10.2 | ✓ |
@@ -49,16 +49,18 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.11 | P1 | Xác thực hai bước và xác thực lại cho người có quyền cao | T11.4 | ✓ TOTP tại worktree `feat/identity/t11-google-2fa`, chờ review |
 | T11.12 | P1 | Đấu nối đăng ký, đăng nhập qua Gateway và dựng runtime Identity | T11.5, T11.7, T11.8, T11.9, T11.10, T11.11, T10.6, T10.7 | ○ (đã đấu nối, chờ review và staging) |
 | T11.13 | P1 | Lệnh cấp quyền quản trị hệ thống ban đầu | T11.11, T11.12 | ✓ trong worktree `feat/content/t13-feed-admin`, chờ review và staging |
-| T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ○ |
+| T11.14 | P1 | Yêu cầu và tải bản xuất dữ liệu cá nhân | T11.12 | ◐ đang review |
 | T11.15a | P1 | Yêu cầu, huỷ, xoá theo lịch, nhật ký và đối soát JSONL trong Identity | T11.6, T11.12 | ◐ đang review |
 | T11.15b | P1 | Consumer xoá, báo hoàn tất, phát lại và cập nhật cấu hình NATS | T11.15a | ◐ đang review |
-| T11.15c | P1 | Nhật ký xoá B2 Object Lock, đối soát B2 và diễn tập khôi phục | T11.15b | ○ |
+| T11.15c | P1 | Nhật ký xoá B2 Object Lock, đối soát B2 và diễn tập khôi phục | T11.15b | ◐ đang review |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
 | T13 | P1 | `content` + confession + feed | T12 | ○ (đã làm lát cắt feed/bài đăng/quản trị, chờ review và staging) |
 | T14 | P1 | `media` | T13 | ○ |
-| T15 | P1 | `notification` | T13 | ○ |
+| T15 | P1 | `notification` | T13 | chờ review |
 | T16 | P1 | `moderation` | T13 | ○ |
-| T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ○ |
+| T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ◐ đang review, nhập YAML chờ duyệt phụ thuộc |
+| C1 | P1 sớm | `campus`: đánh giá giáo viên, bản đồ tuỳ biến và mục riêng | T11.14, T12, T14, T15, T16, T17 | ◐ triển khai |
+
 | T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ (lát cắt giao diện chờ review) |
 | T18.1 | P1 | Màn đăng ký, đăng nhập (form theo hợp đồng identity, chưa nối gateway) | T11.2 | ✓ |
 | T18.2 | P1 | Giữ phiên bằng refresh cookie (Web Locks, BroadcastChannel), màn thiết bị đang đăng nhập | T11.6, T18.1 | ✓ |
@@ -141,10 +143,10 @@ Mọi phần dưới đây mang nhãn `sensitive`. Các task dùng đường đ�
   - Runtime, proxy đăng ký/đăng nhập/refresh/OTP/reset, probe, migration, image, Swarm M/L và smoke staging đã có trong worktree. Đã kiểm auth cục bộ qua Gateway với PostgreSQL và NATS. Cần chạy staging Docker, chốt callback Google với policy trường và xác nhận trạng thái seed VPS trước khi ký bản phát hành.
 - **T11.13** · `services/identity/` · Plan 3 §7.10 bước 12. Cấp quyền cho tài khoản đã đăng ký qua lệnh bootstrap quản trị. Kiểm lệnh chạy lặp, tài khoản không tồn tại và chặn quyền cao cho đến khi bật MFA.
   - Đã có lệnh cấp/thu qua Tailscale, thu hồi phiên khi cờ đổi, `/api/identity/me` và kiểm MFA trước các tuyến quản trị. Xem [runbook Content](../../ops/runbooks/content.md).
-- **T11.14** · `services/identity/` · Plan 3 §5.18. Bản xuất do chủ tài khoản yêu cầu, URL ký ngắn hạn và công việc thu thập bất đồng bộ. Kiểm truy cập chéo, hạn tải và yêu cầu lặp.
+- **T11.14** · Plan 3 §5.18. Identity và sáu service thu thập JSON qua NATS, gộp ZIP và gửi thư qua transport Identity. Gateway kiểm phiên mới và quyền sở hữu trước khi chuyển hướng. Xem [API](../api/data-export.md) và [runbook](../../ops/runbooks/data-export.md).
 - **T11.15a** · `services/identity/`, `services/gateway/` · Plan 3 §5.18, Plan 4 §14.1 và §15. Yêu cầu, huỷ, thực thi xoá, phát sự kiện qua outbox và đối soát JSONL sau khôi phục.
 - **T11.15b** · Consumer xoá trong Content và Community, báo hoàn tất qua outbox, đối soát và phát lại từ Identity, cập nhật JetStream và ACL bằng `apply-nats`.
-- **T11.15c** · Ghi nhật ký vào bucket B2 `ops-erasure` có Object Lock, đối soát đọc từ B2 và diễn tập khôi phục. Cần quyết định thư viện hoặc S3 client và tài khoản B2.
+- **T11.15c** · Ghi nhật ký vào bucket B2 `ops-erasure` có Object Lock, đối soát đọc từ B2 và diễn tập khôi phục. Đã thêm kiểm tra PostgreSQL với nguồn B2 giả lập. Chủ dự án cấp khoá B2 và diễn tập thật theo `ops/runbooks/erasure.md`.
 
 **Khóa ân hạn cho T11.5.** Dùng `auth.session.refreshGraceSeconds` theo D-016.
 
@@ -173,11 +175,28 @@ Plan 3 §5.11, §5.16. Upload trực tiếp R2 (cần chủ dự án tạo bucke
 ### T15 — `notification` (P1)
 Plan 3 §5.12. Trong app, Web Push, email; cài đặt theo loại; email dội và List-Unsubscribe. Staging chỉ gửi tới danh sách cho phép (khoá `ops.outboundEmail`/`ops.outboundPush` đã ép tắt ở staging).
 
+- **T15a** — Trong app, Web Push VAPID cho kết quả báo cáo, xoá tài khoản và stack tuỳ chọn theo manifest. Xem [API Notification](../api/notification.md) và [runbook](../../ops/runbooks/notification.md).
+- **T15b** — Sự kiện còn thiếu, email và huỷ nhận. Đồng bộ `pts`, presence và WebSocket theo P2.
+
+- **T15c — Chờ review.** Nhắc tài khoản cá nhân trong bài viết và bình luận, thông báo trong app và xoá liên kết theo sự kiện xoá tài khoản. `MENTION_EVERYONE` ngoài phạm vi vì chưa có tuyến đăng bài trong không gian nhóm.
+
 ### T16 — `moderation` (P1)
 Plan 3 §5.17. Báo cáo gộp thành hồ sơ, giữ bằng chứng, hàng đợi, xử lý theo bậc, kháng nghị, hàng đợi ảnh nhạy cảm, nhật ký kiểm toán.
 
+- **T16a — Đang review.** Nhận báo cáo, ghim bằng chứng, xử lý theo cấp, kháng nghị, kiểm toán, xoá dữ liệu người báo cáo và mở API qua Gateway. Phạm vi `NULL` của bài P1 do cấp hệ thống xử lý tạm thời. Xem [API kiểm duyệt](../api/moderation.md).
+- **T16b — Đang review.** Stack Moderation tuỳ chọn theo manifest, role DB riêng, secrets, ACL NATS, consumer Content và cấp phát theo [runbook Moderation](../../ops/runbooks/moderation.md). Hàng đợi ảnh nhạy cảm và sao chép tệp bằng chứng cần T14, thông báo cần T15.
+
 ### T17 — `settings` phần P1
 Plan 3 §13.4, §13.5; Plan 2 §8.11. API cho trang quản trị Config, tính năng bốn cấp, tình trạng hệ thống, lịch sử, xuất/nhập YAML; chuyển xác thực từ bearer vận hành sang JWT + cờ quyền khi `identity`/`gateway` đã có. Chuyển kiểm tra chéo ngưỡng quét ảnh trong `pg-settings.ts` thành ràng buộc khai báo trong registry (góp ý review PR 6).
+
+API JWT, kiểm quyền theo không gian, thay đổi theo phiên bản, lịch sử, tình trạng, xuất YAML, cài đặt cá nhân và xoá xuyên service đã có trong worktree. Chờ chủ dự án duyệt dùng `yaml@2.9.1` đã khoá dưới dạng phụ thuộc gián tiếp để làm phần nhập, bảng `import_jobs` và nghiệm thu round trip.
+
+### C1 — Campus thí điểm
+
+- Đánh giá giáo viên, bản đồ quán, hàng đợi đóng góp và danh sách riêng. Bật theo trường.
+- Nhập giáo viên bằng JSON UTF-8, mỗi hàng có `externalKey`, `name`, `subject`. Xem [API Campus](../api/campus.md) và [runbook](../../ops/runbooks/campus.md).
+- Tin trường, thời khoá biểu và crawler giữ lịch P4 theo D-049.
+
 
 ### T18 — `web` khung (P1)
 Plan 2 (toàn bộ phần web), Next.js theo phiên bản đã kiểm ở P0. Khung app, design system v1 từ T02, màn hình đăng ký/đăng nhập/2FA/phiên/thiết bị/xoá tài khoản. 390px và 1280px, sáng/tối, bàn phím; Playwright Test cho luồng chính.

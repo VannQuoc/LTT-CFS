@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import {
+  accountPermissionsChangedPayload,
   audienceChangedPayload,
+  communityAccountPermissionsChanged,
   communityAudienceChanged,
   communityPermissionsChanged,
   erasureCompletionSubjects,
@@ -281,11 +283,16 @@ it('chuyển quyền nhóm và trang, dọn quan hệ, giữ kiểm toán và b�
   expect(
     first.some(({ subject }) => subject === communityAudienceChanged),
   ).toBe(true);
+  const managerChanges = [];
   for (const { subject, envelope } of first) {
     if (subject === communityPermissionsChanged)
       permissionsChangedPayload.parse(envelope.payload);
     else if (subject === communityAudienceChanged)
       audienceChangedPayload.parse(envelope.payload);
+    else if (subject === communityAccountPermissionsChanged)
+      managerChanges.push(
+        accountPermissionsChangedPayload.parse(envelope.payload),
+      );
     else {
       expect(subject).toBe(erasureCompletionSubjects.community);
       expect(envelope).toMatchObject({
@@ -300,6 +307,14 @@ it('chuyển quyền nhóm và trang, dọn quan hệ, giữ kiểm toán và b�
       ({ subject }) => subject === erasureCompletionSubjects.community,
     ),
   ).toHaveLength(1);
+  expect(managerChanges).toHaveLength(3);
+  expect(managerChanges).toEqual(
+    expect.arrayContaining([
+      { accountId: page, userId: user },
+      { accountId: page, userId: highest },
+      { accountId: emptyPage, userId: user },
+    ]),
+  );
   await eraseUser(db, event);
   expect(await events()).toEqual(first);
   await eraseUser(db, { ...event, event_id: randomUUID() });

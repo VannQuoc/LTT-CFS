@@ -32,11 +32,18 @@ type Page<T> = { items: T[]; nextCursor: string | null };
 |---|---|---|---|
 | GET | `/api/content/feed?cursor=&limit=` | `limit` mặc định 20, tối đa 50 (khoá config) | `Page<PostItem>`, mới nhất trước, chỉ bài `visible` |
 | POST | `/api/content/posts` | `{ body: string; anonymous: boolean }` | `201` kèm `PostItem` |
-| DELETE | `/api/content/posts/:id` | chỉ chủ bài | `204` |
+| PATCH | `/api/content/posts/:id` | `{ body: string }`, chủ bài cá nhân hoặc người quản lý trang qua `X-Act-As` | `204` |
+| DELETE | `/api/content/posts/:id` | chủ bài cá nhân hoặc người có quyền quản lý bài của trang qua `X-Act-As` | `204` |
 
 Khi tắt `content.confession.enabled`, yêu cầu `POST` tạo bài ẩn danh trả `403 p1.forbidden`.
 
+Gửi `X-Act-As: <accountId>` với UUID của trang trường hoặc trang nhóm để tạo, sửa hoặc xoá bài của trang. Gateway trả 400 khi UUID sai, tuyến chưa hỗ trợ hoặc yêu cầu dùng danh tính trang với bài ẩn danh. Gateway hoặc Content trả `403 gateway.act_as_forbidden` khi Community không xác nhận vai trò. Owner, admin và editor đều đăng bài được. Owner và admin sửa, xoá được mọi bài của trang. Editor chỉ sửa, xoá được bài do chính mình đăng. Yêu cầu sửa hoặc xoá bài ngoài phạm vi trả `404 p1.not_found`.
+
+Content kiểm tra vai trò trước mỗi lần ghi và dùng tên hiển thị do Community cung cấp. `PostItem.author` chứa ID và tên trang theo hợp đồng hiện có. ID người thao tác chỉ dùng nội bộ. Gateway tạo header nội bộ `X-Acting-Account-Id` từ giá trị đã xác minh và loại bỏ bản client gửi.
+
 Phản hồi `GET /api/identity/me` (hoặc endpoint "tôi" hiện có của identity) có thêm trường `systemAdmin: boolean`.
+
+Khi triển khai, áp dụng migration và nâng Community, Content trước khi bật Gateway hỗ trợ đóng vai. Gateway dùng tuyến nội bộ riêng khi xoá bài của trang để phiên bản Content cũ trả lỗi an toàn.
 
 ## Xoá tài khoản
 
@@ -72,7 +79,7 @@ Quyền quản trị đầu tiên được cấp bằng lệnh vận hành chạ
 - Gateway kiểm cờ hiện tại và MFA theo phiên với Identity trước mỗi yêu cầu quản trị. Thiếu quyền trả `403 p1.forbidden`. Phiên có quyền cần thiết lập MFA hoặc xác thực lại nhận `403 p1.reauth_required`.
 - Các tuyến MFA nhận cùng access token. Gọi `POST /api/v1/auth/mfa/totp/start` để lấy `{ secret, periodSeconds, digits }`, rồi `POST /api/v1/auth/mfa/totp/confirm` với `{ code }` để lấy `{ recoveryCodes }`. Gọi `POST /api/v1/auth/mfa/verify` với `{ kind: 'totp' | 'recovery', code }` để xác thực phiên đang dùng. Thành công trả `204`.
 - Feed dùng `feed.pageSize` và `feed.maxPageSize`. Bỏ `status` để xem cả hai trạng thái ở danh sách quản trị. `postsToday` đếm từ đầu ngày theo giờ Việt Nam và gồm cả bài đã ẩn.
-- Tên hiển thị của bài công khai lấy từ Identity tại lúc tạo. Các tài khoản cũ chưa có tên hiển thị dùng “Thành viên”, và `createdAt` của họ ghi thời điểm migration vì dữ liệu cũ chưa lưu ngày đăng ký.
+- Tên hiển thị của bài công khai đăng bằng tài khoản cá nhân lấy từ Identity tại lúc tạo. Các tài khoản cũ chưa có tên hiển thị dùng “Thành viên”, và `createdAt` của họ ghi thời điểm migration vì dữ liệu cũ chưa lưu ngày đăng ký.
 
 ## Bình luận
 
@@ -81,6 +88,7 @@ Quyền quản trị đầu tiên được cấp bằng lệnh vận hành chạ
 | GET | `/api/content/posts/:id/comments` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 1 |
 | POST | `/api/content/posts/:id/comments` | `{ body: string; anonymous: boolean; parentId?: string }` | `201` kèm `CommentItem` |
 | GET | `/api/content/comments/:id/replies` | `cursor`, `limit` tuỳ chọn | `Page<CommentItem>` cấp 2 |
+| PATCH | `/api/content/comments/:id` | `{ body: string }`, chỉ chủ bình luận | `204` |
 | DELETE | `/api/content/comments/:id` | chỉ chủ bình luận | `204` |
 | POST | `/api/admin/comments/:id/hide` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
 | POST | `/api/admin/comments/:id/restore` | quản trị hệ thống, phiên đã xác thực MFA | `204` |
@@ -157,3 +165,9 @@ Hai khoá là `display.appearance.allowedAccents` và `display.appearance.allowe
 ### Nội dung sau khi xoá tài khoản
 
 Content xoá bài công khai của người dùng và giữ nội dung ẩn danh sau khi gỡ liên kết tác giả. Bình luận công khai còn lại hiển thị «Người dùng đã xoá», có `author.id` là UUID nil `00000000-0000-0000-0000-000000000000` và `mine` là `false`. ID này không dẫn tới hồ sơ. Tra cứu hồ sơ cá nhân đã xoá trả 404. Khi có tính năng mention, mention tới hồ sơ đã xoá hiển thị dưới dạng văn bản thường và không tạo thông báo.
+
+## Nhắc tên trong bài viết và bình luận
+
+Content phân giải tối đa `content.mention.maxPerItem` handle cá nhân khác nhau theo thứ tự xuất hiện (mặc định 10). Dạng `@handle` không phân biệt hoa thường. Phần vượt giới hạn, nhắc chính mình, tài khoản bị chặn hoặc đã xoá và `@everyone` giữ nguyên dưới dạng văn bản. Khi sửa, chỉ tài khoản mới được nhắc nhận thông báo.
+
+Phản hồi tạo và danh sách chỉ có `mentions` khi còn mục hiển thị. Mỗi mục gồm `id` của tài khoản, `handle` hiện tại, `displayName` và `tokens` là các handle gốc đã chuẩn hoá (bỏ `@`, viết thường) để nhận diện trong `body`. Đổi handle giữ liên kết với cùng tài khoản. Content kiểm tra chặn giữa người được nhắc với tác giả và người xem. Bài hoặc bình luận ẩn danh vẫn trả `author: null`.
