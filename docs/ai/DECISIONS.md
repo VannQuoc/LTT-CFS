@@ -386,3 +386,11 @@
 - **Đừng đảo ngược khi**: Contracts chưa có bản schema nới lỏng cho client. Khi Content trả `noteColor`, dùng giá trị đó thay cho số `#CFS`.
 - **Nguồn**: docs/api/p1-slice.md, content-discovery.md, profiles-and-guest.md (nhánh backend); F03.R2; Plan 2 §4.4, §5.
 
+## D-056 · Quán ăn dạng danh sách trước bản đồ, đánh giá ghi tên chưa hiện tên
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: `/food` ra mắt dạng danh sách có lọc (gần tôi, đang mở, giá, loại) và nút chỉ đường mở Google Maps hoặc Apple Maps. Vị trí quán khi đề xuất lấy từ vị trí hiện tại của máy hoặc toạ độ dán vào. Đánh giá thầy cô và quán không ẩn danh hiện "Học sinh trong trường" thay cho tên.
+- **Vì sao**: Plan 2 §5 chọn MapLibre GL + PMTiles trên R2 nhưng chưa có tệp PMTiles; dùng nguồn bản đồ bên ngoài sẽ gửi vị trí người xem ra ngoài. Campus chỉ trả `authorId`, Community chưa có tuyến tra tên theo nhiều ID.
+- **Đừng đảo ngược khi**: Chưa có PMTiles tự host. Khi Campus trả tên hiển thị hoặc có tuyến tra tên, thay nhãn chung bằng tên thật (vẫn không bao giờ cho đánh giá ẩn danh).
+- **Nguồn**: docs/api/campus.md, Plan 2 §5 và §8.7, D-050.
+

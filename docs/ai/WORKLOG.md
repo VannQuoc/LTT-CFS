@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-11 15:35 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Màn Thầy cô và Ăn gì quanh trường (campus) cho bản ra mắt sớm.
+- **Đã làm**: `campus-client.ts` (gỡ `authorId` của đánh giá ẩn danh khi parse, vị trí chỉ trong thân yêu cầu), dữ liệu thử campus, `features/campus` (danh sách và chi tiết thầy cô, sheet đánh giá theo tiêu chí, danh sách quán có lọc, chi tiết quán và chỉ đường, form đề xuất quán), ô Thầy cô và Quán ăn trong Khám phá.
+- **Kiểm tra**: web lint/typecheck/test (70) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối, 0 lỗi JS, 0 tràn ngang sau khi sửa ô giá ở 390 px.
+- **Quyết định**: D-056 quán ăn dạng danh sách trước, bản đồ khi có PMTiles; đánh giá ghi tên hiện "Học sinh trong trường" vì chưa có tuyến tra tên.
+- **Tiếp theo**: Bản đồ MapLibre, ảnh quán, danh sách lưu campus.
+- **Rủi ro**: Tuyến quán chưa trả thang điểm nên form dùng 1–5 mặc định của `campus.review.scale`.
+
 ## 2026-12-11 15:20 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Frontend phần app theo hướng `cfs` trong lúc Codex làm backend.
 - **Đã làm**: Khung 5 mục (nút + mở sheet Tạo, thanh trái và cột phải trên desktop), confession giấy note có số #CFS, soạn bài có phạm vi, chi tiết bài và bình luận ẩn danh, cảm xúc nhấn giữ, lưu bài, hồ sơ `/u/[handle]`, mục Tôi, sửa hồ sơ, đã lưu, hashtag, tìm kiếm, Khám phá; đổi wordmark sang LTT CFS.
@@ -218,11 +226,3 @@
 - **Đã làm**: Mã hóa con trỏ feed và quản trị bằng AES-256-GCM. Cấp khóa qua bootstrap, stack và cập nhật service hiện hữu theo D-033. Cập nhật runbook và hợp đồng API.
 - **Kiểm tra**: Turbo 24/24 với pnpm 10.32.1 từ cache, 12 test Content, `test:arch`, `contracts:check` (2/2), `check-stack.mjs` và `agent-kit/check.mjs` đạt. Env đọc khóa từ file và từ chối khóa thiếu hoặc sai. Python 13/14, test ký tag lỗi ở `ssh-keygen`. Máy thiếu Docker và ShellCheck. Serena bị chặn khi tra symbol, script handoff gặp `spawnSync git EPERM` nên bàn giao thủ công.
 - **Tiếp theo**: Review thay đổi chưa commit và chạy cổng Swarm, ký tag trên CI. Gắn khóa trước khi đẩy tag C2 theo `ops/runbooks/content.md`.
-
-## 2026-12-04 20:41 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: Hoàn tất bước mở rộng C1 cho confession.
-- **Đã làm**: Tách tác giả bằng migration và trigger, lưu UUID v4, làm tròn giờ đăng và thêm cờ bật confession. DTO giữ UUID v7 trong phản hồi. Content C1 hỗ trợ cả hai dạng ID khi xoá và kiểm duyệt. Thay đổi đang ở worktree, chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 24/24, `test:arch`, `contracts:check` (Turbo 2/2) và `ai-docs.mjs check` đạt. Tích hợp đạt trên PostgreSQL 18.4 với fixture thay bước khởi động container. Bốn cặp handler Gateway/Content từ v0.2.0 và C1 chạy được với ID lấy từ API và role `content_app`. Tra Context7 cho Zod 4.6.7 và PostgreSQL 18.
-- **Quyết định**: D-032 giải quyết hai điểm chặn trước đó bằng UUID nil và lộ trình chuyển ID qua hai bản phát hành.
-- **Tiếp theo**: Claude review và commit. C1b sẽ trả UUID v4 cho bài ẩn danh và ràng buộc phiên bản ID theo loại bài.
-- **Rủi ro**: Content v0.2.0 trả 404 khi chủ bài xoá confession bằng UUID v7 và trả 400 khi nhận UUID v4 trực tiếp. API C1 chỉ phát UUID v7. Testcontainers thiếu Docker. Serena bị chặn khi tra symbol, hai script handoff gặp `spawnSync git EPERM`; đã bàn giao thủ công. Dùng pnpm 10.32.1 có sẵn vì `npx` gặp EPERM khi ghi cache npm.

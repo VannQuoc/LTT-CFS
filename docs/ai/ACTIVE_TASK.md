@@ -20,15 +20,15 @@
 > ```
 
 ## claude/project-thread-touma6
-- **Issue**: Yêu cầu của chủ dự án ngày 11/12/2026 (làm frontend trong lúc Codex làm backend), chưa có issue riêng.
+- **Issue**: Yêu cầu của chủ dự án ngày 11/12/2026 (làm frontend trong lúc Codex làm backend), chưa có issue riêng. Lát 1 đã merge ở PR #40.
 - **Agent**: claude
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Làm lại phần app của `apps/web` theo hướng `cfs` đã chốt, viết theo docs/api hiện có và nhánh backend T13c/F04a/F11.
-- **Tiêu chí xong**: Khung 5 mục và nút +, bảng tin và confession giấy note, soạn bài có phạm vi, chi tiết bài và bình luận, hồ sơ, mục Tôi, đã lưu, hashtag, tìm kiếm; lint, typecheck, test, build đạt; ảnh 390/1440 sáng và tối không lỗi JS, không tràn ngang.
-- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử. `turbo lint typecheck test` của web đạt (62 test), `next build` đạt, `test:arch` đạt.
-- **Còn lại**: (1) nghiệm thu với backend thật sau khi nhánh T13c/F04a/F11 vào main; (2) backend cần thêm `saved` trên DTO bài và tuyến liệt kê trường/nhóm của tôi; (3) màn Thầy cô và Bản đồ quán ăn (campus); (4) trang khách xem link chia sẻ (F11).
-- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `admin@example.test` hoặc `ban@example.test`.
-- **Cập nhật**: 2026-12-11 15:20 +07:00
+- **Mục tiêu**: Màn Thầy cô (`/teachers`, `/teachers/[id]`) và Ăn gì quanh trường (`/food`, `/food/[id]`, `/food/suggest`) theo docs/api/campus.md.
+- **Tiêu chí xong**: Danh sách thầy cô tìm và lọc môn, chi tiết có điểm theo tiêu chí, viết và sửa đánh giá (ẩn danh mặc định); danh sách quán lọc gần tôi, đang mở, giá, loại; chi tiết quán, chỉ đường, đánh giá; đề xuất quán mới hoặc sửa quán; lint, typecheck, test, build đạt; ảnh 390/1440 sáng và tối không lỗi JS, không tràn ngang.
+- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử. Web lint, typecheck, test (70) đạt, `next build` đạt, `test:arch` đạt.
+- **Còn lại**: (1) bản đồ MapLibre khi có nguồn PMTiles; (2) ảnh quán (cần luồng upload Media); (3) danh sách lưu riêng campus (`/saved` của campus); (4) nghiệm thu với backend thật khi bật `release.campus` cho trường; (5) trang khách xem link chia sẻ (F11).
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`, mở `/explore`.
+- **Cập nhật**: 2026-12-11 15:35 +07:00
 
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
