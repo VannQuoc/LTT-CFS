@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: P1 backend và campus C1 trên PR #37.
-- **Agent**: claude
+- **Issue**: P1 backend, campus C1 và T13b trên PR #37.
+- **Agent**: codex
 - **Trạng thái**: chờ review
 - **Mục tiêu**: Gom P1 backend còn lại và campus bản ra mắt sớm (đánh giá giáo viên, bản đồ tuỳ biến, mục đã lưu) vào PR #37.
-- **Tiêu chí xong**: CI xanh (đã xanh ở 8ea93a7, gồm tích hợp Testcontainers có PostGIS), chủ dự án duyệt D-042 bổ sung, D-044 đến D-050, làm các bước ops trong mô tả PR.
-- **Đã xong**: C1 campus (f3f7fbd), sửa check-keys (9ecef8e), thêm MODERATE_PLACES vào mặt nạ quyền community (8ea93a7). Trước đó T11.14, Resend, T15c, T10.8, sharp 0.35.6.
-- **Còn lại**: Giao diện web cho các màn campus (ngoài phạm vi nhánh này). Việc backend kế tiếp có thể làm: nhóm và phạm vi cho bài viết (C1b content), webhook thư dội Resend, hashtag và gắn thẻ (F02). T14b quét ảnh dời lại theo yêu cầu chủ dự án.
-- **Lệnh tiếp tục**: `gh pr checks 37`
-- **Cập nhật**: 2026-12-07 23:10 +07:00
+- **Tiêu chí xong**: Review và CI cho T13b, duyệt D-051 và các quyết định đang chờ của PR #37, cấp consumer NATS và triển khai theo thứ tự trong API.
+- **Đã xong**: T13b để lại diff chưa commit tại 5437b0f. Có phạm vi bài, lọc quyền đọc và chặn hai chiều, số #CFS, UUID công khai v4, `commentCount` và phân tuyến moderation. Turbo 44/44 tác vụ ở 10 package, 620 unit test. Tích hợp PostgreSQL 18 đạt 89/89, smoke NATS 2.12.4 nhận 3 sự kiện và ghi 1 bản chiếu. Kiểm tra kiến trúc, contracts, ma trận nội bộ, stack và kit đạt. C1 campus trước đó qua CI tại 8ea93a7.
+- **Còn lại**: Review, commit và CI. `check-nats.mjs` bị chặn tại Docker `network create` (EPERM). Giao diện campus, webhook thư dội Resend, F02 và T14b vẫn chờ theo phạm vi riêng.
+- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/content-audiences.md` và `gh pr checks 37` sau khi đẩy commit.
+- **Cập nhật**: 2026-12-08 18:08 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

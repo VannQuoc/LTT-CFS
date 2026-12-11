@@ -7,6 +7,7 @@ import {
   mediaPostPublished,
   erasureCompletionSubjects,
   moderationCaseClosed,
+  communityAudienceChanged,
 } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -38,6 +39,10 @@ import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
 import { createManagerLookup } from './modules/posts/infrastructure/community.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
+import {
+  createPostAudienceClient,
+  projectAudience,
+} from './modules/posts/infrastructure/audience.js';
 import {
   createMentionLookup,
   Mentions,
@@ -71,6 +76,7 @@ export function createContentService(
   let outbox: Promise<void> | undefined;
   let workerStopped = false;
   let consumer: Promise<void> | undefined;
+  let audienceConsumer: Promise<void> | undefined;
   let releases: Promise<void> | undefined;
   let purge: Promise<void> | undefined;
   const media = options.SERVICE_SIGNING_KEY
@@ -80,7 +86,8 @@ export function createContentService(
         options.STARTUP_TIMEOUT_MS,
       )
     : undefined;
-  const evidence = new PgEvidence(database, media);
+  const audience = createPostAudienceClient(options);
+  const evidence = new PgEvidence(database, media, audience.lookup);
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
@@ -101,6 +108,7 @@ export function createContentService(
         database,
         verifyService,
         options,
+        audience.lookup,
       );
       registerEvidenceRoutes(
         server,
@@ -115,7 +123,14 @@ export function createContentService(
       );
       registerPostRoutes(server, {
         cursors,
-        store: new PgPosts(database, roundingMinutes, media, mentions),
+        store: new PgPosts(
+          database,
+          roundingMinutes,
+          media,
+          mentions,
+          audience.lookup,
+        ),
+        placementLookup: audience.placement,
         managerLookup: createManagerLookup(options),
         confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService,
@@ -128,7 +143,12 @@ export function createContentService(
       });
       registerCommentRoutes(server, {
         cursors,
-        store: new PgComments(database, roundingMinutes, mentions),
+        store: new PgComments(
+          database,
+          roundingMinutes,
+          mentions,
+          audience.lookup,
+        ),
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -138,7 +158,7 @@ export function createContentService(
         }),
       });
       registerReactionRoutes(server, {
-        store: new PgReactions(database),
+        store: new PgReactions(database, audience.lookup),
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -149,7 +169,7 @@ export function createContentService(
     },
     async initialize() {
       await database.execute(sql`
-        SELECT 1 FROM posts, outbox, content_mentions, erased_mention_recipients LIMIT 0
+        SELECT 1 FROM posts, outbox, content_mentions, erased_mention_recipients, viewer_audiences LIMIT 0
       `);
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
@@ -185,6 +205,21 @@ export function createContentService(
             (userId, eventId) => eraseUser(database, userId, eventId),
             event,
           ),
+      });
+      audienceConsumer = runDurableConsumer(connection, {
+        signal: controller.signal,
+        name: 'content-audience',
+        timeout: options.STARTUP_TIMEOUT_MS,
+        maxDeliver: options.CONSUMER_MAX_DELIVER,
+        retryMs: options.CONSUMER_RETRY_MS,
+        failed,
+        handle: async (event, subject) => {
+          if (subject === `evt.${communityAudienceChanged}`)
+            await projectAudience(database, audience.lookup, event);
+        },
+      }).catch(() => {
+        workerStopped = true;
+        failed();
       });
       if (options.CONTENT_MODERATION_RELEASE_ENABLED) {
         releases = runDurableConsumer(connection, {
@@ -269,7 +304,7 @@ export function createContentService(
     },
     async stop() {
       controller.abort();
-      await Promise.all([outbox, consumer, releases, purge]);
+      await Promise.all([outbox, consumer, audienceConsumer, releases, purge]);
       await exportWorker;
       settings.stop();
     },

@@ -111,6 +111,7 @@ export const moderationContentVersion = z.strictObject({
       scope: moderationScope,
       visible: z.boolean(),
       canonicalId: z.uuid(),
+      audienceChecked: z.literal(true).optional(),
     })
     .nullable(),
 });

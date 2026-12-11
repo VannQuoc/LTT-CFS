@@ -47,6 +47,7 @@ beforeAll(async () => {
       '0006_notification_activity.sql',
       '0007_media.sql',
       '0008_act_as.sql',
+      '0010_post_audiences.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${file}`, import.meta.url),
@@ -227,7 +228,7 @@ it('làm phẳng trả lời, chiếu ID công khai và làm tròn thời gian �
   expect(reply).toMatchObject({ parentId: root.id, replyToId: null });
   const named = await add(c, confession.id, root.id, false);
   await db.execute(
-    sql`UPDATE comments SET created_at = ${exact}::timestamptz WHERE post_id = ${confession.id}`,
+    sql`UPDATE comments SET created_at = ${exact}::timestamptz WHERE post_id = (SELECT id FROM posts WHERE public_id = ${confession.id})`,
   );
   const replies = await list(root.id, 'replies');
   expect(replies?.find(({ id }) => id === flattened.id)).toMatchObject({
@@ -271,10 +272,10 @@ it('phân trang cấp 1 và cấp 2 theo ID khi trùng giờ, chặn cursor ché
       .map(({ id }) => id);
   };
   await db.execute(
-    sql`UPDATE comments SET created_at = ${exact}::timestamptz WHERE post_id = ${confession.id}`,
+    sql`UPDATE comments SET created_at = ${exact}::timestamptz WHERE post_id = (SELECT id FROM posts WHERE public_id = ${confession.id})`,
   );
   const [postRow] = await db.execute<{ public_id: string }>(
-    sql`SELECT public_id FROM posts WHERE id = ${confession.id}`,
+    sql`SELECT public_id FROM posts WHERE public_id = ${confession.id}`,
   );
   const app = await createServiceApp(
     {
@@ -465,17 +466,17 @@ it('xoá bài dọn bình luận, bí danh và liên kết tác giả', async ()
   expect(await posts.remove(owner, id)).toBe(true);
   expect(
     await db.execute(
-      sql`SELECT id FROM comments WHERE post_id = ${id} ORDER BY id`,
+      sql`SELECT c.id FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.public_id = ${id} ORDER BY c.id`,
     ),
   ).toEqual([rootId, replyId].sort().map((id) => ({ id })));
   expect(
     await db.execute(
-      sql`SELECT 1 FROM confession_aliases WHERE post_id = ${id}`,
+      sql`SELECT 1 FROM confession_aliases a JOIN posts p ON p.id = a.post_id WHERE p.public_id = ${id}`,
     ),
   ).toEqual([]);
   expect(
     await db.execute(
-      sql`SELECT 1 FROM anonymous_authorship WHERE content_id IN (${rootId}, ${replyId}, ${id})`,
+      sql`SELECT 1 FROM anonymous_authorship WHERE content_id IN (${rootId}, ${replyId}, (SELECT id FROM posts WHERE public_id = ${id}))`,
     ),
   ).toEqual([]);
 });

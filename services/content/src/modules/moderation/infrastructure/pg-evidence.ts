@@ -19,6 +19,14 @@ import {
   publishPostMedia,
 } from '../../posts/infrastructure/pg-posts.js';
 import { matchCommentId } from '../../comments/infrastructure/pg-comments.js';
+import {
+  commentBlockCondition,
+  postAudienceCondition,
+} from '../../posts/infrastructure/audience.js';
+import type {
+  AudienceLookup,
+  publicViewer,
+} from '../../posts/infrastructure/audience.js';
 
 type Target = z.output<typeof moderationTarget>;
 type Scope = z.output<typeof moderationScope>;
@@ -32,6 +40,7 @@ type Row = {
   revision: number;
   anonymous: boolean;
   visible: boolean;
+  allowed: boolean;
   reach: number;
 };
 
@@ -51,6 +60,7 @@ async function target(
   db: Pick<ServiceDatabase, 'execute'>,
   input: Target,
   lock: boolean,
+  viewer?: typeof publicViewer,
 ) {
   if (input.targetType === 'teacher_review') return;
   const post = input.targetType === 'post';
@@ -65,6 +75,9 @@ async function target(
   const from = post
     ? sql`posts p`
     : sql`posts p JOIN comments c ON c.post_id = p.id`;
+  const allowed = viewer
+    ? sql`(${postAudienceCondition(viewer)}) ${post ? sql`` : sql`AND (${commentBlockCondition(viewer)})`}`
+    : sql`true`;
   // Giữ khoá bài trước bình luận để tuần tự hoá với xoá và cascade.
   if (lock) {
     const [parent] = await db.execute(
@@ -76,6 +89,7 @@ async function target(
     SELECT ${alias}.id, p.id AS post_id, p.scope_type, p.scope_id,
       coalesce(${alias}.public_id, ${alias}.id) AS canonical_id,
       ${alias}.body, ${alias}.revision, ${alias}.anonymous,
+      (${allowed}) AS allowed,
       (p.status = 'visible' AND (${activePost}) ${commentVisible}) AS visible,
       (SELECT count(*)::integer FROM reactions
         WHERE target_type = ${input.targetType} AND target_id = ${alias}.id) AS reach
@@ -88,30 +102,39 @@ import type { createMediaClient } from '../../posts/infrastructure/media.js';
 
 export class PgEvidence {
   private readonly db: ServiceDatabase;
+  private readonly audience: AudienceLookup | undefined;
 
   private readonly media: ReturnType<typeof createMediaClient> | undefined;
 
   constructor(
     db: ServiceDatabase,
     media?: ReturnType<typeof createMediaClient>,
+    audience?: AudienceLookup,
   ) {
     this.db = db;
     this.media = media;
+    this.audience = audience;
   }
 
-  async version(input: Target) {
-    const row = await target(this.db, input, false);
+  async version(input: Target & { reporterId?: string }) {
+    const viewer = input.reporterId
+      ? await this.audience?.(input.reporterId)
+      : undefined;
+    const row = await target(this.db, input, false, viewer);
+    if (row && !row.allowed) return 'not_found' as const;
     return row
       ? {
           version: row.revision,
           scope: scope(row),
           visible: row.visible,
           canonicalId: row.canonical_id,
+          ...(viewer && { audienceChecked: true as const }),
         }
       : null;
   }
 
   async hold(input: z.output<typeof moderationHoldInput>) {
+    const viewer = await this.audience?.(input.reporterId);
     return this.db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${input.caseId}, 4))`,
@@ -119,13 +142,14 @@ export class PgEvidence {
       const [previous] = await tx.execute<Row>(sql`
         SELECT scope_type, scope_id, reach FROM content_holds WHERE case_id = ${input.caseId}
       `);
+      const row = await target(tx, input, true, viewer);
+      if (row && !row.allowed) return 'not_found' as const;
       if (previous)
         return {
           available: true,
           scope: scope(previous),
           reach: previous.reach,
         };
-      const row = await target(tx, input, true);
       if (!row || (row.body === '' && row.revision === input.version))
         return { available: false };
       const [historical] =

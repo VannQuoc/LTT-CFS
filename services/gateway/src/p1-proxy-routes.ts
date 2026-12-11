@@ -327,6 +327,19 @@ export function registerP1Proxies(expose: ExposeRoute) {
   );
 
   expose(
+    upstreamRoute(p1Paths.readPost, p1Routes.readPost),
+    async (request, reply, send) => {
+      const params = postParams.safeParse(request.params);
+      if (!params.success) return invalid(reply);
+      const response = await send(params.data);
+      return response.ok
+        ? reply.send(postItem.parse(await response.json()))
+        : reply;
+    },
+    true,
+  );
+
+  expose(
     upstreamRoute(p1Paths.createPost, p1Routes.createPost),
     async (request, reply, send) => {
       const parsed = newPost.safeParse(request.body);

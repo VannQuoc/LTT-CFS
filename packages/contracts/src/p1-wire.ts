@@ -9,10 +9,25 @@ export const publicPostId = z.union([postId, confessionId]);
 export const postParams = z.strictObject({ id: publicPostId });
 export const adminUserParams = z.strictObject({ id: z.uuid() });
 export const postStatus = z.enum(['visible', 'hidden']);
+export const postAudience = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('public') }),
+  z.strictObject({ kind: z.literal('followers') }),
+  z.strictObject({
+    kind: z.literal('school'),
+    schoolId: z.uuid(),
+    spaceId: z.uuid().optional(),
+  }),
+  z.strictObject({
+    kind: z.enum(['group-public', 'group-members']),
+    groupId: z.uuid(),
+    spaceId: z.uuid().optional(),
+  }),
+]);
 export const newPost = z.strictObject({
   body: z.string().trim().min(1),
   anonymous: z.boolean(),
   mediaIds: mediaAssetIds.optional(),
+  audience: postAudience.optional(),
 });
 export const postAuthor = z.strictObject({
   id: z.uuid(),
@@ -30,7 +45,6 @@ export const actingAccountId = z.uuid();
 export const internalNewPost = newPost.extend({
   displayName: postAuthor.shape.displayName.optional(),
 });
-// TODO(C1b): Thêm commentCount cùng lúc chuyển bài ẩn danh sang public_id.
 const postFields = z.strictObject({
   id: publicPostId,
   body: z.string(),
@@ -38,6 +52,9 @@ const postFields = z.strictObject({
   anonymous: z.boolean(),
   author: postAuthor.nullable(),
   mine: z.boolean(),
+  commentCount: z.number().int().nonnegative().optional(),
+  confessionNumber: z.number().int().positive().optional(),
+  audience: postAudience.optional(),
   mediaIds: mediaAssetIds.optional(),
   mentions: z.array(mentionItem).min(1).optional(),
 });
@@ -47,6 +64,11 @@ export const postItem = postFields.refine(privateAuthor);
 export const adminPostItem = postFields
   .extend({ status: postStatus })
   .refine(privateAuthor);
+// Gateway vẫn đọc được phản hồi từ bản Content trước C1b khi cập nhật cuốn chiếu.
+const correctId = (post: { id: string; anonymous: boolean }) =>
+  (post.anonymous ? confessionId : postId).safeParse(post.id).success;
+export const currentPostItem = postItem.refine(correctId);
+export const currentAdminPostItem = adminPostItem.refine(correctId);
 
 function page<T extends z.ZodType>(item: T) {
   return z.strictObject({
@@ -303,6 +325,12 @@ export const p1Routes = {
     'SYSTEM_ADMIN',
   ),
   feed: internal('content', 'GET', '/internal/v1/content/feed', 'OWN_SESSION'),
+  readPost: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/posts/:id',
+    'OWN_SESSION',
+  ),
   createPost: {
     ...internal('content', 'POST', '/internal/v1/content/posts', 'OWN_SESSION'),
     actAs: true,
@@ -435,6 +463,7 @@ export const p1Paths = {
   restoreComment: '/api/admin/comments/:id/restore',
   feed: '/api/content/feed',
   createPost: '/api/content/posts',
+  readPost: '/api/content/posts/:id',
   editPost: '/api/content/posts/:id',
   deletePost: '/api/content/posts/:id',
   posts: '/api/admin/posts',

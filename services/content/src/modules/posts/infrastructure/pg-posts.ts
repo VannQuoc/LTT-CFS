@@ -6,14 +6,30 @@ import {
   mediaPostPublished,
   postId,
 } from '@ltt/contracts';
-import { publicSlicePost } from '../../moderation/infrastructure/visibility.js';
+import {
+  activeComment,
+  activePost,
+  publicSlicePost,
+} from '../../moderation/infrastructure/visibility.js';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { InvalidPostMedia } from '../application/posts.js';
 import type { Mentions } from '../../mentions/infrastructure/mentions.js';
 import type { createMediaClient } from './media.js';
 import type { PagePostWrite, PostStore } from '../application/posts.js';
-import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
+import type {
+  Draft,
+  Post,
+  PostPlacement,
+  PostPosition,
+  PostStatus,
+} from '../domain/post.js';
+import {
+  commentBlockCondition,
+  postAudienceCondition,
+  publicViewer,
+} from './audience.js';
+import type { AudienceLookup } from './audience.js';
 
 // UUID nil giữ kết quả so sánh của image cũ là boolean. Bản thu gọn sau sẽ dùng NULL.
 const anonymousAuthorPlaceholder = '00000000-0000-0000-0000-000000000000';
@@ -21,6 +37,10 @@ const anonymousAuthorPlaceholder = '00000000-0000-0000-0000-000000000000';
 type PostRow = Omit<Post, 'author'> & {
   authorId: string | null;
   authorDisplayName: string | null;
+  audience_key: string;
+  scope_id: string | null;
+  space_id: string | null;
+  confession_number: number | null;
 };
 
 type ListedPostRow = PostRow & {
@@ -29,8 +49,7 @@ type ListedPostRow = PostRow & {
 };
 
 export function publicPostIdSql() {
-  // C1b chuyển ID bài ẩn danh sang public_id khi mọi Gateway đang chạy đều nhận UUIDv4.
-  return sql`p.id`;
+  return sql`coalesce(p.public_id, p.id)`;
 }
 
 function projection(roundingMinutes: number) {
@@ -41,17 +60,33 @@ function projection(roundingMinutes: number) {
       TIMESTAMPTZ '2000-01-01 00:00:00+00'
     ) ELSE p.created_at END) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
     CASE WHEN NOT p.anonymous THEN coalesce(p.author_account_id, p.author_id) END AS "authorId",
-    CASE WHEN NOT p.anonymous THEN p.author_display_name END AS "authorDisplayName"`;
+    CASE WHEN NOT p.anonymous THEN p.author_display_name END AS "authorDisplayName",
+    p.audience_key, p.scope_id, p.space_id, p.confession_number`;
 }
 
 export function matchPostId(id: string) {
   if (confessionId.safeParse(id).success)
     return sql`p.public_id = ${id} AND p.anonymous`;
-  if (postId.safeParse(id).success) return sql`p.id = ${id}`;
+  if (postId.safeParse(id).success)
+    return sql`p.id = ${id} AND NOT p.anonymous`;
   return undefined;
 }
 
 function mapPost(row: PostRow): Post {
+  const space = row.space_id ? { spaceId: row.space_id } : {};
+  const audience: Post['audience'] = row.scope_id
+    ? row.audience_key.startsWith('school:')
+      ? { kind: 'school', schoolId: row.scope_id, ...space }
+      : {
+          kind: row.audience_key.endsWith(':public')
+            ? 'group-public'
+            : 'group-members',
+          groupId: row.scope_id,
+          ...space,
+        }
+    : row.audience_key.startsWith('followers:')
+      ? { kind: 'followers' }
+      : undefined;
   return {
     id: row.id,
     body: row.body,
@@ -59,6 +94,11 @@ function mapPost(row: PostRow): Post {
     anonymous: row.anonymous,
     status: row.status,
     mine: row.mine,
+    commentCount: row.commentCount ?? 0,
+    ...(row.confession_number !== null && {
+      confessionNumber: row.confession_number,
+    }),
+    ...(audience && { audience }),
     ...(row.mentions?.length && { mentions: row.mentions }),
     ...(row.mediaIds?.length && { mediaIds: row.mediaIds }),
     author:
@@ -90,7 +130,9 @@ export async function publishPostMedia(tx: DbSession, postId: string) {
       AND EXISTS (SELECT 1 FROM post_attachments a WHERE a.post_id = p.id)
     RETURNING coalesce(p.public_id, p.id) AS target, media_revision AS revision,
       CASE WHEN p.status = 'visible' AND p.moderation_hidden_at IS NULL
-        AND p.moderation_removed_at IS NULL THEN 'public' ELSE 'hidden' END AS scope
+        AND p.moderation_removed_at IS NULL
+        THEN CASE WHEN p.audience_key = 'public' THEN 'public' ELSE 'private' END
+        ELSE 'hidden' END AS scope
   `);
   if (post)
     await enqueue(tx, {
@@ -114,6 +156,7 @@ export class PgPosts implements PostStore {
   readonly #db: ServiceDatabase;
   readonly #roundingMinutes: () => number;
   readonly #mentions: Mentions | undefined;
+  readonly #audience: AudienceLookup | undefined;
 
   private readonly media: ReturnType<typeof createMediaClient> | undefined;
 
@@ -122,10 +165,12 @@ export class PgPosts implements PostStore {
     roundingMinutes: () => number,
     media?: ReturnType<typeof createMediaClient>,
     mentions?: Mentions,
+    audience?: AudienceLookup,
   ) {
     this.#db = db;
     this.media = media;
     this.#mentions = mentions;
+    this.#audience = audience;
     this.#roundingMinutes = roundingMinutes;
   }
 
@@ -134,50 +179,68 @@ export class PgPosts implements PostStore {
     post: Draft,
     displayName: string | null,
     accountId?: string,
+    placement?: PostPlacement,
   ) {
     const roundingMinutes = this.#roundingMinutes();
-    const insert = sql`
+    const insert = (number: number | null) => sql`
       INSERT INTO posts AS p (author_id, body, anonymous, author_display_name,
-        author_account_id, actor_user_id)
+        author_account_id, actor_user_id, audience_key, scope_type, scope_id, space_id,
+        school_id, confession_number)
       VALUES (${post.anonymous ? anonymousAuthorPlaceholder : (accountId ?? actor)},
         ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName},
-        ${accountId ?? null}, ${accountId ? actor : null})
+        ${accountId ?? null}, ${accountId ? actor : null}, ${placement?.key ?? 'public'},
+        ${placement?.scopeType ?? null}, ${placement?.scopeId ?? null}, ${placement?.spaceId ?? null},
+        ${placement?.schoolId ?? null}, ${number})
     `;
     const returning = sql`RETURNING ${projection(roundingMinutes)}, ${!accountId}::boolean AS mine`;
     if (!this.#mentions && !post.anonymous && !post.mediaIds?.length) {
       const [row] = await this.#db.execute<PostRow>(
-        sql`${insert} ${returning}`,
+        sql`${insert(null)} ${returning}`,
       );
       if (!row) throw new Error('Không tạo được bài.');
       return mapPost(row);
     }
     return this.#db.transaction(async (tx) => {
-      const [row] = await tx.execute<PostRow & { targetId: string }>(
-        sql`${insert} ${returning}, coalesce(p.public_id, p.id) AS "targetId"`,
+      const [counter] =
+        post.anonymous && placement?.schoolId
+          ? await tx.execute<{ last_number: number }>(sql`
+            INSERT INTO confession_counters AS counter (school_id, last_number)
+            VALUES (${placement.schoolId}, 1)
+            ON CONFLICT (school_id) DO UPDATE SET last_number = counter.last_number + 1
+            RETURNING last_number
+          `)
+          : [];
+      const [row] = await tx.execute<PostRow & { internalId: string }>(
+        sql`${insert(counter?.last_number ?? null)} ${returning}, p.id AS "internalId"`,
       );
       if (!row) throw new Error('Không tạo được bài.');
       if (post.anonymous)
         await tx.execute(sql`
         INSERT INTO anonymous_authorship (content_type, content_id, user_id)
-        VALUES ('post', ${row.id}, ${actor})
+        VALUES ('post', ${row.internalId}, ${actor})
       `);
       if (post.mediaIds?.length) {
         if (
           !this.media ||
-          !(await this.media.reserve(actor, row.targetId, post.mediaIds))
+          !(await this.media.reserve(actor, row.id, post.mediaIds))
         )
           throw new InvalidPostMedia();
         for (const [position, id] of post.mediaIds.entries())
           await tx.execute(sql`INSERT INTO post_attachments(post_id, position, media_id)
-            VALUES (${row.id}, ${position}, ${id})`);
-        await publishPostMedia(tx, row.id);
+            VALUES (${row.internalId}, ${position}, ${id})`);
+        await publishPostMedia(tx, row.internalId);
       }
-      await this.#mentions?.save(tx, 'post', row.id, actor, post.body);
-      const mentions = await this.#mentions?.read(tx, 'post', [row.id], actor);
+      await this.#mentions?.save(tx, 'post', row.internalId, actor, post.body);
+      const mentions = await this.#mentions?.read(
+        tx,
+        'post',
+        [row.internalId],
+        actor,
+      );
       return mapPost({
         ...row,
         mediaIds: post.mediaIds,
-        mentions: mentions?.get(row.id),
+        mentions: mentions?.get(row.internalId),
       });
     });
   }
@@ -187,7 +250,18 @@ export class PgPosts implements PostStore {
     cursor: PostPosition | undefined,
     limit: number,
     status?: PostStatus,
+    viewerScoped = this.#audience !== undefined,
+    id?: string,
   ) {
+    const match = id === undefined ? sql`` : matchPostId(id);
+    if (!match) return [];
+    const byId = id === undefined ? sql`` : sql`AND (${match})`;
+    const viewer = viewerScoped
+      ? ((await this.#audience?.(actor)) ?? publicViewer)
+      : publicViewer;
+    const visible = viewerScoped
+      ? sql`(${activePost}) AND (${postAudienceCondition(viewer)})`
+      : sql`(${publicSlicePost}) AND p.audience_key = 'public'`;
     const byStatus = status ? sql`AND p.status = ${status}` : sql``;
     const before = cursor
       ? sql`AND (p.created_at, p.id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
@@ -195,13 +269,15 @@ export class PgPosts implements PostStore {
     const rows = await this.#db.execute<ListedPostRow>(sql`
       SELECT ${projection(this.#roundingMinutes())},
         p.id AS "positionId",
+        (SELECT count(*)::integer FROM comments c WHERE c.post_id = p.id
+          AND c.status = 'visible' AND (${activeComment}) AND (${commentBlockCondition(viewer)})) AS "commentCount",
         ARRAY(SELECT a.media_id FROM post_attachments a WHERE a.post_id = p.id ORDER BY a.position) AS "mediaIds",
         to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "positionCreatedAt",
         CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_account_id IS NULL AND p.author_id = ${actor} END AS mine
       FROM posts p
       LEFT JOIN anonymous_authorship a
         ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-      WHERE (${publicSlicePost}) ${byStatus} ${before}
+      WHERE (${visible}) ${byId} ${byStatus} ${before}
       ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
     `);
     const mentions = await this.#mentions?.read(
@@ -214,6 +290,10 @@ export class PgPosts implements PostStore {
       post: mapPost({ ...row, mentions: mentions?.get(row.positionId) }),
       position: { id: row.positionId, createdAt: row.positionCreatedAt },
     }));
+  }
+
+  async read(actor: string, id: string) {
+    return (await this.list(actor, undefined, 1, 'visible', true, id))[0]?.post;
   }
 
   async edit(actor: string, id: string, body: string, page?: PagePostWrite) {

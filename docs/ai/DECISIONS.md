@@ -320,7 +320,7 @@
 - **Ngày**: 2026-12-05
 - **Quyết định**: Lưu mã hồ sơ chờ trước khi gọi Content. Khi Content xác nhận đã giữ hoặc nội dung không còn, mở hồ sơ và ghi báo cáo, sự kiện trong cùng giao dịch. Xoá người báo cáo bỏ liên kết và ghi chú, giữ hồ sơ cùng loại báo cáo.
 - **Vì sao**: Nếu mất phản hồi từ Content hoặc giao dịch cuối không ghi được, yêu cầu thử lại dùng cùng mã để Content có thể nhận diện lần ghim trước. Giao dịch xoá dùng chung khoá người báo cáo với luồng ghi để tránh gắn lại người đã xoá.
-- **Đừng đảo ngược khi**: Giữ hồ sơ chờ ngoài hàng đợi, giữ sự kiện mở không kèm danh tính và chỉ ghi nhận báo cáo sau bước giữ đồng bộ. Cách lấy trường, nhóm và phiên bản từ Content vẫn chờ quyết định.
+- **Đừng đảo ngược khi**: Giữ hồ sơ chờ ngoài hàng đợi, giữ sự kiện mở không kèm danh tính và chỉ ghi nhận báo cáo sau bước giữ đồng bộ. T13b dùng phạm vi của bài từ Content để phân tuyến hồ sơ trường và nhóm. Phạm vi `NULL` áp dụng cho bài cũ và các bài có đích ở cấp hệ thống (D-051).
 - **Nguồn**: T16a, Plan 3 §5.17, Plan 4 §15 và D-043.
 
 ## D-046 · Quyền đóng vai tài khoản tổ chức tại Gateway và Content
@@ -361,3 +361,19 @@
 - **Vì sao**: Giảm khả năng nối thời điểm hoặc định danh đánh giá ẩn danh. Dữ liệu dùng chung theo trường, còn danh sách và ghi chú thuộc chính chủ.
 - **Đừng đảo ngược khi**: Campus chỉ tham gia bản xuất mới khi manifest có service. Bản xuất đã tạo giữ lựa chọn ban đầu. Ảnh quán cấp URL qua Media sau kiểm quyền trường.
 - **Nguồn**: Plan 3 §3, §5.3 và §5.18, Plan 4 §14–15, quyết định D-048.
+
+## D-051 · Phạm vi bài viết, số confession và kiểm tra quyền khi đọc
+
+- **Ngày**: 2026-12-08
+- **Quyết định**: Bài cũ giữ phạm vi NULL và khoá `public`. Confession cũ giữ trạng thái chưa cấp số vì thiếu dữ liệu trường đáng tin cậy. Confession mới lấy số trong giao dịch theo trường đích hoặc trường duy nhất của người viết confession công khai. Bài công khai và bài dành cho người theo dõi vào cấp hệ thống. Bài nhóm công khai cho phép người cùng trường chưa tham gia nhóm xem. Bài có không gian yêu cầu quyền xem tại không gian.
+- **Vì sao**: Bản chụp Community áp dụng việc thu hồi ngay, kể cả khi outbox chưa phát sự kiện. Consumer giữ bản chiếu theo phiên bản cho thay đổi thành viên, theo dõi và chặn. C1b dùng UUID v4 công khai cho confession và UUID v7 trong con trỏ mã hoá.
+- **Đừng đảo ngược khi**: Giữ việc đọc quyền hiện hành tới khi có cơ chế đồng bộ bảo đảm thu hồi ngay. Cập nhật Community, Gateway, Moderation và cấp quyền consumer NATS trước Content.
+- **Nguồn**: T13b, Plan 3 §5.1–5.3, Plan 4 §4.6 và §14.3, D-040, D-045.
+
+## D-052 · Chặn không lọc nội dung ẩn danh
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: Feed và bình luận chỉ ẩn nội dung **có tên** của người bị chặn hoặc người chặn mình. Confession, bài ẩn danh và bình luận ẩn danh vẫn hiện như bình thường với cả hai phía.
+- **Vì sao**: Nếu chặn cũng lọc nội dung ẩn danh, người dùng chỉ cần chặn một người rồi xem confession nào biến mất là biết người đó viết gì (lộ danh tính qua kênh phụ). AGENTS.md cấm lộ người đăng ẩn danh ở bất kỳ đâu.
+- **Đừng đảo ngược khi**: Chưa có cơ chế không tạo kênh suy luận. Tính năng "Ẩn confession từ người này" của Plan 4 dòng 424 làm sau, chỉ áp cho confession đăng **sau** thời điểm chặn và cần chủ dự án duyệt thiết kế.
+- **Nguồn**: Review T13b của Claude; Plan 4 §14 dòng 424.

@@ -47,7 +47,11 @@ it('kiểm tra quyền token service trên tuyến quyền và khoá người xe
   const app = await createServiceApp(
     {
       routes(server) {
-        registerAudienceRoutes(server, { loadKeys }, verifyService);
+        registerAudienceRoutes(
+          server,
+          { loadKeys, loadDetails: vi.fn() },
+          verifyService,
+        );
         registerManagerPermissionRoute(server, verifyService, lookup);
         registerPermissionRoutes(server, { load }, verifyService);
       },

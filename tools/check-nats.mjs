@@ -245,6 +245,7 @@ async function verifyErasurePermissions(dial) {
       consumers: {
         'content-user-erasure': [erased],
         'content-moderation-closed': [caseClosed],
+        'content-audience': ['evt.community.audience.changed.v1'],
       },
       publishes: [
         contentDone,
