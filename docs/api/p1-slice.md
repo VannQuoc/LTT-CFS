@@ -12,7 +12,7 @@ Bài đăng có `anonymous: true` thì không lộ người đăng ở bất k�
 
 ```ts
 type PostItem = {
-  id: string;            // UUID v7
+  id: string;            // UUID v4 cho confession, UUID v7 cho bài có tên
   body: string;          // 1–2000 ký tự sau khi trim; giới hạn là khoá config
   createdAt: string;     // ISO 8601
   anonymous: boolean;
@@ -22,7 +22,7 @@ type PostItem = {
 type Page<T> = { items: T[]; nextCursor: string | null };
 ```
 
-`id` hiện vẫn là UUID v7 cho mọi bài. Ở bản sau, bài ẩn danh sẽ trả `public_id` là UUID v4 ngẫu nhiên. Client phải chấp nhận cả hai dạng UUID.
+Từ C1b, bài ẩn danh dùng `public_id` là UUID v4 ngẫu nhiên trên API. Xem [phạm vi bài viết và số #CFS](content-audiences.md).
 `createdAt` của bài ẩn danh được làm tròn xuống theo khoá `content.confession.roundingMinutes` (mặc định 60 phút).
 `nextCursor` là chuỗi mờ được mã hoá bằng khoá máy chủ nên client không đọc được và chỉ dùng được cho danh sách và bộ lọc đã tạo ra nó.
 
@@ -31,7 +31,8 @@ type Page<T> = { items: T[]; nextCursor: string | null };
 | Phương thức | Đường dẫn | Vào | Ra |
 |---|---|---|---|
 | GET | `/api/content/feed?cursor=&limit=` | `limit` mặc định 20, tối đa 50 (khoá config) | `Page<PostItem>`, mới nhất trước, chỉ bài `visible` |
-| POST | `/api/content/posts` | `{ body: string; anonymous: boolean }` | `201` kèm `PostItem` |
+| POST | `/api/content/posts` | `{ body: string; anonymous: boolean; mediaIds?; audience? }` | `201` kèm `PostItem` |
+| GET | `/api/content/posts/:id` | ID công khai và quyền xem bài | `200` kèm `PostItem` hoặc `404` |
 | PATCH | `/api/content/posts/:id` | `{ body: string }`, chủ bài cá nhân hoặc người quản lý trang qua `X-Act-As` | `204` |
 | DELETE | `/api/content/posts/:id` | chủ bài cá nhân hoặc người có quyền quản lý bài của trang qua `X-Act-As` | `204` |
 

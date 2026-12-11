@@ -66,6 +66,13 @@ export async function eraseUser(
       sql`INSERT INTO erased_mention_recipients (user_id) VALUES (${userId}) ON CONFLICT DO NOTHING`,
     );
     await tx.execute(
+      sql`DELETE FROM viewer_audiences WHERE user_id = ${userId}`,
+    );
+    await tx.execute(sql`
+      UPDATE viewer_audiences SET blocked_user_ids = array_remove(blocked_user_ids, ${userId}::uuid)
+      WHERE ${userId} = ANY(blocked_user_ids)
+    `);
+    await tx.execute(
       sql`DELETE FROM content_mentions WHERE user_id = ${userId}`,
     );
     await enqueue(tx, {

@@ -101,8 +101,8 @@ export class PgReports implements ReportStore {
       let reach = current.reach;
       if (current.status === 'pending') {
         const evidence = await hold(current.id, current.target_version);
-        const groupId = evidence.available ? evidence.groupId : null;
-        const schoolId = evidence.available ? evidence.schoolId : null;
+        const groupId = evidence.groupId ?? null;
+        const schoolId = evidence.schoolId ?? null;
         const tier =
           groupId && groupId !== schoolId
             ? 'group'

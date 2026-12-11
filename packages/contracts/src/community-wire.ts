@@ -235,6 +235,7 @@ export const permissionQuery = z.strictObject({
   groupId,
   spaceId: z.uuid().optional(),
   includeScope: z.literal('true').optional(),
+  requireActive: z.literal('true').optional(),
 });
 export const permissionResult = z.strictObject({
   permissions: permissionsWire,
@@ -256,7 +257,10 @@ export const managerPermissionResult = z.strictObject({
     .nullable(),
 });
 
-export const audienceQuery = z.strictObject({ userId: z.uuid() });
+export const audienceQuery = z.strictObject({
+  userId: z.uuid(),
+  includeDetails: z.literal('true').optional(),
+});
 export const maxAudienceKeys = 5000;
 export const audienceKeys = z.strictObject({
   keys: z
@@ -268,6 +272,12 @@ export const audienceKeys = z.strictObject({
         ),
     )
     .max(maxAudienceKeys),
+});
+export const audienceDetails = audienceKeys.extend({
+  revision: z.number().int().nonnegative(),
+  blockedUserIds: z.array(z.uuid()),
+  spaces: z.array(z.uuid()),
+  accountId: z.uuid().nullable(),
 });
 
 export const mentionLookupBatchSize = 500;

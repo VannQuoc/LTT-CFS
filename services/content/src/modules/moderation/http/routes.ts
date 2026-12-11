@@ -54,9 +54,10 @@ export function registerEvidenceRoutes(
     [
       moderationContentRoutes.version,
       moderationScopeLookup,
-      async (body: unknown) => ({
-        item: await store.version(moderationScopeLookup.parse(body)),
-      }),
+      async (body: unknown) => {
+        const item = await store.version(moderationScopeLookup.parse(body));
+        return item === 'not_found' ? item : { item };
+      },
     ],
   ] as const;
   for (const [route, schema, handle] of routes) {
@@ -78,6 +79,7 @@ export function registerEvidenceRoutes(
           const result = await handle(input.data);
           if (result === 'unknown_version')
             return failure(reply, 'moderation.unknown_version');
+          if (result === 'not_found') return failure(reply, 'p1.not_found');
           return reply.send(result);
         } catch {
           return failure(reply, 'p1.unavailable');

@@ -7,6 +7,7 @@ type Member = NonNullable<GroupSnapshot['member']>;
 type GroupRow = {
   type: GroupSnapshot['type'];
   school_id: string | null;
+  active: boolean;
   owner_user_id: string | null;
   everyone: string;
   status: Member['status'] | null;
@@ -47,16 +48,17 @@ type OverwriteRow = {
 async function loadGroups(session: DbSession, userId: string, groupId: string) {
   return session.execute<GroupRow>(sql`
     WITH RECURSIVE lineage AS (
-      SELECT id, type, parent_id, school_id, owner_user_id, 0 AS depth
+      SELECT id, type, parent_id, school_id, owner_user_id, status, 0 AS depth
       FROM groups WHERE id = ${groupId}
       UNION ALL
       SELECT parent.id, parent.type, parent.parent_id, parent.school_id,
-             parent.owner_user_id, child.depth + 1
+             parent.owner_user_id, parent.status, child.depth + 1
       FROM groups AS parent JOIN lineage AS child
         ON parent.id = child.parent_id AND parent.school_id = child.school_id
       WHERE child.depth < 2
     )
-    SELECT g.type, g.school_id, g.owner_user_id, COALESCE(everyone.permissions::text, '0') AS everyone,
+    SELECT g.type, g.school_id, g.owner_user_id, g.status = 'active' AS active,
+           COALESCE(everyone.permissions::text, '0') AS everyone,
            m.status, to_json(m.timeout_until) #>> '{}' AS timeout_until,
            COALESCE(assigned.roles, '[]'::json) AS roles
     FROM lineage g
@@ -138,9 +140,10 @@ export class PgPermissionSnapshots implements PermissionSnapshotStore {
     const group = toSnapshot(row);
     const ancestors = parents.map(toSnapshot);
     const schoolId = row.school_id;
-    if (spaceId === undefined) return { group, ancestors, schoolId };
+    const active = row.active;
+    if (spaceId === undefined) return { group, ancestors, schoolId, active };
 
     const space = await loadSpace(session, userId, groupId, spaceId);
-    return space && { group, space, ancestors, schoolId };
+    return space && { group, space, ancestors, schoolId, active };
   }
 }

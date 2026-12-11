@@ -5,15 +5,33 @@ import type { z } from 'zod';
 import {
   activeComment,
   activePost,
-  publicSlicePost,
 } from '../../moderation/infrastructure/visibility.js';
+import { postAudienceCondition } from '../../posts/infrastructure/audience.js';
+import type { AudienceLookup } from '../../posts/infrastructure/audience.js';
+
+async function canRead(
+  db: DbSession,
+  postId: string,
+  recipientId: string,
+  audience?: AudienceLookup,
+) {
+  if (!audience) return true;
+  const viewer = await audience(recipientId);
+  const [row] = await db.execute(sql`
+    SELECT 1 FROM posts p WHERE coalesce(p.public_id, p.id) = ${postId}
+      AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)})
+  `);
+  return !!row;
+}
 
 export async function findNotificationRecipient(
   db: DbSession,
   { id, kind }: z.output<typeof contentNotificationQuery>,
   allowed: (recipientId: string, actorId: string | null) => Promise<boolean>,
+  audience?: AudienceLookup,
 ) {
-  if (kind === 'mention') return findMentionRecipient(db, id, allowed);
+  if (kind === 'mention')
+    return findMentionRecipient(db, id, allowed, audience);
   // Giải mã tác giả ẩn danh trong Content, chỉ trả thông tin định tuyến cho Notification.
   const source =
     kind === 'reaction'
@@ -57,6 +75,11 @@ export async function findNotificationRecipient(
   const { actorId, recipientId, objectId, postId } = target;
   if (recipientId === actorId || !(await allowed(recipientId, actorId)))
     return { notice: null };
+  if (
+    kind !== 'post_removed' &&
+    !(await canRead(db, postId, recipientId, audience))
+  )
+    return { notice: null };
   return { notice: { recipientId, objectId, postId } };
 }
 
@@ -64,6 +87,7 @@ async function findMentionRecipient(
   db: DbSession,
   id: string,
   allowed: (recipientId: string, actorId: string | null) => Promise<boolean>,
+  audience?: AudienceLookup,
 ) {
   const [row] = await db.execute<{
     recipientId: string;
@@ -88,7 +112,7 @@ async function findMentionRecipient(
       WHEN p.anonymous THEN pa.user_id
       WHEN p.author_account_id IS NOT NULL THEN p.actor_user_id
       ELSE p.author_id END AS user_id) post_author
-    WHERE m.id = ${id} AND p.status = 'visible' AND (${publicSlicePost})
+    WHERE m.id = ${id} AND p.status = 'visible' AND (${activePost})
       AND (c.id IS NULL OR (c.status = 'visible' AND (${activeComment})))
       AND (parent.id IS NULL OR (parent.moderation_hidden_at IS NULL AND parent.moderation_removed_at IS NULL))
   `);
@@ -99,6 +123,8 @@ async function findMentionRecipient(
   )
     return { notice: null };
   const { recipientId, objectId, postId, postActorId } = row;
+  if (!(await canRead(db, postId, recipientId, audience)))
+    return { notice: null };
   if (
     postActorId &&
     postActorId !== recipientId &&

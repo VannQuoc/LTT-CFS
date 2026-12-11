@@ -293,7 +293,11 @@ export function registerModerationRoutes(
         body: { ...target, reporterId: actor.userId },
       },
     );
-    if (current && current.scope.tier !== 'platform') {
+    if (
+      current &&
+      !current.audienceChecked &&
+      current.scope.tier !== 'platform'
+    ) {
       const hasAccess = await actor.allowed(current.scope, 'VIEW_SPACE');
       requireCase(hasAccess, 'p1.not_found');
     }
@@ -343,13 +347,11 @@ export function registerModerationRoutes(
             body: { ...target, caseId, version, reporterId: actor.userId },
           },
         );
-        if (!hold.available) return hold;
+        const scope = hold.available ? hold.scope : current?.scope;
         return {
-          available: true,
-          groupId: hold.scope.tier === 'group' ? hold.scope.scopeId : null,
-          schoolId:
-            hold.scope.tier === 'school' ? hold.scope.scopeId : schoolId,
-          reach: hold.reach,
+          ...hold,
+          groupId: scope?.tier === 'group' ? scope.scopeId : null,
+          schoolId: scope?.tier === 'school' ? scope.scopeId : schoolId,
         };
       },
     );

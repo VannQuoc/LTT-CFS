@@ -396,6 +396,52 @@ it('đổi tập khoá khi duyệt theo dõi, gỡ lượt đang hoạt động 
   );
 });
 
+it('tính tập khoá theo quyền của trường, nhóm và không gian, kèm chặn hai chiều', async () => {
+  const school = await group('school');
+  const club = await group('club', school.schoolId);
+  const actor = randomUUID();
+  const peer = randomUUID();
+  const member = randomUUID();
+  const space = randomUUID();
+  await db.execute(sql`
+    INSERT INTO roles (group_id, name, position, permissions, is_everyone)
+    VALUES (${school.groupId}, 'Trường', 0, 1, true), (${club.groupId}, 'Nhóm', 0, 1, true)
+  `);
+  await db.execute(sql`
+    INSERT INTO memberships (group_id, user_id) VALUES
+      (${school.groupId}, ${actor}), (${school.groupId}, ${member}), (${club.groupId}, ${member})
+  `);
+  await db.execute(sql`INSERT INTO spaces (id, group_id, kind, name)
+    VALUES (${space}, ${club.groupId}, 'public', 'Không gian')`);
+  const store = new PgAudience(db);
+  expect(await store.loadDetails(actor)).toMatchObject({
+    keys: expect.arrayContaining([
+      'public',
+      'school:' + school.schoolId,
+      `group:${club.groupId}:public`,
+    ]),
+    spaces: [],
+  });
+  const before = await store.loadDetails(member);
+  expect(before.keys).toContain(`group:${club.groupId}:members`);
+  expect(before.spaces).toEqual([space]);
+  await db.execute(sql`INSERT INTO space_overwrites (space_id, target_type, target_id, allow, deny)
+    VALUES (${space}, 'member', ${member}, 0, 1)`);
+  expect((await store.loadDetails(member)).spaces).toEqual([]);
+  await db.execute(
+    sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${actor}, ${peer})`,
+  );
+  expect((await store.loadDetails(actor)).blockedUserIds).toEqual([peer]);
+  expect((await store.loadDetails(peer)).blockedUserIds).toEqual([actor]);
+  await db.execute(
+    sql`DELETE FROM memberships WHERE user_id = ${member} AND group_id = ${club.groupId}`,
+  );
+  const after = await store.loadDetails(member);
+  expect(after.keys).not.toContain(`group:${club.groupId}:members`);
+  expect(after.revision).toBeGreaterThan(before.revision);
+  await drain();
+});
+
 it('cấp phiên bản duy nhất khi ghi đồng thời và hoàn tác cùng giao dịch', async () => {
   const g = await group('school');
   const first = randomUUID();

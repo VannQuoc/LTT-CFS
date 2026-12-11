@@ -12,6 +12,7 @@ export interface PermissionSnapshotStore {
         space?: SpaceOverwrites;
         ancestors: GroupSnapshot[];
         schoolId?: string | null;
+        active?: boolean;
       }
     | undefined
   >;
@@ -41,6 +42,7 @@ export async function effectivePermissionDetails(
   return {
     permissions: computePermissions({ userId, ...snapshot, now }),
     member: snapshot.group.member?.status === 'active',
+    active: snapshot.active ?? true,
     scope: { type: snapshot.group.type, schoolId: snapshot.schoolId ?? null },
   };
 }

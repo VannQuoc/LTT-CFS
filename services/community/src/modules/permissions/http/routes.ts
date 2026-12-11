@@ -23,17 +23,16 @@ export function registerPermissionRoutes(
     communityRoutes.permissionCheck,
     verifyService,
     async (request, reply) => {
-      const { userId, groupId, spaceId, includeScope } = routeInput(
-        permissionQuery,
-        request.query,
-      );
+      const { userId, groupId, spaceId, includeScope, requireActive } =
+        routeInput(permissionQuery, request.query);
       const result = await effectivePermissionDetails(
         store,
         userId.toLowerCase(),
         groupId,
         spaceId,
       );
-      if (!result) return failure(reply, 'p1.not_found');
+      if (!result || (requireActive && !result.active))
+        return failure(reply, 'p1.not_found');
       return {
         permissions: toPermissionString(result.permissions),
         member: result.member,

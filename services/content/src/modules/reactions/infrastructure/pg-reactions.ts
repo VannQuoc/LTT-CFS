@@ -5,7 +5,7 @@ import {
   confessionId,
 } from '@ltt/contracts';
 import {
-  publicSlicePost,
+  activePost,
   activeComment,
 } from '../../moderation/infrastructure/visibility.js';
 import { enqueue, sql } from '@ltt/db-kit';
@@ -16,7 +16,7 @@ import type { ReactionStore } from '../application/reactions.js';
 import type { ReactionSummary, ReactionTarget } from '../domain/reaction.js';
 
 type Counts = Pick<ReactionSummary, 'counts' | 'mine'>;
-type ResolvedCounts = Counts & { request_id: string; public_id: string | null };
+type ResolvedCounts = Counts & { request_id: string };
 
 function summary(
   target: ReactionTarget,
@@ -49,13 +49,25 @@ function aggregate(
     ) grouped`;
 }
 
-async function lockTarget(tx: DbSession, target: ReactionTarget, id: string) {
+import {
+  commentBlockCondition,
+  postAudienceCondition,
+  publicViewer,
+} from '../../posts/infrastructure/audience.js';
+import type { AudienceLookup } from '../../posts/infrastructure/audience.js';
+
+async function lockTarget(
+  tx: DbSession,
+  target: ReactionTarget,
+  id: string,
+  viewer: typeof publicViewer,
+) {
   // Khóa chia sẻ chặn ẩn hoặc xóa đối tượng trong lúc ghi, đồng thời cho phép nhiều người thả cảm xúc.
   if (target === 'post') {
     const match = matchPostId(id);
     if (!match) return undefined;
     const [row] = await tx.execute<{ id: string }>(sql`
-      SELECT p.id FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost}) FOR SHARE`);
+      SELECT p.id FROM posts p WHERE ${match} AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)}) FOR SHARE`);
     return row?.id;
   }
 
@@ -65,32 +77,35 @@ async function lockTarget(tx: DbSession, target: ReactionTarget, id: string) {
   const [post] = await tx.execute<{ id: string }>(sql`
     SELECT p.id FROM posts p
     WHERE p.id = (SELECT c.post_id FROM comments c WHERE ${match})
-      AND p.status = 'visible' AND (${publicSlicePost})
+      AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)})
     FOR SHARE`);
   if (!post) return undefined;
   const [row] = await tx.execute<{ id: string }>(sql`
     SELECT c.id FROM comments c
-    WHERE c.post_id = ${post.id} AND ${match} AND c.status = 'visible' AND (${activeComment})
+    WHERE c.post_id = ${post.id} AND (${commentBlockCondition(viewer)}) AND ${match} AND c.status = 'visible' AND (${activeComment})
     FOR SHARE`);
   return row?.id;
 }
 
 export class PgReactions implements ReactionStore {
   private readonly database: ServiceDatabase;
+  private readonly audience: AudienceLookup | undefined;
 
-  constructor(database: ServiceDatabase) {
+  constructor(database: ServiceDatabase, audience?: AudienceLookup) {
     this.database = database;
+    this.audience = audience;
   }
 
-  change(
+  async change(
     actor: string,
     target: ReactionTarget,
     id: string,
     kind: string | null,
     allowedKinds: readonly string[],
   ) {
+    const viewer = (await this.audience?.(actor)) ?? publicViewer;
     return this.database.transaction(async (tx) => {
-      const internalId = await lockTarget(tx, target, id);
+      const internalId = await lockTarget(tx, target, id, viewer);
       if (!internalId) return undefined;
       if (kind === null) {
         await tx.execute(sql`
@@ -126,9 +141,10 @@ export class PgReactions implements ReactionStore {
     ids: Parameters<ReactionStore['list']>[1],
     allowedKinds: readonly string[],
   ) {
+    const viewer = (await this.audience?.(actor)) ?? publicViewer;
     const [posts, comments] = await Promise.all([
-      this.listTargets(actor, 'post', ids.posts, allowedKinds),
-      this.listTargets(actor, 'comment', ids.comments, allowedKinds),
+      this.listTargets(actor, 'post', ids.posts, allowedKinds, viewer),
+      this.listTargets(actor, 'comment', ids.comments, allowedKinds, viewer),
     ]);
     return [...posts, ...comments];
   }
@@ -138,6 +154,7 @@ export class PgReactions implements ReactionStore {
     target: ReactionTarget,
     ids: readonly string[] = [],
     allowedKinds: readonly string[],
+    viewer: typeof publicViewer,
   ) {
     if (!ids.length) return [];
     const publicIds = sql.param(
@@ -149,26 +166,25 @@ export class PgReactions implements ReactionStore {
     const targets =
       target === 'post'
         ? sql`
-          SELECT p.id, p.id AS request_id, p.public_id FROM posts p
-          WHERE p.status = 'visible' AND (${publicSlicePost}) AND (
-            p.id = ANY(${internalIds}::uuid[]) OR
+          SELECT p.id, coalesce(p.public_id, p.id) AS request_id FROM posts p
+          WHERE p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)}) AND (
+            (NOT p.anonymous AND p.id = ANY(${internalIds}::uuid[])) OR
             (p.anonymous AND p.public_id = ANY(${publicIds}::uuid[]))
           )`
         : sql`
-          SELECT c.id, COALESCE(c.public_id, c.id) AS request_id, NULL::uuid AS public_id
+          SELECT c.id, COALESCE(c.public_id, c.id) AS request_id
           FROM comments c JOIN posts p ON p.id = c.post_id
-          WHERE c.status = 'visible' AND (${activeComment}) AND p.status = 'visible' AND (${publicSlicePost}) AND (
+          WHERE c.status = 'visible' AND (${activeComment}) AND (${commentBlockCondition(viewer)}) AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)}) AND (
             (NOT c.anonymous AND c.id = ANY(${internalIds}::uuid[])) OR
             (c.anonymous AND c.public_id = ANY(${publicIds}::uuid[]))
           )`;
     const rows = await this.database.execute<ResolvedCounts>(sql`
-      SELECT resolved.request_id, resolved.public_id, tally.*
+      SELECT resolved.request_id, tally.*
       FROM (${targets}) resolved
       CROSS JOIN LATERAL (${aggregate(target, actor, allowedKinds)}) tally`);
     const byId = new Map<string, Counts>();
     for (const row of rows) {
       byId.set(row.request_id, row);
-      if (row.public_id) byId.set(row.public_id, row);
     }
     return ids.flatMap((id) => {
       const counts = byId.get(id.toLowerCase());

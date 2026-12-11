@@ -11,7 +11,7 @@ Gateway công bố các tuyến dưới `/api/v1/moderation`. Mọi tuyến cầ
 
 Content khoá hàng và ghim bản được báo cáo trước khi Moderation nhận báo cáo đầu tiên. Các báo cáo sau gộp theo đích chuẩn hoá. Cặp người báo cáo và hồ sơ chỉ tính một lần. Lỗi liên service trả lỗi tạm thời, lần gửi lại dùng cùng hồ sơ chờ. Báo cáo nội dung đã bị dọn vẫn nhận với trạng thái thiếu bằng chứng. Phiên bản không hợp lệ trả `moderation.unknown_version`, vượt hạn mức trả `moderation.report_rate_limited`.
 
-Content thêm `scope_type`, `scope_id`, `revision` và `expires_at` vào kho lưu trữ. Theo quyết định của điều phối viên cho T16a, các bài P1 cũ và mới mặc định có phạm vi `NULL` và thuộc cấp hệ thống tạm thời. T13 sẽ gán phạm vi trên luồng bài trong trường và nhóm. Tuyến phiên bản riêng giữ các DTO bài viết và bình luận hiện hành tương thích.
+T13b lấy phạm vi từ bài viết, kể cả khi báo cáo bình luận. Bài trường vào hàng đợi trường, bài nhóm hoặc không gian nhóm vào hàng đợi nhóm. Bài công khai, bài dành cho người theo dõi và bài cũ có phạm vi `NULL` vào hàng đợi hệ thống. Content kiểm người báo cáo theo tập khoá và quan hệ chặn trước khi trả phiên bản hoặc ghim bằng chứng. Khi đã biết phạm vi nhưng bằng chứng vừa bị dọn, hồ sơ vẫn giữ cấp đã xác định.
 
 ## Hàng đợi và hồ sơ
 

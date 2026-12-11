@@ -6,7 +6,7 @@ import {
   postId,
 } from '@ltt/contracts';
 import {
-  publicSlicePost,
+  activePost,
   activeComment,
 } from '../../moderation/infrastructure/visibility.js';
 import { enqueue, sql } from '@ltt/db-kit';
@@ -121,18 +121,28 @@ function mapComment(row: CommentRow): Comment {
   };
 }
 
+import {
+  commentBlockCondition,
+  postAudienceCondition,
+  publicViewer,
+} from '../../posts/infrastructure/audience.js';
+import type { AudienceLookup } from '../../posts/infrastructure/audience.js';
+
 export class PgComments implements CommentStore {
   readonly #db: ServiceDatabase;
   readonly #roundingMinutes: () => number;
+  readonly #audience: AudienceLookup | undefined;
   readonly #mentions: Mentions | undefined;
 
   constructor(
     db: ServiceDatabase,
     roundingMinutes: () => number,
     mentions?: Mentions,
+    audience?: AudienceLookup,
   ) {
     this.#db = db;
     this.#mentions = mentions;
+    this.#audience = audience;
     this.#roundingMinutes = roundingMinutes;
   }
 
@@ -146,11 +156,12 @@ export class PgComments implements CommentStore {
     const topLevel = thread === 'comments';
     const match = topLevel ? matchPostId(id) : matchCommentId(id);
     if (!match) return undefined;
+    const viewer = (await this.#audience?.(actor)) ?? publicViewer;
     const scope = topLevel
-      ? sql`SELECT p.id, p.id AS post_id FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost})`
+      ? sql`SELECT p.id, p.id AS post_id FROM posts p WHERE ${match} AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)})`
       : sql`SELECT c.id, p.id AS post_id FROM comments c JOIN posts p ON p.id = c.post_id
-        WHERE ${match} AND c.parent_id IS NULL AND c.status IN ('visible', 'removed')
-          AND p.status = 'visible' AND (${publicSlicePost})`;
+        WHERE ${match} AND (${commentBlockCondition(viewer)}) AND c.parent_id IS NULL AND c.status IN ('visible', 'removed')
+          AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)})`;
     const inThread = topLevel
       ? sql`c.post_id = scope.id AND c.parent_id IS NULL AND (
           c.status = 'visible' AND (${activeComment}) OR (c.status = 'removed' AND EXISTS (
@@ -172,7 +183,7 @@ export class PgComments implements CommentStore {
       LEFT JOIN LATERAL (
         SELECT ${projection(actor, this.#roundingMinutes())}
         FROM comments c ${references}
-        WHERE ${inThread} ${after}
+        WHERE ${inThread} AND (${commentBlockCondition(viewer)}) ${after}
         ORDER BY c.created_at, c.id LIMIT ${limit}
       ) item ON true
       ORDER BY item."positionCreatedAt", item."positionId"
@@ -211,6 +222,7 @@ export class PgComments implements CommentStore {
   async create(actor: string, id: string, draft: CommentDraft) {
     const match = matchPostId(id);
     if (!match) return 'not_found';
+    const viewer = (await this.#audience?.(actor)) ?? publicViewer;
     return this.#db.transaction(async (tx) => {
       const [post] = await tx.execute<{
         id: string;
@@ -221,7 +233,7 @@ export class PgComments implements CommentStore {
           SELECT 1 FROM anonymous_authorship a
           WHERE a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
         ) AS mine
-        FROM posts p WHERE ${match} AND p.status = 'visible' AND (${publicSlicePost}) FOR NO KEY UPDATE OF p
+        FROM posts p WHERE ${match} AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)}) FOR NO KEY UPDATE OF p
       `);
       if (!post) return 'not_found';
       let parentId = null;
@@ -234,7 +246,7 @@ export class PgComments implements CommentStore {
           parent_id: string | null;
         }>(sql`
           SELECT c.id, c.parent_id FROM comments c
-          WHERE ${parentMatch} AND c.post_id = ${post.id} AND c.status = 'visible' AND (${activeComment})
+          WHERE ${parentMatch} AND (${commentBlockCondition(viewer)}) AND c.post_id = ${post.id} AND c.status = 'visible' AND (${activeComment})
           FOR NO KEY UPDATE OF c
         `);
         if (!parent) return 'not_found';
@@ -316,11 +328,12 @@ export class PgComments implements CommentStore {
   async edit(actor: string, id: string, body: string) {
     const match = matchCommentId(id);
     if (!match) return false;
+    const viewer = (await this.#audience?.(actor)) ?? publicViewer;
     return this.#db.transaction(async (tx) => {
       const [comment] = await tx.execute<{ id: string }>(sql`
         UPDATE comments c SET body = ${body}
         FROM posts p
-        WHERE p.id = c.post_id AND p.status = 'visible' AND (${publicSlicePost})
+        WHERE p.id = c.post_id AND p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)})
           AND ${match} AND (${ownsComment(actor)})
           AND c.status = 'visible' AND (${activeComment})
         RETURNING c.id

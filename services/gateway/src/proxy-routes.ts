@@ -271,6 +271,43 @@ export function registerProxyRoutes(
           }
 
           if (
+            definition.route === p1Routes.createPost &&
+            principal &&
+            permissions
+          ) {
+            const parsed = newPost.safeParse(request.body);
+            if (!parsed.success) return invalidInput();
+            const post = parsed.data;
+            const audience = post.audience;
+            if (audience && 'spaceId' in audience && audience.spaceId) {
+              const result = await permissions.space(
+                principal.userId,
+                'schoolId' in audience ? audience.schoolId : audience.groupId,
+                audience.spaceId,
+                request.id,
+              );
+              if (
+                !result?.member ||
+                !hasPermission(BigInt(result.permissions), 'VIEW_SPACE') ||
+                !hasPermission(BigInt(result.permissions), 'POST') ||
+                (post.anonymous &&
+                  !hasPermission(
+                    BigInt(result.permissions),
+                    'POST_ANONYMOUS',
+                  )) ||
+                (post.mediaIds?.length &&
+                  !hasPermission(BigInt(result.permissions), 'ATTACH_MEDIA'))
+              ) {
+                const problem = p1Failure('p1.forbidden');
+                return reply
+                  .code(problem.status)
+                  .type('application/problem+json')
+                  .send(problem);
+              }
+            }
+          }
+
+          if (
             'spacePermission' in definition &&
             definition.spacePermission &&
             principal &&

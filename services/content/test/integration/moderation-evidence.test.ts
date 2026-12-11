@@ -71,7 +71,7 @@ it('ghim đúng phiên bản, giữ qua hết hạn và xoá bài, không chứa
   const caseId = randomUUID();
   const target = { targetType: 'post', targetId: post.id } as const;
   await db.execute(
-    sql`UPDATE posts SET body = 'Bản chỉnh sửa' WHERE id = ${post.id}`,
+    sql`UPDATE posts SET body = 'Bản chỉnh sửa' WHERE coalesce(public_id, id) = ${post.id}`,
   );
   expect(await evidence.version(target)).toMatchObject({
     version: 2,
@@ -86,7 +86,7 @@ it('ghim đúng phiên bản, giữ qua hết hạn và xoá bài, không chứa
     reach: 0,
   });
   await db.execute(
-    sql`UPDATE posts SET expires_at = now() - interval '2 hours' WHERE id = ${post.id}`,
+    sql`UPDATE posts SET expires_at = now() - interval '2 hours' WHERE coalesce(public_id, id) = ${post.id}`,
   );
   expect(await posts.list(reporterId, undefined, 10, 'visible')).toHaveLength(
     0,
@@ -166,7 +166,8 @@ it('thay đổi hiển thị theo đúng hồ sơ và không mở bài có phạ
   );
   const groupId = randomUUID();
   await db.execute(
-    sql`UPDATE posts SET scope_type = 'group', scope_id = ${groupId} WHERE id = ${post.id}`,
+    sql`UPDATE posts SET scope_type = 'group', scope_id = ${groupId}, school_id = ${randomUUID()},
+      audience_key = ${'group:' + groupId + ':members'} WHERE coalesce(public_id, id) = ${post.id}`,
   );
   expect(
     (await posts.list(reporterId, undefined, 100, 'visible')).map(

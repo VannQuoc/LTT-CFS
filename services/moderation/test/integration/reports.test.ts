@@ -83,6 +83,32 @@ const caseLimits = {
   appeal: 14,
 };
 const platform = { tier: 'platform' } as const;
+
+it('mở đúng cấp từ phạm vi đã biết dù bản ghim không còn', async () => {
+  const schoolId = randomUUID();
+  const groupId = randomUUID();
+  for (const [tier, group, school] of [
+    ['platform', null, null],
+    ['school', null, schoolId],
+    ['group', groupId, schoolId],
+  ] as const) {
+    const input = report();
+    expect(
+      await reports.submit(randomUUID(), input, limits, async () => ({
+        available: false,
+        groupId: group,
+        schoolId: school,
+      })),
+    ).toMatchObject({ id: expect.any(String) });
+    expect(
+      await db.execute(sql`
+        SELECT tier, group_id, school_id, evidence_available FROM cases WHERE target_id = ${input.targetId}
+      `),
+    ).toEqual([
+      { tier, group_id: group, school_id: school, evidence_available: false },
+    ]);
+  }
+});
 const rule = { rule: 'spam', reason: 'Vi phạm quy tắc đăng bài' };
 const allowedUser = (
   scope: Scope,

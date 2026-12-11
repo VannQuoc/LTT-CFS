@@ -1,4 +1,10 @@
-import type { Draft, Post, PostPosition, PostStatus } from '../domain/post.js';
+import type {
+  Draft,
+  Post,
+  PostPlacement,
+  PostPosition,
+  PostStatus,
+} from '../domain/post.js';
 
 export class InvalidPostMedia extends Error {}
 
@@ -10,7 +16,9 @@ export interface PostStore {
     post: Draft,
     displayName: string | null,
     accountId?: string,
+    placement?: PostPlacement,
   ): Promise<Post>;
+  read?(actor: string, id: string): Promise<Post | undefined>;
   edit(
     actor: string,
     id: string,
@@ -22,6 +30,7 @@ export interface PostStore {
     cursor: PostPosition | undefined,
     limit: number,
     status?: PostStatus,
+    viewerScoped?: boolean,
   ): Promise<{ post: Post; position: PostPosition }[]>;
   remove(actor: string, id: string, page?: PagePostWrite): Promise<boolean>;
   moderate(actor: string, id: string, hidden: boolean): Promise<boolean>;
@@ -36,6 +45,11 @@ export function publicPost(post: Post) {
     anonymous: post.anonymous,
     author: post.anonymous ? null : post.author,
     mine: post.mine,
+    ...(post.commentCount !== undefined && { commentCount: post.commentCount }),
+    ...(post.confessionNumber !== undefined && {
+      confessionNumber: post.confessionNumber,
+    }),
+    ...(post.audience && { audience: post.audience }),
     ...(post.mentions?.length && { mentions: post.mentions }),
     ...(post.mediaIds?.length && { mediaIds: post.mediaIds }),
   };
@@ -47,8 +61,12 @@ export async function listPage(
   cursor: PostPosition | undefined,
   limit: number,
   status?: PostStatus,
+  viewerScoped?: boolean,
 ) {
-  const rows = await store.list(actor, cursor, limit + 1, status);
+  const rows =
+    viewerScoped === undefined
+      ? await store.list(actor, cursor, limit + 1, status)
+      : await store.list(actor, cursor, limit + 1, status, viewerScoped);
   const items = rows.slice(0, limit);
   const last = items.at(-1);
   return {

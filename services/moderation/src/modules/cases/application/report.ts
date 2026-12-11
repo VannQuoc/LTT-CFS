@@ -1,7 +1,7 @@
 import type { ModerationReport } from '../domain/report.js';
 
 export type EvidenceHold =
-  | { available: false }
+  | { available: false; groupId?: string | null; schoolId?: string | null }
   | {
       available: true;
       groupId: string | null;

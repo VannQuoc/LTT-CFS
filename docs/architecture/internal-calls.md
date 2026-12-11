@@ -59,6 +59,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `content` | `POST /internal/v1/admin/comments/:id/hide` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `POST /internal/v1/admin/comments/:id/restore` | `SYSTEM_ADMIN` | `gateway` |
 | `content` | `GET /internal/v1/content/feed` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |
 | `content` | `POST /internal/v1/content/posts` | `OWN_SESSION` | `gateway` |
 | `content` | `PATCH /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |
 | `content` | `DELETE /internal/v1/content/posts/:id` | `OWN_SESSION` | `gateway` |

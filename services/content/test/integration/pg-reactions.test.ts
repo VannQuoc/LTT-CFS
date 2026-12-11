@@ -47,6 +47,7 @@ beforeAll(async () => {
       '0006_notification_activity.sql',
       '0007_media.sql',
       '0008_act_as.sql',
+      '0010_post_audiences.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${file}`, import.meta.url),
@@ -261,13 +262,17 @@ it('trộn bài và bình luận theo thứ tự, bỏ ID không thấy và ch�
   await posts.moderate(owner, hiddenPost.id, true);
   const [hiddenIds] = await db.execute<{
     comment_id: string;
+    post_id: string;
     post_public_id: string;
   }>(sql`
-    SELECT c.id AS comment_id, p.public_id AS post_public_id
+    SELECT c.id AS comment_id, p.id AS post_id, p.public_id AS post_public_id
     FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.public_id = ${anonymous.id}`);
   if (!hiddenIds) throw new Error('Thiếu ID của nội dung ẩn danh.');
-  const { comment_id: internalCommentId, post_public_id: publicPostId } =
-    hiddenIds;
+  const {
+    comment_id: internalCommentId,
+    post_id: internalPostId,
+    post_public_id: publicPostId,
+  } = hiddenIds;
 
   expect((await change('comments', internalCommentId, 'like')).statusCode).toBe(
     404,
@@ -286,13 +291,14 @@ it('trộn bài và bình luận theo thứ tự, bỏ ID không thấy và ch�
     mine: 'love',
   });
   expect((await change('posts', publicPostId, 'haha')).statusCode).toBe(200);
+  expect((await change('posts', internalPostId, 'haha')).statusCode).toBe(404);
   const items = await batch({
     posts: [
       publicPostId,
       randomUUID(),
       hiddenPost.id,
       first.id,
-      confession.id,
+      internalPostId,
     ].join(','),
     comments: [
       named.id,
@@ -311,13 +317,6 @@ it('trộn bài và bình luận theo thứ tự, bỏ ID không thấy và ch�
       mine: 'haha',
     },
     { target: 'post', id: first.id, counts: {}, total: 0, mine: null },
-    {
-      target: 'post',
-      id: confession.id,
-      counts: { haha: 1 },
-      total: 1,
-      mine: 'haha',
-    },
     { target: 'comment', id: named.id, counts: {}, total: 0, mine: null },
     {
       target: 'comment',
@@ -328,6 +327,7 @@ it('trộn bài và bình luận theo thứ tự, bỏ ID không thấy và ch�
     },
   ]);
   expect(JSON.stringify(items)).not.toContain(internalCommentId);
+  expect(JSON.stringify(items)).not.toContain(internalPostId);
 });
 
 it('dọn cảm xúc khi xóa bài và xóa dây chuyền bình luận', async () => {

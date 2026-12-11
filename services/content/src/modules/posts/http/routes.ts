@@ -7,7 +7,8 @@ import {
   feedQuery,
   internalNewPost,
   p1Routes,
-  postItem,
+  currentPostItem,
+  currentAdminPostItem,
   postId,
   postParams,
 } from '@ltt/contracts';
@@ -20,6 +21,7 @@ import {
   publicPost,
 } from '../application/posts.js';
 import type { ManagerLookup } from '../infrastructure/community.js';
+import type { PostPlacementLookup } from '../infrastructure/audience.js';
 import type { PostStore } from '../application/posts.js';
 import type { createCursorCodec } from './cursor.js';
 
@@ -35,12 +37,14 @@ export function registerPostRoutes(
     limits,
     confessionsEnabled,
     managerLookup,
+    placementLookup,
   }: ContentRouteAuth & {
     store: PostStore;
     cursors: ReturnType<typeof createCursorCodec>;
     limits(): { maxBody: number; pageSize: number; maxPageSize: number };
     confessionsEnabled(): boolean;
     managerLookup?: ManagerLookup;
+    placementLookup?: PostPlacementLookup;
   },
 ) {
   const route = contentRoute(server, { verifyService, verifyAccess });
@@ -61,13 +65,19 @@ export function registerPostRoutes(
     }
     if (!anonymous && !displayName) return failure(reply, 'p1.invalid_request');
     try {
-      const post = await store.create(
+      const name = anonymous ? null : (displayName ?? null);
+      const placement = await placementLookup?.(
         actor,
         input.data,
-        anonymous ? null : (displayName ?? null),
-        ...(actingAccount ? ([actingAccount] as const) : []),
+        actingAccount,
       );
-      return reply.code(201).send(postItem.parse(publicPost(post)));
+      if (placementLookup && !placement) return failure(reply, 'p1.forbidden');
+      const post = placement
+        ? await store.create(actor, input.data, name, actingAccount, placement)
+        : actingAccount
+          ? await store.create(actor, input.data, name, actingAccount)
+          : await store.create(actor, input.data, name);
+      return reply.code(201).send(currentPostItem.parse(publicPost(post)));
     } catch (error) {
       if (error instanceof InvalidPostMedia)
         return failure(reply, 'p1.invalid_request');
@@ -83,11 +93,26 @@ export function registerPostRoutes(
     const limit = query.data.limit ?? Math.min(pageSize, maxPageSize);
     if (cursor === null || limit > maxPageSize)
       return failure(reply, 'p1.invalid_request');
-    const page = await listPage(store, actor, cursor, limit, 'visible');
+    const page = await listPage(
+      store,
+      actor,
+      cursor,
+      limit,
+      'visible',
+      placementLookup ? true : undefined,
+    );
     return feedPage.parse({
       nextCursor: cursors.encode(page.next, feedPurpose),
-      items: page.items.map(publicPost),
+      items: page.items.map((post) => currentPostItem.parse(publicPost(post))),
     });
+  });
+
+  route(p1Routes.readPost, async (actor, request, reply) => {
+    const params = postParams.safeParse(request.params);
+    if (!params.success) return failure(reply, 'p1.invalid_request');
+    const post = await store.read?.(actor, params.data.id);
+    if (!post) return failure(reply, 'p1.not_found');
+    return currentPostItem.parse(publicPost(post));
   });
 
   route(p1Routes.posts, async (actor, request, reply) => {
@@ -103,13 +128,16 @@ export function registerPostRoutes(
       cursor,
       Math.min(pageSize, maxPageSize),
       query.data.status,
+      placementLookup ? false : undefined,
     );
     return adminPostPage.parse({
       nextCursor: cursors.encode(page.next, purpose),
-      items: page.items.map((post) => ({
-        ...publicPost(post),
-        status: post.status,
-      })),
+      items: page.items.map((post) =>
+        currentAdminPostItem.parse({
+          ...publicPost(post),
+          status: post.status,
+        }),
+      ),
     });
   });
 

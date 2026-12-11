@@ -208,6 +208,7 @@ async function verifyErasurePermissions(dial) {
     'evt.content.post.removed.v1',
     'evt.content.post.deleted.v1',
   ];
+  const audienceChanged = 'evt.community.audience.changed.v1';
   const communityActivity = [
     'evt.community.follow.created.v1',
     'evt.community.friend.requested.v1',
@@ -245,6 +246,7 @@ async function verifyErasurePermissions(dial) {
       consumers: {
         'content-user-erasure': [erased],
         'content-moderation-closed': [caseClosed],
+        'content-audience': [audienceChanged],
       },
       publishes: [
         contentDone,
@@ -255,7 +257,7 @@ async function verifyErasurePermissions(dial) {
     },
     community: {
       consumers: { 'community-user-erasure': [erased] },
-      publishes: [communityDone, ...communityActivity],
+      publishes: [communityDone, audienceChanged, ...communityActivity],
     },
   };
   roles.settings = {
@@ -331,6 +333,7 @@ async function verifyErasurePermissions(dial) {
         exportRequested,
         ...exportCompleted,
         ...contentActivity,
+        audienceChanged,
         ...communityActivity,
         ...moderationActivity,
         ...campusActivity,

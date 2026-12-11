@@ -1,9 +1,12 @@
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { communityRoutes, permissionBit } from '@ltt/contracts';
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import type { ManagerLookup } from '../src/modules/posts/infrastructure/community.js';
 import type { PostStore } from '../src/modules/posts/application/posts.js';
 import { createCursorCodec } from '../src/modules/posts/http/cursor.js';
 import { registerPostRoutes } from '../src/modules/posts/http/routes.js';
+import { createPostAudienceClient } from '../src/modules/posts/infrastructure/audience.js';
 
 const owner = '01900000-0000-7000-8000-000000000011';
 const admin = '01900000-0000-7000-8000-000000000012';
@@ -13,7 +16,7 @@ const author = { id: owner, displayName: 'Tác giả riêng tư' };
 const cursors = createCursorCodec(Buffer.alloc(32, 1));
 const position = { id, createdAt: '2026-12-03T09:47:31.123Z' };
 const anonymous = {
-  id,
+  id: publicId,
   body: 'Bài ẩn danh',
   createdAt: '2026-12-03T09:00:00.000Z',
   anonymous: true,
@@ -30,6 +33,7 @@ async function fixture(
     create: vi.fn(async (_actor, draft, displayName, accountId) => ({
       ...anonymous,
       ...draft,
+      id: draft.anonymous ? publicId : id,
       author:
         accountId && displayName ? { id: accountId, displayName } : author,
       mine: !accountId,
@@ -148,7 +152,7 @@ it('đọc trang tiếp theo của feed bằng con trỏ do HTTP trả về', as
   };
   const first = { post: { ...anonymous, mine: true }, position };
   const second = {
-    post: { ...first.post, id: older.id },
+    post: { ...first.post, id: older.id, anonymous: false },
     position: older,
   };
   vi.mocked(store.list).mockResolvedValueOnce([first, second]);
@@ -162,7 +166,7 @@ it('đọc trang tiếp theo của feed bằng con trỏ do HTTP trả về', as
     expect(page1.statusCode).toBe(200);
     const cursor = (page1.json() as { nextCursor: string }).nextCursor;
     expect(cursor).toMatch(/^[A-Za-z0-9_-]{70}$/u);
-    expect(page1.json()).toMatchObject({ items: [{ id }] });
+    expect(page1.json()).toMatchObject({ items: [{ id: publicId }] });
     expect(store.list).toHaveBeenNthCalledWith(
       1,
       owner,
@@ -189,6 +193,70 @@ it('đọc trang tiếp theo của feed bằng con trỏ do HTTP trả về', as
     );
   } finally {
     await app.close();
+  }
+});
+
+it('kiểm quyền hiện tại cho bài ẩn danh có ảnh trong đúng không gian', async () => {
+  const groupId = randomUUID();
+  const schoolId = randomUUID();
+  const spaceId = randomUUID();
+  const { privateKey } = generateKeyPairSync('ed25519');
+  const client = createPostAudienceClient({
+    COMMUNITY_ORIGIN: 'http://community.test',
+    SERVICE_SIGNING_KEY: privateKey
+      .export({ type: 'pkcs8', format: 'pem' })
+      .toString(),
+    STARTUP_TIMEOUT_MS: 1000,
+  });
+  const required = [
+    permissionBit.VIEW_SPACE,
+    permissionBit.POST,
+    permissionBit.POST_ANONYMOUS,
+    permissionBit.ATTACH_MEDIA,
+  ];
+  const bits = required.reduce((a, b) => a | b, 0n);
+  let allowed = bits;
+  const fetcher = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      expect(url.pathname).toBe(communityRoutes.permissionCheck.path);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        userId: owner,
+        groupId,
+        spaceId,
+        includeScope: 'true',
+        requireActive: 'true',
+      });
+      return Response.json({
+        permissions: allowed.toString(),
+        member: true,
+        scope: { type: 'club', schoolId },
+      });
+    });
+  try {
+    const draft = {
+      body: 'Bài trong nhóm',
+      anonymous: true,
+      mediaIds: [randomUUID()],
+      audience: { kind: 'group-members', groupId, spaceId },
+    } as const;
+    const post = { ...draft, mediaIds: [...draft.mediaIds] };
+    for (const flag of required) {
+      allowed = bits & ~flag;
+      expect(await client.placement(owner, post)).toBeUndefined();
+    }
+    allowed = bits;
+    expect(await client.placement(owner, post)).toEqual({
+      key: `group:${groupId}:members`,
+      schoolId,
+      scopeId: groupId,
+      scopeType: 'group',
+      spaceId,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(5);
+  } finally {
+    fetcher.mockRestore();
   }
 });
 
@@ -236,7 +304,7 @@ it('che tác giả ở màn tạo, feed và quản trị ngay cả khi adapter t
       null,
     );
     const expected = {
-      id,
+      id: publicId,
       body: anonymous.body,
       createdAt: anonymous.createdAt,
       anonymous: true,

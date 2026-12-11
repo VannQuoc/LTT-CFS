@@ -21,6 +21,7 @@ export function registerContentNotificationRoute(
   database: DbSession,
   verify: ReturnType<typeof createServiceTokenVerifier>,
   options: ReturnType<typeof env.read>,
+  audience: import('../../posts/infrastructure/audience.js').AudienceLookup,
 ) {
   const sign = createServiceTokenSigner('content', options.SERVICE_SIGNING_KEY);
   const route = communityRoutes.notificationRecipient;
@@ -66,7 +67,12 @@ export function registerContentNotificationRoute(
         const query = contentNotificationQuery.safeParse(request.query);
         if (!query.success) return failure(reply, 'p1.invalid_request');
         return contentNotificationResult.parse(
-          await findNotificationRecipient(database, query.data, allowed),
+          await findNotificationRecipient(
+            database,
+            query.data,
+            allowed,
+            audience,
+          ),
         );
       } catch {
         return failure(reply, 'p1.unavailable');
