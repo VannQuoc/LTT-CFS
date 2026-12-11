@@ -1,0 +1,284 @@
+// Dữ liệu dev cho các tuyến campus (chỉ chạy khi NEXT_PUBLIC_LTT_FIXTURES=1).
+// Hình dạng bám docs/api/campus.md để màn hình chạy y như với gateway thật.
+
+type Review = {
+  id: string;
+  version: number;
+  anonymous: boolean;
+  scores: Record<string, number>;
+  body: string;
+  publishedAt: string;
+  authorId?: string;
+  owner: string;
+};
+
+const criteria = ['clarity', 'support', 'fairness'];
+const uuid = (n: number) =>
+  '01948800-0000-4000-8000-' + String(n).padStart(12, '0');
+const teachers = [
+  ['Lê Thị Thu', 'Hoá học'],
+  ['Nguyễn Văn An', 'Toán'],
+  ['Trần Minh Khoa', 'Vật lý'],
+  ['Phạm Ngọc Hân', 'Ngữ văn'],
+  ['Võ Thanh Tâm', 'Tiếng Anh'],
+  ['Đặng Hoài Nam', 'Sinh học'],
+].map(([name, subject], index) => ({
+  id: uuid(100 + index),
+  name: name!,
+  subject: subject!,
+}));
+const reviews = new Map<string, Review[]>(
+  teachers.map(({ id }, index) => [
+    id,
+    index > 3
+      ? []
+      : [
+          {
+            id: uuid(200 + index),
+            version: 1,
+            anonymous: true,
+            scores: { clarity: 5, fairness: 4, support: 5 },
+            body: 'Giảng chậm và kỹ, hỏi lại bao nhiêu lần cô cũng giải thích. Bài tập về nhà hơi nhiều.',
+            publishedAt: '2026-12-08T09:00:00Z',
+            owner: 'someone',
+          },
+          {
+            id: uuid(300 + index),
+            version: 1,
+            anonymous: false,
+            authorId: uuid(900),
+            scores: { clarity: 4, fairness: 5, support: 4 },
+            body: 'Chấm công bằng, có đáp án chi tiết sau mỗi bài kiểm tra.',
+            publishedAt: '2026-12-05T02:00:00Z',
+            owner: 'someone',
+          },
+        ],
+  ]),
+);
+const categories = [
+  ['Ăn sáng', 'sun', 'peach'],
+  ['Ăn trưa', 'bowl', 'mint'],
+  ['Ăn vặt', 'cookie', 'butter'],
+  ['Đồ uống', 'cup', 'sky'],
+].map(([name, iconKey, colourToken], index) => ({
+  id: uuid(400 + index),
+  name: name!,
+  iconKey: iconKey!,
+  colourToken: colourToken!,
+}));
+const school = { lng: 105.7835, lat: 10.0341 };
+const places = [
+  ['Bánh mì cô Ba', 0, 15_000, 25_000, '6:00–9:30', 4.6, 0.0012, 0.0006],
+  [
+    'Cơm tấm Sân Trường',
+    1,
+    30_000,
+    45_000,
+    '10:30–13:30',
+    4.3,
+    -0.0021,
+    0.0011,
+  ],
+  ['Trà tắc cổng sau', 3, 10_000, 20_000, '14:00–21:00', 4.8, 0.0004, -0.0018],
+  [
+    'Bánh tráng trộn chú Tư',
+    2,
+    15_000,
+    30_000,
+    '15:00–19:00',
+    4.1,
+    0.0031,
+    0.0024,
+  ],
+  ['Bún bò Ngã Ba', 1, 35_000, 50_000, '6:00–13:00', 3.9, -0.0042, -0.0009],
+  ['Xôi gà Bảy Hiền', 0, 20_000, 35_000, '5:30–9:00', null, 0.0016, -0.0033],
+].map(([name, cat, min, max, hours, rating, dx, dy], index) => ({
+  id: uuid(500 + index),
+  categoryId: categories[cat as number]!.id,
+  name: name as string,
+  location: {
+    lng: school.lng + (dx as number),
+    lat: school.lat + (dy as number),
+  },
+  priceMin: min as number,
+  priceMax: max as number,
+  hours: hours as string,
+  mediaIds: [] as string[],
+  reviewCount: rating === null ? 0 : 12 + index * 3,
+  rating: rating as number | null,
+}));
+const placeReviews = new Map<
+  string,
+  { rating: number; body: string; authorId: string }[]
+>(
+  places.map(({ id, rating }) => [
+    id,
+    rating === null
+      ? []
+      : [
+          {
+            rating: 5,
+            body: 'Đông nhưng ra món nhanh, giá hợp túi học sinh.',
+            authorId: uuid(901),
+          },
+        ],
+  ]),
+);
+
+function averages(list: Review[]) {
+  const sums: Record<string, number> = {};
+  for (const { scores } of list)
+    for (const [key, value] of Object.entries(scores))
+      sums[key] = (sums[key] ?? 0) + value;
+  const result: Record<string, number> = {};
+  for (const [key, sum] of Object.entries(sums))
+    result[key] = Math.round((sum / list.length) * 10) / 10;
+  return result;
+}
+
+function summary(teacher: (typeof teachers)[number]) {
+  const list = reviews.get(teacher.id) ?? [];
+  const avg = averages(list);
+  const values = Object.values(avg);
+  return {
+    ...teacher,
+    reviewCount: list.length,
+    averages: avg,
+    rating: values.length
+      ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) /
+        10
+      : null,
+  };
+}
+
+function publicReview(review: Review) {
+  const copy: Partial<Review> = { ...review };
+  delete copy.owner;
+  return copy;
+}
+const distance = (a: { lng: number; lat: number }, b: typeof a) =>
+  Math.hypot((a.lng - b.lng) * 109_500, (a.lat - b.lat) * 110_600);
+
+/** Trả Response nếu đường dẫn thuộc campus, ngược lại trả null. */
+export function fakeCampus(
+  path: string,
+  method: string,
+  query: URLSearchParams,
+  body: unknown,
+  viewer: string,
+): Response | null {
+  const match = /^\/api\/v1\/campus\/[^/]+(\/.*)$/u.exec(path);
+  if (!match) return null;
+  const route = match[1]!;
+  const notFound = () =>
+    Response.json({ code: 'p1.not_found' }, { status: 404 });
+
+  if (route === '/teachers' && method === 'GET') {
+    const name = (query.get('name') ?? '').toLowerCase();
+    const subject = query.get('subject');
+    return Response.json(
+      teachers
+        .filter(
+          (t) =>
+            (!name ||
+              (t.name + ' ' + t.subject).toLowerCase().includes(name)) &&
+            (!subject || t.subject === subject),
+        )
+        .map(summary),
+    );
+  }
+  const teacherMatch = /^\/teachers\/([^/]+)(\/my-review)?$/u.exec(route);
+  if (teacherMatch) {
+    const teacher = teachers.find(({ id }) => id === teacherMatch[1]);
+    if (!teacher) return notFound();
+    const list = reviews.get(teacher.id)!;
+    if (teacherMatch[2] && method === 'PUT') {
+      const input = body as Omit<Review, 'id' | 'version' | 'owner'>;
+      const existing = list.find(({ owner }) => owner === viewer);
+      const review: Review = {
+        id:
+          existing?.id ??
+          uuid(700 + list.length + teachers.indexOf(teacher) * 10),
+        version: (existing?.version ?? 0) + 1,
+        anonymous: existing?.anonymous ?? input.anonymous,
+        scores: input.scores,
+        body: input.body,
+        publishedAt: new Date(
+          Math.floor(Date.now() / 600_000) * 600_000,
+        ).toISOString(),
+        ...((existing?.anonymous ?? input.anonymous)
+          ? {}
+          : { authorId: uuid(999) }),
+        owner: viewer,
+      };
+      if (existing) list.splice(list.indexOf(existing), 1, review);
+      else list.unshift(review);
+      return Response.json(publicReview(review));
+    }
+    const mine = list.find(({ owner }) => owner === viewer);
+    return Response.json({
+      ...summary(teacher),
+      criteria,
+      scoreMin: 1,
+      scoreMax: 5,
+      reviews: list.map(publicReview),
+      myReview: mine ? publicReview(mine) : null,
+    });
+  }
+  if (route === '/map')
+    return Response.json({
+      viewport: {
+        west: school.lng - 0.01,
+        south: school.lat - 0.008,
+        east: school.lng + 0.01,
+        north: school.lat + 0.008,
+      },
+      categories,
+      labels: [],
+    });
+  if (route === '/places/search' && method === 'POST') {
+    const filter = body as {
+      categoryId?: string;
+      maxPrice?: number;
+      minRating?: number;
+      near?: { lng: number; lat: number; meters: number };
+    };
+    return Response.json(
+      places
+        .filter(
+          (p) =>
+            (!filter.categoryId || p.categoryId === filter.categoryId) &&
+            (filter.maxPrice === undefined || p.priceMin <= filter.maxPrice) &&
+            (filter.minRating === undefined ||
+              (p.rating ?? 0) >= filter.minRating) &&
+            (!filter.near ||
+              distance(p.location, filter.near) <= filter.near.meters),
+        )
+        .map((p) => ({
+          ...p,
+          reviewCount: placeReviews.get(p.id)!.length + p.reviewCount,
+        })),
+    );
+  }
+  const placeMatch = /^\/places\/([^/]+)(\/my-review)?$/u.exec(route);
+  if (placeMatch) {
+    const place = places.find(({ id }) => id === placeMatch[1]);
+    if (!place) return notFound();
+    const list = placeReviews.get(place.id)!;
+    if (placeMatch[2] && method === 'PUT') {
+      list.unshift({
+        ...(body as { rating: number; body: string }),
+        authorId: uuid(999),
+      });
+      return Response.json({ ok: true });
+    }
+    return Response.json({ ...place, reviews: list });
+  }
+  if (route === '/contributions' && method === 'POST')
+    return Response.json({
+      id: uuid(800 + Math.floor(Math.random() * 1000)),
+      placeId: (body as { placeId?: string }).placeId ?? null,
+      status: 'pending',
+    });
+  return notFound();
+}
