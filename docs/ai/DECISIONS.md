@@ -377,3 +377,12 @@
 - **Vì sao**: Nếu chặn cũng lọc nội dung ẩn danh, người dùng chỉ cần chặn một người rồi xem confession nào biến mất là biết người đó viết gì (lộ danh tính qua kênh phụ). AGENTS.md cấm lộ người đăng ẩn danh ở bất kỳ đâu.
 - **Đừng đảo ngược khi**: Chưa có cơ chế không tạo kênh suy luận. Tính năng "Ẩn confession từ người này" của Plan 4 dòng 424 làm sau, chỉ áp cho confession đăng **sau** thời điểm chặn và cần chủ dự án duyệt thiết kế.
 - **Nguồn**: Review T13b của Claude; Plan 4 §14 dòng 424.
+
+## D-055 · Web đọc API bằng schema nới lỏng và tự chọn màu giấy confession
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: `apps/web/shared/api/p1-client.ts` dùng `z.object` (bỏ qua trường lạ) thay vì `strictObject` của `packages/contracts`, và luôn biến `author` của confession, bình luận ẩn danh thành `null` khi parse. Màu giấy confession lấy từ số `#CFS` (hoặc ID công khai khi chưa có số), danh sách lệch một màu khi hai note liền nhau trùng màu. Dữ liệu dùng TanStack Query, sheet dùng Vaul, toast dùng Sonner tự style (Plan 2 §5).
+- **Vì sao**: Backend thêm trường theo kiểu chỉ thêm (hashtags, saved…); client strict sẽ vỡ ngay khi server mới hơn web. DTO chưa có `note_color` (F03.R2) nên client phải tự chọn màu.
+- **Đừng đảo ngược khi**: Contracts chưa có bản schema nới lỏng cho client. Khi Content trả `noteColor`, dùng giá trị đó thay cho số `#CFS`.
+- **Nguồn**: docs/api/p1-slice.md, content-discovery.md, profiles-and-guest.md (nhánh backend); F03.R2; Plan 2 §4.4, §5.
+
