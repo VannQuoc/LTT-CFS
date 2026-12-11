@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: P1 backend và Campus C1 trên PR #37, bổ sung F04a + F11 trên nền `0cda562`.
+- **Issue**: T15d + F09, email thông báo, chặn địa chỉ dội, huỷ đăng ký một chạm, khoá quyền riêng tư (PR #39).
 - **Agent**: codex
-- **Trạng thái**: chờ review
-- **Mục tiêu**: Mở API hồ sơ cơ bản, bản xem trước bằng liên kết công khai và mã mời đăng ký.
-- **Tiêu chí xong**: Quyền xem hồ sơ và bài theo người xem, không có bài ẩn danh trên hồ sơ, giữ ảnh theo chủ, mã chia sẻ hết hạn và thu hồi được, mã đăng ký một lượt với hạn mức người và trường.
-- **Đã xong**: Backend và migration chưa commit. Tài liệu API, D-054 và ma trận gọi nội bộ đã cập nhật. Unit 709 ca của 13 gói qua lượt chạy và chạy lại đúng ca lỗi. PostgreSQL 18.4 đã kiểm tra Content 25, Community 61, Identity 44, Campus 4, Media 5. NATS 2.12.4 đạt 5 ca.
-- **Còn lại**: Review diff và CI. Chạy migration Community, Content và Identity trước khi mở tuyến Gateway. Tích hợp Valkey của Gateway cần container runtime. Giao diện và thử thách chống quét của khách theo luồng web.
-- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/profiles-and-guest.md` và `gh pr checks 37` sau khi đẩy commit.
-- **Cập nhật**: 2026-12-11 14:01 +07:00
+- **Trạng thái**: tạm dừng
+- **Mục tiêu**: Kênh email cho notification qua Resend, webhook Resend có kiểm chữ ký lưu bản băm địa chỉ bị dội, List-Unsubscribe một chạm, khoá quyền riêng tư F09 phía backend.
+- **Tiêu chí xong**: Spec ở scratchpad `task-email.md` của Claude; test chữ ký, chặn gửi, token huỷ đăng ký, địa chỉ không lưu ngoài identity.
+- **Đã xong**: Đã commit trên PR #39: T13b (672524e), sửa check-nats (ce52e9f), T13c (0cda562), F04a+F11 (a080b82). T15d dở dang chưa commit trên `a080b82` (khoảng 55 file: migration identity 0017, notification 0005, email-proxy gateway, email-signatures). Chưa chạy bộ kiểm tra cuối.
+- **Còn lại**: Codex hết hạn mức tới 18:02 +07:00. Hoàn thiện T15d, chạy toàn bộ lệnh kiểm tra, Claude review phần chữ ký webhook và lưu địa chỉ rồi commit.
+- **Lệnh tiếp tục**: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7` với lời nhắc "tiếp tục T15d từ chỗ dừng, xem git status trước".
+- **Cập nhật**: 2026-12-11 14:35 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-11 14:35 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Backend đi trước frontend sau khi PR #37 merge; mở PR #39.
+- **Đã làm**: Khởi động lại nhánh từ main (d9b288c). Commit T13b (672524e) sau khi sửa lỗi chặn làm lộ người viết confession (D-052), sửa check-nats (ce52e9f), T13c hashtag, bài đã lưu, tìm kiếm (0cda562), F04a+F11 hồ sơ, link công khai, lời mời (a080b82).
+- **Kiểm tra**: Codex: T13b 620 unit, tích hợp 89/89; T13c 706 unit, tích hợp Content 25, Community 59, Campus 4; F04a 709 unit, 139 ca PostgreSQL. CI PR #39 xanh ở ce52e9f.
+- **Quyết định**: D-051, D-052 chủ dự án đã duyệt; D-053, D-054 chờ duyệt.
+- **Tiếp theo**: Resume Codex cho T15d sau 18:02 (lệnh trong ACTIVE_TASK).
+- **Rủi ro**: T15d dở dang chưa commit; auto mode chặn `--force-with-lease`, sau khi PR merge thì khởi động lại nhánh từ origin/main để đẩy fast-forward.
+
 ## 2026-12-07 23:10 +07:00 · claude · claude/project-thread-jvl8wf
 - **Task**: Campus C1 cho bản ra mắt sớm theo yêu cầu chủ dự án.
 - **Đã làm**: Codex dựng service campus (f3f7fbd). Claude review ẩn danh của đánh giá giáo viên, sửa check-keys đòi khoá ký media không tồn tại (9ecef8e), sửa mặt nạ quyền community thiếu bit MODERATE_PLACES (8ea93a7).
@@ -218,10 +226,3 @@
 - **Quyết định**: D-032 giải quyết hai điểm chặn trước đó bằng UUID nil và lộ trình chuyển ID qua hai bản phát hành.
 - **Tiếp theo**: Claude review và commit. C1b sẽ trả UUID v4 cho bài ẩn danh và ràng buộc phiên bản ID theo loại bài.
 - **Rủi ro**: Content v0.2.0 trả 404 khi chủ bài xoá confession bằng UUID v7 và trả 400 khi nhận UUID v4 trực tiếp. API C1 chỉ phát UUID v7. Testcontainers thiếu Docker. Serena bị chặn khi tra symbol, hai script handoff gặp `spawnSync git EPERM`; đã bàn giao thủ công. Dùng pnpm 10.32.1 có sẵn vì `npx` gặp EPERM khi ghi cache npm.
-
-## 2026-12-03 18:35 +07:00 · claude · chore/web/design-lab
-- **Task**: Phòng mẫu 10 concept giao diện để chủ dự án chọn hướng.
-- **Đã làm**: `prototypes/design-lab/` không phụ thuộc thư viện: server tĩnh, trình xem (phím ←/→, 1–0, D, R, Esc), dữ liệu giả đủ tính năng, 10 concept × 10 màn (notebook, brutal, glass, bento, paper, terminal, clay, chat, swiss, neon), readme.
-- **Kiểm tra**: Playwright quét 200 màn ở 390/1440 px → 0 lỗi JS, 0 tràn ngang; soi ảnh từng concept; `node --check` mọi file JS → đạt; `node tools/agent-kit/check.mjs` → Kit đạt.
-- **Tiếp theo**: Chủ dự án chọn concept, sau đó làm lại `apps/web` theo concept đó và brand-explorer.
-- **Rủi ro**: Font tải từ Google Fonts nên cần mạng khi xem.
