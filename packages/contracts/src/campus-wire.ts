@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { placeSearchResults, searchQuery } from './search-wire.js';
 import { mediaEvidenceResult } from './media-wire.js';
 import type { PermissionName } from './permissions.js';
 
@@ -182,6 +183,15 @@ const admin = 'MANAGE_CAMPUS_DATA';
 const moderator = 'MODERATE_PLACES';
 const view = 'VIEW_SPACE';
 export const campusRoutes = {
+  searchPlaceNames: route(
+    'GET',
+    '/search/places',
+    view,
+    school,
+    searchQuery,
+    empty,
+    placeSearchResults,
+  ),
   teachers: route(
     'GET',
     '/teachers',

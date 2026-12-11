@@ -377,3 +377,11 @@
 - **Vì sao**: Nếu chặn cũng lọc nội dung ẩn danh, người dùng chỉ cần chặn một người rồi xem confession nào biến mất là biết người đó viết gì (lộ danh tính qua kênh phụ). AGENTS.md cấm lộ người đăng ẩn danh ở bất kỳ đâu.
 - **Đừng đảo ngược khi**: Chưa có cơ chế không tạo kênh suy luận. Tính năng "Ẩn confession từ người này" của Plan 4 dòng 424 làm sau, chỉ áp cho confession đăng **sau** thời điểm chặn và cần chủ dự án duyệt thiết kế.
 - **Nguồn**: Review T13b của Claude; Plan 4 §14 dòng 424.
+
+## D-053 · Hashtag, bài đã lưu và tìm kiếm theo quyền hiện hành
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: Lập chỉ mục hashtag trong giao dịch tạo/sửa bài và tính thịnh hành theo trường đã ghi nhận cùng quyền đọc của người xem. Dùng con trỏ feed cho hashtag, gắn con trỏ mục lưu với chủ tài khoản. Bản xuất mục lưu chỉ mang ID công khai và thời điểm lưu.
+- **Vì sao**: Dùng lại điều kiện quyền đọc T13b cho mọi đường đọc bài; nhóm chỉ xuất hiện với thành viên có quyền xem vì mô hình hiện tại chưa lưu chế độ khám phá nhóm. Mỗi service tìm trên DB riêng với `unaccent`, full-text và `pg_trgm`; Gateway cung cấp các tuyến theo loại để giao diện tải song song.
+- **Đừng đảo ngược khi**: Luôn áp dụng D-052 và bỏ dấu hiệu sở hữu khỏi kết quả tìm bài. Giữ từ điển bỏ dấu cố định khi dùng chỉ mục biểu thức hoặc xây lại chỉ mục khi đổi từ điển.
+- **Nguồn**: T13c, F02, Plan 2 §8.2, Plan 3 §5.14, Plan 4 §10, D-051, D-052.

@@ -5,6 +5,14 @@ export const privacyFeatures = defineFeatureSection(
   'privacy',
   'Quyền riêng tư',
   {
+    'privacy.searchable': toggle(
+      true,
+      'Xuất hiện khi tìm tài khoản',
+      'Cho người khác tìm tài khoản cá nhân bằng tên hoặc handle.',
+      ['user'],
+      ['community'],
+      { risk: 'high', failClosedValue: false },
+    ),
     'privacy.privateAccount': toggle(
       false,
       'Tài khoản riêng tư',

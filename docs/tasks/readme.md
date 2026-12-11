@@ -54,7 +54,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T11.15b | P1 | Consumer xoá, báo hoàn tất, phát lại và cập nhật cấu hình NATS | T11.15a | ◐ đang review |
 | T11.15c | P1 | Nhật ký xoá B2 Object Lock, đối soát B2 và diễn tập khôi phục | T11.15b | ◐ đang review |
 | T12 | P1 | `community` + phân quyền | T11 | ○ |
-| T13 | P1 | `content` + confession + feed | T12 | ○ (feed, bài đăng, quản trị và T13b chờ review và staging) |
+| T13 | P1 | `content` + confession + feed | T12 | ○ (feed, bài đăng, quản trị, T13b và backend T13c chờ review và staging) |
 | T14 | P1 | `media` | T13 | ○ |
 | T15 | P1 | `notification` | T13 | chờ review |
 | T16 | P1 | `moderation` | T13 | ○ |
@@ -167,6 +167,7 @@ Plan 3 §4.3; Plan 4 phần community. Hồ sơ, loại tài khoản + năng l�
 Plan 3 §5.1, §5.2, §5.3. Bài viết, bình luận 2 cấp, cảm xúc, confession (đăng ngay + tách danh tính: không lộ người đăng ở API, sự kiện, thông báo, log), feed fan-out khi đọc + audience keys, số đếm gộp ghi. Test chống lộ danh tính ẩn danh.
 
 - Lát cắt [P1 feed và quản trị](../api/p1-slice.md) đã có trong worktree. T13b thêm [phạm vi bài viết, audience keys, số #CFS và UUID công khai](../api/content-audiences.md). Còn confession theo lịch và các luồng sự kiện ngoài T13b.
+- T13c thêm [hashtag, bài đã lưu và tìm kiếm](../api/content-discovery.md). Tích hợp giao diện và các phần F02 ngoài lát cắt này theo phạm vi riêng.
 - Bình luận 2 cấp, biệt danh ẩn danh (C3) và cảm xúc (C4) đã có trên nhánh `claude/project-thread-jvl8wf`.
 
 ### T14 — `media` (P1)

@@ -149,8 +149,8 @@ export function postAudienceCondition(viewer: Snapshot) {
   const blocked = sql.param(viewer.blockedUserIds);
   return sql`p.audience_key = ANY(${sql.param(viewer.keys)}::text[])
     AND (p.space_id IS NULL OR p.space_id = ANY(${sql.param(viewer.spaces)}::uuid[]))
-    AND NOT coalesce(p.actor_user_id = ANY(${blocked}::uuid[])
-      OR (NOT p.anonymous AND p.author_account_id IS NULL AND p.author_id = ANY(${blocked}::uuid[])), false)`;
+    AND (p.anonymous OR NOT coalesce(p.actor_user_id = ANY(${blocked}::uuid[])
+      OR (p.author_account_id IS NULL AND p.author_id = ANY(${blocked}::uuid[])), false))`;
   // D-052: chặn không lọc nội dung ẩn danh, nếu không người chặn suy ra được ai viết confession nào.
 }
 

@@ -312,6 +312,18 @@ export const mentionLookupResult = z
   .max(mentionLookupBatchSize);
 
 export const communityRoutes = {
+  searchAccounts: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/search/accounts',
+    'OWN_SESSION',
+  ),
+  searchGroups: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/search/groups',
+    'OWN_SESSION',
+  ),
   mentionLookup: {
     ...internal(
       'community',
@@ -628,6 +640,8 @@ export const communityRoutes = {
 } as const;
 
 export const communityPaths = {
+  searchAccounts: '/api/community/search/accounts',
+  searchGroups: '/api/community/search/groups',
   follow: '/api/community/accounts/:id/follow',
   unfollow: '/api/community/accounts/:id/follow',
   followers: '/api/community/accounts/:id/followers',

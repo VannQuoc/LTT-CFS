@@ -13,3 +13,4 @@ export * from './moderation-wire.js';
 export * from './campus-wire.js';
 export * from './notification-wire.js';
 export * from './media-wire.js';
+export * from './search-wire.js';

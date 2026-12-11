@@ -51,6 +51,7 @@ export function publicPost(post: Post) {
     }),
     ...(post.audience && { audience: post.audience }),
     ...(post.mentions?.length && { mentions: post.mentions }),
+    ...(post.hashtags?.length && { hashtags: post.hashtags }),
     ...(post.mediaIds?.length && { mediaIds: post.mediaIds }),
   };
 }

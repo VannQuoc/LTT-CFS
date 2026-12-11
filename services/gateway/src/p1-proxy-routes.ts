@@ -36,6 +36,11 @@ import {
   reactionSummaries,
   reactionSummary,
   setReaction,
+  hashtagParams,
+  postSearchResults,
+  searchQuery,
+  searchSchoolParams,
+  trendingHashtags,
 } from '@ltt/contracts';
 import type {
   communityRoutes,
@@ -133,6 +138,89 @@ function emptyInput(request: FastifyRequest) {
 }
 
 export function registerP1Proxies(expose: ExposeRoute) {
+  for (const [path, route] of [
+    [p1Paths.savedPosts, p1Routes.savedPosts],
+    [p1Paths.hashtagFeed, p1Routes.hashtagFeed],
+  ] as const) {
+    expose(
+      upstreamRoute(path, route),
+      async (_request, reply, send) => {
+        const response = await send();
+        return response.ok
+          ? reply.send(feedPage.parse(await response.json()))
+          : reply;
+      },
+      true,
+      (request) => {
+        const query = feedQuery.safeParse(request.query);
+        const params = hashtagParams.safeParse(request.params);
+        if (
+          !query.success ||
+          (route === p1Routes.hashtagFeed && !params.success) ||
+          request.body !== undefined
+        )
+          return;
+        const { cursor, limit } = query.data;
+        return {
+          ...(params.success && { params: params.data }),
+          query: {
+            ...(cursor && { cursor }),
+            ...(limit !== undefined && { limit: String(limit) }),
+          },
+        };
+      },
+    );
+  }
+  for (const route of [p1Routes.savePost, p1Routes.unsavePost]) {
+    expose(
+      upstreamRoute(p1Paths.savedPost, route),
+      async (_request, reply, send) => {
+        const response = await send();
+        if (!response.ok) return reply;
+        if (response.status !== 204) {
+          await response.body?.cancel();
+          throw new Error('Phản hồi cập nhật bài đã lưu không hợp lệ.');
+        }
+        return reply.code(204).send();
+      },
+      true,
+      (request) => {
+        const params = postParams.safeParse(request.params);
+        if (params.success && emptyInput(request))
+          return { params: params.data };
+      },
+    );
+  }
+  expose(
+    upstreamRoute(p1Paths.trendingHashtags, p1Routes.trendingHashtags),
+    async (_request, reply, send) => {
+      const response = await send();
+      return response.ok
+        ? reply.send(trendingHashtags.parse(await response.json()))
+        : reply;
+    },
+    true,
+    (request) => {
+      const params = searchSchoolParams.safeParse(request.params);
+      if (params.success && emptyInput(request)) return { params: params.data };
+    },
+  );
+  expose(
+    upstreamRoute(p1Paths.searchPosts, p1Routes.searchPosts),
+    async (_request, reply, send) => {
+      const response = await send();
+      return response.ok
+        ? reply.send(postSearchResults.parse(await response.json()))
+        : reply;
+    },
+    true,
+    (request) => {
+      const query = searchQuery.safeParse(request.query);
+      if (!query.success || request.body !== undefined) return;
+      const { q, limit } = query.data;
+      return { query: { q, ...(limit && { limit }) } };
+    },
+  );
   for (const route of [p1Routes.requestExport, p1Routes.exportState]) {
     expose(
       upstreamRoute(p1Paths.exportState, route),

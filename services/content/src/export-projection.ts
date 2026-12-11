@@ -1,6 +1,12 @@
 import { sql } from '@ltt/db-kit';
 
 export const exportProjection = (user: string) => ({
+  savedPosts: sql`
+    SELECT COALESCE(p.public_id, p.id) AS post_id, s.saved_at
+    FROM saved_posts s JOIN posts p ON p.id = s.post_id
+    WHERE s.user_id = ${user}
+    ORDER BY s.saved_at DESC, s.post_id DESC
+  `,
   posts: sql`
     WITH own_posts AS (
       SELECT id FROM posts

@@ -6,6 +6,13 @@ export const communityConfig = defineConfigSection(
   'community',
   'Tài khoản và hồ sơ',
   {
+    'community.search.maxCandidates': config(
+      z.int().min(100).max(500),
+      100,
+      'Giới hạn xét tài khoản tìm kiếm',
+      'Số tài khoản so khớp tối đa được kiểm tra quyền riêng tư cho mỗi lượt tìm.',
+      ['community'],
+    ),
     'community.permissions.gatewayTtlMs': config(
       z.int().min(1).max(5000),
       5000,

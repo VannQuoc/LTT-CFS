@@ -36,6 +36,8 @@ import { registerCommentRoutes } from './modules/comments/http/routes.js';
 import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
 import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
+import { registerPostDiscovery } from './modules/posts/http/discovery-routes.js';
+import { contentRoute } from './internal-route.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
 import { createManagerLookup } from './modules/posts/infrastructure/community.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
@@ -121,15 +123,29 @@ export function createContentService(
       const mentions = new Mentions(createMentionLookup(options), () =>
         settings.get('content.mention.maxPerItem'),
       );
+      const posts = new PgPosts(
+        database,
+        roundingMinutes,
+        media,
+        mentions,
+        audience.lookup,
+        () => settings.get('content.hashtag.maxPerPost'),
+      );
+      registerPostDiscovery(
+        contentRoute(server, { verifyService, verifyAccess }),
+        posts,
+        cursors,
+        () => ({
+          pageSize: settings.get('feed.pageSize'),
+          maxPageSize: settings.get('feed.maxPageSize'),
+          trendingHours: settings.get('content.hashtag.trendingWindowHours'),
+          trendingLimit: settings.get('content.hashtag.trendingLimit'),
+          searchLimit: settings.get('content.search.maxResults'),
+        }),
+      );
       registerPostRoutes(server, {
         cursors,
-        store: new PgPosts(
-          database,
-          roundingMinutes,
-          media,
-          mentions,
-          audience.lookup,
-        ),
+        store: posts,
         placementLookup: audience.placement,
         managerLookup: createManagerLookup(options),
         confessionsEnabled: () => settings.get('content.confession.enabled'),

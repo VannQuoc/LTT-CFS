@@ -9,6 +9,20 @@ export const publicPostId = z.union([postId, confessionId]);
 export const postParams = z.strictObject({ id: publicPostId });
 export const adminUserParams = z.strictObject({ id: z.uuid() });
 export const postStatus = z.enum(['visible', 'hidden']);
+export const hashtagMaxLength = 128;
+export const hashtagName = z
+  .string()
+  .min(1)
+  .max(hashtagMaxLength)
+  .regex(/^[\p{L}\p{N}_][\p{L}\p{N}\p{M}_]*$/u);
+export const hashtagParams = z.strictObject({ tag: hashtagName });
+export const hashtagItem = z.strictObject({
+  key: hashtagName,
+  display: hashtagName,
+});
+export const trendingHashtags = z.array(
+  hashtagItem.extend({ count: z.int().positive() }),
+);
 export const postAudience = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('public') }),
   z.strictObject({ kind: z.literal('followers') }),
@@ -57,6 +71,7 @@ const postFields = z.strictObject({
   audience: postAudience.optional(),
   mediaIds: mediaAssetIds.optional(),
   mentions: z.array(mentionItem).min(1).optional(),
+  hashtags: z.array(hashtagItem).min(1).optional(),
 });
 const privateAuthor = (post: { anonymous: boolean; author: unknown }) =>
   post.anonymous ? post.author === null : post.author !== null;
@@ -69,6 +84,12 @@ const correctId = (post: { id: string; anonymous: boolean }) =>
   (post.anonymous ? confessionId : postId).safeParse(post.id).success;
 export const currentPostItem = postItem.refine(correctId);
 export const currentAdminPostItem = adminPostItem.refine(correctId);
+export const postSearchResults = z.array(
+  postFields
+    .omit({ mine: true, mentions: true })
+    .refine(privateAuthor)
+    .refine(correctId),
+);
 
 function page<T extends z.ZodType>(item: T) {
   return z.strictObject({
@@ -252,6 +273,42 @@ export const reactionSummaries = z.strictObject({
 });
 
 export const p1Routes = {
+  hashtagFeed: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/hashtags/:tag/posts',
+    'OWN_SESSION',
+  ),
+  trendingHashtags: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/schools/:schoolId/hashtags/trending',
+    'OWN_SESSION',
+  ),
+  savedPosts: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/saved-posts',
+    'OWN_SESSION',
+  ),
+  savePost: internal(
+    'content',
+    'PUT',
+    '/internal/v1/content/posts/:id/saved',
+    'OWN_SESSION',
+  ),
+  unsavePost: internal(
+    'content',
+    'DELETE',
+    '/internal/v1/content/posts/:id/saved',
+    'OWN_SESSION',
+  ),
+  searchPosts: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/search/posts',
+    'OWN_SESSION',
+  ),
   setPostReaction: internal(
     'content',
     'PUT',
@@ -452,6 +509,11 @@ export const p1Routes = {
 } as const;
 
 export const p1Paths = {
+  hashtagFeed: '/api/content/hashtags/:tag/posts',
+  trendingHashtags: '/api/content/schools/:schoolId/hashtags/trending',
+  savedPosts: '/api/content/saved-posts',
+  savedPost: '/api/content/posts/:id/saved',
+  searchPosts: '/api/content/search/posts',
   postReaction: '/api/content/posts/:id/reaction',
   commentReaction: '/api/content/comments/:id/reaction',
   reactions: '/api/content/reactions',

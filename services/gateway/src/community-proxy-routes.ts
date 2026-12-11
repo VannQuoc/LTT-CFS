@@ -29,6 +29,18 @@ type ProxyRoute = {
 };
 
 const proxyRoutes = {
+  searchAccounts: {
+    path: paths.searchAccounts,
+    params: empty,
+    query: wire.searchQuery,
+    response: wire.accountSearchResults,
+  },
+  searchGroups: {
+    path: paths.searchGroups,
+    params: empty,
+    query: wire.searchQuery,
+    response: wire.groupSearchResults,
+  },
   myAccount: { path: paths.myAccount, params: empty, response: wire.myAccount },
   updateMyAccount: {
     path: paths.updateMyAccount,

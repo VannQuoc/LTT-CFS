@@ -46,6 +46,9 @@ import { registerNotificationRecipientRoute } from './modules/relations/http/not
 import { registerAudienceRoutes } from './modules/audience/http/routes.js';
 import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
 import { registerPermissionRoutes } from './modules/permissions/http/routes.js';
+import { registerSearchRoutes } from './modules/search/http/routes.js';
+import { communitySearch } from './modules/search/infrastructure/pg-search.js';
+import { communityRoute } from './internal-route.js';
 import { PgPermissionSnapshots } from './modules/permissions/infrastructure/pg-permissions.js';
 
 import {
@@ -177,7 +180,31 @@ export function createCommunityService(
         new PgPermissionSnapshots(database),
         verifyService,
       );
-      registerAudienceRoutes(server, new PgAudience(database), verifyService);
+      const audience = new PgAudience(database);
+      registerAudienceRoutes(server, audience, verifyService);
+      registerSearchRoutes(
+        communityRoute(server, { verifyService, verifyAccess }),
+        communitySearch(
+          database,
+          audience,
+          async (id) => {
+            const key = 'privacy.searchable';
+            const definition = settingsRegistry[key];
+            if (!userPreferences) return definition.failClosedValue ?? false;
+            const values = await userPreferences(id);
+            const parsed = definition.schema.safeParse(
+              values && Object.hasOwn(values, key)
+                ? values[key]
+                : definition.default,
+            );
+            return parsed.success
+              ? parsed.data
+              : (definition.failClosedValue ?? false);
+          },
+          () => settings.get('community.search.maxCandidates'),
+        ),
+        () => settings.get('content.search.maxResults'),
+      );
       registerMentionLookup(server, database, verifyService);
       registerNotificationRecipientRoute(server, database, verifyService);
     },

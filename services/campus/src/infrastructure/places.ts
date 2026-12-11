@@ -6,7 +6,7 @@ import {
   campusPlaceDraft,
 } from '@ltt/contracts';
 import type { campusPlaceSearch } from '@ltt/contracts';
-import { enqueue, sql } from '@ltt/db-kit';
+import { enqueue, sql, textSearch } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { z } from 'zod';
 import { requireCampus } from '../application/failure.js';
@@ -23,6 +23,14 @@ const point = (p: Draft['location']) =>
 const result = sql`id, place_id AS "placeId", status`;
 
 export function places(db: ServiceDatabase) {
+  function searchNames(school: string, query: string, limit: number) {
+    const { matches, rank } = textSearch(sql`name`, query);
+    return db.execute(sql`
+      SELECT id, name, category_id AS "categoryId" FROM places
+      WHERE school_id = ${school} AND ${matches}
+      ORDER BY ${rank}, id LIMIT ${limit}
+    `);
+  }
   function search(school: string, q: Search, limit: number) {
     const filter = [sql`school_id = ${school}`];
     if (q.bounds) {
@@ -213,5 +221,14 @@ export function places(db: ServiceDatabase) {
     requireCampus(row, 'p1.not_found');
     return row.target ? load(row.target) : [];
   }
-  return { search, detail, review, suggest, contributions, decide, photos };
+  return {
+    search,
+    searchNames,
+    detail,
+    review,
+    suggest,
+    contributions,
+    decide,
+    photos,
+  };
 }

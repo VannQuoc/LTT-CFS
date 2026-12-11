@@ -256,6 +256,12 @@ export function registerCampusRoutes(
     await map.remove(c.school, p.id, 'label');
     return ok;
   });
+  register(campusRoutes.searchPlaceNames, placeFlag, (c, _p, q) => {
+    const max = settings.get('content.search.maxResults');
+    const limit = Number(q.limit ?? max);
+    requireCampus(limit <= max, 'p1.invalid_request');
+    return place.searchNames(c.school, q.q, limit);
+  });
   register(campusRoutes.searchPlaces, placeFlag, (c, _p, _q, b) => {
     requireCampus(
       !b.near || b.near.meters <= c.limits.radiusMeters,

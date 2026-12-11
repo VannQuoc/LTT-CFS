@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: P1 backend, campus C1 và T13b trên PR #37.
+- **Issue**: P1 backend và Campus C1 trên PR #37, bổ sung T13c.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Gom P1 backend còn lại và campus bản ra mắt sớm (đánh giá giáo viên, bản đồ tuỳ biến, mục đã lưu) vào PR #37.
-- **Tiêu chí xong**: Review và CI cho T13b, duyệt D-051 và các quyết định đang chờ của PR #37, cấp consumer NATS và triển khai theo thứ tự trong API.
-- **Đã xong**: T13b để lại diff chưa commit tại 5437b0f. Có phạm vi bài, lọc quyền đọc và chặn hai chiều, số #CFS, UUID công khai v4, `commentCount` và phân tuyến moderation. Turbo 44/44 tác vụ ở 10 package, 620 unit test. Tích hợp PostgreSQL 18 đạt 89/89, smoke NATS 2.12.4 nhận 3 sự kiện và ghi 1 bản chiếu. Kiểm tra kiến trúc, contracts, ma trận nội bộ, stack và kit đạt. C1 campus trước đó qua CI tại 8ea93a7.
-- **Còn lại**: Review, commit và CI. `check-nats.mjs` bị chặn tại Docker `network create` (EPERM). Giao diện campus, webhook thư dội Resend, F02 và T14b vẫn chờ theo phạm vi riêng.
-- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/content-audiences.md` và `gh pr checks 37` sau khi đẩy commit.
-- **Cập nhật**: 2026-12-08 18:08 +07:00
+- **Mục tiêu**: Thêm hashtag, bài đã lưu và tìm kiếm theo quyền đọc hiện tại, chuẩn bị API cho giao diện.
+- **Tiêu chí xong**: Hashtag và kết quả tìm bài dùng bộ lọc feed, mục lưu riêng có xuất và xoá dữ liệu, Gateway mở đủ tuyến; review và CI trên PR #37.
+- **Đã xong**: T13c chưa commit tại nền 672524e. Turbo 28/28, unit 706 ca của 13 gói. PostgreSQL 18.4 đạt Content 25/25, Community 59/59, Campus 4/4 với PostGIS. Smoke NATS 2.12.4 xử lý hai lượt giao sự kiện xoá, dọn mục lưu và ghi một sự kiện hoàn tất. Kiến trúc, contracts, ma trận gọi nội bộ và stack tĩnh đạt.
+- **Còn lại**: Review D-053 và diff, commit, CI. Chạy migration ba service trước khi mở tuyến Gateway. Giao diện, các phần F02 ngoài T13c, webhook thư dội Resend và T14b theo phạm vi riêng.
+- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/content-discovery.md` và `gh pr checks 37` sau khi đẩy commit.
+- **Cập nhật**: 2026-12-11 13:25 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

@@ -31,7 +31,10 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
   });
   cleanup.defer(() => db.close());
   if (postgis) await db.execute(sql`CREATE EXTENSION postgis`);
-  const files = ['0000_campus.sql', ...(postgis ? ['0001_places.sql'] : [])];
+  const files = [
+    '0000_campus.sql',
+    ...(postgis ? ['0001_places.sql', '0002_search.sql'] : []),
+  ];
   for (const name of files)
     await db.execute(
       sql.raw(

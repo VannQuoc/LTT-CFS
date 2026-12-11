@@ -64,6 +64,15 @@ it('duyệt hoặc từ chối đóng góp và lọc quán theo địa lý, giá
   });
   expect((await decide(rejected.id, 'approved')).statusCode).toBe(409);
   expect(
+    (await f.request('GET', '/search/places?q=quan%20gan&limit=1')).json(),
+  ).toEqual([{ id: published.placeId, name: 'Quán gần', categoryId: cat.id }]);
+  expect(
+    (await f.request('GET', '/search/places?q=quan', f.outsider)).statusCode,
+  ).toBe(404);
+  expect(
+    (await f.request('GET', '/search/places?q=quan&limit=999')).statusCode,
+  ).toBe(400);
+  expect(
     (
       await f.request(
         'PUT',
