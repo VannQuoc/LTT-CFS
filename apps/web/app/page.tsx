@@ -5,7 +5,7 @@ import {
   LockSimpleIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { HomeRedirect } from '@/features/auth/components/home-redirect';
-import { ConfessionCard } from '@/features/confession/confession-card';
+import { ConfessionNote } from '@/features/confession';
 import { Button } from '@/shared/ui';
 import { ProgressLink } from '@/shared/ui/progress-link';
 import { PublicHeader } from '@/shared/ui/public-header';
@@ -14,7 +14,7 @@ import { siteDescription } from './site';
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
   openGraph: {
-    title: 'LTT Confession',
+    title: 'LTT CFS',
     description: siteDescription,
     url: '/',
     type: 'website',
@@ -85,11 +85,12 @@ export default function HomePage() {
             </div>
             <div className="sample-list">
               {examples.map(({ number, body }) => (
-                <ConfessionCard
+                <ConfessionNote
                   key={number}
-                  colorSeed={number}
+                  colorIndex={number}
                   number={number}
                   body={body}
+                  headingLevel="h3"
                 />
               ))}
             </div>

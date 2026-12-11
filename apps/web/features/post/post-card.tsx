@@ -1,29 +1,45 @@
 import type { ReactNode } from 'react';
 import { Avatar } from '@/shared/ui';
+import { RichText } from '@/shared/ui/rich-text';
 
+/** Bài viết có tên. Không dùng chung props với `ConfessionNote` (Plan 2 §4.4). */
 export function PostCard({
   displayName,
   meta,
   body,
-  action,
-  anchor,
+  hashtags,
+  mentions,
+  menu,
+  actions,
+  headingLevel: Heading = 'h2',
+  id,
 }: {
   displayName: string;
   meta?: ReactNode;
   body: string;
-  action?: ReactNode;
-  anchor: string;
+  hashtags?: readonly { key: string }[];
+  mentions?: readonly { handle: string; tokens: readonly string[] }[];
+  menu?: ReactNode;
+  actions?: ReactNode;
+  headingLevel?: 'h2' | 'h3';
+  id?: string;
 }) {
   return (
-    <article className="plain-post" id={anchor} tabIndex={-1}>
+    <article className="post-card" id={id} tabIndex={id ? -1 : undefined}>
       <Avatar name={displayName} />
-      <div className="post-main">
-        <header className="post-heading">
-          <strong>{displayName}</strong>
-          {meta && <span className="post-meta">{meta}</span>}
+      <div className="card-main">
+        <header className="card-heading">
+          <Heading className="card-author">{displayName}</Heading>
+          {meta && <span className="card-meta">{meta}</span>}
+          {menu && <span className="card-menu">{menu}</span>}
         </header>
-        <p className="post-body">{body}</p>
-        {action && <footer className="post-actions">{action}</footer>}
+        <RichText
+          text={body}
+          hashtags={hashtags}
+          mentions={mentions}
+          className="card-body"
+        />
+        {actions}
       </div>
     </article>
   );

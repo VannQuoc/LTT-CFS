@@ -124,3 +124,84 @@ describe('Client lát cắt P1', () => {
     });
   });
 });
+
+describe('Client các tuyến mới (T13c, F04a)', () => {
+  it('bỏ tác giả của bình luận ẩn danh và của kết quả tìm confession', async () => {
+    const comment = {
+      id: 'c1',
+      postId: 'p1',
+      parentId: null,
+      replyToId: null,
+      body: 'Ẩn',
+      createdAt: '2026-12-03T08:00:00Z',
+      anonymous: true,
+      author: { id: 'private-author', displayName: 'Tên cần ẩn' },
+      anonymousLabel: { kind: 'alias', number: 2 },
+      mine: false,
+      removed: false,
+      replyCount: 0,
+    };
+    const request = vi.fn<typeof fetch>(async (input) =>
+      String(input).includes('/comments')
+        ? Response.json({ items: [comment], nextCursor: null })
+        : Response.json([{ ...post, commentCount: 0 }]),
+    );
+    const client = createP1Client(request, () => 'token');
+    const [comments, found] = await Promise.all([
+      client.comments('p1'),
+      client.searchPosts('tìm kiếm'),
+    ]);
+    expect(JSON.stringify([comments, found])).not.toContain('private-author');
+    expect(comments.items[0]?.anonymousLabel).toEqual({
+      kind: 'alias',
+      number: 2,
+    });
+  });
+
+  it('gọi đúng đường dẫn hashtag, lưu bài, hồ sơ và mã hoá tham số', async () => {
+    const request = vi.fn<typeof fetch>(async (input) => {
+      const path = String(input);
+      if (path.includes('/saved') && !path.includes('saved-posts'))
+        return new Response(null, { status: 204 });
+      if (path.includes('trending')) return Response.json([]);
+      if (path.includes('/search/')) return Response.json([]);
+      return Response.json({ items: [], nextCursor: null });
+    });
+    const client = createP1Client(request, () => 'token');
+    await client.hashtagPosts('đề thi');
+    await client.savePost('a/b');
+    await client.unsavePost('a/b');
+    await client.savedPosts('next');
+    await client.trendingHashtags('s1');
+    await client.profilePosts('minh.anh');
+    await client.searchAccounts('Hà & An');
+    expect(
+      request.mock.calls.map(([path, init]) => [path, init?.method ?? 'GET']),
+    ).toEqual([
+      ['/api/content/hashtags/%C4%91%E1%BB%81%20thi/posts', 'GET'],
+      ['/api/content/posts/a%2Fb/saved', 'PUT'],
+      ['/api/content/posts/a%2Fb/saved', 'DELETE'],
+      ['/api/content/saved-posts?cursor=next', 'GET'],
+      ['/api/content/schools/s1/hashtags/trending', 'GET'],
+      ['/api/content/profiles/minh.anh/posts', 'GET'],
+      ['/api/community/search/accounts?q=H%C3%A0+%26+An', 'GET'],
+    ]);
+  });
+
+  it('gửi phạm vi bài khi chọn trường', async () => {
+    const request = vi.fn<typeof fetch>(async () =>
+      Response.json({ ...post, confessionNumber: 12 }, { status: 201 }),
+    );
+    const saved = await createP1Client(request, () => 'token').createPost({
+      body: 'x',
+      anonymous: true,
+      audience: { kind: 'school', schoolId: 's1' },
+    });
+    expect(saved).toMatchObject({ author: null, confessionNumber: 12 });
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
+      body: 'x',
+      anonymous: true,
+      audience: { kind: 'school', schoolId: 's1' },
+    });
+  });
+});

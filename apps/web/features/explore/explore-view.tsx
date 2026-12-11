@@ -1,0 +1,100 @@
+'use client';
+
+import {
+  BookmarkSimpleIcon,
+  HashIcon,
+  MagnifyingGlassIcon,
+} from '@phosphor-icons/react';
+import type { Icon } from '@phosphor-icons/react';
+import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { p1Client } from '@/features/auth';
+import { useMyProfile } from '@/features/profile';
+import { Skeleton } from '@/shared/ui';
+
+const tiles: { href: string; label: string; hint: string; icon: Icon }[] = [
+  {
+    href: '/search',
+    label: 'Tìm kiếm',
+    hint: 'Người, bài viết, hashtag',
+    icon: MagnifyingGlassIcon,
+  },
+  {
+    href: '/saved',
+    label: 'Đã lưu',
+    hint: 'Bài bạn muốn đọc lại',
+    icon: BookmarkSimpleIcon,
+  },
+];
+
+/**
+ * Khám phá: lối vào tiện ích của trường (navigation.md §1). Thầy cô, quán ăn, TKB…
+ * thêm vào lưới khi màn tương ứng có trong app.
+ */
+export function ExploreView() {
+  const profile = useMyProfile();
+  const schoolId = profile.data?.schoolId ?? null;
+  const trending = useQuery({
+    queryKey: ['hashtags', 'trending', schoolId],
+    queryFn: ({ signal }) => p1Client.trendingHashtags(schoolId!, signal),
+    enabled: schoolId !== null,
+    staleTime: 5 * 60_000,
+  });
+
+  return (
+    <main className="page" aria-labelledby="explore-title">
+      <div className="page-bar">
+        <h1 id="explore-title" className="page-title">
+          Khám phá
+        </h1>
+      </div>
+      <ul className="tile-grid">
+        {tiles.map(({ href, label, hint, icon: TileIcon }) => (
+          <li key={href}>
+            <Link href={href} className="tile">
+              <span className="shortcut-icon">
+                <TileIcon size={22} aria-hidden="true" />
+              </span>
+              <strong>{label}</strong>
+              <span>{hint}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="section-title">Hashtag tuần này</h2>
+      {schoolId === null ? (
+        <p className="aside-muted">
+          Khai báo trường trong{' '}
+          <Link href="/settings/profile" className="rich-link">
+            hồ sơ
+          </Link>{' '}
+          để xem hashtag của trường.
+        </p>
+      ) : trending.isPending ? (
+        <Skeleton className="h-24 w-full" />
+      ) : trending.isError ? (
+        <p className="aside-muted">
+          Chưa tải được hashtag. Bạn có thể chưa vào nhóm trường.
+        </p>
+      ) : trending.data.length === 0 ? (
+        <p className="aside-muted">Tuần này chưa có hashtag nào nổi bật.</p>
+      ) : (
+        <ol className="chip-list">
+          {trending.data.map((tag) => (
+            <li key={tag.key}>
+              <Link
+                href={'/tag/' + encodeURIComponent(tag.key)}
+                className="chip"
+              >
+                <HashIcon size={16} aria-hidden="true" />
+                {tag.display}
+                <span className="chip-count">{tag.count}</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
+    </main>
+  );
+}

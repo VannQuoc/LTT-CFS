@@ -8,13 +8,14 @@ import {
 } from '@/features/appearance/model/cache';
 import { appearanceAttributes } from '@/features/appearance/model/preferences';
 import { Wordmark } from '@/shared/ui/brand';
+import { Toaster } from '@/shared/ui/toaster';
 import { fontVariables } from './fonts';
 import { siteDescription, siteOrigin } from './site';
 import './globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
-  title: { default: 'LTT Confession', template: '%s · LTT Confession' },
+  title: { default: 'LTT CFS', template: '%s · LTT CFS' },
   description: siteDescription,
 };
 
@@ -46,6 +47,7 @@ export default async function RootLayout({
             </div>
           </div>
           {children}
+          <Toaster />
         </AppearanceProvider>
       </body>
     </html>

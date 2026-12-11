@@ -1,25 +1,27 @@
-import { ChatsCircleIcon } from '@phosphor-icons/react/dist/ssr';
 import { ProgressLink } from './progress-link';
 
-export const brandName = 'LTT Confession';
+export const brandName = 'LTT CFS';
 
+/** Wordmark đã chốt: "LTT" trong ô đặc màu nhấn và "cfs" viết tay (visual-language §1). */
 export function Wordmark() {
   return (
-    <span className="wordmark">
-      <span className="brand-mark">
-        <ChatsCircleIcon size={24} aria-hidden="true" />
+    <span className="wordmark" aria-label={brandName}>
+      <span className="brand-mark" aria-hidden="true">
+        LTT
       </span>
-      <span>{brandName}</span>
+      <span className="brand-hand" aria-hidden="true">
+        cfs
+      </span>
     </span>
   );
 }
 
-export function BrandLink() {
+export function BrandLink({ href = '/' }: { href?: string }) {
   return (
     <ProgressLink
       className="brand-link"
-      href="/"
-      aria-label="LTT Confession, trang chủ"
+      href={href}
+      aria-label={brandName + ', trang chủ'}
     >
       <Wordmark />
     </ProgressLink>
