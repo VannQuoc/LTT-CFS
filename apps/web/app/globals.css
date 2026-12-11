@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@ltt/design-tokens/tokens.css';
 @import './redesign.css';
+@import './app.css';
 @import '../features/appearance/appearance.css';
 
 /* Ănh xáº¡ token sang tiá»‡n Ă­ch Tailwind. KhĂ´ng thĂªm mĂ u ngoĂ i token (Plan 2 Â§3.1). */

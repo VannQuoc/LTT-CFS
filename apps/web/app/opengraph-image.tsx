@@ -2,7 +2,7 @@ import { colors } from '@ltt/design-tokens';
 import { ImageResponse } from 'next/og';
 import { siteDescription } from './site';
 
-export const alt = 'LTT Confession · THPT Lý Tự Trọng';
+export const alt = 'LTT CFS · THPT Lý Tự Trọng';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -23,7 +23,7 @@ export default function SocialImage() {
       }}
     >
       <div style={{ display: 'flex', fontSize: 76, fontWeight: 700 }}>
-        LTT Confession
+        LTT CFS
       </div>
       <div style={{ display: 'flex', fontSize: 34, maxWidth: 850 }}>
         {siteDescription}

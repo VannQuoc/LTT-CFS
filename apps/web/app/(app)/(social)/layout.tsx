@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { SocialShell } from '@/features/shell/social-shell';
+import { AppShell } from '@/features/shell';
 
 export default function SocialLayout({ children }: { children: ReactNode }) {
-  return <SocialShell>{children}</SocialShell>;
+  return <AppShell>{children}</AppShell>;
 }

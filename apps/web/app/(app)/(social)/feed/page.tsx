@@ -1,8 +1,13 @@
 import type { Metadata } from 'next';
-import { Feed } from '@/features/feed/feed';
+import { Suspense } from 'react';
+import { Feed } from '@/features/feed';
 
-export const metadata: Metadata = { title: 'Bảng tin' };
+export const metadata: Metadata = { title: 'Trang chủ' };
 
 export default function FeedPage() {
-  return <Feed />;
+  return (
+    <Suspense>
+      <Feed />
+    </Suspense>
+  );
 }

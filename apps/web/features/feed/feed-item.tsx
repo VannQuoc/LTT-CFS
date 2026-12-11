@@ -1,0 +1,157 @@
+'use client';
+
+import {
+  DotsThreeIcon,
+  GlobeHemisphereEastIcon,
+  GraduationCapIcon,
+  TrashIcon,
+  UsersThreeIcon,
+} from '@phosphor-icons/react';
+import { useRef } from 'react';
+import { ConfessionNote } from '@/features/confession';
+import { PostActions } from '@/features/engagement';
+import { PostCard } from '@/features/post';
+import type { PostAudience, PostItem } from '@/shared/api/p1-client';
+import { fullTime, relativeTime } from '@/shared/lib/time';
+
+const audienceLabels: Record<PostAudience['kind'], string> = {
+  public: 'Mọi người',
+  followers: 'Người theo dõi',
+  school: 'Trong trường',
+  'group-public': 'Nhóm',
+  'group-members': 'Thành viên nhóm',
+};
+
+function AudienceIcon({ kind }: { kind: PostAudience['kind'] }) {
+  const props = { size: 14, 'aria-hidden': true } as const;
+  if (kind === 'school') return <GraduationCapIcon {...props} />;
+  if (kind === 'public') return <GlobeHemisphereEastIcon {...props} />;
+  return <UsersThreeIcon {...props} />;
+}
+
+function Meta({ item }: { item: PostItem }) {
+  return (
+    <>
+      <time dateTime={item.createdAt} title={fullTime(item.createdAt)}>
+        {relativeTime(item.createdAt)}
+      </time>
+      {item.audience && item.audience.kind !== 'public' && (
+        <span className="meta-audience">
+          <AudienceIcon kind={item.audience.kind} />
+          {audienceLabels[item.audience.kind]}
+        </span>
+      )}
+    </>
+  );
+}
+
+function OwnerMenu({
+  label,
+  onDelete,
+}: {
+  label: string;
+  onDelete: () => void;
+}) {
+  const details = useRef<HTMLDetailsElement>(null);
+  return (
+    <details
+      ref={details}
+      className="item-menu"
+      onBlur={(event) => {
+        if (
+          !event.currentTarget.contains(event.relatedTarget) &&
+          details.current
+        )
+          details.current.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && details.current)
+          details.current.open = false;
+      }}
+    >
+      <summary aria-label="Tuỳ chọn" className="icon-control">
+        <DotsThreeIcon size={20} weight="bold" aria-hidden="true" />
+      </summary>
+      <div className="item-menu-popover">
+        <button
+          type="button"
+          onClick={() => {
+            if (details.current) details.current.open = false;
+            onDelete();
+          }}
+        >
+          <TrashIcon size={18} aria-hidden="true" /> {label}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+export function FeedItem({
+  item,
+  colorIndex,
+  onDelete,
+  clamp = true,
+  headingLevel = 'h2',
+  showComments = true,
+}: {
+  item: PostItem;
+  colorIndex: number;
+  onDelete?: (item: PostItem) => void;
+  clamp?: boolean;
+  headingLevel?: 'h2' | 'h3';
+  showComments?: boolean;
+}) {
+  const anchor = 'post-' + item.id;
+  const menu =
+    item.mine && onDelete ? (
+      <OwnerMenu
+        label={item.anonymous ? 'Xoá confession' : 'Xoá bài'}
+        onDelete={() => onDelete(item)}
+      />
+    ) : undefined;
+  const actions = (
+    <PostActions
+      postId={item.id}
+      commentCount={item.commentCount}
+      saved={item.saved}
+      showComments={showComments}
+      shareTitle={
+        item.anonymous
+          ? item.confessionNumber
+            ? '#CFS ' + item.confessionNumber
+            : 'Confession'
+          : 'Bài viết trên LTT CFS'
+      }
+    />
+  );
+
+  if (item.anonymous)
+    return (
+      <ConfessionNote
+        id={anchor}
+        body={item.body}
+        number={item.confessionNumber}
+        colorIndex={colorIndex}
+        hashtags={item.hashtags}
+        meta={<Meta item={item} />}
+        menu={menu}
+        actions={actions}
+        clamp={clamp}
+        headingLevel={headingLevel}
+      />
+    );
+  return (
+    <PostCard
+      id={anchor}
+      displayName={item.author?.displayName ?? 'Thành viên'}
+      body={item.body}
+      hashtags={item.hashtags}
+      mentions={item.mentions}
+      meta={<Meta item={item} />}
+      menu={menu}
+      actions={actions}
+      headingLevel={headingLevel}
+    />
+  );
+}

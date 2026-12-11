@@ -4,6 +4,7 @@ export { AccountProvider, useAccount } from './components/account-provider';
 export { AccountMenu } from './components/account-menu';
 export { SessionGate } from './components/session-gate';
 export { canOpenAdmin } from './model/route-access';
+export { useSignOut } from './model/use-sign-out';
 export {
   getSession,
   tokenSubject,

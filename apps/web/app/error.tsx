@@ -9,7 +9,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
     <>
       <PublicHeader />
       <main className="status-page">
-        <p className="status-code">LTT Confession</p>
+        <p className="status-code">LTT CFS</p>
         <h1>Chưa mở được trang này</h1>
         <p>Bạn thử tải lại trang hoặc quay về trang chủ nhé.</p>
         <div className="home-actions">
