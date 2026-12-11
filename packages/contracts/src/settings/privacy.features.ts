@@ -1,10 +1,34 @@
 import { z } from 'zod';
 import { defineFeatureSection, toggle } from './registry.js';
+import { profileVisibility, socialLinksVisibility } from '../community-wire.js';
 
 export const privacyFeatures = defineFeatureSection(
   'privacy',
   'Quyền riêng tư',
   {
+    'privacy.profileVisibility': {
+      schema: profileVisibility,
+      default: 'school',
+      label: 'Ai được xem hồ sơ',
+      description:
+        'Cho khách, thành viên cùng trường hoặc người theo dõi xem hồ sơ.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'followers',
+    },
+    'privacy.socialLinksVisibility': {
+      schema: socialLinksVisibility,
+      default: 'signed_in',
+      label: 'Ai được xem liên kết hồ sơ',
+      description: 'Chọn khách, người có phiên hoặc chỉ chủ hồ sơ.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'self',
+    },
     'privacy.searchable': toggle(
       true,
       'Xuất hiện khi tìm tài khoản',

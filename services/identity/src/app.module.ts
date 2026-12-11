@@ -25,6 +25,8 @@ import {
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { readAuthEnv, readErasureLedgerEnv } from './env.js';
+import { signupInviteHandler } from './modules/credentials/http/signup-invites.js';
+import { PgSignupInvites } from './modules/credentials/infrastructure/pg-signup-invites.js';
 import type { env } from './env.js';
 import {
   completionConsumer,
@@ -362,6 +364,16 @@ export function createIdentityService(
         [p1Routes.erasure.path]: erasureHandler,
         [p1Routes.preferences.path]: preferences,
         '/internal/v1/auth/register': passwords.register,
+        '/internal/v1/auth/signup-invites': signupInviteHandler(
+          new PgSignupInvites(db),
+          verifyService,
+          verifyAccess,
+          () => ({
+            ttlHours: setting('auth.signupInvites.ttlHours'),
+            userQuota: setting('auth.signupInvites.userQuota'),
+            schoolQuota: setting('auth.signupInvites.schoolQuota'),
+          }),
+        ),
         '/internal/v1/auth/login': passwords.login,
         '/internal/v1/auth/refresh': passwords.refresh,
         '/internal/v1/auth/email/verify': credentialRoutes.verifyEmail,

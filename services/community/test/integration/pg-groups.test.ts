@@ -50,6 +50,8 @@ beforeAll(async () => {
       '0004_relations.sql',
       '0005_change_events.sql',
       '0009_search.sql',
+      '0010_profile_social_links.sql',
+      '0012_profile_media.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${name}`, import.meta.url),

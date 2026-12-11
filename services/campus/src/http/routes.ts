@@ -1,5 +1,12 @@
 import { createHash, randomInt } from 'node:crypto';
-import { campusRoutes, hasPermission, p1Failure } from '@ltt/contracts';
+import {
+  campusRoutes,
+  guestPlaceParams,
+  guestPlacePreview,
+  guestPlaceRoute,
+  hasPermission,
+  p1Failure,
+} from '@ltt/contracts';
 import type { PermissionName } from '@ltt/contracts';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type {
@@ -33,6 +40,48 @@ export function registerCampusRoutes(
   const place = places(db);
   const map = schoolMap(db);
   const lists = saved(db);
+  server.get(
+    guestPlaceRoute.path,
+    {
+      exposeHeadRoute: false,
+      config: {
+        permission: guestPlaceRoute.permission,
+        logFailureContext: false,
+      },
+    },
+    async (request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      const fail = (code: Parameters<typeof p1Failure>[0]) => {
+        const body = p1Failure(code);
+        return reply
+          .code(body.status)
+          .type('application/problem+json')
+          .send(body);
+      };
+      try {
+        if (
+          (await auth.verifyService(
+            header(request, 'x-service-token'),
+            guestPlaceRoute,
+          )) !== 'gateway'
+        )
+          return fail('p1.invalid_session');
+        const parsed = guestPlaceParams.safeParse(request.params);
+        if (!parsed.success) return fail('p1.not_found');
+        const { id } = parsed.data;
+        const school = parsed.data.schoolId.toLowerCase();
+        if (
+          !settings.get('release.campus', { school }) ||
+          !settings.get('campus.places.enabled', { school })
+        )
+          return fail('p1.not_found');
+        const row = await place.guestPreview(school, id);
+        return row ? guestPlacePreview.parse(row) : fail('p1.not_found');
+      } catch {
+        return fail('p1.unavailable');
+      }
+    },
+  );
   const ok = { ok: true } as const;
   type Feature =
     | 'campus.teachers.enabled'

@@ -37,6 +37,7 @@ import {
   reactionSummary,
   setReaction,
   hashtagParams,
+  handleParams,
   postSearchResults,
   searchQuery,
   searchSchoolParams,
@@ -90,6 +91,7 @@ type ProxyDefinition =
         | MediaUpstream
       )['method'];
       spacePermission?: { flag: 'MANAGE_ROLES'; spaceParam: 'spaceId' };
+      guest?: boolean;
       route:
         | Upstream
         | CommunityUpstream
@@ -106,6 +108,7 @@ export type ExposeRoute = (
     request: FastifyRequest,
     reply: FastifyReply,
     send: (options?: CallOptions, route?: Upstream) => Promise<Response>,
+    userId?: string,
   ) => Promise<unknown>,
   p1?: boolean,
   prepare?: (
@@ -141,6 +144,7 @@ export function registerP1Proxies(expose: ExposeRoute) {
   for (const [path, route] of [
     [p1Paths.savedPosts, p1Routes.savedPosts],
     [p1Paths.hashtagFeed, p1Routes.hashtagFeed],
+    [p1Paths.profilePosts, p1Routes.profilePosts],
   ] as const) {
     expose(
       upstreamRoute(path, route),
@@ -153,10 +157,13 @@ export function registerP1Proxies(expose: ExposeRoute) {
       true,
       (request) => {
         const query = feedQuery.safeParse(request.query);
-        const params = hashtagParams.safeParse(request.params);
+        const params =
+          route === p1Routes.profilePosts
+            ? handleParams.safeParse(request.params)
+            : hashtagParams.safeParse(request.params);
         if (
           !query.success ||
-          (route === p1Routes.hashtagFeed && !params.success) ||
+          (route !== p1Routes.savedPosts && !params.success) ||
           request.body !== undefined
         )
           return;

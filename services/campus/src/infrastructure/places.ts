@@ -23,6 +23,14 @@ const point = (p: Draft['location']) =>
 const result = sql`id, place_id AS "placeId", status`;
 
 export function places(db: ServiceDatabase) {
+  async function guestPreview(school: string, id: string) {
+    const [row] = await db.execute(sql`
+      SELECT id, name, hours, price_min AS "priceMin", price_max AS "priceMax",
+        review_count AS "reviewCount", rating_sum::float8 / NULLIF(review_count, 0) AS rating
+      FROM places WHERE school_id = ${school} AND id = ${id}
+    `);
+    return row;
+  }
   function searchNames(school: string, query: string, limit: number) {
     const { matches, rank } = textSearch(sql`name`, query);
     return db.execute(sql`
@@ -222,6 +230,7 @@ export function places(db: ServiceDatabase) {
     return row.target ? load(row.target) : [];
   }
   return {
+    guestPreview,
     search,
     searchNames,
     detail,

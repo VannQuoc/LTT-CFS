@@ -3,6 +3,12 @@ import { createRegistry } from './registry.js';
 import { authConfig, identityConfig } from './auth.config.js';
 import { campusConfig, campusFeatures } from './campus.config.js';
 import { communityConfig } from './community.config.js';
+import {
+  confessionGuestFeatures,
+  profileConfig,
+  profileFeatures,
+  webGuestConfig,
+} from './discovery.settings.js';
 import { contentConfig } from './content.config.js';
 import { displayConfig } from './display.config.js';
 import { emailConfig } from './email.config.js';
@@ -34,6 +40,8 @@ export const configSections = [
   identityConfig,
   campusConfig,
   communityConfig,
+  profileConfig,
+  webGuestConfig,
   contentConfig,
   displayConfig,
   emailConfig,
@@ -50,6 +58,8 @@ export const configSections = [
 export const featureSections = [
   authFeatures,
   contentFeatures,
+  confessionGuestFeatures,
+  profileFeatures,
   displayFeatures,
   groupFeatures,
   notificationFeatures,

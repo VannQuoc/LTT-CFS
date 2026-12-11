@@ -124,10 +124,17 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
       headers: { 'x-service-token': 'moderation' },
       payload,
     });
+  const guestPlace = (scope: string, id: string) =>
+    http.inject({
+      method: 'GET',
+      url: `/internal/v1/campus/${scope}/guest-places/${id}`,
+      headers: { 'x-service-token': 'gateway' },
+    });
   return {
     db,
     request,
     evidence,
+    guestPlace,
     school,
     otherSchool,
     student,

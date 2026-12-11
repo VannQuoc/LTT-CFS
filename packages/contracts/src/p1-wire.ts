@@ -218,7 +218,8 @@ export function internal<
   const Target extends 'identity' | 'content' | 'community',
   const Method extends 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE',
   const Path extends `/internal/${string}`,
-  const Permission extends 'OWN_SESSION' | 'SYSTEM_ADMIN' | 'SERVICE',
+  const Permission extends
+    'OWN_SESSION' | 'SYSTEM_ADMIN' | 'SERVICE' | 'PUBLIC',
 >(target: Target, method: Method, path: Path, permission: Permission) {
   return {
     target,
@@ -273,6 +274,30 @@ export const reactionSummaries = z.strictObject({
 });
 
 export const p1Routes = {
+  guestPostPreview: {
+    ...internal(
+      'content',
+      'GET',
+      '/internal/v1/content/guest-posts/:id',
+      'SERVICE',
+    ),
+    callers: ['gateway'],
+  },
+  guestProfilePosts: {
+    ...internal(
+      'content',
+      'GET',
+      '/internal/v1/content/guest-profiles/:id/posts',
+      'SERVICE',
+    ),
+    callers: ['gateway'],
+  },
+  profilePosts: internal(
+    'content',
+    'GET',
+    '/internal/v1/content/profiles/:handle/posts',
+    'OWN_SESSION',
+  ),
   hashtagFeed: internal(
     'content',
     'GET',
@@ -509,6 +534,7 @@ export const p1Routes = {
 } as const;
 
 export const p1Paths = {
+  profilePosts: '/api/content/profiles/:handle/posts',
   hashtagFeed: '/api/content/hashtags/:tag/posts',
   trendingHashtags: '/api/content/schools/:schoolId/hashtags/trending',
   savedPosts: '/api/content/saved-posts',

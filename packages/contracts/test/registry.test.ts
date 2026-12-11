@@ -106,6 +106,8 @@ describe('registry', () => {
       'identity',
       'campus',
       'community',
+      'profile',
+      'web',
       'content',
       'display',
       'email',
@@ -122,6 +124,8 @@ describe('registry', () => {
     expect(featureSections.map(({ id }) => id)).toEqual([
       'auth',
       'content',
+      'confession',
+      'profile',
       'display',
       'group',
       'notification',

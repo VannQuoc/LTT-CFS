@@ -29,6 +29,9 @@ import {
   findManagerPermission,
   PgAccounts,
 } from './modules/accounts/infrastructure/pg-accounts.js';
+import { PgProfiles } from './modules/accounts/infrastructure/pg-profiles.js';
+import { registerGuestShares } from './modules/accounts/http/guest-shares.js';
+import { guestShares } from './modules/accounts/infrastructure/pg-guest-shares.js';
 import { capabilities } from './modules/accounts/domain/account-types.js';
 import { Groups } from './modules/groups/application/groups.js';
 import { registerGroupRoutes } from './modules/groups/http/routes.js';
@@ -120,8 +123,37 @@ export function createCommunityService(
       const accounts = new Accounts(new PgAccounts(database), () =>
         generateHandle(randomBytes),
       );
+      const profiles = new PgProfiles(
+        database,
+        async (userId) => {
+          if (!userPreferences) return;
+          const preferences = await userPreferences(userId);
+          const profile = settingsRegistry['privacy.profileVisibility'];
+          const links = settingsRegistry['privacy.socialLinksVisibility'];
+          const visibility = profile.schema.safeParse(
+            preferences?.['privacy.profileVisibility'] ?? profile.default,
+          );
+          const socialLinks = links.schema.safeParse(
+            preferences?.['privacy.socialLinksVisibility'] ?? links.default,
+          );
+          if (visibility.success && socialLinks.success)
+            return {
+              visibility: visibility.data,
+              socialLinks: socialLinks.data,
+            };
+        },
+        () => settings.get('profile.socialLinks'),
+      );
+      registerGuestShares(
+        server,
+        { verifyAccess, verifyService },
+        guestShares(database),
+        profiles,
+        () => settings.get('web.guest.shareTtlHours'),
+      );
       registerAccountRoutes(server, {
         accounts,
+        profiles,
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -132,6 +164,12 @@ export function createCommunityService(
           ),
           bioMaxLength: settings.get('community.profile.bioMaxLength'),
           maxManagers: settings.get('community.account.maxManagers'),
+          ...(settings.get('profile.socialLinks') && {
+            socialLinks: {
+              max: settings.get('profile.socialLinks.max'),
+              hosts: settings.get('profile.socialLinks.hosts'),
+            },
+          }),
         }),
       });
       const groups = new Groups(

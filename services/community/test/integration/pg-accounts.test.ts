@@ -9,9 +9,13 @@ import {
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
+import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { beforeAll, expect, it } from 'vitest';
 import { Accounts } from '../../src/modules/accounts/application/accounts.js';
 import type { PageInput } from '../../src/modules/accounts/application/accounts.js';
+import { PgProfiles } from '../../src/modules/accounts/infrastructure/pg-profiles.js';
+import { registerGuestShares } from '../../src/modules/accounts/http/guest-shares.js';
+import { guestShares } from '../../src/modules/accounts/infrastructure/pg-guest-shares.js';
 import { generateHandle } from '../../src/modules/accounts/domain/handles.js';
 import {
   findManagerPermission,
@@ -50,6 +54,9 @@ beforeAll(async () => {
       '0004_relations.sql',
       '0005_change_events.sql',
       '0008_manager_permissions.sql',
+      '0010_profile_social_links.sql',
+      '0011_guest_shares.sql',
+      '0012_profile_media.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${name}`, import.meta.url),
@@ -104,6 +111,156 @@ it('tạo tài khoản khi gọi lần đầu, lặp lại giữ nguyên UUIDv7 
   expect(first.id).not.toBe(user);
   expect(first.displayName).toBe(first.handle);
   expect(await accounts.getOrCreateMine(user)).toEqual(first);
+});
+
+it('chỉ trả liên kết cho đúng người xem, chặn hai chiều và không dùng trường tự khai', async () => {
+  const user = randomUUID();
+  const other = randomUUID();
+  const { handle } = await accounts.getOrCreateMine(user);
+  const github = {
+    platform: 'github',
+    url: 'https://github.com/member',
+    visible: true,
+  } as const;
+  const hidden = {
+    ...github,
+    url: 'https://github.com/hidden',
+    visible: false,
+  };
+  const linkLimits = {
+    ...limits,
+    socialLinks: { max: 2, hosts: { github: ['github.com'] } },
+  };
+  await expect(
+    accounts.updateMine(
+      user,
+      {
+        socialLinks: [{ ...github, url: 'https://github.com.example.test/x' }],
+      },
+      linkLimits,
+    ),
+  ).rejects.toMatchObject({ code: 'p1.invalid_request' });
+  await expect(
+    accounts.updateMine(
+      user,
+      {
+        socialLinks: [{ ...github, url: 'http://github.com/member' }],
+      },
+      linkLimits,
+    ),
+  ).rejects.toMatchObject({ code: 'p1.invalid_request' });
+  await expect(
+    accounts.updateMine(
+      user,
+      {
+        socialLinks: [github, hidden],
+        bio: 'Giới thiệu',
+      },
+      linkLimits,
+    ),
+  ).resolves.toMatchObject({ socialLinks: [github, hidden] });
+  const restricted = new PgProfiles(db, async () => ({
+    visibility: 'school',
+    socialLinks: 'public',
+  }));
+  await expect(restricted.read(handle, null)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  await expect(restricted.read(handle, other)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  await expect(restricted.read(handle, user)).resolves.toMatchObject({
+    socialLinks: [github, hidden],
+  });
+  const open = new PgProfiles(db, async () => ({
+    visibility: 'public',
+    socialLinks: 'signed_in',
+  }));
+  await expect(open.read(handle, null)).resolves.not.toHaveProperty(
+    'socialLinks',
+  );
+  await expect(open.read(handle, other)).resolves.toMatchObject({
+    socialLinks: [github],
+    schoolId: null,
+  });
+  await db.execute(
+    sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${other}, ${user})`,
+  );
+  await expect(open.read(handle, other)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+});
+
+it('chỉ chủ liên kết thu hồi được và mã hết hạn không phân giải', async () => {
+  const owner = randomUUID();
+  const other = randomUUID();
+  const account = await accounts.getOrCreateMine(owner);
+  const profiles = new PgProfiles(db, async () => ({
+    visibility: 'public',
+    socialLinks: 'public',
+  }));
+  const app = await createServiceApp(
+    {
+      async initialize() {},
+      async isReady() {
+        return true;
+      },
+      async stop() {},
+      async close() {},
+      routes(server) {
+        registerGuestShares(
+          server,
+          {
+            verifyService: async (token) =>
+              token === 'gateway' ? 'gateway' : undefined,
+            verifyAccess: async (token) =>
+              token === owner || token === other
+                ? { userId: token }
+                : undefined,
+          },
+          guestShares(db),
+          profiles,
+          () => 2,
+        );
+      },
+    },
+    createLogger('silent'),
+  );
+  try {
+    const base = '/internal/v1/community/guest-shares';
+    const gateway = { 'x-service-token': 'gateway' };
+    const issue = () =>
+      app.server.inject({
+        method: 'POST',
+        url: base,
+        headers: { ...gateway, authorization: 'Bearer ' + owner },
+        payload: { kind: 'profile', id: account.id },
+      });
+    const created = await issue();
+    expect(created.statusCode).toBe(201);
+    const url = base + '/' + created.json<{ token: string }>().token;
+    const resolve = (url: string) =>
+      app.server.inject({ method: 'GET', url, headers: gateway });
+    const revoke = (actor: string) =>
+      app.server.inject({
+        method: 'DELETE',
+        url,
+        headers: { ...gateway, authorization: 'Bearer ' + actor },
+      });
+    expect((await resolve(url)).statusCode).toBe(200);
+    expect((await revoke(other)).statusCode).toBe(404);
+    expect((await revoke(owner)).statusCode).toBe(204);
+    expect((await resolve(url)).statusCode).toBe(404);
+    const second = await issue();
+    await db.execute(sql`UPDATE guest_shares SET expires_at = statement_timestamp()
+      WHERE owner_id = ${account.id}`);
+    expect(
+      (await resolve(base + '/' + second.json<{ token: string }>().token))
+        .statusCode,
+    ).toBe(404);
+  } finally {
+    await app.close();
+  }
 });
 
 it('tra vai trò theo đúng trang và ghi sự kiện ở mỗi lần đổi người quản lý', async () => {

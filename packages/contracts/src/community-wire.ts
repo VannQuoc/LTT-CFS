@@ -4,6 +4,7 @@ import {
   managementRoutes,
 } from './community-management-wire.js';
 import { internal, postId } from './p1-wire.js';
+import { profileMedia } from './media-wire.js';
 import { permissionsWire } from './permissions.js';
 
 export const handle = z
@@ -18,6 +19,29 @@ export const accountType = z.enum([
 ]);
 export const managerRole = z.enum(['owner', 'admin', 'editor']);
 export const accountId = postId;
+export const profileVisibility = z.enum(['public', 'school', 'followers']);
+export const socialLinksVisibility = z.enum(['public', 'signed_in', 'self']);
+export const socialPlatform = z.enum([
+  'facebook',
+  'instagram',
+  'threads',
+  'tiktok',
+  'locket',
+  'zalo',
+  'telegram',
+  'x',
+  'youtube',
+  'discord',
+  'github',
+  'spotify',
+  'website',
+]);
+export const profileSocialLink = z.strictObject({
+  platform: socialPlatform,
+  url: z.string().max(2048).url(),
+  visible: z.boolean(),
+});
+export const profileSocialLinks = z.array(profileSocialLink).max(30);
 export const accountItem = z.strictObject({
   id: accountId,
   type: accountType,
@@ -26,9 +50,23 @@ export const accountItem = z.strictObject({
   bio: z.string().max(1000),
   schoolId: z.uuid().nullable(),
 });
+export const profileItem = accountItem.extend({
+  socialLinks: profileSocialLinks.optional(),
+  ...profileMedia.shape,
+});
+export const profilePostTarget = z.strictObject({
+  accountId,
+  ownerId: z.uuid().nullable(),
+});
+export const profilePostTargetQuery = z.union([
+  z.strictObject({ handle, viewerId: z.uuid() }),
+  z.strictObject({ id: accountId }),
+]);
 export const myAccount = accountItem
   .extend({
     handleChangedAt: z.iso.datetime({ offset: true }).nullable(),
+    socialLinks: profileSocialLinks.optional(),
+    ...profileMedia.shape,
   })
   .strict();
 export const updateMyAccount = z
@@ -37,6 +75,8 @@ export const updateMyAccount = z
     displayName: z.string().trim().min(1).max(100).optional(),
     bio: z.string().max(1000).optional(),
     schoolId: z.uuid().nullable().optional(),
+    socialLinks: profileSocialLinks.optional(),
+    ...profileMedia.shape,
   })
   .refine((input) => Object.values(input).some((value) => value !== undefined));
 export const accountParams = z.strictObject({ id: accountId });
@@ -601,6 +641,45 @@ export const communityRoutes = {
     '/internal/v1/community/accounts/by-handle/:handle',
     'OWN_SESSION',
   ),
+  profilePostTarget: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/profile-post-target',
+      'SERVICE',
+    ),
+    callers: ['content'],
+  },
+  issueGuestShare: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/guest-shares',
+    'OWN_SESSION',
+  ),
+  revokeGuestShare: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/guest-shares/:token',
+    'OWN_SESSION',
+  ),
+  resolveGuestShare: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/guest-shares/:token',
+      'PUBLIC',
+    ),
+    callers: ['gateway'],
+  },
+  guestProfilePreview: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/guest-profiles/:id',
+      'SERVICE',
+    ),
+    callers: ['gateway'],
+  },
   managers: internal(
     'community',
     'GET',
@@ -681,6 +760,9 @@ export const communityPaths = {
   myAccount: '/api/community/me/account',
   updateMyAccount: '/api/community/me/account',
   accountByHandle: '/api/community/accounts/by-handle/:handle',
+  issueGuestShare: '/api/community/guest-shares',
+  revokeGuestShare: '/api/community/guest-shares/:token',
+  resolveGuestShare: '/api/community/guest-shares/:token',
   managers: '/api/community/accounts/:id/managers',
   addManager: '/api/community/accounts/:id/managers',
   manager: '/api/community/accounts/:id/managers/:userId',

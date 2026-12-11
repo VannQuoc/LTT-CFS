@@ -108,7 +108,10 @@ describe('hợp đồng tài khoản Community', () => {
         internalRoutes.allows('community', definition, 'notification'),
       ).toBe(notificationRecipient);
       expect(internalRoutes.allows('community', definition, 'gateway')).toBe(
-        !moderationOnly && !notificationRecipient && !mentionLookup,
+        !moderationOnly &&
+          !notificationRecipient &&
+          !mentionLookup &&
+          definition !== communityRoutes.profilePostTarget,
       );
       expect(internalRoutes.allows('community', definition, 'moderation')).toBe(
         moderationOnly || definition === communityRoutes.permissionCheck,
@@ -118,17 +121,22 @@ describe('hợp đồng tài khoản Community', () => {
         definition === communityRoutes.permissionCheck ||
         definition === communityRoutes.managerPermission ||
         definition === communityRoutes.audienceKeys ||
+        definition === communityRoutes.profilePostTarget ||
         notificationRecipient ||
         mentionLookup;
       expect(internalRoutes.allows('community', definition, 'content')).toBe(
         contentAllowed,
       );
       expect(definition.permission).toBe(
-        contentAllowed || moderationOnly
+        contentAllowed ||
+          moderationOnly ||
+          definition === communityRoutes.guestProfilePreview
           ? 'SERVICE'
-          : definition.path.startsWith('/internal/v1/admin/')
-            ? 'SYSTEM_ADMIN'
-            : 'OWN_SESSION',
+          : definition === communityRoutes.resolveGuestShare
+            ? 'PUBLIC'
+            : definition.path.startsWith('/internal/v1/admin/')
+              ? 'SYSTEM_ADMIN'
+              : 'OWN_SESSION',
       );
     }
     expect(p1Problem.parse(p1Failure('p1.conflict')).status).toBe(409);

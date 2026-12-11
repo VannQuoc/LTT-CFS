@@ -287,6 +287,30 @@ it('lọc cùng phạm vi cho feed, bài, bình luận, cảm xúc và báo cáo
   const groupPost = await make(groupMembers, 'group', groupId);
   const spacePost = await make(groupMembers, 'group', groupId, spaceId);
   const followerPost = await make(followers, null, null);
+  const profile = {
+    kind: 'profile',
+    accountId: randomUUID(),
+    ownerId: owner,
+  } as const;
+  expect(
+    (await posts.listCollection(follower, undefined, 10, profile)).map(
+      ({ post }) => post.id,
+    ),
+  ).toEqual([followerPost.id]);
+  expect(await posts.listCollection(blocked, undefined, 10, profile)).toEqual(
+    [],
+  );
+  expect(await posts.guestPreview(publicPost.id, () => false)).toBeUndefined();
+  expect(
+    await posts.guestPreview(publicPost.id, (id) => id === schoolId),
+  ).toEqual({
+    id: publicPost.id,
+    body: 'public',
+    author: null,
+    confessionNumber: publicPost.confessionNumber,
+  });
+  expect(await posts.guestPreview(schoolPost.id, () => true)).toBeUndefined();
+  expect(await posts.guestPreview(followerPost.id, () => true)).toBeUndefined();
   const all = [
     publicPost,
     schoolPost,
@@ -539,6 +563,17 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     'Tên hiển thị',
   );
   expect(named.author).toEqual({ id: owner, displayName: 'Tên hiển thị' });
+  const profile = { accountId: randomUUID(), ownerId: owner };
+  const profilePosts = await posts.listCollection(admin, undefined, 10, {
+    kind: 'profile',
+    ...profile,
+  });
+  expect(profilePosts.map(({ post }) => post.id)).toEqual([named.id]);
+  expect(
+    (await posts.guestProfilePosts(profile, 1)).map(({ id }) => id),
+  ).toEqual([named.id]);
+  expect(await posts.guestProfilePosts(profile, 0)).toEqual([]);
+  expect(await posts.guestPreview(secret.id, () => true)).toBeUndefined();
   const exact = '2026-12-03T09:47:31.123Z';
   await db.execute(sql`UPDATE posts SET created_at = ${exact}::timestamptz`);
   const listed = await posts.list(owner, undefined, 10, 'visible');

@@ -27,6 +27,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `settings` | `GET /internal/v1/admin/settings/status` | `SYSTEM_ADMIN` | `gateway` |
 | `settings` | `GET /internal/v1/settings/me/preferences` | `OWN_SESSION` | `gateway` |
 | `settings` | `PUT /internal/v1/settings/me/preferences` | `OWN_SESSION` | `gateway` |
+| `identity` | `POST /internal/v1/auth/signup-invites` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/register` | `PUBLIC` | `gateway` |
 | `identity` | `POST /internal/v1/auth/login` | `PUBLIC` | `gateway` |
 | `identity` | `POST /internal/v1/auth/refresh` | `REFRESH_SESSION` | `gateway` |
@@ -46,6 +47,9 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway`, `moderation`, `campus` |
+| `content` | `GET /internal/v1/content/guest-posts/:id` | `SERVICE` | `gateway` |
+| `content` | `GET /internal/v1/content/guest-profiles/:id/posts` | `SERVICE` | `gateway` |
+| `content` | `GET /internal/v1/content/profiles/:handle/posts` | `OWN_SESSION` | `gateway` |
 | `content` | `GET /internal/v1/content/hashtags/:tag/posts` | `OWN_SESSION` | `gateway` |
 | `content` | `GET /internal/v1/content/schools/:schoolId/hashtags/trending` | `OWN_SESSION` | `gateway` |
 | `content` | `GET /internal/v1/content/saved-posts` | `OWN_SESSION` | `gateway` |
@@ -165,6 +169,11 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `GET /internal/v1/community/me/account` | `OWN_SESSION` | `gateway` |
 | `community` | `PUT /internal/v1/community/me/account` | `OWN_SESSION` | `gateway` |
 | `community` | `GET /internal/v1/community/accounts/by-handle/:handle` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/profile-post-target` | `SERVICE` | `content` |
+| `community` | `POST /internal/v1/community/guest-shares` | `OWN_SESSION` | `gateway` |
+| `community` | `DELETE /internal/v1/community/guest-shares/:token` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/guest-shares/:token` | `PUBLIC` | `gateway` |
+| `community` | `GET /internal/v1/community/guest-profiles/:id` | `SERVICE` | `gateway` |
 | `community` | `GET /internal/v1/community/accounts/:id/managers` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/community/accounts/:id/managers` | `OWN_SESSION` | `gateway` |
 | `community` | `PUT /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
@@ -200,6 +209,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `campus` | `POST /internal/v1/campus/:schoolId/saved/:id/items` | `VIEW_SPACE` | `gateway` |
 | `campus` | `PUT /internal/v1/campus/:schoolId/saved/:id/items/:itemId` | `VIEW_SPACE` | `gateway` |
 | `campus` | `DELETE /internal/v1/campus/:schoolId/saved/:id/items/:itemId` | `VIEW_SPACE` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/guest-places/:id` | `SERVICE` | `gateway` |
 | `content` | `POST /internal/holds` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/evidence` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/subject` | `SERVICE` | `moderation` |
@@ -225,6 +235,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `media` | `POST /internal/v1/media/tickets` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/tickets/:id/complete` | `OWN_SESSION` | `gateway` |
 | `media` | `GET /internal/v1/media/assets/:id` | `OWN_SESSION` | `gateway` |
+| `media` | `POST /internal/v1/media/profile/reserve` | `SERVICE` | `gateway` |
 | `media` | `POST /internal/v1/media/campus/reservations` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/campus/photos` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/post-reservations` | `SERVICE` | `content` |

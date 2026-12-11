@@ -27,7 +27,13 @@ export function registerIdentityRoutes(
       method,
       url: path,
       exposeHeadRoute: false,
-      config: { permission },
+      config: {
+        permission,
+        ...((path === '/internal/v1/auth/register' ||
+          path === '/internal/v1/auth/signup-invites') && {
+          logFailureContext: false,
+        }),
+      },
       async handler(request, reply) {
         const token = singleHeader(request, 'x-service-token') ?? '';
         const authorization = singleHeader(request, 'authorization');

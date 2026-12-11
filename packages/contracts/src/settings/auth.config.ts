@@ -111,6 +111,27 @@ export const authConfig = defineConfigSection(
   'auth',
   'Tài khoản và đăng nhập',
   {
+    'auth.signupInvites.ttlHours': config(
+      z.int().min(1).max(720),
+      168,
+      'Hạn mã mời đăng ký',
+      'Số giờ mã mời còn hiệu lực.',
+      ['identity'],
+    ),
+    'auth.signupInvites.userQuota': config(
+      z.int().min(1).max(100),
+      5,
+      'Hạn mức mã mời theo người',
+      'Số mã chưa hết hạn mà một người được cấp.',
+      ['identity'],
+    ),
+    'auth.signupInvites.schoolQuota': config(
+      z.int().min(1).max(10000),
+      100,
+      'Hạn mức mã mời theo trường',
+      'Số mã chưa hết hạn được cấp trong một trường.',
+      ['identity'],
+    ),
     'auth.maintenance.mailPollSeconds': config(
       z.int().min(1).max(60),
       2,

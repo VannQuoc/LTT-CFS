@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: P1 backend và Campus C1 trên PR #37, bổ sung T13c.
+- **Issue**: P1 backend và Campus C1 trên PR #37, bổ sung F04a + F11 trên nền `0cda562`.
 - **Agent**: codex
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Thêm hashtag, bài đã lưu và tìm kiếm theo quyền đọc hiện tại, chuẩn bị API cho giao diện.
-- **Tiêu chí xong**: Hashtag và kết quả tìm bài dùng bộ lọc feed, mục lưu riêng có xuất và xoá dữ liệu, Gateway mở đủ tuyến; review và CI trên PR #37.
-- **Đã xong**: T13c chưa commit tại nền 672524e. Turbo 28/28, unit 706 ca của 13 gói. PostgreSQL 18.4 đạt Content 25/25, Community 59/59, Campus 4/4 với PostGIS. Smoke NATS 2.12.4 xử lý hai lượt giao sự kiện xoá, dọn mục lưu và ghi một sự kiện hoàn tất. Kiến trúc, contracts, ma trận gọi nội bộ và stack tĩnh đạt.
-- **Còn lại**: Review D-053 và diff, commit, CI. Chạy migration ba service trước khi mở tuyến Gateway. Giao diện, các phần F02 ngoài T13c, webhook thư dội Resend và T14b theo phạm vi riêng.
-- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/content-discovery.md` và `gh pr checks 37` sau khi đẩy commit.
-- **Cập nhật**: 2026-12-11 13:25 +07:00
+- **Mục tiêu**: Mở API hồ sơ cơ bản, bản xem trước bằng liên kết công khai và mã mời đăng ký.
+- **Tiêu chí xong**: Quyền xem hồ sơ và bài theo người xem, không có bài ẩn danh trên hồ sơ, giữ ảnh theo chủ, mã chia sẻ hết hạn và thu hồi được, mã đăng ký một lượt với hạn mức người và trường.
+- **Đã xong**: Backend và migration chưa commit. Tài liệu API, D-054 và ma trận gọi nội bộ đã cập nhật. Unit 709 ca của 13 gói qua lượt chạy và chạy lại đúng ca lỗi. PostgreSQL 18.4 đã kiểm tra Content 25, Community 61, Identity 44, Campus 4, Media 5. NATS 2.12.4 đạt 5 ca.
+- **Còn lại**: Review diff và CI. Chạy migration Community, Content và Identity trước khi mở tuyến Gateway. Tích hợp Valkey của Gateway cần container runtime. Giao diện và thử thách chống quét của khách theo luồng web.
+- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/profiles-and-guest.md` và `gh pr checks 37` sau khi đẩy commit.
+- **Cập nhật**: 2026-12-11 14:01 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

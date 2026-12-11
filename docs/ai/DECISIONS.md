@@ -385,3 +385,13 @@
 - **Vì sao**: Dùng lại điều kiện quyền đọc T13b cho mọi đường đọc bài; nhóm chỉ xuất hiện với thành viên có quyền xem vì mô hình hiện tại chưa lưu chế độ khám phá nhóm. Mỗi service tìm trên DB riêng với `unaccent`, full-text và `pg_trgm`; Gateway cung cấp các tuyến theo loại để giao diện tải song song.
 - **Đừng đảo ngược khi**: Luôn áp dụng D-052 và bỏ dấu hiệu sở hữu khỏi kết quả tìm bài. Giữ từ điển bỏ dấu cố định khi dùng chỉ mục biểu thức hoặc xây lại chỉ mục khi đổi từ điển.
 - **Nguồn**: T13c, F02, Plan 2 §8.2, Plan 3 §5.14, Plan 4 §10, D-051, D-052.
+
+## D-054 · Hồ sơ, liên kết xem trước và mã mời đăng ký
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: Community kiểm hồ sơ theo cài đặt từng người, tư cách thành viên và chặn hai chiều. Content áp dụng quyền đọc bài cùng điều kiện có tên trước khi phân trang. Gateway giữ ảnh đúng mục đích tại Media trước khi Community ghi ID.
+- **Quyết định về chia sẻ**: Community giữ bản băm token theo tài khoản tạo liên kết, gắn với ID ổn định của tài nguyên. Gateway đọc lại bản xem trước từ service sở hữu mỗi lượt. Khách có hạn theo IP và nhận `noindex`. Confession dùng ID công khai và cần cờ trường.
+- **Quyết định về đăng ký**: Gateway kiểm tư cách thành viên của người mời, Identity giới hạn số mã theo người và trường. Mã được tiêu thụ trong giao dịch tạo tài khoản; mời đăng ký giữ luồng OTP và không cấp quyền gia nhập trường.
+- **Vì sao**: Đọc lại dữ liệu từ service sở hữu giúp áp dụng quyền hiện hành và thu hồi ngay. Giữ việc tiêu thụ mã cùng giao dịch tạo tài khoản tránh mất mã khi yêu cầu đăng ký thất bại.
+- **Đừng đảo ngược khi**: Không đưa bài ẩn danh vào phép lọc theo chủ hồ sơ. Chỉ xuất dữ liệu khách từ DTO riêng. Tách quyền gia nhập trường khỏi việc xác minh mã ở Identity.
+- **Nguồn**: F04a, F11, Plan 2 §6, Plan 4 §3 và §14.1, D-036, D-051, D-052.

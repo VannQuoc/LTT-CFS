@@ -289,6 +289,59 @@ export class PgMedia {
     });
   }
 
+  async reserveProfile(input: {
+    ownerId: string;
+    avatarMediaId?: string | null | undefined;
+    bannerMediaId?: string | null | undefined;
+  }) {
+    const requested = new Map<string, string>();
+    if (input.avatarMediaId)
+      requested.set(input.avatarMediaId.toLowerCase(), 'avatar');
+    if (input.bannerMediaId) {
+      const banner = input.bannerMediaId.toLowerCase();
+      if (requested.has(banner)) return false;
+      requested.set(banner, 'cover');
+    }
+    if (!requested.size) return true;
+    const owner = input.ownerId.toLowerCase();
+    return this.db.transaction(async (tx) => {
+      await this.lockOwner(tx, owner);
+      const [erased] = await tx.execute(sql`
+        SELECT 1 FROM erased_media_owners WHERE owner_account_id = ${owner}
+      `);
+      if (erased) return false;
+      const assets = await tx.execute<Asset>(sql`
+        SELECT * FROM media_assets WHERE id = ANY(${sql.param([...requested.keys()])}::uuid[])
+        ORDER BY id FOR UPDATE
+      `);
+      if (
+        assets.length !== requested.size ||
+        assets.some(
+          (asset) =>
+            asset.owner_account_id !== owner ||
+            asset.purpose !== requested.get(asset.id) ||
+            asset.status !== 'ready' ||
+            asset.sensitivity !== 'none' ||
+            asset.hidden ||
+            !['done', 'skipped'].includes(asset.scan_status) ||
+            (asset.target_id !== null && asset.target_id !== owner),
+        )
+      )
+        return false;
+      for (const asset of assets) {
+        if (asset.pool_id === 'public') continue;
+        const key = 'profiles/' + asset.id.replaceAll('-', '');
+        await this.copy(asset, 'public', key);
+        await tx.execute(sql`
+          UPDATE media_assets SET target_id = ${owner}, pool_id = 'public',
+            object_key = ${key}, published_at = now() WHERE id = ${asset.id}
+        `);
+        await this.queueRemove(tx, asset);
+      }
+      return true;
+    });
+  }
+
   async publish(
     eventId: string,
     target: string,

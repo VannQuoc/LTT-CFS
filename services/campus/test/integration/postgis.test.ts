@@ -82,6 +82,17 @@ it('duyệt hoặc từ chối đóng góp và lọc quán theo địa lý, giá
       )
     ).statusCode,
   ).toBe(200);
+  const guest = await f.guestPlace(f.school.toUpperCase(), published.placeId);
+  expect(guest.statusCode).toBe(200);
+  expect(guest.json()).toEqual({
+    id: published.placeId,
+    name: 'Quán gần',
+    hours: 'Sáng',
+    priceMin: 15,
+    priceMax: 25,
+    reviewCount: 1,
+    rating: 4,
+  });
   const search = (body: object) =>
     f.request('POST', '/places/search', f.student, body);
   const bounds = await search({

@@ -1,10 +1,110 @@
 import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { openPostgres, sql } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { expect, it } from 'vitest';
 import { PasswordAccounts } from '../../src/modules/credentials/application/password-accounts.js';
 import { Argon2Passwords } from '../../src/modules/credentials/infrastructure/argon2-passwords.js';
 import { PgCredentials } from '../../src/modules/credentials/infrastructure/pg-credentials.js';
+import { PgSignupInvites } from '../../src/modules/credentials/infrastructure/pg-signup-invites.js';
+
+it('giới hạn mã theo người và trường, dùng đúng một lần cùng giao dịch tạo tài khoản', async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const pg = await startPostgres();
+  cleanup.defer(async () => {
+    await pg.stop();
+  });
+  const db = openPostgres({
+    connectionString: `postgres://ltt:test-only@${portOf(pg, 5432)}/ltt`,
+    maxConnections: 4,
+    maxWaiting: 8,
+    timeoutMs: 1000,
+    idleTimeoutMs: 10000,
+  });
+  cleanup.defer(() => db.close());
+  for (const file of [
+    '0000_users.sql',
+    '0006_user_directory.sql',
+    '0016_signup_invites.sql',
+  ])
+    await db.execute(
+      sql.raw(
+        await readFile(
+          new URL('../../src/db/migrations/' + file, import.meta.url),
+          'utf8',
+        ),
+      ),
+    );
+  const issuer = randomUUID();
+  const another = randomUUID();
+  await db.execute(sql`
+    INSERT INTO users (id, email, email_verified_at)
+    VALUES (${issuer}, 'issuer@example.test', now()), (${another}, 'other@example.test', now())
+  `);
+  const invites = new PgSignupInvites(db);
+  const credentials = new PgCredentials(db);
+  const school = randomUUID();
+  const limits = { ttlHours: 2, userQuota: 1, schoolQuota: 1 };
+  const link = await invites.issue(issuer, school, limits);
+  expect(link.status).toBe('issued');
+  if (link.status !== 'issued') throw new Error('Thiếu mã mời thử.');
+  expect(await invites.issue(issuer, randomUUID(), limits)).toEqual({
+    status: 'quota',
+  });
+  expect(await invites.issue(another, school, limits)).toEqual({
+    status: 'quota',
+  });
+  expect(
+    await credentials.createWithInvite(
+      'issuer@example.test',
+      'hash',
+      undefined,
+      link.code,
+    ),
+  ).toBeUndefined();
+  const redeemed = await Promise.all([
+    credentials.createWithInvite(
+      'first@example.test',
+      'hash',
+      undefined,
+      link.code,
+    ),
+    credentials.createWithInvite(
+      'second@example.test',
+      'hash',
+      undefined,
+      link.code,
+    ),
+  ]);
+  expect(redeemed.filter(Boolean)).toHaveLength(1);
+  expect(redeemed).toContain(null);
+  expect(
+    await credentials.createWithInvite(
+      'issuer@example.test',
+      'hash',
+      undefined,
+      link.code,
+    ),
+  ).toBeNull();
+  const expired = await invites.issue(another, randomUUID(), limits);
+  if (expired.status !== 'issued') throw new Error('Thiếu mã để thử hết hạn.');
+  await db.execute(
+    sql`UPDATE signup_invites SET expires_at = statement_timestamp() - interval '1 second'`,
+  );
+  expect(
+    await credentials.createWithInvite(
+      'expired@example.test',
+      'hash',
+      undefined,
+      expired.code,
+    ),
+  ).toBeNull();
+  expect(
+    await db.execute(
+      sql`SELECT email FROM users WHERE email = 'expired@example.test'`,
+    ),
+  ).toEqual([]);
+});
 
 it('chỉ tạo một tài khoản khi hai yêu cầu đăng ký cùng email chạy đồng thời', async () => {
   await using cleanup = new AsyncDisposableStack();

@@ -71,7 +71,10 @@ const hashtagProjection = sql`(SELECT jsonb_agg(
   jsonb_build_object('key', h.tag_key, 'display', h.display) ORDER BY h.ordinal)
   FROM post_hashtags h WHERE h.post_id = p.id) AS hashtags`;
 
-type PostCollection = { kind: 'saved' } | { kind: 'tag'; key: string };
+type PostCollection =
+  | { kind: 'saved' }
+  | { kind: 'tag'; key: string }
+  | { kind: 'profile'; accountId: string; ownerId: string | null };
 
 async function writeHashtags(
   tx: DbSession,
@@ -315,6 +318,13 @@ export class PgPosts implements PostStore {
       collection?.kind === 'tag'
         ? sql`AND EXISTS (SELECT 1 FROM post_hashtags h WHERE h.post_id = p.id AND h.tag_key = ${collection.key})`
         : sql``;
+    const authored =
+      collection?.kind === 'profile'
+        ? sql`AND NOT p.anonymous AND (
+          p.author_account_id = ${collection.accountId}
+          OR (p.author_account_id IS NULL AND p.author_id = ${collection.ownerId})
+        )`
+        : sql``;
     const positionAt = saved ? sql`s.saved_at` : sql`p.created_at`;
     const before = cursor
       ? sql`AND (${positionAt}, p.id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
@@ -330,7 +340,7 @@ export class PgPosts implements PostStore {
       FROM posts p ${joined}
       LEFT JOIN anonymous_authorship a
         ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-      WHERE (${visible}) ${byId} ${byStatus} ${tagged} ${before}
+      WHERE (${visible}) ${byId} ${byStatus} ${tagged} ${authored} ${before}
       ORDER BY ${positionAt} DESC, p.id DESC LIMIT ${limit}
     `);
     const mentions = await this.#mentions?.read(
@@ -347,6 +357,60 @@ export class PgPosts implements PostStore {
 
   async read(actor: string, id: string) {
     return (await this.list(actor, undefined, 1, 'visible', true, id))[0]?.post;
+  }
+
+  async guestPreview(
+    id: string,
+    confessionEnabled: (school: string) => boolean,
+  ) {
+    const match = matchPostId(id);
+    if (!match) return;
+    const [row] = await this.#db.execute<
+      PostRow & { schoolId: string | null }
+    >(sql`
+      SELECT ${projection(this.#roundingMinutes())}, p.school_id AS "schoolId"
+      FROM posts p WHERE (${match}) AND (${publicSlicePost}) AND p.status = 'visible'
+        AND p.audience_key = 'public'
+    `);
+    if (
+      !row ||
+      (row.anonymous &&
+        (!row.schoolId ||
+          !row.confession_number ||
+          !confessionEnabled(row.schoolId)))
+    )
+      return;
+    const post = mapPost(row);
+    return {
+      id: post.id,
+      body: post.body,
+      author: post.anonymous ? null : post.author,
+      ...(post.confessionNumber !== undefined && {
+        confessionNumber: post.confessionNumber,
+      }),
+    };
+  }
+
+  async guestProfilePosts(
+    target: { accountId: string; ownerId: string | null },
+    limit: number,
+  ) {
+    const rows = await this.#db.execute<{
+      id: string;
+      body: string;
+      author: { id: string; displayName: string } | null;
+    }>(sql`
+      SELECT p.id, p.body,
+        CASE WHEN p.author_display_name IS NOT NULL
+          THEN jsonb_build_object('id', coalesce(p.author_account_id, p.author_id), 'displayName', p.author_display_name)
+        END AS author
+      FROM posts p WHERE (${publicSlicePost}) AND p.status = 'visible'
+        AND p.audience_key = 'public' AND NOT p.anonymous
+        AND (p.author_account_id = ${target.accountId}
+          OR (p.author_account_id IS NULL AND p.author_id = ${target.ownerId}))
+      ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
+    `);
+    return rows;
   }
 
   listCollection(

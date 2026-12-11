@@ -48,6 +48,7 @@ it('Gateway mở đủ tuyến thông báo và kiểm tra phản hồi', async (
       .flatMap((route) =>
         route.target === 'media' &&
         'path' in route &&
+        route.permission !== 'SERVICE' &&
         route.callers.includes('gateway')
           ? [`${route.method} ${route.path.replace('/internal/v1/', '/api/')}`]
           : [],
@@ -60,6 +61,9 @@ it('Gateway mở đủ tuyến thông báo và kiểm tra phản hồi', async (
     expect(
       registered.some((route) => route.includes('/post-reservations')),
     ).toBe(false);
+    expect(registered.some((route) => route.includes('/profile/reserve'))).toBe(
+      false,
+    );
     const request = {
       method: 'GET',
       url: mediaRoutes.asset.publicPath.replace(':id', id),

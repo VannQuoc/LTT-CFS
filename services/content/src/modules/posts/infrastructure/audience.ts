@@ -5,6 +5,7 @@ import {
   hasPermission,
   internalRoutes,
   permissionResult,
+  profilePostTarget,
 } from '@ltt/contracts';
 import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -39,7 +40,8 @@ export function createPostAudienceClient(options: Options) {
   async function get(
     route:
       | typeof communityRoutes.audienceKeys
-      | typeof communityRoutes.permissionCheck,
+      | typeof communityRoutes.permissionCheck
+      | typeof communityRoutes.profilePostTarget,
     query: Record<string, string>,
   ) {
     if (!internalRoutes.allows(route.target, route, 'content'))
@@ -142,7 +144,18 @@ export function createPostAudienceClient(options: Options) {
       spaceId: spaceId ?? null,
     };
   };
-  return { lookup, placement };
+  async function profileTarget(key: string, viewerId?: string) {
+    const response = await get(
+      communityRoutes.profilePostTarget,
+      viewerId ? { handle: key, viewerId } : { id: key },
+    );
+    if (response.ok) return profilePostTarget.parse(await response.json());
+    await response.body?.cancel();
+    if (response.status === 404) return;
+    throw new Error('Không đọc được quyền xem hồ sơ.');
+  }
+
+  return { lookup, placement, profileTarget };
 }
 
 export function postAudienceCondition(viewer: Snapshot) {

@@ -60,6 +60,7 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T16 | P1 | `moderation` | T13 | ○ |
 | T17 | P1 | `settings` phần P1 (API cho trang quản trị, YAML) | T12 | ◐ đang review, nhập YAML chờ duyệt phụ thuộc |
 | C1 | P1 sớm | `campus`: đánh giá giáo viên, bản đồ tuỳ biến và mục riêng | T11.14, T12, T14, T15, T16, T17 | ◐ triển khai |
+| F04a + F11 | P1 | [Backend hồ sơ, xem trước công khai và mã mời đăng ký](../api/profiles-and-guest.md) | T11, T12, T13, T14, C1 | ◐ chờ review |
 
 | T18 | P1 | `web` khung + design system v1 + màn hình tài khoản | T02, T11 | ○ (lát cắt giao diện chờ review) |
 | T18.1 | P1 | Màn đăng ký, đăng nhập (form theo hợp đồng identity, chưa nối gateway) | T11.2 | ✓ |

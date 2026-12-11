@@ -37,6 +37,7 @@ import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
 import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
 import { registerPostDiscovery } from './modules/posts/http/discovery-routes.js';
+import { registerGuestPostPreview } from './modules/posts/http/guest-preview.js';
 import { contentRoute } from './internal-route.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
 import { createManagerLookup } from './modules/posts/infrastructure/community.js';
@@ -142,6 +143,15 @@ export function createContentService(
           trendingLimit: settings.get('content.hashtag.trendingLimit'),
           searchLimit: settings.get('content.search.maxResults'),
         }),
+        audience.profileTarget,
+      );
+      registerGuestPostPreview(
+        server,
+        verifyService,
+        posts,
+        (school) => settings.get('confession.publicWeb', { school }),
+        audience.profileTarget,
+        () => settings.get('web.guest.freeViews'),
       );
       registerPostRoutes(server, {
         cursors,
