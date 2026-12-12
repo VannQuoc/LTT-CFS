@@ -57,7 +57,12 @@ export function fieldKind(schema: JsonSchema): FieldKind {
         min,
         max:
           max !== undefined && max >= Number.MAX_SAFE_INTEGER ? undefined : max,
-        step: integer ? 1 : 0.01,
+        step:
+          typeof schema['x-step'] === 'number'
+            ? schema['x-step']
+            : integer
+              ? 1
+              : 0.01,
       };
     }
     case 'string':

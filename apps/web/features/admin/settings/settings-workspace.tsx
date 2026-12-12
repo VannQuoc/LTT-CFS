@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
+import { useManagementScopes } from '@/features/auth';
 import { Button } from '@/shared/ui';
 import { settingsClient } from '../api/runtime';
 import type { RegistryItem, SettingsScope } from '../api/settings-client';
@@ -67,6 +68,13 @@ export function SettingsWorkspace({
   children: ReactNode;
 }) {
   const client = useQueryClient();
+  const scopes = useManagementScopes();
+  const scopeName =
+    scope.kind === 'platform'
+      ? undefined
+      : [...(scopes.data?.schools ?? []), ...(scopes.data?.groups ?? [])].find(
+          ({ id }) => id === scope.id,
+        )?.name;
   const registry = useQuery({
     queryKey: settingsKey(scope),
     queryFn: ({ signal }) => settingsClient.registry(scope, signal),
@@ -146,7 +154,7 @@ export function SettingsWorkspace({
     scope,
     base,
     historyBase,
-    title,
+    title: scopeName ? title + ' · ' + scopeName : title,
     items: registry.data,
     error: registry.error,
     retry: () => void registry.refetch(),
@@ -199,7 +207,13 @@ export function SettingsWorkspace({
       )}
       {reviewing && (
         <DiffDialog
-          title={'Lưu ' + pending.length + ' thay đổi ở ' + title.toLowerCase()}
+          title={
+            'Lưu ' +
+            pending.length +
+            ' thay đổi ở ' +
+            title.toLowerCase() +
+            (scopeName ? ' · ' + scopeName : '')
+          }
           entries={entries}
           confirmLabel={'Lưu ' + pending.length + ' thay đổi'}
           saving={saving}

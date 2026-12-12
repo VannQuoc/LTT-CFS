@@ -5,10 +5,13 @@ import { createGatewayRequest, json, segment } from '@/shared/api/p1-client';
 // packages/contracts settings-api.ts). Dùng z.object (không strict) để backend
 // thêm trường theo kiểu chỉ thêm (ví dụ nhóm con, nhóm lớn) không làm hỏng client.
 const scopeName = z.enum(['platform', 'school', 'group', 'user']);
-const override = z.union([
-  z.object({ deleted: z.literal(true) }),
-  z.object({ value: z.json(), locked: z.boolean() }),
-]);
+const override = z
+  .union([
+    z.object({ deleted: z.literal(true) }),
+    z.object({ value: z.json(), locked: z.boolean() }),
+    z.null(),
+  ])
+  .transform((value) => value ?? { deleted: true as const });
 export type JsonSchema = {
   type?: string | string[];
   enum?: unknown[];
@@ -29,6 +32,8 @@ export type JsonSchema = {
   required?: string[];
   anyOf?: JsonSchema[];
   oneOf?: JsonSchema[];
+  /** T16a: bước nhập số, `any` là số thập phân tự do. */
+  'x-step'?: number | 'any';
 };
 const registryItem = z.object({
   key: z.string(),
@@ -47,7 +52,11 @@ const registryItem = z.object({
   apply: z.enum(['live', 'restart']),
   risk: z.enum(['normal', 'high']),
   lockable: z.boolean(),
-  unit: z.string().optional(),
+  // T16a đoán đơn vị theo hậu tố khoá; "không đơn vị" thì không hiện.
+  unit: z
+    .string()
+    .transform((value) => (value === 'không đơn vị' ? undefined : value))
+    .optional(),
   recommended: z.json().optional(),
   offWarning: z.string().optional(),
   missingRequirements: z.array(z.string()),
@@ -56,8 +65,11 @@ const registryItem = z.object({
   effective: z.json(),
   source: z.string(),
   lockedBy: scopeName.nullable(),
-  /** Chưa có trên wire (T16a): nhóm con và nhóm lớn do server khai báo. */
-  group: z.string().optional(),
+  /** T16a: nhóm con và mục do server khai báo; `general` là nhóm chung. */
+  group: z
+    .string()
+    .transform((value) => (value === 'general' ? '' : value))
+    .optional(),
   groupLabel: z.string().optional(),
   category: z.string().optional(),
 });
@@ -104,7 +116,9 @@ const importPreview = z.object({
 });
 
 export type SettingsScope =
-  { kind: 'platform' } | { kind: 'school'; id: string };
+  | { kind: 'platform' }
+  | { kind: 'school'; id: string }
+  | { kind: 'group'; id: string };
 export type RegistryItem = z.output<typeof registryItem>;
 export type SettingOverride = z.output<typeof override>;
 export type HistoryItem = z.output<typeof historyItem>;
@@ -125,7 +139,7 @@ export type HistoryFilter = {
 export function scopePath(scope: SettingsScope) {
   return scope.kind === 'platform'
     ? '/admin/settings/platform'
-    : '/admin/settings/school/' + segment(scope.id);
+    : '/admin/settings/' + scope.kind + '/' + segment(scope.id);
 }
 
 export function createSettingsClient(
@@ -147,7 +161,7 @@ export function createSettingsClient(
 
     /**
      * Ghi nhiều khoá. Cấp hệ thống dùng tuyến ghi lô (một giao dịch, lỗi thì
-     * hoàn tác cả lô); cấp trường chưa có tuyến lô nên ghi lần lượt và dừng ở
+     * hoàn tác cả lô); cấp trường, nhóm chưa có tuyến lô nên ghi lần lượt và dừng ở
      * khoá lỗi đầu tiên.
      */
     async save(

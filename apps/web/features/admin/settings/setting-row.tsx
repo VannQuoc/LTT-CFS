@@ -38,13 +38,18 @@ export const SettingRow = memo(function SettingRow({
   const error = draftError(item, draft);
   const overridden = draft ? draft.kind === 'set' : isOverridden(item);
   const disabled = !item.canEdit;
-  const scopeName = scope.kind === 'platform' ? 'hệ thống' : 'trường';
+  const scopeName = { platform: 'hệ thống', school: 'trường', group: 'nhóm' }[
+    scope.kind
+  ];
   const inherits = scope.kind !== 'platform';
   const labelId = 'setting-' + item.key.replaceAll('.', '-');
   const changedFromDefault = !sameValue(value, item.default);
   // Khoá chỉ có nghĩa khi khoá này còn được đặt ở cấp thấp hơn cấp đang sửa.
-  const lower =
-    scope.kind === 'platform' ? ['school', 'group', 'user'] : ['group', 'user'];
+  const lower = {
+    platform: ['school', 'group', 'user'],
+    school: ['group', 'user'],
+    group: ['user'],
+  }[scope.kind];
   const canLock =
     item.lockable &&
     item.canEdit &&

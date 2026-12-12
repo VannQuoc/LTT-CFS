@@ -59,15 +59,31 @@ const history = () => load<History[]>(historyKey, []);
 const failure = (status: number, code: string) =>
   Response.json({ code }, { status });
 
-function registry(scope: string, kind: 'platform' | 'school') {
+type Kind = 'platform' | 'school' | 'group';
+
+function registry(scope: string, kind: Kind) {
   const rows = store();
   return entries
     .filter(({ setting }) => setting.scopes.includes(kind))
     .map(({ setting, ...entry }) => {
       const own = rows[scope]?.[entry.key];
-      const parent = kind === 'school' ? rows.platform?.[entry.key] : undefined;
-      const parentLock =
-        parent && !parent.deleted && parent.locked ? parent : undefined;
+      // Dữ liệu thử chỉ có một trường nên cấp nhóm kế thừa trường đầu tiên.
+      const parents = (
+        kind === 'school'
+          ? [rows.platform]
+          : kind === 'group'
+            ? [
+                rows.platform,
+                ...Object.entries(rows)
+                  .filter(([name]) => name.startsWith('school:'))
+                  .map(([, value]) => value),
+              ]
+            : []
+      ).map((level) => level?.[entry.key]);
+      const parentLock = parents.find(
+        (row) => row && !row.deleted && row.locked,
+      );
+      const parent = parents.findLast((row) => row && !row.deleted);
       const ownLive = own && !own.deleted ? own : undefined;
       const winner =
         parentLock ??
@@ -101,9 +117,15 @@ function registry(scope: string, kind: 'platform' | 'school') {
             : winner === ownLive && ownLive
               ? kind
               : winner
-                ? 'platform'
+                ? winner === rows.platform?.[entry.key]
+                  ? 'platform'
+                  : 'school'
                 : 'default',
-        lockedBy: parentLock ? 'platform' : null,
+        lockedBy: parentLock
+          ? parentLock === rows.platform?.[entry.key]
+            ? 'platform'
+            : 'school'
+          : null,
       };
     });
 }
@@ -248,15 +270,22 @@ export function fakeSettings(
   query: URLSearchParams,
   body: Record<string, unknown>,
   actorId: string,
+  allowed: (kind: Kind, id?: string) => boolean,
 ) {
   if (!path.startsWith('/api/admin/settings/')) return undefined;
-  if (path === '/api/admin/settings/status') return Response.json(status());
+  if (path === '/api/admin/settings/status')
+    return allowed('platform')
+      ? Response.json(status())
+      : failure(403, 'p1.forbidden');
   const match =
-    /^\/api\/admin\/settings\/(platform|school\/([^/]+))(\/.*)?$/u.exec(path);
+    /^\/api\/admin\/settings\/(platform|(school|group)\/([^/]+))(\/.*)?$/u.exec(
+      path,
+    );
   if (!match) return failure(404, 'not_found');
-  const kind = match[1] === 'platform' ? 'platform' : 'school';
-  const scope = kind === 'platform' ? 'platform' : 'school:' + match[2];
-  const rest = match[3] ?? '';
+  const kind: Kind = match[1] === 'platform' ? 'platform' : (match[2] as Kind);
+  if (!allowed(kind, match[3])) return failure(403, 'p1.forbidden');
+  const scope = kind === 'platform' ? 'platform' : kind + ':' + match[3];
+  const rest = (match[4] ?? '').replace(/^\/registry$/u, '');
 
   if (rest === '' && method === 'GET')
     return Response.json({ items: registry(scope, kind) });

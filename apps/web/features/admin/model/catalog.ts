@@ -55,13 +55,22 @@ export const otherCategory = {
   sections: [] as readonly string[],
 };
 
+/**
+ * T16a gửi `category` là mục của registry (ví dụ `email`), nên vẫn tra theo
+ * bảng nhóm lớn; nếu server gửi thẳng mã nhóm lớn thì dùng luôn.
+ */
 export function categoryOf(item: Pick<RegistryItem, 'section' | 'category'>) {
   if (item.category && categories.some(({ id }) => id === item.category))
     return item.category as CategoryId;
+  const section = item.category ?? item.section;
   return (
     categories.find(({ sections }) =>
+      (sections as readonly string[]).includes(section),
+    )?.id ??
+    categories.find(({ sections }) =>
       (sections as readonly string[]).includes(item.section),
-    )?.id ?? 'other'
+    )?.id ??
+    'other'
   );
 }
 

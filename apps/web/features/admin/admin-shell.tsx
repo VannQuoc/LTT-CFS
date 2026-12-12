@@ -7,19 +7,26 @@ import {
   ClockCounterClockwiseIcon,
   GraduationCapIcon,
   HeartbeatIcon,
+  IdentificationBadgeIcon,
   ListBulletsIcon,
   ListIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   UsersIcon,
+  UsersThreeIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AccountMenu, canOpenAdmin, useAccount } from '@/features/auth';
-import type { Account } from '@/shared/api/p1-client';
+import {
+  AccountMenu,
+  useAccount,
+  useActingAccount,
+  useAdminAccess,
+} from '@/features/auth';
+import type { AdminAccess } from '@/features/auth';
 import { P1Error } from '@/shared/api/p1-client';
 import { useLocalFixtures } from '@/shared/config/env';
 import { Button, ErrorState } from '@/shared/ui';
@@ -29,9 +36,9 @@ import { ThemeSwitch } from '@/features/appearance';
 import { categories } from './model/catalog';
 
 /**
- * Menu quản trị khai báo quyền cho từng mục; menu tự lọc theo tài khoản.
+ * Menu quản trị dựng theo quyền của tài khoản: admin hệ thống thấy mọi mục;
+ * admin trường, mod, người quản lý nhóm hoặc trang chỉ thấy phần của mình.
  * Giao diện chỉ ẩn mục, server vẫn kiểm tra quyền ở từng endpoint (Plan 2 §8.11).
- * Khi backend trả thêm vai mod, admin trường, chỉ cần thêm điều kiện ở `allowed`.
  */
 type NavLink = {
   href: string;
@@ -39,94 +46,92 @@ type NavLink = {
   Icon?: Icon;
   /** Đánh dấu đang mở khi đường dẫn bắt đầu bằng tiền tố này. */
   match?: string;
-  allowed: (account: Account) => boolean;
   children?: NavLink[];
 };
 type NavGroup = { label?: string; links: NavLink[] };
 
-const systemAdmin = (account: Account) => account.systemAdmin === true;
-
-const navigation: NavGroup[] = [
-  {
-    links: [
-      {
-        href: '/admin',
-        label: 'Tổng quan',
-        Icon: ChartBarIcon,
-        allowed: systemAdmin,
-      },
-    ],
-  },
-  {
-    label: 'Cài đặt hệ thống',
-    links: [
-      {
-        href: '/admin/settings',
-        label: 'Tất cả cài đặt',
-        Icon: SlidersHorizontalIcon,
-        match: '/admin/settings',
-        allowed: systemAdmin,
-        children: categories.map(({ id, label }) => ({
-          href: '/admin/settings/' + id,
-          label,
-          allowed: systemAdmin,
-        })),
-      },
-      {
-        href: '/admin/history',
-        label: 'Lịch sử thay đổi',
-        Icon: ClockCounterClockwiseIcon,
-        allowed: systemAdmin,
-      },
-      {
-        href: '/admin/transfer',
-        label: 'Xuất và nhập',
-        Icon: ArrowsLeftRightIcon,
-        allowed: systemAdmin,
-      },
-    ],
-  },
-  {
-    label: 'Trường',
-    links: [
-      {
-        href: '/admin/school',
-        label: 'Cài đặt trường',
-        Icon: GraduationCapIcon,
-        match: '/admin/school',
-        allowed: systemAdmin,
-      },
-    ],
-  },
-  {
-    label: 'Nội dung và người dùng',
-    links: [
-      {
-        href: '/admin/posts',
-        label: 'Bài viết',
-        Icon: ListBulletsIcon,
-        allowed: systemAdmin,
-      },
-      {
-        href: '/admin/users',
-        label: 'Người dùng',
-        Icon: UsersIcon,
-        allowed: systemAdmin,
-      },
-    ],
-  },
-  {
-    label: 'Hệ thống',
-    links: [
-      {
-        href: '/admin/system',
-        label: 'Tình trạng hệ thống',
-        Icon: HeartbeatIcon,
-        allowed: systemAdmin,
-      },
-    ],
-  },
-];
+function buildNavigation(access: AdminAccess): NavGroup[] {
+  const groups: NavGroup[] = [];
+  const top: NavLink[] = [];
+  if (access.system)
+    top.push({ href: '/admin', label: 'Tổng quan', Icon: ChartBarIcon });
+  top.push({
+    href: '/admin/manage',
+    label: 'Quản lý của tôi',
+    Icon: IdentificationBadgeIcon,
+  });
+  groups.push({ links: top });
+  if (access.system)
+    groups.push({
+      label: 'Cài đặt hệ thống',
+      links: [
+        {
+          href: '/admin/settings',
+          label: 'Tất cả cài đặt',
+          Icon: SlidersHorizontalIcon,
+          match: '/admin/settings',
+          children: categories.map(({ id, label }) => ({
+            href: '/admin/settings/' + id,
+            label,
+          })),
+        },
+        {
+          href: '/admin/history',
+          label: 'Lịch sử thay đổi',
+          Icon: ClockCounterClockwiseIcon,
+        },
+        {
+          href: '/admin/transfer',
+          label: 'Xuất và nhập',
+          Icon: ArrowsLeftRightIcon,
+        },
+      ],
+    });
+  const schools: NavLink[] = access.schoolSettings.map((school) => ({
+    href: '/admin/school/' + school.id + '/settings',
+    label: school.name,
+    Icon: GraduationCapIcon,
+    match: '/admin/school/' + school.id,
+  }));
+  if (!schools.length && access.system)
+    schools.push({
+      href: '/admin/school',
+      label: 'Cài đặt trường',
+      Icon: GraduationCapIcon,
+      match: '/admin/school',
+    });
+  if (schools.length) groups.push({ label: 'Cài đặt trường', links: schools });
+  if (access.groupSettings.length)
+    groups.push({
+      label: 'Cài đặt nhóm',
+      links: access.groupSettings.map((group) => ({
+        href: '/admin/group/' + group.id + '/settings',
+        label: group.name,
+        Icon: UsersThreeIcon,
+        match: '/admin/group/' + group.id,
+      })),
+    });
+  if (access.system) {
+    groups.push({
+      label: 'Nội dung và người dùng',
+      links: [
+        { href: '/admin/posts', label: 'Bài viết', Icon: ListBulletsIcon },
+        { href: '/admin/users', label: 'Người dùng', Icon: UsersIcon },
+      ],
+    });
+    groups.push({
+      label: 'Hệ thống',
+      links: [
+        {
+          href: '/admin/system',
+          label: 'Tình trạng hệ thống',
+          Icon: HeartbeatIcon,
+        },
+      ],
+    });
+  }
+  return groups;
+}
 
 function isActive(link: NavLink, path: string) {
   return link.match
@@ -134,12 +139,11 @@ function isActive(link: NavLink, path: string) {
     : path === link.href;
 }
 
-function NavTree({ account, path }: { account: Account; path: string }) {
+function NavTree({ access, path }: { access: AdminAccess; path: string }) {
   return (
     <>
-      {navigation.map((group, index) => {
-        const links = group.links.filter((link) => link.allowed(account));
-        if (!links.length) return null;
+      {buildNavigation(access).map((group, index) => {
+        const links = group.links;
         return (
           <div className="admin-nav-group" key={group.label ?? index}>
             {group.label && <p className="admin-nav-label">{group.label}</p>}
@@ -167,21 +171,19 @@ function NavTree({ account, path }: { account: Account; path: string }) {
                     </ProgressLink>
                     {link.children && (
                       <ul className="admin-nav-children">
-                        {link.children
-                          .filter((child) => child.allowed(account))
-                          .map((child) => (
-                            <li key={child.href}>
-                              <ProgressLink
-                                className="admin-nav-link"
-                                href={child.href}
-                                aria-current={
-                                  path === child.href ? 'page' : undefined
-                                }
-                              >
-                                {child.label}
-                              </ProgressLink>
-                            </li>
-                          ))}
+                        {link.children.map((child) => (
+                          <li key={child.href}>
+                            <ProgressLink
+                              className="admin-nav-link"
+                              href={child.href}
+                              aria-current={
+                                path === child.href ? 'page' : undefined
+                              }
+                            >
+                              {child.label}
+                            </ProgressLink>
+                          </li>
+                        ))}
                       </ul>
                     )}
                   </li>
@@ -200,12 +202,14 @@ function NavTree({ account, path }: { account: Account; path: string }) {
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const account = useAccount();
+  const { access, pending } = useAdminAccess();
+  const { acting } = useActingAccount();
   const path = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const denied =
     account.status === 'ready'
-      ? !canOpenAdmin(account.account)
+      ? !pending && !access.any
       : account.status === 'error' &&
         account.cause instanceof P1Error &&
         [401, 403, 404].includes(account.cause.status);
@@ -215,7 +219,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }, [denied, router]);
   useEffect(() => setMenuOpen(false), [path]);
 
-  if (account.status === 'checking' || denied) return <RouteSkeleton />;
+  if (account.status === 'checking' || pending || denied)
+    return <RouteSkeleton />;
   if (account.status === 'error')
     return (
       <ErrorState
@@ -252,6 +257,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </ProgressLink>
         </div>
         <div className="admin-header-actions">
+          {acting && (
+            <ProgressLink
+              className="acting-chip"
+              href="/admin/manage"
+              title="Bài viết mới sẽ đăng dưới tên trang này"
+            >
+              Đang đăng với tư cách <strong>{acting.name}</strong>
+            </ProgressLink>
+          )}
           <ThemeSwitch />
           <AccountMenu inAdmin />
         </div>
@@ -262,7 +276,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         aria-label="Quản trị hệ thống"
         data-open={menuOpen ? true : undefined}
       >
-        <NavTree account={account.account} path={path} />
+        <NavTree access={access} path={path} />
       </nav>
       <main className="admin-content">
         {useLocalFixtures && (

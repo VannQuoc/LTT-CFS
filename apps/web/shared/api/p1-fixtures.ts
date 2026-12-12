@@ -39,6 +39,65 @@ const notes = [
   'Tiết cuối nhìn ra sân thấy phượng nở rồi. Tự nhiên thấy năm học trôi nhanh ghê. #tâm_sự',
 ];
 const schoolId = '01948800-0000-7000-8000-00000000a001';
+const classGroupId = '01948800-0000-7000-8000-00000000a011';
+const managedAccounts = [
+  {
+    id: '01948800-0000-7000-8000-00000000c001',
+    type: 'school_page',
+    name: 'Trang trường Lý Tự Trọng',
+    role: 'admin',
+  },
+  {
+    id: '01948800-0000-7000-8000-00000000c002',
+    type: 'group_page',
+    name: 'Lớp 11A3',
+    role: 'editor',
+  },
+];
+// Minh Anh là admin hệ thống kiêm admin trường; Khánh Linh là mod trường và
+// cán sự lớp 11A3, để thử tầng quản lý không phải admin hệ thống.
+const managementScopes: Record<string, unknown> = {
+  'demo-admin': {
+    schools: [
+      {
+        id: schoolId,
+        type: 'school',
+        name: 'THPT Lý Tự Trọng',
+        flags: ['VIEW_SPACE', 'MODERATE_REPORTS', 'MANAGE_SCHOOL_SETTINGS'],
+      },
+    ],
+    groups: [
+      {
+        id: classGroupId,
+        type: 'class',
+        name: 'Lớp 11A3',
+        flags: ['VIEW_SPACE', 'MANAGE_GROUP', 'MANAGE_ROLES'],
+      },
+    ],
+    accounts: managedAccounts,
+    nextCursor: null,
+  },
+  'demo-reader': {
+    schools: [
+      {
+        id: schoolId,
+        type: 'school',
+        name: 'THPT Lý Tự Trọng',
+        flags: ['VIEW_SPACE', 'MODERATE_REPORTS'],
+      },
+    ],
+    groups: [
+      {
+        id: classGroupId,
+        type: 'class',
+        name: 'Lớp 11A3',
+        flags: ['VIEW_SPACE', 'MANAGE_GROUP'],
+      },
+    ],
+    accounts: [managedAccounts[1]],
+    nextCursor: null,
+  },
+};
 const profiles = new Map([
   [
     'demo-admin',
@@ -298,12 +357,20 @@ export function fakeGateway(
       query.get('cursor'),
     );
   }
+  if (path === '/api/community/me/management-scopes')
+    return Response.json(managementScopes[active.id]);
   if (path === '/api/content/posts' && method === 'POST') {
     const { body, anonymous, audience } = JSON.parse(
       String(init?.body),
     ) as CreatePost;
     if (!body.trim() || body.trim().length > 2000)
       return failure(400, 'invalid_body');
+    const actAs = headers.get('x-act-as');
+    const actingPage = actAs
+      ? managedAccounts.find(({ id }) => id === actAs)
+      : undefined;
+    if (actAs && (!actingPage || anonymous))
+      return failure(400, 'invalid_input');
     const fields = {
       id: crypto.randomUUID(),
       body: body.trim(),
@@ -326,7 +393,9 @@ export function fakeGateway(
       : {
           ...fields,
           anonymous: false,
-          author: { id: active.id, displayName: active.displayName },
+          author: actingPage
+            ? { id: actingPage.id, displayName: actingPage.name }
+            : { id: active.id, displayName: active.displayName },
         };
     posts.unshift(item);
     owners.set(item.id, active.id);
@@ -528,16 +597,33 @@ export function fakeGateway(
     return noContent();
   }
 
-  if (path.startsWith('/api/admin/') && !active.systemAdmin)
-    return failure(403, 'forbidden');
+  const scopes = managementScopes[active.id] as {
+    schools: { id: string; flags: string[] }[];
+    groups: { id: string; flags: string[] }[];
+  };
   const settings = fakeSettings(
     path,
     method,
     query,
     typeof init?.body === 'string' ? JSON.parse(init.body) : {},
     active.id,
+    (kind, id) =>
+      kind === 'platform'
+        ? active.systemAdmin
+        : kind === 'school'
+          ? scopes.schools.some(
+              (school) =>
+                school.id === id &&
+                school.flags.includes('MANAGE_SCHOOL_SETTINGS'),
+            )
+          : scopes.groups.some(
+              (group) =>
+                group.id === id && group.flags.includes('MANAGE_GROUP'),
+            ),
   );
   if (settings) return settings;
+  if (path.startsWith('/api/admin/') && !active.systemAdmin)
+    return failure(403, 'forbidden');
   if (path === '/api/admin/stats') {
     const startOfDay = new Date().setHours(0, 0, 0, 0);
     return Response.json({

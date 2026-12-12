@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { p1Client, useAccount } from '@/features/auth';
+import { p1Client, useAccount, useActingAccount } from '@/features/auth';
 import { useMyProfile } from '@/features/profile';
 import { P1Error } from '@/shared/api/p1-client';
 import type { PostAudience } from '@/shared/api/p1-client';
@@ -101,6 +101,7 @@ export function ComposeForm() {
   const client = useQueryClient();
   const account = useAccount();
   const profile = useMyProfile();
+  const { acting, accounts, setActing } = useActingAccount();
   const [kind, setKind] = useState<Kind>(
     params.get('type') === 'post' ? 'post' : 'confession',
   );
@@ -122,8 +123,11 @@ export function ComposeForm() {
   const length = draft.trim().length;
   const tooLong = draft.length > maxChars;
   const confession = kind === 'confession';
-  const name =
+  const ownName =
     (account.status === 'ready' && account.account.displayName) || 'Bạn';
+  // Confession luôn ẩn danh nên không bao giờ đăng thay trang.
+  const actAs = confession ? null : acting;
+  const name = actAs?.name ?? ownName;
 
   useEffect(() => {
     setDrafts({ confession: readDraft('confession'), post: readDraft('post') });
@@ -152,11 +156,14 @@ export function ComposeForm() {
     setState('pending');
     const slow = window.setTimeout(() => setState('slow'), 4000);
     try {
-      const saved = await p1Client.createPost({
-        body: draft.trim(),
-        anonymous: confession,
-        audience: buildAudience(),
-      });
+      const saved = await p1Client.createPost(
+        {
+          body: draft.trim(),
+          anonymous: confession,
+          audience: buildAudience(),
+        },
+        actAs?.id,
+      );
       writeDraft(kind, '');
       setDrafts((previous) => ({ ...previous, [kind]: '' }));
       void client.invalidateQueries({ queryKey: ['posts'] });
@@ -276,6 +283,36 @@ export function ComposeForm() {
         </div>
       )}
 
+      {!confession && accounts.length > 0 && (
+        <fieldset className="compose-section" disabled={pending}>
+          <legend>Đăng với tư cách</legend>
+          <div className="choice-list">
+            {[
+              { id: null, name: ownName, hint: 'Tên của bạn' },
+              ...accounts.map((page) => ({
+                id: page.id,
+                name: page.name,
+                hint: 'Trang bạn quản lý',
+              })),
+            ].map((option) => (
+              <label key={option.id ?? 'me'} className="choice">
+                <input
+                  type="radio"
+                  name="act-as"
+                  checked={(acting?.id ?? null) === option.id}
+                  onChange={() => setActing(option.id)}
+                />
+                <Avatar size="sm" name={option.name} />
+                <span>
+                  <strong>{option.name}</strong>
+                  <span>{option.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <fieldset className="compose-section" disabled={pending}>
         <legend>{confession ? 'Gửi tới' : 'Ai xem được'}</legend>
         <div className="choice-list">
@@ -309,7 +346,11 @@ export function ComposeForm() {
         <LockSimpleIcon size={16} aria-hidden="true" />
         {confession
           ? 'Tên và ảnh của bạn được ẩn với mọi người. Thời gian đăng được làm tròn. Viết #hashtag để mọi người dễ tìm; confession không gắn thẻ bạn bè.'
-          : 'Bài viết hiện tên của bạn. Viết #hashtag hoặc @tên để nhắc bạn bè.'}
+          : actAs
+            ? 'Bài viết hiện tên trang ' +
+              actAs.name +
+              ', không hiện tên bạn. Viết #hashtag hoặc @tên để nhắc bạn bè.'
+            : 'Bài viết hiện tên của bạn. Viết #hashtag hoặc @tên để nhắc bạn bè.'}
       </p>
     </form>
   );
