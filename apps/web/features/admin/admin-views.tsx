@@ -18,6 +18,7 @@ import type {
 import { useCursorPage } from '@/shared/model/use-cursor-page';
 import { Button, EmptyState, ErrorState, Input, Skeleton } from '@/shared/ui';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
+import { AppliedSummary, EmergencyPanel } from './settings/system-views';
 
 const metrics = [
   { key: 'users', label: 'Người dùng', Icon: UsersIcon },
@@ -79,7 +80,12 @@ export function AdminOverview() {
 
   return (
     <>
-      <h1>Tổng quan</h1>
+      <header className="admin-page-head">
+        <h1>Tổng quan</h1>
+        <AppliedSummary />
+      </header>
+      <EmergencyPanel />
+      <h2 className="admin-section-title">Số liệu</h2>
       {error ? (
         <AdminError
           cause={error.cause}

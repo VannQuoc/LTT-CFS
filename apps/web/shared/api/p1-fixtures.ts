@@ -1,3 +1,4 @@
+import { fakeSettings } from '@/features/admin/api/settings-fixture';
 import { fakePreferences } from '@/features/appearance/api/preferences-fixture';
 import { hashtagKey, hashtagPattern } from '../lib/hashtag';
 import { fakeCampus, fakeMedia, fixtureStorageHost } from './campus-fixtures';
@@ -529,6 +530,14 @@ export function fakeGateway(
 
   if (path.startsWith('/api/admin/') && !active.systemAdmin)
     return failure(403, 'forbidden');
+  const settings = fakeSettings(
+    path,
+    method,
+    query,
+    typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    active.id,
+  );
+  if (settings) return settings;
   if (path === '/api/admin/stats') {
     const startOfDay = new Date().setHours(0, 0, 0, 0);
     return Response.json({
