@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-12 21:40 +07:00 · claude · claude/project-thread-1qmgm0
+- **Task**: Admin web chỉnh mọi cài đặt, phân cấp, dễ thao tác.
+- **Đã làm**: `features/admin/api/settings-client.ts` (registry, ghi lô, lịch sử, tình trạng, xuất/nhập), dữ liệu thử dựng từ registry thật, `model/` (cây nhóm lớn → mục → nhóm con, đọc schema JSON thành điều khiển, bản nháp, câu báo lỗi), khung admin mới có menu phân cấp khai báo quyền, `/admin/settings[/category]`, `/admin/history`, `/admin/transfer`, `/admin/system`, `/admin/school/[schoolId]/...`, công tắc khẩn cấp ở tổng quan.
+- **Kiểm tra**: web lint/typecheck/test (86) đạt, `next build` đạt, `test:arch` đạt, kit đạt; Playwright 390/1440 sáng/tối: sửa số và công tắc, bảng khác biệt, lưu, lịch sử, tìm không dấu, tình trạng, menu 390; 0 lỗi JS. Test khẳng định mọi khoá trong registry có điều khiển riêng và mặc định qua kiểm tra client.
+- **Quyết định**: D-057 trang cài đặt dựng từ registry, nhóm lớn và nhãn nhóm con là dữ liệu UI, server thắng khi có.
+- **Tiếp theo**: Nghiệm thu với backend thật; tầng mod và đổi acc lớp khi có endpoint phạm vi quản lý.
+- **Rủi ro**: Cấp trường chưa có tuyến ghi lô nên ghi lần lượt, lỗi giữa chừng để lại phần đã ghi (báo lỗi và tải lại registry).
+
 ## 2026-12-12 21:30 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Danh sách lưu riêng và ảnh quán cho campus.
 - **Đã làm**: Client danh sách lưu và ảnh quán, `media-client.ts` (phiếu, PUT, báo xong, đọc trạng thái), `shared/lib/image.ts` nén WebP và bỏ EXIF qua canvas, `features/media` (hook tải nhiều ảnh, lưới chọn ảnh), `/lists`, `/lists/[id]` (đổi tên, xoá, bỏ mục, thêm ghim), nút Lưu ở thầy cô và quán, ảnh trong form đề xuất và dải ảnh ở chi tiết quán.
@@ -221,9 +229,3 @@
 - **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ đạt 16/16 (6 C4, 9 C3, 1 C1). Thay bước khởi động Testcontainers do thiếu Docker. `npx` gặp EPERM nên dùng pnpm 10.32.1 từ cache. Script hai đầu phiên gặp `spawnSync git EPERM` nên bàn giao thủ công.
 - **Quyết định**: D-034 đếm cảm xúc khi đọc theo chỉ mục.
 - **Tiếp theo**: Review C4 và chạy Testcontainers trên CI. Số #CFS và C1b thuộc task riêng.
-
-## 2026-12-04 21:14 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C3 bình luận hai cấp và bí danh theo confession.
-- **Đã làm**: Thêm migration, cấu hình phân trang, hợp đồng và tuyến bình luận. Con trỏ cho URL UUID v4 xác thực lớp bọc theo ID công khai trước khi tra DB, còn vị trí và ID nội bộ được mã hoá. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ chạy 9 test bình luận và 1 test bài viết, thay bước khởi động Testcontainers do thiếu Docker. Hai script bàn giao gặp `spawnSync git EPERM`, đã bàn giao thủ công.
-- **Tiếp theo**: Review C3 và chạy Testcontainers trên CI. C1b xử lý ID công khai của bài confession và `commentCount`.

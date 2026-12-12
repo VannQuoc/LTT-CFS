@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## claude/project-thread-1qmgm0
+- **Issue**: Yêu cầu của chủ dự án ngày 12/12/2026: admin web chỉnh được mọi trạng thái, công tắc, thông số; phân cấp, dễ thao tác. Chưa có issue riêng.
+- **Agent**: claude
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Trang quản trị cài đặt dựng tự động từ registry của service settings (Plan 2 §8.11), cấp hệ thống và cấp trường.
+- **Tiêu chí xong**: Menu phân cấp theo quyền; nhóm lớn → mục → nhóm con; điều khiển đúng kiểu cho mọi khoá; tìm, lọc; lưu nhiều khoá qua bảng khác biệt, lý do cho khoá rủi ro cao; công tắc khẩn cấp; lịch sử và dùng lại phiên bản; xuất/nhập YAML; tình trạng service; cài đặt trường.
+- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử dựng từ registry thật (214 khoá). Web lint, typecheck, test (86) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối, 0 lỗi JS.
+- **Còn lại**: (1) nghiệm thu với backend thật (MFA mới, `p1.reauth_required`); (2) tầng mod, admin trường và đổi nhanh acc lớp chờ endpoint "phạm vi tôi quản lý"; (3) dùng `group`/`groupLabel`/`category` khi T16a thêm vào registry; (4) cài đặt cấp nhóm.
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `admin@example.test`, mở `/admin/settings`.
+- **Cập nhật**: 2026-12-12 21:40 +07:00
+
 ## claude/project-thread-touma6
 - **Issue**: Yêu cầu của chủ dự án ngày 11/12/2026 (làm frontend trong lúc Codex làm backend), chưa có issue riêng. Lát 1 đã merge ở PR #40.
 - **Agent**: claude
