@@ -34,6 +34,27 @@ DELETE /api/content/posts/01900000-0000-7000-8000-000000000002/saved
 
 Lưu và bỏ lưu trả 204. Lưu bài không xem được trả 404. Gọi lưu lại giữ nguyên thời điểm lưu. Tuyến danh sách trả cùng DTO feed, sắp mới lưu trước. Con trỏ chỉ dùng cho tài khoản đã nhận nó. Khi quyền đọc bị thu hồi, bài biến mất khỏi danh sách. Người dùng vẫn có thể bỏ lưu bằng ID đã biết. Khoá `savedPosts` trong bản xuất Content chứa `post_id` công khai và `saved_at` của hành động lưu. Luồng xoá tài khoản dọn các mục của chính người dùng.
 
+### Cờ đã lưu theo người xem
+
+Feed, chi tiết, hashtag, tìm kiếm, bài trên hồ sơ và danh sách đã lưu trả `saved` theo tài khoản của access token. Một bài trong danh sách đã lưu có `saved: true`. Các bản xem trước cho khách bỏ trường này. Trường là tùy chọn để hỗ trợ cập nhật cuốn chiếu.
+
+```http
+GET /api/content/posts/01900000-0000-7000-8000-000000000002
+Authorization: Bearer <access-token>
+```
+
+```json
+{
+  "id": "01900000-0000-7000-8000-000000000002",
+  "body": "Lịch đọc sách tuần này",
+  "createdAt": "2026-12-12T12:00:00.000Z",
+  "anonymous": false,
+  "author": {"id": "0fc99675-7b1b-4cb8-9f5b-f96c61f00344", "displayName": "Lan"},
+  "mine": false,
+  "saved": true
+}
+```
+
 ## Tìm kiếm
 
 Giao diện có thể gọi song song các tuyến cần dùng. `q` dài tối đa 200 đơn vị UTF-16 và phải có chữ hoặc số. Mỗi tuyến trả một mảng theo thứ hạng, với số kết quả tối đa là `content.search.maxResults` (mặc định 20). Bỏ `limit` để lấy mức tối đa hiện tại. Tìm kiếm hỗ trợ tiếng Việt có dấu, từ khoá không dấu và từ gần đúng.

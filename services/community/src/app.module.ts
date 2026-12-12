@@ -35,6 +35,7 @@ import { guestShares } from './modules/accounts/infrastructure/pg-guest-shares.j
 import { capabilities } from './modules/accounts/domain/account-types.js';
 import { Groups } from './modules/groups/application/groups.js';
 import { registerGroupRoutes } from './modules/groups/http/routes.js';
+import { registerMembershipRoutes } from './modules/groups/http/memberships.js';
 import { PgGroups } from './modules/groups/infrastructure/pg-groups.js';
 import { Management } from './modules/management/application/management.js';
 import { registerManagementRoutes } from './modules/management/http/routes.js';
@@ -184,6 +185,12 @@ export function createCommunityService(
         },
       );
       registerGroupRoutes(server, { groups, verifyService, verifyAccess });
+      registerMembershipRoutes(
+        server,
+        database,
+        { verifyService, verifyAccess },
+        () => settings.get('community.group.pageSize'),
+      );
       const management = new Management(
         new PgManagement(database),
         settings,

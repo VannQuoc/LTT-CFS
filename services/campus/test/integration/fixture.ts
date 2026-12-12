@@ -76,6 +76,8 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
     },
     reservePhotos: async () => {},
     loadPhotos: async () => [],
+    reviewerNames: async (_school, ids) =>
+      new Map(ids.map((id) => [id, 'Tên công khai'])),
   };
   const settings: Pick<SettingsClient, 'get'> = {
     get: (key) =>

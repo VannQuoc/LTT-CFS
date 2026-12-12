@@ -1,6 +1,8 @@
 import { sql } from '@ltt/db-kit';
+import { hasPermission } from '@ltt/contracts';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { PermissionSnapshotStore } from '../application/permissions.js';
+import { computePermissions } from '../domain/permissions.js';
 import type { GroupSnapshot, SpaceOverwrites } from '../domain/permissions.js';
 
 type Member = NonNullable<GroupSnapshot['member']>;
@@ -34,6 +36,70 @@ function toSnapshot(row: GroupRow): GroupSnapshot {
               permissions: BigInt(role.permissions),
             })),
           },
+  };
+}
+
+export async function myMemberships(
+  db: DbSession,
+  userId: string,
+  after: string | undefined,
+  limit: number,
+) {
+  const rows = await db.execute<
+    Omit<GroupRow, 'roles'> & {
+      id: string;
+      name: string;
+      roles: (GroupRow['roles'][number] & { name: string })[];
+    }
+  >(sql`
+    WITH page AS (
+      SELECT g.*, m.status AS member_status, m.timeout_until
+      FROM memberships m JOIN groups g ON g.id = m.group_id
+      JOIN groups school ON school.id = g.school_id AND school.status = 'active'
+      WHERE m.user_id = ${userId} AND m.status = 'active' AND g.status = 'active'
+        AND (${after ?? null}::uuid IS NULL OR g.id > ${after ?? null}::uuid)
+        AND NOT EXISTS (SELECT 1 FROM memberships banned WHERE banned.user_id = m.user_id
+          AND banned.group_id IN (g.school_id, g.parent_id) AND banned.status = 'banned')
+      ORDER BY g.id LIMIT ${limit + 1}
+    )
+    SELECT g.id, g.name, g.type, g.owner_user_id, g.school_id, true AS active,
+      g.member_status AS status, to_json(g.timeout_until) #>> '{}' AS timeout_until,
+      coalesce(everyone.permissions::text, '0') AS everyone,
+      coalesce(assigned.roles, '[]'::json) AS roles
+    FROM page g
+    LEFT JOIN roles everyone ON everyone.group_id = g.id AND everyone.is_everyone
+    LEFT JOIN LATERAL (
+      SELECT json_agg(json_build_object('id', r.id, 'position', r.position,
+        'permissions', r.permissions::text, 'name', r.name)
+        ORDER BY r.position DESC, r.id) AS roles
+      FROM member_roles mr JOIN roles r ON r.group_id = mr.group_id AND r.id = mr.role_id
+      WHERE mr.group_id = g.id AND mr.user_id = ${userId}
+    ) assigned ON true
+    ORDER BY g.id
+  `);
+  const now = new Date();
+  const page = rows.slice(0, limit);
+  return {
+    items: page.map((row) => {
+      // Quyền đăng bài không kế thừa từ nhóm cha.
+      const bits = computePermissions({
+        userId,
+        group: toSnapshot(row),
+        ancestors: [],
+        now,
+      });
+      const canPost =
+        hasPermission(bits, 'VIEW_SPACE') && hasPermission(bits, 'POST');
+      return {
+        id: row.id,
+        type: row.type,
+        name: row.name,
+        roleNames: row.roles.map((role) => role.name),
+        canPost,
+        canPostAnonymously: canPost && hasPermission(bits, 'POST_ANONYMOUS'),
+      };
+    }),
+    nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
   };
 }
 

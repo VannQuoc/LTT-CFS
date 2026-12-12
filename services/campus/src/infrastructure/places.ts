@@ -5,7 +5,7 @@ import {
   campusMediaRemoved,
   campusPlaceDraft,
 } from '@ltt/contracts';
-import type { campusPlaceSearch } from '@ltt/contracts';
+import type { campusPlaceSearch, campusPlaceScorePolicy } from '@ltt/contracts';
 import { enqueue, sql, textSearch } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { z } from 'zod';
@@ -14,19 +14,30 @@ import { requireCampus } from '../application/failure.js';
 type Draft = z.output<typeof campusPlaceDraft>;
 type Search = z.output<typeof campusPlaceSearch>;
 type Status = 'pending' | 'approved' | 'rejected';
-const fields = sql`id, category_id AS "categoryId", name,
+type RatingPolicy = z.output<typeof campusPlaceScorePolicy>;
+const rating = (
+  policy: RatingPolicy,
+) => sql`CASE WHEN review_count >= ${policy.minReviewCount}
+  THEN round(rating_sum::numeric / NULLIF(review_count, 0), ${policy.decimals})::float8 END`;
+const fields = (
+  policy: RatingPolicy,
+) => sql`id, category_id AS "categoryId", name,
   jsonb_build_object('lng', ST_X(location::geometry), 'lat', ST_Y(location::geometry)) AS location,
   price_min AS "priceMin", price_max AS "priceMax", hours, media_ids AS "mediaIds",
-  review_count AS "reviewCount", (rating_sum::float8 / NULLIF(review_count, 0)) AS rating`;
+  review_count AS "reviewCount", ${rating(policy)} AS rating`;
 const point = (p: Draft['location']) =>
   sql`ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography`;
 const result = sql`id, place_id AS "placeId", status`;
 
 export function places(db: ServiceDatabase) {
-  async function guestPreview(school: string, id: string) {
+  async function guestPreview(
+    school: string,
+    id: string,
+    policy: RatingPolicy,
+  ) {
     const [row] = await db.execute(sql`
       SELECT id, name, hours, price_min AS "priceMin", price_max AS "priceMax",
-        review_count AS "reviewCount", rating_sum::float8 / NULLIF(review_count, 0) AS rating
+        review_count AS "reviewCount", ${rating(policy)} AS rating
       FROM places WHERE school_id = ${school} AND id = ${id}
     `);
     return row;
@@ -39,7 +50,12 @@ export function places(db: ServiceDatabase) {
       ORDER BY ${rank}, id LIMIT ${limit}
     `);
   }
-  function search(school: string, q: Search, limit: number) {
+  function search(
+    school: string,
+    q: Search,
+    limit: number,
+    policy: RatingPolicy,
+  ) {
     const filter = [sql`school_id = ${school}`];
     if (q.bounds) {
       const { west, south, east, north } = q.bounds;
@@ -55,11 +71,9 @@ export function places(db: ServiceDatabase) {
     if (q.minPrice !== undefined) filter.push(sql`price_max >= ${q.minPrice}`);
     if (q.maxPrice !== undefined) filter.push(sql`price_min <= ${q.maxPrice}`);
     if (q.minRating !== undefined)
-      filter.push(
-        sql`rating_sum::float8 / NULLIF(review_count, 0) >= ${q.minRating}`,
-      );
+      filter.push(sql`(${rating(policy)}) >= ${q.minRating}`);
     if (q.after) filter.push(sql`id > ${q.after}`);
-    return db.execute(sql`SELECT ${fields} FROM places WHERE ${sql.join(filter, sql` AND `)}
+    return db.execute(sql`SELECT ${fields(policy)} FROM places WHERE ${sql.join(filter, sql` AND `)}
       ORDER BY id LIMIT ${limit}`);
   }
   async function detail(
@@ -67,9 +81,10 @@ export function places(db: ServiceDatabase) {
     id: string,
     after: string | undefined,
     limit: number,
+    policy: RatingPolicy,
   ) {
     const [row] = await db.execute(
-      sql`SELECT ${fields} FROM places WHERE school_id = ${school} AND id = ${id}`,
+      sql`SELECT ${fields(policy)} FROM places WHERE school_id = ${school} AND id = ${id}`,
     );
     requireCampus(row, 'p1.not_found');
     const reviews =

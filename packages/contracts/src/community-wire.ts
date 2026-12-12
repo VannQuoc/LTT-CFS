@@ -167,6 +167,35 @@ export const newPageAccount = z.strictObject({
 
 export const groupId = postId;
 export const groupType = z.enum(['school', 'grade', 'class', 'club', 'custom']);
+export const myMembershipsQuery = z.strictObject({
+  after: z.uuid().optional(),
+});
+export const myMembershipsResult = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      type: groupType,
+      name: z.string(),
+      roleNames: z.array(z.string()),
+      canPost: z.boolean(),
+      canPostAnonymously: z.boolean(),
+    }),
+  ),
+  nextCursor: z.uuid().nullable(),
+});
+export const campusReviewerNamesBatchSize = 500;
+export const campusReviewerNamesInput = z.strictObject({
+  schoolId: z.uuid(),
+  userIds: z.array(z.uuid()).min(1).max(campusReviewerNamesBatchSize),
+});
+export const campusReviewerNamesResult = z.strictObject({
+  names: z.array(
+    z.strictObject({
+      userId: z.uuid(),
+      displayName: z.string().min(1).max(100),
+    }),
+  ),
+});
 export const permissionString = permissionsWire;
 const groupName = z.string().trim().min(1).max(100);
 const academicYear = z.string().regex(/^[0-9]{4}-[0-9]{4}$/u);
@@ -533,6 +562,21 @@ export const communityRoutes = {
     'OWN_SESSION',
   ),
   ...managementRoutes,
+  myMemberships: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/memberships',
+    'OWN_SESSION',
+  ),
+  campusReviewerNames: {
+    ...internal(
+      'community',
+      'POST',
+      '/internal/v1/community/campus/reviewer-names',
+      'SERVICE',
+    ),
+    callers: ['campus'],
+  },
   createSchool: internal(
     'community',
     'POST',
@@ -748,6 +792,7 @@ export const communityPaths = {
   groupSpaces: '/api/community/groups/:id/spaces',
   joinGroup: '/api/community/groups/:id/join',
   leaveGroup: '/api/community/groups/:id/membership',
+  myMemberships: '/api/community/me/memberships',
   cancelJoinRequest: '/api/community/groups/:id/join-request',
   joinRequests: '/api/community/groups/:id/join-requests',
   approveJoinRequest: '/api/community/join-requests/:id/approve',

@@ -40,6 +40,27 @@ export function registerCampusRoutes(
   const place = places(db);
   const map = schoolMap(db);
   const lists = saved(db);
+  const placeScale = (school: string) => ({
+    ...settings.get('campus.review.scale', { school }),
+    ...settings.get('campus.places.ratingPolicy', { school }),
+  });
+  type TeacherReview = Awaited<ReturnType<typeof teacher.review>>;
+  async function namesFor(school: string, reviews: readonly TeacherReview[]) {
+    const ids = reviews.flatMap((review) =>
+      review.namedUserId ? [review.namedUserId] : [],
+    );
+    if (!ids.length) return new Map<string, string>();
+    return auth
+      .reviewerNames(school, ids)
+      .catch(() => new Map<string, string>());
+  }
+  function publicReview(
+    { namedUserId, ...review }: TeacherReview,
+    names: ReadonlyMap<string, string>,
+  ) {
+    const reviewerDisplayName = namedUserId && names.get(namedUserId);
+    return { ...review, ...(reviewerDisplayName && { reviewerDisplayName }) };
+  }
   server.get(
     guestPlaceRoute.path,
     {
@@ -75,7 +96,7 @@ export function registerCampusRoutes(
           !settings.get('campus.places.enabled', { school })
         )
           return fail('p1.not_found');
-        const row = await place.guestPreview(school, id);
+        const row = await place.guestPreview(school, id, placeScale(school));
         return row ? guestPlacePreview.parse(row) : fail('p1.not_found');
       } catch {
         return fail('p1.unavailable');
@@ -214,15 +235,22 @@ export function registerCampusRoutes(
   register(campusRoutes.teacher, teacherFlag, async (c, p, q) => {
     const scope = { school: c.school };
     const scale = settings.get('campus.review.scale', scope);
+    const { reviews, myReview, ...detail } = await teacher.detail(
+      c.school,
+      p.id,
+      c.user,
+      q.after,
+      c.limits.page,
+      settings.get('campus.review.anonymity', scope).roundMinutes,
+    );
+    const names = await namesFor(
+      c.school,
+      myReview ? [...reviews, myReview] : reviews,
+    );
     return {
-      ...(await teacher.detail(
-        c.school,
-        p.id,
-        c.user,
-        q.after,
-        c.limits.page,
-        settings.get('campus.review.anonymity', scope).roundMinutes,
-      )),
+      ...detail,
+      reviews: reviews.map((review) => publicReview(review, names)),
+      myReview: myReview && publicReview(myReview, names),
       criteria: settings.get('campus.review.criteria', scope),
       scoreMin: scale.min,
       scoreMax: scale.max,
@@ -238,7 +266,7 @@ export function registerCampusRoutes(
     length(b.subject, c.limits.name);
     return teacher.save(c.school, b, p.id);
   });
-  register(campusRoutes.reviewTeacher, teacherFlag, (c, p, _q, b) => {
+  register(campusRoutes.reviewTeacher, teacherFlag, async (c, p, _q, b) => {
     const scope = { school: c.school };
     length(b.body, c.limits.text);
     requireCampus(
@@ -259,13 +287,15 @@ export function registerCampusRoutes(
         ? randomInt(1, policy.maxDelayMinutes + 1)
         : 0;
     const at = publicationTime(new Date(), delay);
-    return c.tx((tx) =>
+    const review = await c.tx((tx) =>
       teacher.review(tx, c.school, p.id, c.user, b, at, policy.roundMinutes),
     );
+    return publicReview(review, await namesFor(c.school, [review]));
   });
-  register(campusRoutes.map, placeFlag, (c) =>
-    map.get(c.school, c.limits.page),
-  );
+  register(campusRoutes.map, placeFlag, async (c) => ({
+    ...(await map.get(c.school, c.limits.page)),
+    scoreScale: placeScale(c.school),
+  }));
   register(campusRoutes.viewport, placeFlag, async (c, _p, _q, b) => {
     await map.viewport(c.school, b);
     return ok;
@@ -316,18 +346,30 @@ export function registerCampusRoutes(
       !b.near || b.near.meters <= c.limits.radiusMeters,
       'p1.invalid_request',
     );
-    return place.search(c.school, b, c.limits.page);
+    return place.search(c.school, b, c.limits.page, placeScale(c.school));
   });
-  register(campusRoutes.place, placeFlag, (c, p, q) =>
-    place.detail(c.school, p.id, q.after, c.limits.page),
-  );
+  register(campusRoutes.place, placeFlag, async (c, p, q) => {
+    const scoreScale = placeScale(c.school);
+    return {
+      ...(await place.detail(
+        c.school,
+        p.id,
+        q.after,
+        c.limits.page,
+        scoreScale,
+      )),
+      scoreScale,
+    };
+  });
   register(campusRoutes.photos, placeFlag, (c, p) =>
     place.photos(c.school, p.id, auth.loadPhotos),
   );
   register(campusRoutes.reviewPlace, placeFlag, async (c, p, _q, b) => {
-    const scale = settings.get('campus.review.scale', { school: c.school });
+    const scale = placeScale(c.school);
     requireCampus(
-      b.rating >= scale.min && b.rating <= scale.max,
+      b.rating >= scale.min &&
+        b.rating <= scale.max &&
+        (b.rating - scale.min) % scale.step === 0,
       'p1.invalid_request',
     );
     length(b.body, c.limits.text);

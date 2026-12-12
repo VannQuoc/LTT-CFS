@@ -124,6 +124,7 @@ function mapPost(row: PostRow): Post {
     anonymous: row.anonymous,
     status: row.status,
     mine: row.mine,
+    ...(row.saved !== undefined && { saved: row.saved }),
     commentCount: row.commentCount ?? 0,
     ...(row.confession_number !== null && {
       confessionNumber: row.confession_number,
@@ -311,9 +312,8 @@ export class PgPosts implements PostStore {
       : sql`(${publicSlicePost}) AND p.audience_key = 'public'`;
     const byStatus = status ? sql`AND p.status = ${status}` : sql``;
     const saved = collection?.kind === 'saved';
-    const joined = saved
-      ? sql`JOIN saved_posts s ON s.post_id = p.id AND s.user_id = ${actor}`
-      : sql``;
+    const joined = sql`${saved ? sql`JOIN` : sql`LEFT JOIN`}
+      saved_posts s ON s.post_id = p.id AND s.user_id = ${actor}`;
     const tagged =
       collection?.kind === 'tag'
         ? sql`AND EXISTS (SELECT 1 FROM post_hashtags h WHERE h.post_id = p.id AND h.tag_key = ${collection.key})`
@@ -331,6 +331,7 @@ export class PgPosts implements PostStore {
       : sql``;
     const rows = await this.#db.execute<ListedPostRow>(sql`
       SELECT ${projection(this.#roundingMinutes())}, ${hashtagProjection},
+        s.post_id IS NOT NULL AS saved,
         p.id AS "positionId",
         (SELECT count(*)::integer FROM comments c WHERE c.post_id = p.id
           AND c.status = 'visible' AND (${activeComment}) AND (${commentBlockCondition(viewer)})) AS "commentCount",
@@ -480,8 +481,10 @@ export class PgPosts implements PostStore {
     const tag = hashtagKey(query.replace(/^#/u, ''));
     const tagged = sql`EXISTS (SELECT 1 FROM post_hashtags h WHERE h.post_id = p.id AND h.tag_key = ${tag})`;
     const rows = await this.#db.execute<PostRow>(sql`
-      SELECT ${projection(this.#roundingMinutes())}, ${hashtagProjection}, false AS mine
+      SELECT ${projection(this.#roundingMinutes())}, ${hashtagProjection},
+        false AS mine, s.post_id IS NOT NULL AS saved
       FROM posts p
+      LEFT JOIN saved_posts s ON s.post_id = p.id AND s.user_id = ${actor}
       WHERE p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)})
         AND (${matches} OR ${tagged})
       ORDER BY ${tagged} DESC, ${rank}, p.created_at DESC, p.id DESC LIMIT ${limit}

@@ -33,6 +33,12 @@ type ProxyRoute = {
 };
 
 const proxyRoutes = {
+  myMemberships: {
+    path: paths.myMemberships,
+    params: empty,
+    query: wire.myMembershipsQuery,
+    response: wire.myMembershipsResult,
+  },
   searchAccounts: {
     path: paths.searchAccounts,
     params: empty,

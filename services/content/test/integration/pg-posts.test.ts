@@ -120,6 +120,18 @@ it('lập chỉ mục hashtag, tìm bài theo quyền và giữ mục lưu riên
 
   expect(await posts.setSaved(other, anonymous.id, true)).toBe(false);
   expect(await posts.setSaved(viewer, anonymous.id, true)).toBe(true);
+  expect(await posts.read(viewer, anonymous.id)).toMatchObject({ saved: true });
+  expect(await posts.read(owner, anonymous.id)).toMatchObject({ saved: false });
+  expect(
+    (await posts.search(viewer, 'tim kiem', 5)).find(
+      ({ id }) => id === anonymous.id,
+    ),
+  ).toMatchObject({ saved: true });
+  expect(
+    (await posts.listCollection(viewer, undefined, 10, tag)).find(
+      ({ post }) => post.id === anonymous.id,
+    )?.post,
+  ).toMatchObject({ saved: true });
   const exported = await db.execute(exportProjection(viewer).savedPosts);
   expect(exported).toEqual([
     { post_id: anonymous.id, saved_at: expect.anything() },
@@ -164,6 +176,7 @@ it('lập chỉ mục hashtag, tìm bài theo quyền và giữ mục lưu riên
   const bookmark = (
     await posts.listCollection(viewer, undefined, 1, saved)
   )[0]!;
+  expect(bookmark.post.saved).toBe(true);
   expect(
     await posts.listCollection(viewer, bookmark.position, 1, saved),
   ).toHaveLength(1);
@@ -569,6 +582,10 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     ...profile,
   });
   expect(profilePosts.map(({ post }) => post.id)).toEqual([named.id]);
+  expect(profilePosts[0]?.post.saved).toBe(false);
+  expect((await posts.guestProfilePosts(profile, 1))[0]).not.toHaveProperty(
+    'saved',
+  );
   expect(
     (await posts.guestProfilePosts(profile, 1)).map(({ id }) => id),
   ).toEqual([named.id]);

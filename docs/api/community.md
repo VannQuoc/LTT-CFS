@@ -1,5 +1,25 @@
 # API Community
 
+## Trường và nhóm của tôi
+
+`GET /api/community/me/memberships` yêu cầu access token và cờ `OWN_SESSION`. Gateway và Community lấy người xem từ phiên. Trang kế tiếp dùng `?after=<nextCursor>`, kích thước lấy từ `community.group.pageSize`. Ví dụ phản hồi `200`.
+
+```json
+{
+  "items": [{
+    "id": "01900000-0000-7000-8000-000000000003",
+    "type": "club",
+    "name": "Câu lạc bộ sách",
+    "roleNames": ["Thành viên"],
+    "canPost": true,
+    "canPostAnonymously": false
+  }],
+  "nextCursor": null
+}
+```
+
+`roleNames` liệt kê vai đã gán trực tiếp. Quyền đăng tính theo vai hiện hành, vai mặc định và thời hạn hạn chế ở cấp nhóm. Đích đăng trong một không gian cụ thể tiếp tục kiểm tra quyền ghi đè của không gian tại lúc đăng. Trang bỏ nhóm lưu trữ hoặc tư cách đã bị cấm/xóa.
+
 Các tuyến trong bảng đã được mở qua Gateway ở T12.7b. Gửi `Authorization: Bearer <access-token>`. Gateway chuyển tiếp bearer cùng `X-Service-Token`, kiểm tra quyền quản trị hệ thống và MFA trước khi gọi tuyến `SYSTEM_ADMIN` và đặt `Cache-Control: no-store` trên phản hồi. Các tuyến `SERVICE` chỉ dùng nội bộ.
 
 Danh sách đường dẫn công khai theo `communityPaths` và `communityRoutes` trong Contracts.

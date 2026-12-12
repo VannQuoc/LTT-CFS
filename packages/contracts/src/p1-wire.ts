@@ -66,6 +66,7 @@ const postFields = z.strictObject({
   anonymous: z.boolean(),
   author: postAuthor.nullable(),
   mine: z.boolean(),
+  saved: z.boolean().optional(),
   commentCount: z.number().int().nonnegative().optional(),
   confessionNumber: z.number().int().positive().optional(),
   audience: postAudience.optional(),

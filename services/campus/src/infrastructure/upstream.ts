@@ -1,4 +1,6 @@
 import {
+  campusReviewerNamesBatchSize,
+  campusReviewerNamesResult,
   communityRoutes,
   hasPermission,
   internalRoutes,
@@ -32,6 +34,50 @@ export function createUpstream(
     issuer: 'identity',
     audience: 'ltt',
   });
+
+  async function reviewerNames(schoolId: string, userIds: readonly string[]) {
+    const route = communityRoutes.campusReviewerNames;
+    requireCampus(
+      internalRoutes.allows(route.target, route, 'campus'),
+      'p1.unavailable',
+    );
+    const names = new Map<string, string>();
+    const ids = [...new Set(userIds)];
+    for (
+      let offset = 0;
+      offset < ids.length;
+      offset += campusReviewerNamesBatchSize
+    ) {
+      const response = await fetch(
+        new URL(
+          route.path,
+          options.COMMUNITY_ORIGIN ?? 'http://community:3000',
+        ),
+        {
+          method: route.method,
+          headers: {
+            'x-service-token': sign(route.target),
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            schoolId,
+            userIds: ids.slice(offset, offset + campusReviewerNamesBatchSize),
+          }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        requireCampus(false, 'p1.unavailable');
+      }
+      for (const { userId, displayName } of campusReviewerNamesResult.parse(
+        await response.json(),
+      ).names)
+        names.set(userId, displayName);
+    }
+    return names;
+  }
 
   async function permissions(
     userId: string,
@@ -184,6 +230,7 @@ export function createUpstream(
     verifyService,
     authenticate,
     permissions,
+    reviewerNames,
     reservePhotos,
     loadPhotos,
   };

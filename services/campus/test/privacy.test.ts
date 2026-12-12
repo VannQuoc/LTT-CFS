@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import {
   campusPlaceSearch,
+  campusPlaceScoreScale,
   campusRoutes,
   internalRoutes,
+  settingsRegistry,
 } from '@ltt/contracts';
 import {
   validScores,
@@ -15,6 +17,25 @@ it('làm tròn thời gian và tôn trọng khoảng trì hoãn của trường'
   expect(publicTime(time, 60)).toBe('2026-12-07T12:00:00.000Z');
   expect(publicationTime(time, 0)).toEqual(time);
   expect(publicationTime(time, 1).getTime() - time.getTime()).toBe(60_000);
+});
+
+it('công bố được thang điểm quán từ cấu hình và giới hạn độ chính xác', () => {
+  const scope = {
+    ...settingsRegistry['campus.review.scale'].default,
+    ...settingsRegistry['campus.places.ratingPolicy'].default,
+  };
+  expect(campusPlaceScoreScale.parse(scope)).toEqual({
+    min: 1,
+    max: 5,
+    step: 1,
+    aggregate: 'arithmetic_mean',
+    rounding: 'half_up',
+    decimals: 2,
+    minReviewCount: 1,
+  });
+  expect(
+    campusPlaceScoreScale.safeParse({ ...scope, decimals: 4 }).success,
+  ).toBe(false);
 });
 
 it('chỉ nhận bộ tiêu chí nguyên trong thang điểm khai báo', () => {

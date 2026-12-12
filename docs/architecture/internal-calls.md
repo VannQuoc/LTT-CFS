@@ -155,6 +155,8 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `PUT /internal/v1/admin/community/accounts/:id/badges/:kind` | `SYSTEM_ADMIN` | `gateway` |
 | `community` | `DELETE /internal/v1/admin/community/accounts/:id/badges/:kind` | `SYSTEM_ADMIN` | `gateway` |
 | `community` | `GET /internal/v1/community/groups/:id/audit-log` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/me/memberships` | `OWN_SESSION` | `gateway` |
+| `community` | `POST /internal/v1/community/campus/reviewer-names` | `SERVICE` | `campus` |
 | `community` | `POST /internal/v1/admin/community/schools` | `SYSTEM_ADMIN` | `gateway` |
 | `community` | `POST /internal/v1/community/groups` | `OWN_SESSION` | `gateway` |
 | `community` | `GET /internal/v1/community/groups/:id` | `OWN_SESSION` | `gateway` |
