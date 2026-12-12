@@ -14,6 +14,7 @@ export {
 export {
   authClient,
   campusClient,
+  mediaClient,
   p1Client,
   sessionSync,
   useSessionKeeper,

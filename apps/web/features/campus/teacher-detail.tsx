@@ -17,6 +17,7 @@ import { Button, EmptyState, Skeleton } from '@/shared/ui';
 import { criterionLabel, formatScore } from './format';
 import { Stars } from './stars';
 import { initials, teachersKey } from './teacher-list';
+import { SaveToList } from './save-to-list';
 import { TeacherReviewSheet } from './teacher-review-sheet';
 import { BackBar, CampusError, SchoolGate } from './use-school';
 
@@ -67,10 +68,14 @@ function Teacher({ schoolId, id }: { schoolId: string; id: string }) {
           <span className="item-avatar is-large" aria-hidden="true">
             {initials(teacher.name)}
           </span>
-          <div>
+          <div className="detail-title">
             <h2 className="detail-name">{teacher.name}</h2>
             <p className="page-hint">{teacher.subject}</p>
           </div>
+          <SaveToList
+            schoolId={schoolId}
+            draft={{ type: 'teacher', targetId: teacher.id }}
+          />
         </div>
         <div className="score-big">
           <strong>{formatScore(teacher.rating)}</strong>

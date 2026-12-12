@@ -18,6 +18,8 @@ import { P1Error } from '@/shared/api/p1-client';
 import { Button, EmptyState, Skeleton } from '@/shared/ui';
 import { directionLinks, formatScore, openNow, priceRange } from './format';
 import { OpenBadge, placesKey } from './place-list';
+import { PlacePhotos } from './place-photos';
+import { SaveToList } from './save-to-list';
 import { StarPicker, Stars } from './stars';
 import { BackBar, CampusError, SchoolGate } from './use-school';
 
@@ -75,6 +77,7 @@ function Place({ schoolId, id }: { schoolId: string; id: string }) {
             {category && <p className="page-hint">{category.name}</p>}
           </div>
         </div>
+        <PlacePhotos schoolId={schoolId} placeId={place.id} name={place.name} />
         <div className="score-big">
           <strong>{formatScore(place.rating)}</strong>
           <span>
@@ -112,6 +115,10 @@ function Place({ schoolId, id }: { schoolId: string; id: string }) {
               Apple Maps
             </a>
           </Button>
+          <SaveToList
+            schoolId={schoolId}
+            draft={{ type: 'place', targetId: place.id }}
+          />
           <Button asChild variant="ghost" size="sm">
             <Link href={'/food/suggest?place=' + place.id}>
               <PencilSimpleLineIcon size={16} aria-hidden="true" />

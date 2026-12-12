@@ -76,6 +76,24 @@ const contribution = z.object({
   status: z.enum(['pending', 'approved', 'rejected']),
 });
 const ok = z.object({ ok: z.literal(true) });
+const savedList = z.object({ id: z.string(), name: z.string() });
+const savedItem = z.object({
+  id: z.string(),
+  type: z.enum(['teacher', 'place', 'pin']),
+  targetId: z.string().nullable(),
+  label: z.string().nullable(),
+  coordinates: point.nullable(),
+  note: z.string().nullable(),
+});
+const savedListDetail = savedList.extend({ items: z.array(savedItem) });
+const photo = z.object({
+  id: z.string(),
+  state: z.string(),
+  blurhash: z.string().nullable(),
+  variants: z.array(
+    z.object({ width: z.int(), height: z.int(), url: z.string() }),
+  ),
+});
 
 export type Teacher = z.output<typeof teacher>;
 export type TeacherReview = z.output<typeof teacherReview>;
@@ -86,6 +104,13 @@ export type Place = z.output<typeof place>;
 export type PlaceDetail = z.output<typeof placeDetail>;
 export type Contribution = z.output<typeof contribution>;
 export type GeoPoint = z.output<typeof point>;
+export type SavedList = z.output<typeof savedList>;
+export type SavedItem = z.output<typeof savedItem>;
+export type SavedListDetail = z.output<typeof savedListDetail>;
+export type PlacePhoto = z.output<typeof photo>;
+export type SavedDraft =
+  | { type: 'teacher' | 'place'; targetId: string; note?: string }
+  | { type: 'pin'; label: string; coordinates: GeoPoint; note?: string };
 export type TeacherReviewInput = {
   anonymous: boolean;
   scores: Record<string, number>;
@@ -161,6 +186,59 @@ export function createCampusClient(
         base(schoolId) + '/places/' + segment(id) + '/my-review',
         ok,
         json(body, 'PUT'),
+      ),
+    photos: (schoolId: string, id: string, signal?: AbortSignal) =>
+      read(
+        base(schoolId) + '/places/' + segment(id) + '/photos',
+        z.array(photo),
+        { signal },
+      ),
+
+    // Danh sách lưu riêng: chỉ chủ sở hữu đọc và sửa được.
+    savedLists: (schoolId: string, after?: string, signal?: AbortSignal) =>
+      read(
+        withQuery(base(schoolId) + '/saved', { after }),
+        z.array(savedList),
+        {
+          signal,
+        },
+      ),
+    savedList: (
+      schoolId: string,
+      id: string,
+      after?: string,
+      signal?: AbortSignal,
+    ) =>
+      read(
+        withQuery(base(schoolId) + '/saved/' + segment(id), { after }),
+        savedListDetail,
+        { signal },
+      ),
+    createList: (schoolId: string, name: string) =>
+      read(base(schoolId) + '/saved', savedList, json({ name })),
+    renameList: (schoolId: string, id: string, name: string) =>
+      read(
+        base(schoolId) + '/saved/' + segment(id),
+        savedList,
+        json({ name }, 'PUT'),
+      ),
+    deleteList: (schoolId: string, id: string) =>
+      read(base(schoolId) + '/saved/' + segment(id), ok, { method: 'DELETE' }),
+    addSavedItem: (schoolId: string, listId: string, draft: SavedDraft) =>
+      read(
+        base(schoolId) + '/saved/' + segment(listId) + '/items',
+        savedItem,
+        json(draft),
+      ),
+    deleteSavedItem: (schoolId: string, listId: string, itemId: string) =>
+      read(
+        base(schoolId) +
+          '/saved/' +
+          segment(listId) +
+          '/items/' +
+          segment(itemId),
+        ok,
+        { method: 'DELETE' },
       ),
     suggestPlace: (schoolId: string, draft: PlaceDraft, placeId?: string) =>
       read(

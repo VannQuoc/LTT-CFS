@@ -25,10 +25,10 @@
 - **Trạng thái**: đang làm
 - **Mục tiêu**: Màn Thầy cô (`/teachers`, `/teachers/[id]`) và Ăn gì quanh trường (`/food`, `/food/[id]`, `/food/suggest`) theo docs/api/campus.md.
 - **Tiêu chí xong**: Danh sách thầy cô tìm và lọc môn, chi tiết có điểm theo tiêu chí, viết và sửa đánh giá (ẩn danh mặc định); danh sách quán lọc gần tôi, đang mở, giá, loại; chi tiết quán, chỉ đường, đánh giá; đề xuất quán mới hoặc sửa quán; lint, typecheck, test, build đạt; ảnh 390/1440 sáng và tối không lỗi JS, không tràn ngang.
-- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử. Web lint, typecheck, test (70) đạt, `next build` đạt, `test:arch` đạt.
-- **Còn lại**: (1) bản đồ MapLibre khi có nguồn PMTiles; (2) ảnh quán (cần luồng upload Media); (3) danh sách lưu riêng campus (`/saved` của campus); (4) nghiệm thu với backend thật khi bật `release.campus` cho trường; (5) trang khách xem link chia sẻ (F11).
+- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử; thêm danh sách lưu riêng (`/lists`, `/lists/[id]`, nút Lưu ở thầy cô và quán, ghim riêng) và ảnh quán (nén WebP trên máy, phiếu Media `purpose: campus`, dải ảnh ở chi tiết quán). Web lint, typecheck, test (75) đạt, `next build` đạt, `test:arch` đạt.
+- **Còn lại**: (1) bản đồ MapLibre khi có nguồn PMTiles; (2) nghiệm thu với backend thật khi bật `release.campus`, gồm CORS của bucket cho PUT ảnh từ trình duyệt; (3) trang khách xem link chia sẻ (F11, chờ backend).
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`, mở `/explore`.
-- **Cập nhật**: 2026-12-11 15:35 +07:00
+- **Cập nhật**: 2026-12-12 21:30 +07:00
 
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
