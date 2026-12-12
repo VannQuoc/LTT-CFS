@@ -205,6 +205,14 @@ const swatch = (hue: number) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540"><rect width="100%" height="100%" fill="hsl(${hue} 70% 75%)"/><circle cx="360" cy="270" r="120" fill="hsl(${hue} 60% 55%)"/></svg>`,
   );
 const assets = new Map<string, { state: 'queued' | 'ready'; hue: number }>();
+/** Bản xem trước địa điểm cho trang khách (guest-wire.ts). */
+export function guestPlace(id: string) {
+  const place = places.find((item) => item.id === id);
+  if (!place) return null;
+  const { name, hours, priceMin, priceMax, rating, reviewCount } = place;
+  return { id, name, hours, priceMin, priceMax, rating, reviewCount };
+}
+
 export const fixtureStorageHost = 'storage.fixtures.invalid';
 
 export function assetStatus(id: string) {

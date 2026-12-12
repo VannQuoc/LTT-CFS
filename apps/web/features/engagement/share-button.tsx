@@ -2,41 +2,105 @@
 
 import { ShareFatIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import { p1Client } from '@/features/auth';
+import type { ShareTarget } from '@/shared/api/p1-client';
+
+type Link = { url: string; guest: boolean };
+
+/** Xin link khách (F11); nội dung không công khai thì dùng link trong app. */
+async function makeLink(path: string, target?: ShareTarget): Promise<Link> {
+  const inApp = {
+    url: new URL(path, window.location.origin).toString(),
+    guest: false,
+  };
+  if (!target) return inApp;
+  try {
+    const share = await p1Client.shareLink(target);
+    return {
+      url: new URL('/s/' + share.token, window.location.origin).toString(),
+      guest: true,
+    };
+  } catch {
+    return inApp;
+  }
+}
 
 /**
- * Chia sẻ đường dẫn bài. Trên điện thoại dùng bảng chia sẻ của máy, nơi khác chép
- * link. Link khách xem không cần đăng nhập (F11) đến sau khi có trang xem token.
+ * Chép link chia sẻ. Có `target` thì tạo link khách xem không cần đăng nhập; chép
+ * bằng ClipboardItem nhận promise để Safari vẫn coi là thao tác của người dùng dù
+ * phải chờ máy chủ. Bảng chia sẻ của máy mở từ nút trong toast (một lần chạm mới).
  */
-export function ShareButton({ path, title }: { path: string; title: string }) {
+export function ShareButton({
+  path,
+  title,
+  target,
+  label = 'Chia sẻ',
+  className = 'action-btn',
+  children,
+}: {
+  path: string;
+  title: string;
+  target?: ShareTarget;
+  label?: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
   async function share() {
-    const url = new URL(path, window.location.origin).toString();
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title, url });
-        return;
-      } catch (cause) {
-        if (cause instanceof DOMException && cause.name === 'AbortError')
-          return;
-      }
-    }
+    const pending = makeLink(path, target);
+    let link: Link;
     try {
-      await navigator.clipboard.writeText(url);
-      toast('Đã chép link.');
+      if (typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': pending.then(
+              ({ url }) => new Blob([url], { type: 'text/plain' }),
+            ),
+          }),
+        ]);
+        link = await pending;
+      } else {
+        link = await pending;
+        await navigator.clipboard.writeText(link.url);
+      }
     } catch {
-      toast.error(
-        'Chưa chép được link. Bạn giữ ngón tay trên thanh địa chỉ để chép nhé.',
-      );
+      link = await pending;
+      if (typeof navigator.share === 'function') {
+        toast('Link đã sẵn sàng.', {
+          action: {
+            label: 'Chia sẻ',
+            onClick: () => void navigator.share({ title, url: link.url }),
+          },
+        });
+      } else {
+        toast.error('Chưa chép được link. Thử lại nhé.');
+      }
+      return;
     }
+    toast(
+      link.guest
+        ? 'Đã chép link. Người nhận mở được mà không cần đăng nhập.'
+        : 'Đã chép link. Nội dung này chỉ mở được khi đã đăng nhập.',
+      typeof navigator.share === 'function'
+        ? {
+            action: {
+              label: 'Chia sẻ',
+              onClick: () =>
+                void navigator.share({ title, url: link.url }).catch(() => {}),
+            },
+          }
+        : undefined,
+    );
   }
 
   return (
     <button
       type="button"
-      className="action-btn"
-      aria-label="Chia sẻ"
+      className={className}
+      aria-label={children ? undefined : label}
       onClick={() => void share()}
     >
       <ShareFatIcon size={20} aria-hidden="true" />
+      {children}
     </button>
   );
 }

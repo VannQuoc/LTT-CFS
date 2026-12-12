@@ -123,6 +123,7 @@ export function ProfileView({ handle }: { handle: string }) {
           <ShareButton
             path={'/u/' + encodeURIComponent(data.handle)}
             title={data.displayName + ' trên LTT CFS'}
+            target={{ kind: 'profile', id: data.id }}
           />
         </div>
       </section>
