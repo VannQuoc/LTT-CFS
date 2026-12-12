@@ -27,6 +27,7 @@ export type Scope = z.output<typeof moderationScope>;
 export function createUpstream(
   options: ReturnType<typeof env.read>,
   keyFor: ServiceTokenKeySource,
+  timeoutMs: () => number,
 ) {
   const sign = createServiceTokenSigner(
     'moderation',
@@ -75,7 +76,7 @@ export function createUpstream(
         },
         ...(input?.body && { body: JSON.stringify(input.body) }),
         redirect: 'error',
-        signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs()),
       });
       if (!response.ok) {
         const problem = p1Problem.safeParse(await response.json());

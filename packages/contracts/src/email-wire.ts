@@ -25,6 +25,9 @@ const emailKeys = {
   appeal_decision: 'appealDecision',
 } as const satisfies Record<NotificationEmailType, string>;
 
+export type NotificationEmailPreference =
+  `notification.email.${(typeof emailKeys)[NotificationEmailType]}`;
+
 export function notificationEmailPreference<T extends NotificationEmailType>(
   type: T,
 ) {

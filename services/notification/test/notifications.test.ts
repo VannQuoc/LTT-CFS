@@ -76,9 +76,10 @@ it('ký ES256 cho origin được cấp phép và gửi push rỗng', async () =
   );
   const push = createWebPush(
     privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
-    'mailto:push@example.test',
-    new Set([origin]),
-    100,
+    () => 'mailto:push@example.test',
+    () => new Set([origin]),
+    () => 100,
+    () => 900,
     send,
   );
   expect(push.accepts('http://push.example.test/topic')).toBe(false);
@@ -108,7 +109,7 @@ it('ký ES256 cho origin được cấp phép và gửi push rỗng', async () =
     JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()),
   ).toEqual({
     aud: origin,
-    exp: 3600,
+    exp: 900,
     sub: 'mailto:push@example.test',
   });
   expect(key).toBe(push.publicKey);

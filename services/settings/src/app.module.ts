@@ -57,10 +57,14 @@ export function createSettingsService(
   let svcstat: KV | undefined;
   let syncUser:
     ((userId: string, tx?: DbSession) => Promise<boolean>) | undefined;
-  const auth = createSettingsAuthorization(options, async (kid) => {
-    if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
-    return keyFor(kid);
-  });
+  const auth = createSettingsAuthorization(
+    options,
+    async (kid) => {
+      if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
+      return keyFor(kid);
+    },
+    () => store.operationalNumber('ops.serviceHttp.timeoutMs'),
+  );
   const dependencies = createDependencies(options);
   let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
@@ -233,8 +237,16 @@ export function createSettingsService(
       );
       track(
         (async () => {
+          let interval = options.SETTINGS_RECONCILE_MS;
           while (!signal.aborted) {
-            await waitBetweenRuns(options.SETTINGS_RECONCILE_MS, signal);
+            try {
+              interval = await store.operationalNumber(
+                'ops.settings.reconcileMs',
+              );
+            } catch {
+              failed();
+            }
+            await waitBetweenRuns(interval, signal);
             if (signal.aborted) break;
             try {
               await reconcile();

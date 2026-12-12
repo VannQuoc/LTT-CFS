@@ -11,7 +11,6 @@ import {
 } from '../../sessions/http/internal-auth.js';
 import type { VerifyService } from '../../sessions/http/internal-auth.js';
 import {
-  svixToleranceSeconds,
   verifyResendWebhook,
   verifyUnsubscribe,
 } from '../infrastructure/email-signatures.js';
@@ -22,6 +21,7 @@ export function createEmailHandlers(options: {
   secret?: string;
   key: string;
   store: EmailDelivery;
+  toleranceSeconds(): number;
   deliver(
     input: Parameters<EmailDelivery['deliver']>[0],
   ): ReturnType<EmailDelivery['deliver']>;
@@ -45,17 +45,19 @@ export function createEmailHandlers(options: {
       const input = resendWebhookInput.safeParse(body);
       if (!input.success || !options.secret)
         return failure('p1.invalid_request');
+      const tolerance = options.toleranceSeconds();
       const raw = verifyResendWebhook(
         input.data,
         options.secret,
         Math.floor(Date.now() / 1000),
+        tolerance,
       );
       if (
         !raw ||
         !(await options.store.recordWebhook(
           raw,
           input.data.id,
-          Number(input.data.timestamp) + svixToleranceSeconds + 1,
+          Number(input.data.timestamp) + tolerance + 1,
         ))
       )
         return failure('p1.invalid_request');

@@ -62,20 +62,28 @@ export function createNotificationService(
   const store = new PgNotifications(database);
   const pushStore = new PgPush(database);
   const emailQueue = new PgEmailQueue(database);
+  const legacyPushOrigins = new Set(
+    options.PUSH_ORIGINS?.split(',').filter(Boolean),
+  );
   const push =
     options.VAPID_PRIVATE_KEY &&
-    options.VAPID_CONTACT &&
-    options.PUSH_ORIGINS &&
     options.APP_ENV !== 'staging' &&
     options.APP_ENV !== 'drill'
       ? createWebPush(
           options.VAPID_PRIVATE_KEY,
-          options.VAPID_CONTACT,
-          new Set(options.PUSH_ORIGINS.split(',')),
-          options.STARTUP_TIMEOUT_MS,
+          () =>
+            settings.get('notification.push.contact') ?? options.VAPID_CONTACT,
+          () => {
+            const configured = settings.get('notification.push.origins');
+            return configured ? new Set(configured) : legacyPushOrigins;
+          },
+          () => settings.get('notification.push.sendTimeoutMs'),
+          () => settings.get('notification.push.vapidTtlSeconds'),
         )
       : undefined;
-  const upstream = createUpstream(options);
+  const upstream = createUpstream(options, () =>
+    settings.get('ops.serviceHttp.timeoutMs'),
+  );
   const activityStore = new PgActivity(database);
   const registry = new NotificationTypeRegistry([new CaseOutcome()]);
   let exportWorker: Promise<void> | undefined;
@@ -154,8 +162,9 @@ export function createNotificationService(
                       const quiet = notificationQuietHours.safeParse(
                         prefs?.['notification.quietHours'],
                       );
+                      const preference = notificationEmailPreference(job.type);
                       const policy = emailPolicy(
-                        prefs?.[notificationEmailPreference(job.type)],
+                        prefs?.[preference] ?? settings.get(preference),
                         new Date(),
                         (quiet.success && quiet.data) || {
                           start: settings.get(
@@ -171,13 +180,12 @@ export function createNotificationService(
                       )
                         await upstream.deliverEmail(
                           job,
-                          options.STARTUP_TIMEOUT_MS,
+                          settings.get('email.notification.upstreamTimeoutMs'),
                         );
                     } catch {
                       failed();
                       return new Date(
-                        Date.now() +
-                          (options.CONSUMER_RETRY_MS ?? options.OUTBOX_POLL_MS),
+                        Date.now() + settings.get('email.notification.retryMs'),
                       );
                     }
                   },
@@ -186,7 +194,7 @@ export function createNotificationService(
             } catch {
               failed();
             }
-            await delay(options.OUTBOX_POLL_MS, undefined, {
+            await delay(settings.get('email.notification.pollMs'), undefined, {
               signal: controller.signal,
             });
           }

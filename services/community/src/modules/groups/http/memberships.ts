@@ -4,9 +4,11 @@ import {
   communityRoutes,
   myMembershipsQuery,
   myMembershipsResult,
+  myManagementScopesQuery,
+  myManagementScopesResult,
 } from '@ltt/contracts';
 import { sql } from '@ltt/db-kit';
-import type { DbSession } from '@ltt/db-kit';
+import type { ServiceDatabase } from '@ltt/db-kit';
 import type { ServiceDefinition } from '@ltt/service-kit';
 import {
   communityRoute,
@@ -14,11 +16,14 @@ import {
   routeInput,
 } from '../../../internal-route.js';
 import type { CommunityRouteAuth } from '../../../internal-route.js';
-import { myMemberships } from '../../permissions/infrastructure/pg-permissions.js';
+import {
+  myManagementScopes,
+  myMemberships,
+} from '../../permissions/infrastructure/pg-permissions.js';
 
 export function registerMembershipRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
-  db: DbSession,
+  db: ServiceDatabase,
   auth: CommunityRouteAuth,
   pageSize: () => number,
 ) {
@@ -28,6 +33,15 @@ export function registerMembershipRoutes(
       const { after } = routeInput(myMembershipsQuery, request.query);
       return myMembershipsResult.parse(
         await myMemberships(db, actor, after, pageSize()),
+      );
+    },
+  );
+  communityRoute(server, auth)(
+    communityRoutes.myManagementScopes,
+    async (actor, request) => {
+      const { after } = routeInput(myManagementScopesQuery, request.query);
+      return myManagementScopesResult.parse(
+        await myManagementScopes(db, actor, after, pageSize()),
       );
     },
   );

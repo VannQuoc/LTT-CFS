@@ -74,6 +74,8 @@ export class PgMedia {
     imageTypes(): ImageType[];
     signedSeconds(): number;
     orphanHours(): number;
+    sweepBatchSize(): number;
+    expiredGraceMinutes(): number;
     moderatedDays(): number;
     timeoutSeconds(): number;
     pixels(): number;

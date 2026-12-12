@@ -54,6 +54,50 @@ export const notificationConfig = defineConfigSection(
       'Số giây dịch vụ push được giữ tín hiệu.',
       ['notification'],
     ),
+    'notification.push.vapidTtlSeconds': config(
+      z.int().min(1).max(86400),
+      3600,
+      'Hạn chữ ký Web Push',
+      'Thời gian chữ ký VAPID có hiệu lực, tối đa 24 giờ theo RFC 8292.',
+      ['notification'],
+      { unit: 'giây', risk: 'high' },
+    ),
+    'notification.push.origins': config(
+      z
+        .array(
+          z.string().refine((value) => {
+            const url = URL.parse(value);
+            return url?.protocol === 'https:' && url.origin === value;
+          }),
+        )
+        .max(100)
+        .nullable(),
+      null,
+      'Origin nhận Web Push',
+      'Danh sách origin HTTPS được phép. Mảng rỗng tắt mọi đích. Bỏ trống để dùng cấu hình triển khai cũ.',
+      ['notification'],
+      { risk: 'high' },
+    ),
+    'notification.push.contact': config(
+      z
+        .string()
+        .regex(/^(?:mailto:|https:\/\/)[^\s]+$/u)
+        .max(500)
+        .nullable(),
+      null,
+      'Liên hệ VAPID',
+      'Địa chỉ mailto hoặc HTTPS cho nhà cung cấp Web Push.',
+      ['notification'],
+      { risk: 'high' },
+    ),
+    'notification.push.sendTimeoutMs': config(
+      z.int().min(100).max(60000),
+      5000,
+      'Hạn chờ gửi Web Push',
+      'Thời gian chờ nhà cung cấp phản hồi.',
+      ['notification'],
+      { unit: 'ms' },
+    ),
     'notification.push.maxSubscriptions': config(
       z.int().min(1).max(100),
       5,

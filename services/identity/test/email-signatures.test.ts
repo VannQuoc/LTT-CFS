@@ -22,11 +22,16 @@ it('xác minh chữ ký trên đúng byte gốc, chấp nhận chữ ký v1 hợ
     signature: `v2,abc v1,${signature}`,
     payload: body.toString('base64'),
   };
-  expect(verifyResendWebhook(input, secret, now + 300)).toEqual(body);
-  expect(verifyResendWebhook(input, secret, now + 301)).toBeUndefined();
-  expect(verifyResendWebhook(input, secret, now - 301)).toBeUndefined();
+  const tolerance = 80;
+  expect(verifyResendWebhook(input, secret, now + 80, tolerance)).toEqual(body);
   expect(
-    verifyResendWebhook({ ...input, id: 'msg_other' }, secret, now),
+    verifyResendWebhook(input, secret, now + 81, tolerance),
+  ).toBeUndefined();
+  expect(
+    verifyResendWebhook(input, secret, now - 81, tolerance),
+  ).toBeUndefined();
+  expect(
+    verifyResendWebhook({ ...input, id: 'msg_other' }, secret, now, tolerance),
   ).toBeUndefined();
   expect(
     verifyResendWebhook(
@@ -36,6 +41,7 @@ it('xác minh chữ ký trên đúng byte gốc, chấp nhận chữ ký v1 hợ
       },
       secret,
       now,
+      tolerance,
     ),
   ).toBeUndefined();
 });

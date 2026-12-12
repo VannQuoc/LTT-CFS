@@ -4,6 +4,7 @@ import {
   notificationEmailPreference,
   notificationEmailType,
 } from '../email-wire.js';
+import type { NotificationEmailPreference } from '../email-wire.js';
 
 const emailLabels = {
   comment: 'Bình luận mới',
@@ -24,19 +25,19 @@ const emailLabels = {
 const emailPreferences = Object.fromEntries(
   notificationEmailType.options.map((type) => [
     notificationEmailPreference(type),
-    toggle(
-      false,
-      `Email · ${emailLabels[type]}`,
-      'Gửi email cho loại thông báo này.',
-      ['user'],
-      ['notification'],
-      { failClosedValue: false },
-    ),
+    {
+      ...toggle(
+        false,
+        `Email · ${emailLabels[type]}`,
+        'Gửi email cho loại thông báo này.',
+        ['platform', 'user'],
+        ['notification'],
+        { failClosedValue: false, risk: 'high' },
+      ),
+      lockable: false,
+    },
   ]),
-) as Record<
-  ReturnType<typeof notificationEmailPreference>,
-  ReturnType<typeof toggle>
->;
+) as Record<NotificationEmailPreference, ReturnType<typeof toggle>>;
 
 export const notificationQuietHours = z
   .strictObject({

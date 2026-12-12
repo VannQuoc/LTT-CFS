@@ -10,7 +10,7 @@
 
 ## Webhook và email thông báo
 
-1. Áp dụng migration Identity `0017_email_delivery` và Notification `0005_email_queue` trước khi đưa image mới vào stack. Triển khai Settings và Identity trước Gateway, sau đó triển khai Notification.
+1. Áp dụng migration Identity `0017_email_delivery`, `0018_notification_email_copy` và Notification `0005_email_queue` trước khi đưa image mới vào stack. Với bản cập nhật registry T16a, đưa Gateway mới lên trước Settings để chấp nhận metadata thêm. Đặt địa chỉ gửi bằng `email.senderAddress`. Khi để trống, Identity dùng `RESEND_FROM_EMAIL` của môi trường cũ.
 2. Đăng ký URL `https://<tên-miền-app>/api/v1/email/resend/webhook` trong Resend. Chọn `email.bounced` và `email.complained`. Lấy signing secret dạng `whsec_…` từ mục chi tiết webhook. [Xác minh webhook Resend](https://resend.com/docs/dashboard/webhooks/verify-webhooks-requests).
 3. Đặt signing secret vào file `identity_resend_webhook_secret` trong `/etc/ltt/bootstrap-secrets` (quyền `0600`). Stack đọc qua `RESEND_WEBHOOK_SECRET_FILE`. Trên stack cũ, cấp Docker secret trong cửa sổ bảo trì theo quy trình bước 3 ở trên và gắn vào `/run/secrets/identity_resend_webhook_secret`. Giá trị `disabled` tắt nhận webhook và gửi email thông báo.
 4. Thử bằng sự kiện thử nghiệm đã ký, đồng bộ giờ Gateway và Identity. Identity kiểm tra HMAC-SHA256 trên byte gốc với ba header Svix, chấp nhận sai lệch đồng hồ tối đa 5 phút và bỏ qua ID đã xử lý. [Cách xác minh HMAC của Svix](https://docs.svix.com/receiving/verifying-payloads/how-manual).

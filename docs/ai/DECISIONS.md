@@ -403,3 +403,11 @@
 - **Vì sao**: Identity đã sở hữu địa chỉ, khoá gửi và đường thư giao dịch. Giữ xử lý chặn tại Identity cho phép kiểm tra chung ngay cả khi Notification chưa được bật trong manifest. Queue, log dịch vụ và nội dung thư thông báo không chứa thông tin tác giả hay nội dung bài.
 - **Đừng đảo ngược khi**: Xác minh HMAC trên byte gốc và ghi ID webhook trong cùng giao dịch với sổ chặn. Gateway chuyển token hủy nhận cho Identity xác minh, rồi gọi Settings để cập nhật đúng một khóa và đồng bộ `uprefs`. Community kết hợp tùy chọn nhắc tên với quan hệ hiện hành trước khi Content tạo liên kết.
 - **Nguồn**: T15d, F09 §2–4, Plan 3 §5.12, D-044, RFC 8058, tài liệu Resend và Svix. Context7 trả tài liệu Resend hiện hành khi truy vấn bản SDK 6.42.0.
+
+## D-056 · Cây quản trị và cấu hình vận hành
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: Settings dựng cây từ metadata của cùng bộ mục trả qua registry đang có. Gateway hỗ trợ hậu tố `/registry` cho platform và school. Phạm vi quản lý lấy từ phiên và tính quyền hiện hành tại Community. Giữ ghi lịch sử cùng giao dịch cập nhật.
+- **Vì sao**: Cùng nguồn schema giúp web dựng biểu mẫu và cây theo phạm vi. Giá trị email theo từng người giữ quyền từ chối kể cả khi admin đổi mặc định hệ thống. Identity chụp nội dung thư khi giữ lượt gửi để thử lại ổn định.
+- **Đừng đảo ngược khi**: Hậu tố registry dùng chung quyền và handler. Chỉ đưa tham số sản phẩm vào registry và giữ bí mật ngoài cây. Mở ngoại lệ thư bảo mật qua cấu hình rủi ro cao, mặc định tắt.
+- **Nguồn**: T16a, yêu cầu chủ dự án, Plan 3 §13, D-044, D-055, RFC 8292.

@@ -143,8 +143,8 @@ async function sweep(media: PgMedia) {
     const rows =
       await tx.execute<Asset>(sql`SELECT * FROM media_assets WHERE status IN ('ticket','queued','ready','rejected')
       AND ((published_at IS NULL AND created_at <= now() - make_interval(hours => ${media.settings.orphanHours()}))
-      OR (expires_at IS NOT NULL AND expires_at <= now() - interval '1 hour'))
-      ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`);
+      OR (expires_at IS NOT NULL AND expires_at <= now() - make_interval(mins => ${media.settings.expiredGraceMinutes()})))
+      ORDER BY id LIMIT ${media.settings.sweepBatchSize()} FOR UPDATE SKIP LOCKED`);
     for (const asset of rows) await media.remove(tx, asset);
   });
 }
@@ -153,14 +153,14 @@ export async function runMediaWorker(
   media: PgMedia,
   signal: AbortSignal,
   failed: () => void,
-  pollMs: number,
-  sweepMs: number,
+  pollMs: () => number,
+  sweepMs: () => number,
 ) {
   let nextSweep = 0;
   while (!signal.aborted) {
     if (Date.now() >= nextSweep) {
       await sweep(media).catch(failed);
-      nextSweep = Date.now() + sweepMs;
+      nextSweep = Date.now() + sweepMs();
     }
     if (
       await runMediaJob(media, failed).catch(() => {
@@ -170,7 +170,7 @@ export async function runMediaWorker(
     )
       continue;
     try {
-      await delay(pollMs, undefined, { signal });
+      await delay(pollMs(), undefined, { signal });
     } catch (error) {
       if (!signal.aborted) throw error;
     }

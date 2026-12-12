@@ -20,7 +20,10 @@ import { createServiceTokenSigner } from '@ltt/service-kit';
 import type { z } from 'zod';
 import type { env } from '../env.js';
 
-export function createUpstream(options: ReturnType<typeof env.read>) {
+export function createUpstream(
+  options: ReturnType<typeof env.read>,
+  timeoutMs: () => number,
+) {
   const sign = createServiceTokenSigner(
     'notification',
     options.SERVICE_SIGNING_KEY,
@@ -39,7 +42,7 @@ export function createUpstream(options: ReturnType<typeof env.read>) {
       method: route.method,
       headers: { 'x-service-token': sign(route.target) },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
     if (!result.ok) {
       await result.body?.cancel();

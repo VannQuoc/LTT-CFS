@@ -22,7 +22,11 @@ it('xử lý webhook một lần, giữ bản băm, chặn hai kênh và dùng q
     idleTimeoutMs: 10000,
   });
   cleanup.defer(() => db.close());
-  for (const name of ['0000_users', '0017_email_delivery']) {
+  for (const name of [
+    '0000_users',
+    '0017_email_delivery',
+    '0018_notification_email_copy',
+  ]) {
     const file = new URL(
       `../../src/db/migrations/${name}.sql`,
       import.meta.url,
@@ -37,6 +41,7 @@ it('xử lý webhook một lần, giữ bản băm, chặn hai kênh và dùng q
     VALUES (${recipient}, ${email}, now()), (${other}, ${allowed}, now())`);
   const store = new EmailDelivery(db, 'test-key', () => ({
     cap: 2,
+    copy: { subject: 'Thư thử', body: '<Ví dụ>' },
     reserve: 1,
     hourly: 1,
     ttlDays: 30,
@@ -45,6 +50,7 @@ it('xử lý webhook một lần, giữ bản băm, chặn hai kênh và dùng q
   const key = Buffer.from('test-webhook-secret');
   const handlers = createEmailHandlers({
     store,
+    toleranceSeconds: () => 300,
     secret: 'whsec_' + key.toString('base64'),
     key: 'test-key',
     verifyService: async (token) => token,
@@ -124,6 +130,8 @@ it('xử lý webhook một lần, giữ bản băm, chặn hai kênh và dùng q
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0]?.[0]).toMatchObject({
     to: [allowed],
+    subject: 'Thư thử',
+    html: expect.stringContaining('&lt;Ví dụ&gt;'),
     text: expect.stringContaining('https://example.test/feed'),
     headers: {
       'List-Unsubscribe': expect.stringContaining(
@@ -139,6 +147,16 @@ it('xử lý webhook một lần, giữ bản băm, chặn hai kênh và dùng q
   });
   expect(credential).toHaveBeenCalledTimes(1);
   expect(await store.allowCredential(allowed, true)).toBe(false);
+  const exception = new EmailDelivery(db, 'test-key', () => ({
+    cap: 10,
+    reserve: 1,
+    hourly: 1,
+    ttlDays: 30,
+    bypassSuppression: true,
+    copy: { subject: 'Thư thử', body: 'Ví dụ' },
+  }));
+  expect(await exception.allowCredential(email, true)).toBe(true);
+  expect(await exception.allowCredential(email, false)).toBe(false);
 }, 120_000);
 
 function request(body: object) {

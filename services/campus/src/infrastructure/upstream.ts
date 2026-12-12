@@ -26,6 +26,7 @@ import { requireCampus } from '../application/failure.js';
 export function createUpstream(
   options: ReturnType<typeof env.read>,
   keyFor: ServiceTokenKeySource,
+  timeoutMs: () => number,
 ) {
   const sign = createServiceTokenSigner('campus', options.SERVICE_SIGNING_KEY);
   const verifyService = createServiceTokenVerifier('campus', keyFor);
@@ -64,7 +65,7 @@ export function createUpstream(
             userIds: ids.slice(offset, offset + campusReviewerNamesBatchSize),
           }),
           redirect: 'error',
-          signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs()),
         },
       );
       if (!response.ok) {
@@ -108,7 +109,7 @@ export function createUpstream(
         ...(trace.tracestate && { tracestate: trace.tracestate }),
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
     if (!result.ok) {
       await result.body?.cancel();
@@ -142,7 +143,7 @@ export function createUpstream(
           'content-type': 'application/json',
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs()),
       },
     );
     if (!response.ok) {
@@ -208,7 +209,7 @@ export function createUpstream(
             hasScopedStaffPermission: true,
             sensitive: true,
           }),
-          signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs()),
         },
       );
       if (!response.ok) {

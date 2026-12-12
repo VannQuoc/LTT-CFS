@@ -104,6 +104,9 @@ export const registryItem = z.strictObject({
   key,
   section: z.string(),
   sectionLabel: z.string(),
+  category: z.string().optional(),
+  group: z.string().optional(),
+  groupLabel: z.string().optional(),
   layer: z.enum(['config', 'feature']),
   label: z.string(),
   description: z.string(),
@@ -132,6 +135,21 @@ export const registryItem = z.strictObject({
 });
 export const settingsRegistryResult = z.strictObject({
   items: z.array(registryItem),
+  tree: z
+    .array(
+      z.strictObject({
+        category: z.string(),
+        label: z.string(),
+        groups: z.array(
+          z.strictObject({
+            group: z.string(),
+            groupLabel: z.string(),
+            keys: z.array(key),
+          }),
+        ),
+      }),
+    )
+    .optional(),
 });
 
 const preferenceQuery = z.union([

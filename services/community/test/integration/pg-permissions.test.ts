@@ -44,6 +44,11 @@ beforeAll(async () => {
     );
     await db.transaction(async (tx) => {
       await tx.execute(sql.raw(migration));
+      const accounts = new URL(
+        '../../src/db/migrations/0001_accounts.sql',
+        import.meta.url,
+      );
+      await tx.execute(sql.raw(await readFile(accounts, 'utf8')));
     });
     snapshots = new PgPermissionSnapshots(db);
     return () => cleanup.disposeAsync();
@@ -184,6 +189,53 @@ it('liệt kê đúng thành viên theo phiên, dùng quyền hiện hành và l
       canPost: false,
       canPostAnonymously: false,
     });
+    await db.execute(sql`UPDATE roles SET permissions = permissions | ${permissionBit.MANAGE_SCHOOL_SETTINGS.toString()}::bigint
+      WHERE group_id = ${school.id} AND is_everyone`);
+    await db.execute(sql`UPDATE roles SET permissions = permissions | ${permissionBit.MANAGE_GROUP.toString()}::bigint
+      WHERE id = ${role}`);
+    const page = randomUUID();
+    await db.execute(sql`INSERT INTO accounts (id, type, handle, display_name, group_id)
+      VALUES (${page}, 'group_page', ${'page_' + page.slice(0, 8)}, 'Trang thử', ${club.id})`);
+    await db.execute(sql`INSERT INTO account_managers (account_id, user_id, role)
+      VALUES (${page}, ${actor}, 'owner')`);
+    const getManagement = (token: string, query = '') =>
+      app.server.inject({
+        method: 'GET',
+        url: communityRoutes.myManagementScopes.path + query,
+        headers: {
+          'x-service-token': 'gateway',
+          authorization: 'Bearer ' + token,
+        },
+      });
+    expect((await getManagement(stranger, '?userId=' + actor)).statusCode).toBe(
+      400,
+    );
+    expect((await getManagement(stranger)).json()).toEqual({
+      accounts: [],
+      schools: [],
+      groups: [],
+      nextCursor: null,
+    });
+    const own = (await getManagement(actor)).json();
+    expect(own.accounts).toMatchObject([{ id: page, role: 'owner' }]);
+    const second = (
+      await getManagement(actor, '?after=' + own.nextCursor)
+    ).json();
+    expect(second.schools).toMatchObject([
+      {
+        id: school.id,
+        flags: expect.arrayContaining(['MANAGE_SCHOOL_SETTINGS']),
+      },
+    ]);
+    const third = (
+      await getManagement(actor, '?after=' + second.nextCursor)
+    ).json();
+    expect(third.groups).toMatchObject([
+      {
+        id: club.id,
+        flags: expect.arrayContaining(['MANAGE_GROUP']),
+      },
+    ]);
     await db.execute(sql`DELETE FROM memberships WHERE user_id = ${actor}`);
     expect((await get(actor)).json()).toEqual({ items: [], nextCursor: null });
   } finally {

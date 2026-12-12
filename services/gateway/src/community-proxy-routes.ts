@@ -39,6 +39,12 @@ const proxyRoutes = {
     query: wire.myMembershipsQuery,
     response: wire.myMembershipsResult,
   },
+  myManagementScopes: {
+    path: paths.myManagementScopes,
+    params: empty,
+    query: wire.myManagementScopesQuery,
+    response: wire.myManagementScopesResult,
+  },
   searchAccounts: {
     path: paths.searchAccounts,
     params: empty,

@@ -5,7 +5,7 @@ import {
 } from './community-management-wire.js';
 import { internal, postId } from './p1-wire.js';
 import { profileMedia } from './media-wire.js';
-import { permissionsWire } from './permissions.js';
+import { permissionFlags, permissionsWire } from './permissions.js';
 
 export const handle = z
   .string()
@@ -182,6 +182,36 @@ export const myMembershipsResult = z.strictObject({
     }),
   ),
   nextCursor: z.uuid().nullable(),
+});
+const managementCursor = z.string().refine((value) => {
+  const [kind, id, extra] = value.split(':');
+  return (
+    (kind === 'account' || kind === 'group') &&
+    extra === undefined &&
+    z.uuid().safeParse(id).success
+  );
+});
+export const myManagementScopesQuery = z.strictObject({
+  after: managementCursor.optional(),
+});
+const managementGroupItem = z.strictObject({
+  id: z.uuid(),
+  type: groupType,
+  name: z.string(),
+  flags: z.array(z.enum(permissionFlags)),
+});
+export const myManagementScopesResult = z.strictObject({
+  schools: z.array(managementGroupItem),
+  groups: z.array(managementGroupItem),
+  accounts: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      type: accountType,
+      name: z.string(),
+      role: managerRole,
+    }),
+  ),
+  nextCursor: managementCursor.nullable(),
 });
 export const campusReviewerNamesBatchSize = 500;
 export const campusReviewerNamesInput = z.strictObject({
@@ -568,6 +598,12 @@ export const communityRoutes = {
     '/internal/v1/community/me/memberships',
     'OWN_SESSION',
   ),
+  myManagementScopes: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/management-scopes',
+    'OWN_SESSION',
+  ),
   campusReviewerNames: {
     ...internal(
       'community',
@@ -793,6 +829,7 @@ export const communityPaths = {
   joinGroup: '/api/community/groups/:id/join',
   leaveGroup: '/api/community/groups/:id/membership',
   myMemberships: '/api/community/me/memberships',
+  myManagementScopes: '/api/community/me/management-scopes',
   cancelJoinRequest: '/api/community/groups/:id/join-request',
   joinRequests: '/api/community/groups/:id/join-requests',
   approveJoinRequest: '/api/community/join-requests/:id/approve',

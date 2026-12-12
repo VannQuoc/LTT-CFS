@@ -4,7 +4,9 @@ import {
   communityActivitySubjects,
   hasPermission,
   permissionBit,
+  settingsRegistry,
 } from '@ltt/contracts';
+import type { SettingValue } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { GroupFailure } from '../application/group-failure.js';
@@ -13,7 +15,7 @@ import { hashInviteCode, newInviteCode } from './invite-code.js';
 import { PgPermissionSnapshots } from '../../permissions/infrastructure/pg-permissions.js';
 import {
   announcementPermissions,
-  createDefaultRoles,
+  compileRolePreset,
   defaultSpaces,
 } from '../domain/default-roles.js';
 import type {
@@ -31,7 +33,13 @@ import type {
   Space,
 } from '../application/group-store.js';
 
-const defaultRoles = createDefaultRoles(permissionBit);
+type SpaceNames = SettingValue<'community.group.spaceNames'>;
+type RolePresets = SettingValue<'community.group.rolePresets'>;
+const defaultTemplate = () => ({
+  names: settingsRegistry['community.group.spaceNames'].default,
+  roles: settingsRegistry['community.group.rolePresets'].default,
+});
+type GroupTemplate = () => { names: SpaceNames; roles: RolePresets };
 const announcementPosting = announcementPermissions.reduce(
   (bits, name) => bits | permissionBit[name],
   0n,
@@ -54,10 +62,16 @@ export class PgGroupSession implements GroupTransaction {
   private readonly snapshots: PgPermissionSnapshots;
 
   private readonly db: DbSession;
+  private readonly template: GroupTemplate;
 
-  constructor(database: ServiceDatabase, db: DbSession) {
+  constructor(
+    database: ServiceDatabase,
+    db: DbSession,
+    template = defaultTemplate,
+  ) {
     this.db = db;
     this.snapshots = new PgPermissionSnapshots(database, db);
+    this.template = template;
   }
 
   permissions(actor: string, groupId: string, spaceId?: string) {
@@ -98,7 +112,8 @@ export class PgGroupSession implements GroupTransaction {
     `);
     if (!group) throw new Error('Thiếu nhóm sau khi tạo.');
 
-    const roles = defaultRoles[type];
+    const template = this.template();
+    const roles = compileRolePreset(template.roles[type], permissionBit);
     const insertedRoles = await this.db.execute<{
       id: string;
       position: number;
@@ -114,12 +129,13 @@ export class PgGroupSession implements GroupTransaction {
       )}
       RETURNING id, position
     `);
+    const names = template.names;
     const spaces = await this.db.execute<{ id: string; kind: string }>(sql`
       INSERT INTO spaces (group_id, kind, name, position)
       VALUES ${sql.join(
         defaultSpaces.map(
-          (space) => sql`
-        (${group.id}, ${space.kind}, ${space.name}, ${space.position})
+          (kind, position) => sql`
+        (${group.id}, ${kind}, ${names[kind]}, ${position})
       `,
         ),
         sql`, `,
@@ -360,9 +376,11 @@ export class PgGroupSession implements GroupTransaction {
 
 export class PgGroups implements GroupStore {
   private readonly db: ServiceDatabase;
+  private readonly template: GroupTemplate;
 
-  constructor(db: ServiceDatabase) {
+  constructor(db: ServiceDatabase, template = defaultTemplate) {
     this.db = db;
+    this.template = template;
   }
 
   read<T>(run: (reader: GroupReader) => Promise<T>) {
@@ -370,14 +388,14 @@ export class PgGroups implements GroupStore {
       await session.execute(
         sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`,
       );
-      return run(new PgGroupSession(this.db, session));
+      return run(new PgGroupSession(this.db, session, this.template));
     });
   }
 
   async transaction<T>(run: (tx: GroupTransaction) => Promise<T>) {
     try {
       return await this.db.transaction((session) =>
-        run(new PgGroupSession(this.db, session)),
+        run(new PgGroupSession(this.db, session, this.template)),
       );
     } catch (error) {
       if (invalidHierarchy(error)) throw new GroupFailure('p1.invalid_request');

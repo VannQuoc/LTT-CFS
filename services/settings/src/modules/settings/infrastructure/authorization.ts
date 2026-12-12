@@ -5,6 +5,7 @@ import {
   internalRoutes,
   p1Routes,
   permissionResult,
+  settingsRegistry,
 } from '@ltt/contracts';
 import type { GroupKind, P1ProblemCode } from '@ltt/contracts';
 import {
@@ -27,6 +28,8 @@ export class SettingsAccessError extends Error {
 export function createSettingsAuthorization(
   options: ReturnType<typeof env.read>,
   keyFor: ServiceTokenKeySource,
+  timeoutMs: () => number | Promise<number> = () =>
+    settingsRegistry['ops.serviceHttp.timeoutMs'].default,
 ) {
   const verifyService = createServiceTokenVerifier('settings', keyFor);
   const verifyAccess = createAccessTokenVerifier({
@@ -63,7 +66,7 @@ export function createSettingsAuthorization(
         ...(authorization && { authorization }),
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(await timeoutMs()),
     });
     if (!response.ok) {
       await response.body?.cancel();

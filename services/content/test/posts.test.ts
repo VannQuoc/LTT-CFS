@@ -201,13 +201,16 @@ it('kiểm quyền hiện tại cho bài ẩn danh có ảnh trong đúng không
   const schoolId = randomUUID();
   const spaceId = randomUUID();
   const { privateKey } = generateKeyPairSync('ed25519');
-  const client = createPostAudienceClient({
-    COMMUNITY_ORIGIN: 'http://community.test',
-    SERVICE_SIGNING_KEY: privateKey
-      .export({ type: 'pkcs8', format: 'pem' })
-      .toString(),
-    STARTUP_TIMEOUT_MS: 1000,
-  });
+  const client = createPostAudienceClient(
+    {
+      COMMUNITY_ORIGIN: 'http://community.test',
+      SERVICE_SIGNING_KEY: privateKey
+        .export({ type: 'pkcs8', format: 'pem' })
+        .toString(),
+      STARTUP_TIMEOUT_MS: 1000,
+    },
+    () => 1000,
+  );
   const required = [
     permissionBit.VIEW_SPACE,
     permissionBit.POST,

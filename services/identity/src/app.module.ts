@@ -174,7 +174,10 @@ export function createIdentityService(
     turnstileEnabled: setting('auth.turnstile'),
   }));
   const { RESEND_API_KEY: resendKey, RESEND_FROM_EMAIL: resendFrom } = options;
+  const senderAddress = () =>
+    setting('email.senderAddress') ?? resendFrom ?? null;
   const maySend = (email: string) =>
+    Boolean(senderAddress()) &&
     options.APP_ENV !== 'drill' &&
     (setting('ops.outboundEmail') ||
       (options.APP_ENV === 'staging' &&
@@ -184,23 +187,26 @@ export function createIdentityService(
     reserve: setting('email.securityReserve'),
     hourly: setting('email.notification.maxPerHour'),
     ttlDays: setting('email.unsubscribe.ttlDays'),
+    bypassSuppression: setting('email.security.bypassSuppression'),
+    copy: setting('email.notification.copy'),
+    sender: senderAddress(),
   }));
-  const resend =
-    resendKey && resendFrom
-      ? createResendSender({
-          apiKey: resendKey,
-          from: resendFrom,
-          policy: () => ({
-            timeoutMs: setting('email.sendTimeoutMs'),
-            retries: setting('email.sendRetries'),
-            retryDelayMs: setting('email.sendRetryDelayMs'),
-          }),
-        })
-      : undefined;
+  const resend = resendKey
+    ? createResendSender({
+        apiKey: resendKey,
+        from: senderAddress,
+        policy: () => ({
+          timeoutMs: setting('email.sendTimeoutMs'),
+          retries: setting('email.sendRetries'),
+          retryDelayMs: setting('email.sendRetryDelayMs'),
+        }),
+      })
+    : undefined;
   const emailHandlers = createEmailHandlers({
     verifyService,
     key: options.AUTH_HASH_KEY,
     store: emailDelivery,
+    toleranceSeconds: () => setting('email.webhook.toleranceSeconds'),
     ...(options.RESEND_WEBHOOK_SECRET && {
       secret: options.RESEND_WEBHOOK_SECRET,
     }),
@@ -449,7 +455,7 @@ export function createIdentityService(
     async initialize() {
       // The release migrator applies the manifest schema before starting app tasks.
       await db.execute(
-        sql`SELECT 1 FROM erasure_log, email_suppressions, email_webhook_receipts, email_log LIMIT 0`,
+        sql`SELECT email_log.notification_copy FROM erasure_log, email_suppressions, email_webhook_receipts, email_log LIMIT 0`,
       );
       if (exports) await db.execute(sql`SELECT id FROM data_exports LIMIT 0`);
       nats = await open(true);

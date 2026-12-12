@@ -174,7 +174,10 @@ export function createCommunityService(
         }),
       });
       const groups = new Groups(
-        new PgGroups(database),
+        new PgGroups(database, () => ({
+          names: settings.get('community.group.spaceNames'),
+          roles: settings.get('community.group.rolePresets'),
+        })),
         settings,
         async (actor) => {
           const account = await accounts.getOrCreateMine(

@@ -1,5 +1,10 @@
 import { sql } from '@ltt/db-kit';
-import { hasPermission } from '@ltt/contracts';
+import { hasPermission, permissionFlags } from '@ltt/contracts';
+import type { myManagementScopesResult } from '@ltt/contracts';
+import type { z } from 'zod';
+import { capabilities } from '../../accounts/domain/account-types.js';
+import type { AccountType } from '../../accounts/domain/account-types.js';
+import type { ManagerRole } from '../../accounts/domain/page-managers.js';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { PermissionSnapshotStore } from '../application/permissions.js';
 import { computePermissions } from '../domain/permissions.js';
@@ -111,19 +116,27 @@ type OverwriteRow = {
   deny: string;
 };
 
-async function loadGroups(session: DbSession, userId: string, groupId: string) {
-  return session.execute<GroupRow>(sql`
+async function loadGroups(
+  session: DbSession,
+  userId: string,
+  ids: readonly string[],
+) {
+  if (!ids.length) return [];
+  return session.execute<GroupRow & { root: string }>(sql`
     WITH RECURSIVE lineage AS (
-      SELECT id, type, parent_id, school_id, owner_user_id, status, 0 AS depth
-      FROM groups WHERE id = ${groupId}
+      SELECT id, type, parent_id, school_id, owner_user_id, status, id AS root, 0 AS depth
+      FROM groups WHERE id IN (${sql.join(
+        ids.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})
       UNION ALL
       SELECT parent.id, parent.type, parent.parent_id, parent.school_id,
-             parent.owner_user_id, parent.status, child.depth + 1
+             parent.owner_user_id, parent.status, child.root, child.depth + 1
       FROM groups AS parent JOIN lineage AS child
         ON parent.id = child.parent_id AND parent.school_id = child.school_id
       WHERE child.depth < 2
     )
-    SELECT g.type, g.school_id, g.owner_user_id, g.status = 'active' AS active,
+    SELECT g.root, g.type, g.school_id, g.owner_user_id, g.status = 'active' AS active,
            COALESCE(everyone.permissions::text, '0') AS everyone,
            m.status, to_json(m.timeout_until) #>> '{}' AS timeout_until,
            COALESCE(assigned.roles, '[]'::json) AS roles
@@ -137,8 +150,106 @@ async function loadGroups(session: DbSession, userId: string, groupId: string) {
       FROM member_roles mr JOIN roles r ON r.id = mr.role_id AND r.group_id = mr.group_id
       WHERE mr.group_id = m.group_id AND mr.user_id = m.user_id
     ) AS assigned ON true
-    ORDER BY g.depth
+    ORDER BY g.root, g.depth
   `);
+}
+
+export function myManagementScopes(
+  db: ServiceDatabase,
+  userId: string,
+  after: string | undefined,
+  limit: number,
+) {
+  const [kind = null, id = null] = after?.split(':') ?? [];
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`,
+    );
+    const rows = await tx.execute<
+      | { kind: 'group'; id: string; name: string }
+      | {
+          kind: 'account';
+          id: string;
+          name: string;
+          type: AccountType;
+          role: ManagerRole;
+        }
+    >(sql`
+      SELECT * FROM (
+        SELECT 'group' AS kind, g.id, g.name, g.type, NULL::text AS role
+        FROM memberships m JOIN groups g ON g.id = m.group_id
+        WHERE m.user_id = ${userId} AND m.status = 'active' AND g.status = 'active'
+        UNION ALL
+        SELECT 'account' AS kind, a.id, a.display_name AS name, a.type, am.role
+        FROM account_managers am JOIN accounts a ON a.id = am.account_id
+        WHERE am.user_id = ${userId} AND a.status = 'active'
+      ) candidates
+      WHERE ${kind}::text IS NULL OR (kind, id) > (${kind}::text, ${id}::uuid)
+      ORDER BY kind, id LIMIT ${limit + 1}
+    `);
+    const page = rows.slice(0, limit);
+    const grouped = new Map<string, GroupRow[]>();
+    for (const row of await loadGroups(
+      tx,
+      userId,
+      page.flatMap((item) => (item.kind === 'group' ? [item.id] : [])),
+    )) {
+      const lineage = grouped.get(row.root) ?? [];
+      lineage.push(row);
+      grouped.set(row.root, lineage);
+    }
+    const cursor = page.at(-1);
+    const result: z.infer<typeof myManagementScopesResult> = {
+      schools: [],
+      groups: [],
+      accounts: [],
+      nextCursor:
+        cursor && rows.length > limit ? `${cursor.kind}:${cursor.id}` : null,
+    };
+    const now = new Date();
+    for (const item of page) {
+      if (item.kind === 'account') {
+        const { kind: _kind, ...account } = item;
+        if (capabilities(account.type).canActAs) result.accounts.push(account);
+        continue;
+      }
+      const [row, ...parents] = grouped.get(item.id) ?? [];
+      if (
+        !row ||
+        parents.some((parent) => !parent.active || parent.status === 'banned')
+      )
+        continue;
+      const bits = computePermissions({
+        userId,
+        group: toSnapshot(row),
+        ancestors: parents.map(toSnapshot),
+        now,
+      });
+      const entry = {
+        id: item.id,
+        type: row.type,
+        name: item.name,
+        flags: permissionFlags.filter((flag) => hasPermission(bits, flag)),
+      };
+      if (row.type === 'school') {
+        if (
+          entry.flags.includes('MANAGE_SCHOOL_SETTINGS') ||
+          entry.flags.includes('MODERATE_REPORTS')
+        )
+          result.schools.push(entry);
+      } else if (
+        entry.flags.some(
+          (flag) =>
+            flag === 'MANAGE_GROUP' ||
+            flag === 'MANAGE_ROLES' ||
+            flag === 'MANAGE_SPACES',
+        )
+      ) {
+        result.groups.push(entry);
+      }
+    }
+    return result;
+  });
 }
 
 async function loadSpace(
@@ -201,7 +312,7 @@ export class PgPermissionSnapshots implements PermissionSnapshotStore {
     groupId: string,
     spaceId?: string,
   ) {
-    const [row, ...parents] = await loadGroups(session, userId, groupId);
+    const [row, ...parents] = await loadGroups(session, userId, [groupId]);
     if (!row) return undefined;
     const group = toSnapshot(row);
     const ancestors = parents.map(toSnapshot);

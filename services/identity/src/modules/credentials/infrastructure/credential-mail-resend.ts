@@ -9,7 +9,7 @@ import type {
 
 type RetryPolicy = { timeoutMs: number; retries: number; retryDelayMs: number };
 
-function escapeHtml(value: string) {
+export function escapeHtml(value: string) {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -71,7 +71,7 @@ function render(message: CredentialMailMessage, origin: string) {
 
 type SenderOptions = {
   apiKey: string;
-  from: string;
+  from: string | (() => string | null);
   policy: () => RetryPolicy;
 };
 type ResendMessage = Pick<CreateEmailOptions, 'to' | 'headers'> & {
@@ -84,9 +84,17 @@ export function createResendSender(options: SenderOptions) {
   const resend = new Resend(options.apiKey, {
     baseUrl: 'https://api.resend.com',
   });
-  return async (message: ResendMessage, idempotencyKey: string) => {
+  return async (
+    message: ResendMessage,
+    idempotencyKey: string,
+    savedFrom?: string | null,
+  ) => {
     const { timeoutMs, retries, retryDelayMs } = options.policy();
-    const payload = { ...message, from: options.from };
+    const from =
+      savedFrom ??
+      (typeof options.from === 'function' ? options.from() : options.from);
+    if (!from) throw new Error('Chưa có địa chỉ gửi email.');
+    const payload = { ...message, from };
     for (let attempt = 0; attempt <= retries; attempt++) {
       const response = await resend.emails
         .send(payload, {

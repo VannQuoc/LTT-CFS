@@ -1,15 +1,29 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { emailPaths, notificationEmailDelivery } from '@ltt/contracts';
+import {
+  emailPaths,
+  notificationEmailDelivery,
+  settingsRegistry,
+} from '@ltt/contracts';
 import type { notificationEmailResult } from '@ltt/contracts';
 import { sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { z } from 'zod';
 import { issueUnsubscribe } from './email-signatures.js';
 import type { createResendSender } from './credential-mail-resend.js';
+import { escapeHtml } from './credential-mail-resend.js';
 
 type Delivery = z.infer<typeof notificationEmailDelivery>;
 type Result = z.infer<typeof notificationEmailResult>['status'];
-type Policy = { cap: number; reserve: number; hourly: number; ttlDays: number };
+type Copy = { subject: string; body: string; sender?: string | null };
+type Policy = {
+  cap: number;
+  reserve: number;
+  hourly: number;
+  ttlDays: number;
+  bypassSuppression?: boolean;
+  copy: Copy;
+  sender?: string | null;
+};
 const webhookEvent = z.object({
   type: z.string(),
   data: z.object({ to: z.array(z.email()).min(1).max(50) }).optional(),
@@ -100,8 +114,12 @@ export class EmailDelivery {
   async allowCredential(email: string, security: boolean) {
     return this.db.transaction(async (tx) => {
       await this.lockQuota(tx);
-      if (await this.suppressed(email, tx)) return false;
-      const { cap, reserve } = this.policy();
+      const { cap, reserve, bypassSuppression } = this.policy();
+      if (
+        !(security && bypassSuppression) &&
+        (await this.suppressed(email, tx))
+      )
+        return false;
       const { daily } = await this.counts(tx, null);
       if (daily >= (security ? cap : Math.max(0, cap - reserve))) return false;
       await tx.execute(
@@ -139,7 +157,8 @@ export class EmailDelivery {
         unsubscribe_expires: string;
         delivered: boolean;
         notification_type: string;
-      }>(sql`SELECT recipient_id, email_hash, unsubscribe_expires, delivered, notification_type
+        notification_copy: Copy | null;
+      }>(sql`SELECT recipient_id, email_hash, unsubscribe_expires, delivered, notification_type, notification_copy
         FROM email_log WHERE reservation_id = ${id}`);
       if (prior) {
         if (
@@ -152,17 +171,29 @@ export class EmailDelivery {
         return {
           email: user.email,
           expires: Number(prior.unsubscribe_expires),
+          copy: prior.notification_copy ?? {
+            ...settingsRegistry['email.notification.copy'].default,
+            sender: null,
+          },
         };
       }
-      const { cap, reserve, hourly, ttlDays } = this.policy();
+      const {
+        cap,
+        reserve,
+        hourly,
+        ttlDays,
+        copy: draft,
+        sender,
+      } = this.policy();
+      const copy = { ...draft, sender };
       const counts = await this.counts(tx, recipient);
       if (counts.daily >= Math.max(0, cap - reserve) || counts.hourly >= hourly)
         return { status: 'limited' } as const;
       const expires = Math.floor(Date.now() / 1000) + ttlDays * 86400;
       await tx.execute(sql`INSERT INTO email_log
-        (reservation_id, recipient_id, email_hash, unsubscribe_expires, notification_type)
-        VALUES (${id}, ${recipient}, ${addressHash}, ${expires}, ${type})`);
-      return { email: user.email, expires };
+        (reservation_id, recipient_id, email_hash, unsubscribe_expires, notification_type, notification_copy)
+        VALUES (${id}, ${recipient}, ${addressHash}, ${expires}, ${type}, ${JSON.stringify(copy)}::jsonb)`);
+      return { email: user.email, expires, copy };
     });
     if ('status' in reservation) return reservation.status;
     const link = new URL('/feed', options.origin).href;
@@ -171,13 +202,13 @@ export class EmailDelivery {
       'token',
       issueUnsubscribe({ recipient, type }, reservation.expires, this.key),
     );
-    const text = 'Bạn có thông báo mới trên LTT Confession.';
+    const { body: text, subject } = reservation.copy;
     await options.send(
       {
         to: [reservation.email],
-        subject: 'Thông báo mới · LTT Confession',
+        subject,
         text: `${text}\n${link}\n\nHủy nhận loại thông báo này: ${unsubscribe.href}`,
-        html: `<p>${text}</p><p><a href="${link}">Mở LTT Confession</a></p><p><a href="${unsubscribe.href}">Hủy nhận loại thông báo này</a></p>`,
+        html: `<p>${escapeHtml(text)}</p><p><a href="${link}">Mở LTT Confession</a></p><p><a href="${unsubscribe.href}">Hủy nhận loại thông báo này</a></p>`,
         headers: {
           'List-Unsubscribe': `<${unsubscribe.href}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -186,6 +217,7 @@ export class EmailDelivery {
       createHmac('sha256', this.key)
         .update('notification-email:' + id)
         .digest('hex'),
+      reservation.copy.sender,
     );
     await this.db.execute(
       sql`UPDATE email_log SET delivered = true WHERE reservation_id = ${id}`,

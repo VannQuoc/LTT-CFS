@@ -48,15 +48,14 @@ export function verifyUnsubscribe(token: string, key: string, now: number) {
   }
 }
 
-export const svixToleranceSeconds = 300;
-
 // https://docs.svix.com/receiving/verifying-payloads/how-manual
 export function verifyResendWebhook(
   { id, timestamp, signature, payload }: z.infer<typeof resendWebhookInput>,
   secret: string,
   now: number,
+  toleranceSeconds: number,
 ) {
-  if (Math.abs(now - Number(timestamp)) > svixToleranceSeconds) return;
+  if (Math.abs(now - Number(timestamp)) > toleranceSeconds) return;
   const raw = Buffer.from(payload, 'base64');
   const expected = mac(
     Buffer.from(secret.slice('whsec_'.length), 'base64'),

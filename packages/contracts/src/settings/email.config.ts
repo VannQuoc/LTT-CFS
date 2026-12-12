@@ -1,7 +1,71 @@
 import { z } from 'zod';
-import { config, defineConfigSection } from './registry.js';
+import {
+  config,
+  defineConfigSection,
+  defineFeatureSection,
+  toggle,
+} from './registry.js';
 
 export const emailConfig = defineConfigSection('email', 'Email', {
+  'email.senderAddress': config(
+    z.email().nullable(),
+    null,
+    'Địa chỉ gửi',
+    'Địa chỉ thuộc tên miền đã xác minh với Resend. Bỏ trống để dùng cấu hình triển khai cũ.',
+    ['identity'],
+    { risk: 'high' },
+  ),
+  'email.notification.copy': config(
+    z.strictObject({
+      subject: z
+        .string()
+        .trim()
+        .min(1)
+        .max(160)
+        .regex(/^[^\r\n]+$/u),
+      body: z.string().trim().min(1).max(1000),
+    }),
+    {
+      subject: 'Thông báo mới · LTT Confession',
+      body: 'Bạn có thông báo mới trên LTT Confession.',
+    },
+    'Nội dung email thông báo',
+    'Tiêu đề và lời nhắc dạng văn bản. Liên kết ứng dụng và hủy nhận do máy chủ thêm.',
+    ['identity'],
+    { risk: 'high' },
+  ),
+  'email.webhook.toleranceSeconds': config(
+    z.int().min(1).max(300),
+    300,
+    'Cửa sổ chữ ký webhook',
+    'Sai lệch đồng hồ tối đa của chữ ký Svix.',
+    ['identity'],
+    { unit: 'giây', risk: 'high' },
+  ),
+  'email.notification.retryMs': config(
+    z.int().min(100).max(3600000),
+    1000,
+    'Khoảng chờ thử gửi lại',
+    'Khoảng chờ sau lỗi tạm thời của hàng đợi email.',
+    ['notification'],
+    { unit: 'ms' },
+  ),
+  'email.notification.pollMs': config(
+    z.int().min(100).max(60000),
+    1000,
+    'Chu kỳ hàng đợi email',
+    'Thời gian giữa các lượt xử lý hàng đợi.',
+    ['notification'],
+    { unit: 'ms' },
+  ),
+  'email.notification.upstreamTimeoutMs': config(
+    z.int().min(100).max(60000),
+    5000,
+    'Hạn chờ Identity gửi thư',
+    'Thời gian Notification chờ tuyến gửi của Identity.',
+    ['notification'],
+    { unit: 'ms' },
+  ),
   'email.transport': config(
     z.enum(['log', 'resend']),
     'log',
@@ -83,5 +147,16 @@ export const emailConfig = defineConfigSection('email', 'Email', {
     'Giới hạn người nhận email trên staging.',
     ['notification', 'identity'],
     { risk: 'high' },
+  ),
+});
+
+export const emailFeatures = defineFeatureSection('email', 'Email', {
+  'email.security.bypassSuppression': toggle(
+    false,
+    'Gửi thư bảo mật tới địa chỉ bị chặn',
+    'Cho phép OTP và thư bảo mật đi qua sổ chặn địa chỉ. Thư thông báo và thư xuất dữ liệu vẫn bị chặn.',
+    ['platform'],
+    ['identity'],
+    { risk: 'high', failClosedValue: false },
   ),
 });

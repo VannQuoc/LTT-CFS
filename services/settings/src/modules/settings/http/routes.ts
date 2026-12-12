@@ -23,6 +23,7 @@ import {
   isForced,
   preferenceResult,
   registry,
+  registryTree,
   validatePreferences,
 } from './registry.js';
 import { SettingsFailure, SettingsVersionConflict } from '../domain/state.js';
@@ -95,6 +96,14 @@ export function registerSettingsRoutes(
   },
 ) {
   const { auth, store, prefs, useCase, environment } = deps;
+  async function historyPageSize() {
+    const key = 'ops.settings.historyPageSize';
+    const limit = (await store.snapshot('platform')).find(
+      (row) => row.scope === 'platform' && row.key === key && !row.deleted,
+    )?.value;
+    const definition = settingsRegistry[key];
+    return definition.schema.parse(limit ?? definition.default);
+  }
   function register(
     route: Route,
     run: (request: FastifyRequest, actor: string) => Promise<unknown>,
@@ -170,12 +179,13 @@ export function registerSettingsRoutes(
         scopeId?: string;
       };
       const { schoolId, groupKind } = await access(request, actor, scopeId);
-      return registry(
+      const result = registry(
         scope,
         await store.snapshot(scope, scopeId, schoolId),
         environment,
         groupKind,
       );
+      return { ...result, tree: registryTree(result.items) };
     });
     register(
       routes.change,
@@ -309,10 +319,14 @@ export function registerSettingsRoutes(
         scopeId?: string;
       };
       await access(request, actor, scopeId);
+      const query = parse(routes.history.query, request.query);
       return store.historyPage(
         scope,
         scopeId,
-        parse(routes.history.query, request.query),
+        query,
+        query.limit === undefined
+          ? await historyPageSize()
+          : Number(query.limit),
       );
     });
   }
@@ -482,7 +496,11 @@ export function registerSettingsRoutes(
       });
       try {
         const result = definitionFor({ scope: 'platform', key: address.key });
-        return store.history(result.address, 2147483648, 25);
+        return store.history(
+          result.address,
+          2147483648,
+          await historyPageSize(),
+        );
       } catch (error) {
         return reply.code(404).send({
           code:

@@ -35,7 +35,10 @@ export const publicViewer: Snapshot = {
   accountId: null,
 };
 
-export function createPostAudienceClient(options: Options) {
+export function createPostAudienceClient(
+  options: Options,
+  timeoutMs: () => number,
+) {
   const sign = createServiceTokenSigner('content', options.SERVICE_SIGNING_KEY);
   async function get(
     route:
@@ -55,7 +58,7 @@ export function createPostAudienceClient(options: Options) {
       method: route.method,
       headers: { 'x-service-token': sign(route.target) },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
   }
   const lookup: AudienceLookup = async (userId) => {

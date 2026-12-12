@@ -82,14 +82,15 @@ export function createContentService(
   let audienceConsumer: Promise<void> | undefined;
   let releases: Promise<void> | undefined;
   let purge: Promise<void> | undefined;
+  const timeoutMs = () => settings.get('ops.serviceHttp.timeoutMs');
   const media = options.SERVICE_SIGNING_KEY
     ? createMediaClient(
         options.MEDIA_ORIGIN ?? 'http://media:3000',
         options.SERVICE_SIGNING_KEY,
-        options.STARTUP_TIMEOUT_MS,
+        timeoutMs,
       )
     : undefined;
-  const audience = createPostAudienceClient(options);
+  const audience = createPostAudienceClient(options, timeoutMs);
   const evidence = new PgEvidence(database, media, audience.lookup);
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
@@ -111,6 +112,7 @@ export function createContentService(
         database,
         verifyService,
         options,
+        timeoutMs,
         audience.lookup,
       );
       registerEvidenceRoutes(
@@ -121,8 +123,9 @@ export function createContentService(
       );
       const roundingMinutes = () =>
         settings.get('content.confession.roundingMinutes');
-      const mentions = new Mentions(createMentionLookup(options), () =>
-        settings.get('content.mention.maxPerItem'),
+      const mentions = new Mentions(
+        createMentionLookup(options, timeoutMs),
+        () => settings.get('content.mention.maxPerItem'),
       );
       const posts = new PgPosts(
         database,
@@ -157,7 +160,7 @@ export function createContentService(
         cursors,
         store: posts,
         placementLookup: audience.placement,
-        managerLookup: createManagerLookup(options),
+        managerLookup: createManagerLookup(options, timeoutMs),
         confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService,
         verifyAccess,

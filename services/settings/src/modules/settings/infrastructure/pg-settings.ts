@@ -183,6 +183,17 @@ export class PgSettingsStore implements SettingsStore {
     this.#database = database;
   }
 
+  async operationalNumber(
+    key: 'ops.serviceHttp.timeoutMs' | 'ops.settings.reconcileMs',
+  ) {
+    const [row] = await this.#database.execute<{ value: Value }>(sql`
+      SELECT value FROM config_values WHERE key = ${key} AND scope_type = 'platform'
+        AND scope_id = '' AND NOT deleted
+    `);
+    const definition = settingsRegistry[key];
+    return definition.schema.parse(row?.value ?? definition.default);
+  }
+
   change(...args: Parameters<SettingsStore['change']>) {
     return this.#database.transaction(async (tx) => {
       await lockSettings(tx, [args[0]]);
@@ -371,15 +382,14 @@ export class PgSettingsStore implements SettingsStore {
     scopeId: string | undefined,
     query: {
       cursor?: string | undefined;
-      limit?: string | undefined;
       key?: string | undefined;
       section?: string | undefined;
       actorId?: string | undefined;
       from?: string | undefined;
       to?: string | undefined;
     },
+    limit: number,
   ) {
-    const limit = Number(query.limit ?? 25);
     const rows = await this.#database.execute<
       Row & {
         id: string;

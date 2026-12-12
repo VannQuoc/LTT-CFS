@@ -50,7 +50,7 @@ export class PgPreferences {
 
   unsubscribe(userId: string, preference: string, requestId: string) {
     return this.update(userId, requestId, ({ values }) =>
-      values[preference] === true
+      values[preference] !== false
         ? { ...values, [preference]: false }
         : undefined,
     );

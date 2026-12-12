@@ -85,6 +85,8 @@ function fixture() {
       maxBytes: () => 1_048_576,
       signedSeconds: () => 3600,
       orphanHours: () => 24,
+      sweepBatchSize: () => 100,
+      expiredGraceMinutes: () => 60,
       moderatedDays: () => 180,
       timeoutSeconds: () => 20,
       pixels: () => 40_000_000,
