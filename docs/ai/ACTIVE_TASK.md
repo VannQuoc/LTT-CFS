@@ -33,13 +33,13 @@
 ## claude/project-thread-jvl8wf
 - **Issue**: T15d + F09, email thông báo, chặn địa chỉ dội, huỷ đăng ký một chạm, khoá quyền riêng tư (PR #39).
 - **Agent**: codex
-- **Trạng thái**: tạm dừng
+- **Trạng thái**: chờ review
 - **Mục tiêu**: Kênh email cho notification qua Resend, webhook Resend có kiểm chữ ký lưu bản băm địa chỉ bị dội, List-Unsubscribe một chạm, khoá quyền riêng tư F09 phía backend.
-- **Tiêu chí xong**: Spec ở scratchpad `task-email.md` của Claude; test chữ ký, chặn gửi, token huỷ đăng ký, địa chỉ không lưu ngoài identity.
-- **Đã xong**: Đã commit trên PR #39: T13b (672524e), sửa check-nats (ce52e9f), T13c (0cda562), F04a+F11 (a080b82). T15d dở dang chưa commit trên `a080b82` (khoảng 55 file: migration identity 0017, notification 0005, email-proxy gateway, email-signatures). Chưa chạy bộ kiểm tra cuối.
-- **Còn lại**: Codex hết hạn mức tới 18:02 +07:00. Hoàn thiện T15d, chạy toàn bộ lệnh kiểm tra, Claude review phần chữ ký webhook và lưu địa chỉ rồi commit.
-- **Lệnh tiếp tục**: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7` với lời nhắc "tiếp tục T15d từ chỗ dừng, xem git status trước".
-- **Cập nhật**: 2026-12-11 14:35 +07:00
+- **Tiêu chí xong**: Xác minh và chống phát lại webhook, chặn hai luồng thư, tra địa chỉ tại Identity, áp dụng hủy nhận theo loại và quyền nhắc tên.
+- **Đã xong**: T15d chưa commit. Đã cập nhật API, runbook, ma trận gọi nội bộ và D-055. Turbo 32/32, unit 714 ca, tích hợp 174/175 qua PostgreSQL 18.4, NATS 2.12.4 và stub kết nối Valkey cho Settings. Contracts, kiến trúc, stack và kit đạt. Deploy 21/22.
+- **Còn lại**: Review trên PR #39. Chạy ca hạn mức Gateway với Valkey 9 và ca ký manifest trên CI Linux. Máy hiện tại thiếu Docker và Windows `ssh-keygen` không ghi được khóa công khai. Cấp secret webhook và áp migration Identity 0017, Notification 0005 trước khi bật. Bảy khóa F09 đã vào registry, phần áp dụng chờ tính năng sở hữu.
+- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/notification-email.md`, kiểm tra CI của PR #39 sau khi đẩy commit.
+- **Cập nhật**: 2026-12-12 21:05 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

@@ -34,6 +34,7 @@ import {
   PgActivity,
 } from '../../src/infrastructure/pg-activity.js';
 import { PgPush } from '../../src/infrastructure/pg-push.js';
+import { PgEmailQueue } from '../../src/infrastructure/pg-email.js';
 
 let db: ServiceDatabase;
 let store: PgNotifications;
@@ -81,6 +82,34 @@ const item = (
 });
 const add = (notice: ReturnType<typeof item>, event = randomUUID()) =>
   store.add('case_outcome', event, [notice], 60, true);
+
+it('hàng đợi email chỉ giữ mã, xử lý một lần và không giữ địa chỉ hay dữ liệu tác giả', async () => {
+  const notice = item();
+  const event = randomUUID();
+  await add(notice, event);
+  await add(notice, event);
+  const rows = await db.execute<{ id: string }>(sql`
+    SELECT id FROM notification_email_queue WHERE recipient = ${notice.recipientId}
+  `);
+  expect(rows).toHaveLength(1);
+  const id = rows[0]!.id;
+  const queue = new PgEmailQueue(db);
+  const dispatch = vi.fn(async () => undefined);
+  await Promise.all([
+    queue.process(id, 20, dispatch),
+    queue.process(id, 20, dispatch),
+  ]);
+  expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+    id,
+    recipient: notice.recipientId,
+    type: 'case_outcome',
+  });
+  expect(
+    await db.execute(
+      sql`SELECT id FROM notification_email_queue WHERE id = ${id}`,
+    ),
+  ).toEqual([]);
+});
 
 it('gộp trong cửa sổ, bỏ phát lại/cũ, phân trang ổn định và đánh dấu theo chủ', async () => {
   const first = item();

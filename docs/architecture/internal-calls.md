@@ -47,6 +47,10 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `POST /internal/v1/auth/mfa/totp/confirm` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/verify` | `OWN_SESSION` | `gateway` |
 | `identity` | `POST /internal/v1/auth/mfa/staff-assurance` | `OWN_SESSION` | `gateway`, `moderation`, `campus` |
+| `identity` | `POST /internal/v1/email/resend/webhook` | `PUBLIC` | `gateway` |
+| `identity` | `POST /internal/v1/email/unsubscribe/verify` | `PUBLIC` | `gateway` |
+| `settings` | `POST /internal/v1/settings/email/unsubscribe` | `SERVICE` | `gateway` |
+| `identity` | `POST /internal/v1/email/notification` | `SERVICE` | `notification` |
 | `content` | `GET /internal/v1/content/guest-posts/:id` | `SERVICE` | `gateway` |
 | `content` | `GET /internal/v1/content/guest-profiles/:id/posts` | `SERVICE` | `gateway` |
 | `content` | `GET /internal/v1/content/profiles/:handle/posts` | `OWN_SESSION` | `gateway` |

@@ -4,6 +4,7 @@ import { exportProjection } from './export-projection.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   erasureCompletionSubjects,
+  notificationEmailPreference,
   notificationQuietHours,
 } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
@@ -38,6 +39,8 @@ import { createUpstream } from './infrastructure/upstream.js';
 import { createWebPush } from './infrastructure/web-push.js';
 import { PgPush } from './infrastructure/pg-push.js';
 import { quietHours } from './application/push-policy.js';
+import { emailPolicy } from './application/email-policy.js';
+import { PgEmailQueue } from './infrastructure/pg-email.js';
 import type { env } from './env.js';
 
 export const serviceName = 'notification';
@@ -58,6 +61,7 @@ export function createNotificationService(
   );
   const store = new PgNotifications(database);
   const pushStore = new PgPush(database);
+  const emailQueue = new PgEmailQueue(database);
   const push =
     options.VAPID_PRIVATE_KEY &&
     options.VAPID_CONTACT &&
@@ -105,12 +109,12 @@ export function createNotificationService(
     },
     async initialize() {
       await database.execute(
-        sql`SELECT 1 FROM notifications, activity_notifications, deleted_notification_posts, erased_recipients, push_subscriptions, push_dispatch, outbox, inbox LIMIT 0`,
+        sql`SELECT 1 FROM notifications, activity_notifications, deleted_notification_posts, erased_recipients, push_subscriptions, push_dispatch, notification_email_queue, outbox, inbox LIMIT 0`,
       );
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
-      const preferences = push && (await openNatsUserPreferences(connection));
+      const preferences = await openNatsUserPreferences(connection);
       const publish = createEventPublisher(
         connection,
         options.STARTUP_TIMEOUT_MS,
@@ -132,6 +136,63 @@ export function createNotificationService(
         ).catch(workerFailed);
       }
       workers = [
+        (async () => {
+          while (!controller.signal.aborted) {
+            try {
+              const batch = await emailQueue.pending(
+                settings.get('email.notification.batchSize'),
+              );
+              for (const { id } of batch) {
+                if (controller.signal.aborted) break;
+                await emailQueue.process(
+                  id,
+                  settings.get('email.notification.maxAgeHours'),
+                  async (job) => {
+                    if (settings.get('email.transport') !== 'resend') return;
+                    try {
+                      const prefs = await preferences(job.recipient);
+                      const quiet = notificationQuietHours.safeParse(
+                        prefs?.['notification.quietHours'],
+                      );
+                      const policy = emailPolicy(
+                        prefs?.[notificationEmailPreference(job.type)],
+                        new Date(),
+                        (quiet.success && quiet.data) || {
+                          start: settings.get(
+                            'notification.push.quietStartHour',
+                          ),
+                          end: settings.get('notification.push.quietEndHour'),
+                        },
+                      );
+                      if (policy.retryAt) return policy.retryAt;
+                      if (
+                        policy.enabled &&
+                        (await upstream.eligible(job.recipient))
+                      )
+                        await upstream.deliverEmail(
+                          job,
+                          options.STARTUP_TIMEOUT_MS,
+                        );
+                    } catch {
+                      failed();
+                      return new Date(
+                        Date.now() +
+                          (options.CONSUMER_RETRY_MS ?? options.OUTBOX_POLL_MS),
+                      );
+                    }
+                  },
+                );
+              }
+            } catch {
+              failed();
+            }
+            await delay(options.OUTBOX_POLL_MS, undefined, {
+              signal: controller.signal,
+            });
+          }
+        })().catch(() => {
+          if (!controller.signal.aborted) workerFailed();
+        }),
         runDurableConsumer(connection, {
           signal: controller.signal,
           name: consumerName,

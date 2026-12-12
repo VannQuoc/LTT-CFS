@@ -18,6 +18,7 @@ import { Kvm } from '@nats-io/kv';
 import { connect } from '@nats-io/transport-node';
 import { expect, it, vi } from 'vitest';
 import { createSettingsService } from '../../src/app.module.js';
+import { emailRoutes } from '@ltt/contracts';
 
 const pem = (pair: { privateKey: KeyObject }) =>
   pair.privateKey.export({ format: 'pem', type: 'pkcs8' }).toString();
@@ -438,6 +439,50 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
       instances: [{ instance: 'one', providers: { email: true } }],
     });
     const prefs = settingsRoutes.putPreferences.path;
+    const mentionEmail = 'notification.email.mention';
+    const commentEmail = 'notification.email.comment';
+    expect((await request(admin, prefs)).json().effective[mentionEmail]).toBe(
+      false,
+    );
+    expect(
+      (
+        await request(admin, prefs, {
+          version: 0,
+          values: { 'privacy.allowMentions': 'strangers' },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await request(admin, prefs, {
+          version: 0,
+          values: {
+            [mentionEmail]: true,
+            [commentEmail]: true,
+            'privacy.allowMentions': 'friends',
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+    const unsubscribe = {
+      method: 'POST',
+      url: emailRoutes.unsubscribe.path,
+      headers: { 'x-service-token': signGateway('settings') },
+      payload: { recipient: admin, type: 'mention' },
+    } as const;
+    expect(
+      (await app.server.inject({ ...unsubscribe, headers: {} })).statusCode,
+    ).toBe(401);
+    expect((await app.server.inject(unsubscribe)).statusCode).toBe(204);
+    expect((await app.server.inject(unsubscribe)).statusCode).toBe(204);
+    expect((await uprefs.get(admin))?.json()).toMatchObject({
+      version: 2,
+      values: {
+        [mentionEmail]: false,
+        [commentEmail]: true,
+        'privacy.allowMentions': 'friends',
+      },
+    });
     const warn = 'safety.sensitive.warn';
     const scopedPrefs = prefs + '?schoolId=' + school;
     expect(

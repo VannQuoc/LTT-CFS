@@ -243,7 +243,10 @@ export function createCommunityService(
         ),
         () => settings.get('content.search.maxResults'),
       );
-      registerMentionLookup(server, database, verifyService);
+      registerMentionLookup(server, database, verifyService, (userId) => {
+        if (!userPreferences) throw new Error('Chưa kết nối uprefs.');
+        return userPreferences(userId);
+      });
       registerNotificationRecipientRoute(server, database, verifyService);
     },
     async initialize() {

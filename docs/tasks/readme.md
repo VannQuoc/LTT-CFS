@@ -178,9 +178,10 @@ Plan 3 §5.11, §5.16. Upload trực tiếp R2 (cần chủ dự án tạo bucke
 Plan 3 §5.12. Trong app, Web Push, email; cài đặt theo loại; email dội và List-Unsubscribe. Staging chỉ gửi tới danh sách cho phép (khoá `ops.outboundEmail`/`ops.outboundPush` đã ép tắt ở staging).
 
 - **T15a** — Trong app, Web Push VAPID cho kết quả báo cáo, xoá tài khoản và stack tuỳ chọn theo manifest. Xem [API Notification](../api/notification.md) và [runbook](../../ops/runbooks/notification.md).
-- **T15b** — Sự kiện còn thiếu, email và huỷ nhận. Đồng bộ `pts`, presence và WebSocket theo P2.
+- **T15b** — Sự kiện còn thiếu. Đồng bộ `pts`, presence và WebSocket theo P2.
 
 - **T15c — Chờ review.** Nhắc tài khoản cá nhân trong bài viết và bình luận, thông báo trong app và xoá liên kết theo sự kiện xoá tài khoản. `MENTION_EVERYONE` ngoài phạm vi vì chưa có tuyến đăng bài trong không gian nhóm.
+- **T15d — Chờ review.** Email theo loại, giờ yên lặng, webhook dội/thư rác, hủy nhận một chạm và cài đặt F09. Xem [API email thông báo](../api/notification-email.md) và [runbook Identity](../../ops/runbooks/identity-email.md).
 
 ### T16 — `moderation` (P1)
 Plan 3 §5.17. Báo cáo gộp thành hồ sơ, giữ bằng chứng, hàng đợi, xử lý theo bậc, kháng nghị, hàng đợi ảnh nhạy cảm, nhật ký kiểm toán.

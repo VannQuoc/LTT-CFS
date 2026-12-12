@@ -395,3 +395,11 @@
 - **Vì sao**: Đọc lại dữ liệu từ service sở hữu giúp áp dụng quyền hiện hành và thu hồi ngay. Giữ việc tiêu thụ mã cùng giao dịch tạo tài khoản tránh mất mã khi yêu cầu đăng ký thất bại.
 - **Đừng đảo ngược khi**: Không đưa bài ẩn danh vào phép lọc theo chủ hồ sơ. Chỉ xuất dữ liệu khách từ DTO riêng. Tách quyền gia nhập trường khỏi việc xác minh mã ở Identity.
 - **Nguồn**: F04a, F11, Plan 2 §6, Plan 4 §3 và §14.1, D-036, D-051, D-052.
+
+## D-055 · Gửi email thông báo qua Identity và áp dụng tùy chọn nhắc tên
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: Notification giữ hàng đợi theo sự kiện, đọc `uprefs` rồi gọi tuyến SERVICE của Identity bằng mã người nhận. Identity tra địa chỉ khi gửi, giữ sổ chặn HMAC và dùng chung hạn mức với thư giao dịch. Thư bảo mật và OTP có dự phòng trong hạn mức ngày và vẫn áp dụng chặn địa chỉ đã dội hoặc báo thư rác.
+- **Vì sao**: Identity đã sở hữu địa chỉ, khoá gửi và đường thư giao dịch. Giữ xử lý chặn tại Identity cho phép kiểm tra chung ngay cả khi Notification chưa được bật trong manifest. Queue, log dịch vụ và nội dung thư thông báo không chứa thông tin tác giả hay nội dung bài.
+- **Đừng đảo ngược khi**: Xác minh HMAC trên byte gốc và ghi ID webhook trong cùng giao dịch với sổ chặn. Gateway chuyển token hủy nhận cho Identity xác minh, rồi gọi Settings để cập nhật đúng một khóa và đồng bộ `uprefs`. Community kết hợp tùy chọn nhắc tên với quan hệ hiện hành trước khi Content tạo liên kết.
+- **Nguồn**: T15d, F09 §2–4, Plan 3 §5.12, D-044, RFC 8058, tài liệu Resend và Svix. Context7 trả tài liệu Resend hiện hành khi truy vấn bản SDK 6.42.0.

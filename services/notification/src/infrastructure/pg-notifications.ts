@@ -7,6 +7,7 @@ import {
 import { enqueue, recordInbox, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { Notice, NotificationType } from '../domain/notification-types.js';
+import { queueEmail } from './pg-email.js';
 
 export const consumerName = 'notification-events';
 
@@ -51,6 +52,7 @@ export class PgNotifications {
           ORDER BY updated_at DESC LIMIT 1
         `);
         if (previous && !previous.current) continue;
+        await queueEmail(tx, recipientId, type);
         if (previous?.in_window) {
           await tx.execute(sql`
             UPDATE notifications SET count = count + 1, updated_at = ${occurredAt}, outcome = ${outcome}, read_at = NULL, push_pending = ${pushPending}
@@ -150,6 +152,9 @@ export class PgNotifications {
       );
       await tx.execute(
         sql`DELETE FROM push_dispatch WHERE user_id = ${userId}`,
+      );
+      await tx.execute(
+        sql`DELETE FROM notification_email_queue WHERE recipient = ${userId}`,
       );
       await enqueue(tx, {
         subject: erasureCompletionSubjects.notification,

@@ -179,7 +179,7 @@ install_secrets() {
   install_campus_secrets
   install_notification_secrets
   install_erasure_ledger_secrets
-  for name in identity_turnstile identity_google_client_secret identity_resend_api_key; do
+  for name in identity_turnstile identity_google_client_secret identity_resend_api_key identity_resend_webhook_secret; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
       printf '%s\n' disabled > "$secrets/$name"
       chmod 0600 "$secrets/$name"

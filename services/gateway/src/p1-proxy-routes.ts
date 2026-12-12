@@ -51,6 +51,7 @@ import type {
   campusRoutes,
   notificationRoutes,
   mediaRoutes,
+  emailRoutes,
 } from '@ltt/contracts';
 import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
@@ -67,6 +68,8 @@ type NotificationUpstream =
 type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];
 type MediaUpstream = (typeof mediaRoutes)[keyof typeof mediaRoutes];
 type SettingsUpstream = (typeof settingsHttpRoutes)[number];
+type EmailUpstream = (typeof emailRoutes)[
+  'webhook' | 'verifyUnsubscribe' | 'unsubscribe'];
 type CallOptions = Parameters<ReturnType<typeof createInternalHttp>>[2];
 type ProxyDefinition =
   | (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes]
@@ -80,6 +83,7 @@ type ProxyDefinition =
         | NotificationUpstream
         | CampusUpstream
         | MediaUpstream
+        | EmailUpstream
       )['target'];
       method: (
         | Upstream
@@ -89,6 +93,7 @@ type ProxyDefinition =
         | NotificationUpstream
         | CampusUpstream
         | MediaUpstream
+        | EmailUpstream
       )['method'];
       spacePermission?: { flag: 'MANAGE_ROLES'; spaceParam: 'spaceId' };
       guest?: boolean;
@@ -99,7 +104,8 @@ type ProxyDefinition =
         | ModerationUpstream
         | NotificationUpstream
         | CampusUpstream
-        | MediaUpstream;
+        | MediaUpstream
+        | EmailUpstream;
     };
 
 export type ExposeRoute = (
@@ -107,13 +113,15 @@ export type ExposeRoute = (
   handler: (
     request: FastifyRequest,
     reply: FastifyReply,
-    send: (options?: CallOptions, route?: Upstream) => Promise<Response>,
+    send: (
+      options?: CallOptions,
+      route?: Upstream | EmailUpstream,
+    ) => Promise<Response>,
     userId?: string,
   ) => Promise<unknown>,
   p1?: boolean,
-  prepare?: (
-    request: FastifyRequest,
-  ) => Exclude<CallOptions, undefined> | undefined,
+  prepare?: (request: FastifyRequest) => CallOptions | Promise<CallOptions>,
+  scope?: Parameters<import('@ltt/service-kit').ServiceDefinition['routes']>[0],
 ) => void;
 
 function invalid(reply: FastifyReply) {

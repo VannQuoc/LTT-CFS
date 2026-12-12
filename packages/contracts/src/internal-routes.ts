@@ -13,6 +13,7 @@ import {
 } from './notification-wire.js';
 import { settingsHttpRoutes } from './settings-api.js';
 import { identityRoutes } from './identity-wire.js';
+import { emailRoutes } from './email-wire.js';
 import { communityRoutes } from './community-wire.js';
 import { guestPlaceRoute } from './guest-wire.js';
 import { p1Routes } from './p1-wire.js';
@@ -91,6 +92,7 @@ export const internalRoutes = defineInternalRoutes([
     }),
   ),
   ...identityRoutes.map((route) => ({ ...route, target: 'identity' })),
+  ...Object.values(emailRoutes),
   ...Object.values(p1Routes),
   ...Object.values(communityRoutes),
   ...Object.values(campusRoutes),

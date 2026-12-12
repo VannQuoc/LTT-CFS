@@ -33,7 +33,10 @@ import {
   PgSettingsStore,
   settingsRows,
 } from './modules/settings/infrastructure/pg-settings.js';
-import { registerSettingsRoutes } from './modules/settings/http/routes.js';
+import {
+  registerEmailUnsubscribe,
+  registerSettingsRoutes,
+} from './modules/settings/http/routes.js';
 import { createSettingsAuthorization } from './modules/settings/infrastructure/authorization.js';
 import {
   erasureConsumer,
@@ -76,6 +79,11 @@ export function createSettingsService(
 
   return {
     routes(server) {
+      const syncPreferences = (userId: string) => {
+        if (!syncUser) throw new Error('Chưa kết nối uprefs.');
+        return syncUser(userId);
+      };
+      registerEmailUnsubscribe(server, auth, prefs, syncPreferences);
       registerSettingsRoutes(server, {
         auth,
         store,
@@ -83,10 +91,7 @@ export function createSettingsService(
         useCase,
         environment: options.APP_ENV,
         operatorToken: options.OPERATOR_TOKEN,
-        syncPreferences(userId) {
-          if (!syncUser) throw new Error('Chưa kết nối uprefs.');
-          return syncUser(userId);
-        },
+        syncPreferences,
         async status() {
           if (!svcstat) throw new Error('Chưa kết nối svcstat.');
           const instances = [];

@@ -1,4 +1,7 @@
 import {
+  emailRoutes,
+  notificationEmailPreference,
+  notificationEmailRecipient,
   p1Failure,
   settingsAddress,
   settingsIfMatch,
@@ -485,6 +488,53 @@ export function registerSettingsRoutes(
           code:
             error instanceof SettingsFailure ? error.code : 'unknown_setting',
         });
+      }
+    },
+  );
+}
+
+export function registerEmailUnsubscribe(
+  server: FastifyInstance,
+  auth: Auth,
+  prefs: Pick<PgPreferences, 'unsubscribe'>,
+  sync: (userId: string) => Promise<boolean>,
+) {
+  const route = emailRoutes.unsubscribe;
+  server.post(
+    route.path,
+    {
+      config: { permission: route.permission, logFailureContext: false },
+    },
+    async (request, reply) => {
+      try {
+        if (
+          !(await auth.verifyService(
+            singleHeader(request, 'x-service-token'),
+            route,
+          ))
+        )
+          throw new SettingsAccessError('p1.invalid_session');
+        const { recipient, type } = parse(
+          notificationEmailRecipient,
+          request.body,
+        );
+        const row = await prefs.unsubscribe(
+          recipient,
+          notificationEmailPreference(type),
+          request.id,
+        );
+        if (row.version && !(await sync(recipient)))
+          throw new SettingsAccessError('p1.unavailable');
+        return reply.code(204).send();
+      } catch (error) {
+        // Liên kết cũ của tài khoản đã xoá không cần ghi thêm cài đặt.
+        if (error instanceof SettingsFailure && error.status === 403)
+          return reply.code(204).send();
+        const body = problem(error);
+        return reply
+          .code(body.status)
+          .type('application/problem+json')
+          .send(body);
       }
     },
   );

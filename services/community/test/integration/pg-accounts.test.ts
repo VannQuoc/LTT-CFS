@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import {
   accountPermissionsChangedPayload,
+  communityRoutes,
   communityAccountPermissionsChanged,
   newPageAccount,
   settingsRegistry,
@@ -15,6 +16,7 @@ import { Accounts } from '../../src/modules/accounts/application/accounts.js';
 import type { PageInput } from '../../src/modules/accounts/application/accounts.js';
 import { PgProfiles } from '../../src/modules/accounts/infrastructure/pg-profiles.js';
 import { registerGuestShares } from '../../src/modules/accounts/http/guest-shares.js';
+import { registerMentionLookup } from '../../src/modules/relations/http/mention-lookup.js';
 import { guestShares } from '../../src/modules/accounts/infrastructure/pg-guest-shares.js';
 import { generateHandle } from '../../src/modules/accounts/domain/handles.js';
 import {
@@ -96,6 +98,81 @@ async function createGroups() {
   `);
   return { school: school!.id, classGroup: classGroup!.id };
 }
+
+it('áp dụng trường, theo dõi hai chiều, bạn bè và tắt nhắc tên theo tùy chọn mới nhất', async () => {
+  const { school } = await createGroups();
+  const actor = randomUUID();
+  const recipient = randomUUID();
+  const actorAccount = randomUUID();
+  const recipientAccount = randomUUID();
+  const suffix = actor.slice(0, 8);
+  await db.execute(sql`INSERT INTO accounts (id, type, user_id, handle, display_name)
+    VALUES (${actorAccount}, 'personal', ${actor}, ${'actor' + suffix}, 'Người viết'),
+      (${recipientAccount}, 'personal', ${recipient}, ${'receiver' + suffix}, 'Người nhận')`);
+  let preference: string | undefined;
+  const app = await createServiceApp(
+    {
+      routes(server) {
+        registerMentionLookup(
+          server,
+          db,
+          async () => 'content',
+          async () =>
+            preference === undefined
+              ? undefined
+              : { 'privacy.allowMentions': preference },
+        );
+      },
+      initialize: async () => {},
+      isReady: async () => true,
+      stop: async () => {},
+      close: async () => {},
+    },
+    createLogger('silent'),
+  );
+  try {
+    const lookup = async () => {
+      const response = await app.server.inject({
+        method: 'POST',
+        url: communityRoutes.mentionLookup.path,
+        headers: { 'x-service-token': 'fake' },
+        payload: {
+          entries: [
+            { key: 0, actorId: actor, target: { accountId: recipientAccount } },
+          ],
+        },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json();
+    };
+    expect(await lookup()).toEqual([]);
+    await db.execute(sql`INSERT INTO memberships (group_id, user_id)
+      VALUES (${school}, ${actor}), (${school}, ${recipient})`);
+    expect(await lookup()).toMatchObject([{ id: recipientAccount }]);
+    preference = 'off';
+    expect(await lookup()).toEqual([]);
+    preference = 'mutuals';
+    await db.execute(sql`INSERT INTO follows (follower_user_id, account_id, status, approved_at)
+      VALUES (${actor}, ${recipientAccount}, 'active', now())`);
+    expect(await lookup()).toEqual([]);
+    await db.execute(sql`INSERT INTO follows (follower_user_id, account_id, status, approved_at)
+      VALUES (${recipient}, ${actorAccount}, 'active', now())`);
+    expect(await lookup()).toMatchObject([{ id: recipientAccount }]);
+    preference = 'friends';
+    expect(await lookup()).toEqual([]);
+    const [low, high] = [actor, recipient].sort();
+    await db.execute(
+      sql`INSERT INTO friendships VALUES (${low}, ${high}, now())`,
+    );
+    expect(await lookup()).toMatchObject([{ id: recipientAccount }]);
+    await db.execute(
+      sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${recipient}, ${actor})`,
+    );
+    expect(await lookup()).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
 
 it('tạo tài khoản khi gọi lần đầu, lặp lại giữ nguyên UUIDv7 và hồ sơ mặc định', async () => {
   const user = randomUUID();

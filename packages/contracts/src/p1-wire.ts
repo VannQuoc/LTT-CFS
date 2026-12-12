@@ -171,7 +171,10 @@ export const adminUserPage = page(
     disabled: z.boolean(),
   }),
 );
-export const identityMe = postAuthor.extend({ systemAdmin: z.boolean() });
+export const identityMe = postAuthor.extend({
+  systemAdmin: z.boolean(),
+  emailDeliveryIssue: z.literal(true).optional(),
+});
 export const identityAdminAccess = z.strictObject({
   systemAdmin: z.boolean(),
   verified: z.boolean(),

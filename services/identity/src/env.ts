@@ -79,6 +79,17 @@ export const env = defineEnv({
     required: false,
     secret: true,
   },
+  RESEND_WEBHOOK_SECRET: {
+    schema: optionalProviderSecret.refine(
+      (value) =>
+        value === undefined ||
+        (/^whsec_[A-Za-z0-9+/]+={0,2}$/u.test(value) &&
+          Buffer.from(value.slice(6), 'base64').length >= 16),
+    ),
+    description: 'Bí mật ký webhook Resend.',
+    required: false,
+    secret: true,
+  },
   RESEND_FROM_EMAIL: {
     schema: z.union([
       z.email(),

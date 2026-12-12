@@ -58,6 +58,7 @@ import type { ExposeRoute } from './p1-proxy-routes.js';
 import { retryAfterSeconds } from './rate-limit.js';
 import type { createGatewayRateLimit } from './rate-limit.js';
 import { registerGuestProxies } from './guest-proxy-routes.js';
+import { registerEmailProxies } from './email-proxy-routes.js';
 
 import type { createPermissionCache } from './permission-cache.js';
 
@@ -190,11 +191,17 @@ export function registerProxyRoutes(
     delete request.headers[actingAccountHeader];
   });
 
-  const expose: ExposeRoute = (definition, handler, p1 = false, prepare) => {
+  const expose: ExposeRoute = (
+    definition,
+    handler,
+    p1 = false,
+    prepare,
+    scope = server,
+  ) => {
     const permission = definition.route.permission;
     const accessRequired =
       permission !== 'PUBLIC' && permission !== 'REFRESH_SESSION';
-    server.route({
+    scope.route({
       method: definition.method,
       url: definition.path,
       exposeHeadRoute: false,
@@ -221,7 +228,7 @@ export function registerProxyRoutes(
       async handler(request, reply) {
         try {
           const settings = definition.target === 'settings';
-          let prepared = settings ? prepare?.(request) : undefined;
+          let prepared = settings ? await prepare?.(request) : undefined;
           const invalidInput = () =>
             reply
               .code(400)
@@ -244,7 +251,7 @@ export function registerProxyRoutes(
             : await rateLimit.afterAuth(ip, principal?.userId);
           if (wait > 0) return rateLimited(reply, wait);
           if (accessRequired && !principal) return invalidSession(reply);
-          if (!settings) prepared = prepare?.(request);
+          if (!settings) prepared = await prepare?.(request);
           if (prepare && !prepared) return invalidInput();
           let actingAccount: string | undefined;
           if (request.headers[actAsHeader] !== undefined) {
@@ -634,5 +641,6 @@ export function registerProxyRoutes(
   registerModerationProxies(expose);
   registerCampusProxies(expose);
   registerNotificationProxies(expose);
+  registerEmailProxies(server, expose);
   registerMediaProxies(expose);
 }

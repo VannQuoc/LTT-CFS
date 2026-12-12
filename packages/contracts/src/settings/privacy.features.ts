@@ -2,10 +2,103 @@ import { z } from 'zod';
 import { defineFeatureSection, toggle } from './registry.js';
 import { profileVisibility, socialLinksVisibility } from '../community-wire.js';
 
+const personAudience = z.enum(['everyone', 'mutuals', 'friends', 'off']);
+const onOff = z.enum(['off', 'on']);
+
 export const privacyFeatures = defineFeatureSection(
   'privacy',
   'Quyền riêng tư',
   {
+    'privacy.allowMentions': {
+      schema: personAudience,
+      default: 'everyone',
+      label: 'Ai được nhắc tên tôi',
+      description:
+        'Cho người cùng trường, người theo dõi lẫn nhau hoặc bạn bè nhắc tên.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'off',
+    },
+    'privacy.guestbookFrom': {
+      schema: personAudience,
+      default: 'everyone',
+      label: 'Ai được viết lưu bút',
+      description: 'Chọn người có thể viết cho bạn khi lưu bút mở.',
+      scopes: ['user'],
+      readers: ['content'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'off',
+    },
+    'privacy.profileVisits': {
+      schema: onOff,
+      default: 'off',
+      label: 'Lượt ghé trang cá nhân',
+      description: 'Cho phép thống kê lượt ghé khi tính năng mở.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'off',
+    },
+    'privacy.privateBrowsing': {
+      schema: onOff,
+      default: 'off',
+      label: 'Duyệt kín',
+      description: 'Ẩn lượt ghé của bạn khi tính năng lượt ghé mở.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'on',
+    },
+    'privacy.showOnLeaderboard': {
+      schema: onOff,
+      default: 'on',
+      label: 'Hiện trên bảng xếp hạng',
+      description: 'Cho phép hiện trên bảng xếp hạng khi tính năng mở.',
+      scopes: ['user'],
+      readers: ['content'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'off',
+    },
+    'privacy.showCohort': {
+      schema: z.enum(['everyone', 'school', 'off']),
+      default: 'school',
+      label: 'Ai được xem khối và khóa',
+      description:
+        'Chọn phạm vi hiển thị khối và khóa trên hồ sơ khi mục này mở.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'off',
+    },
+    'privacy.showListening': {
+      schema: onOff,
+      default: 'on',
+      label: 'Hiện nhạc đang nghe',
+      description: 'Hiện trạng thái nghe nhạc khi tính năng mở.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'off',
+    },
+    'privacy.showLevel': {
+      schema: onOff,
+      default: 'on',
+      label: 'Hiện cấp độ',
+      description: 'Hiện cấp độ với người khác khi tính năng cấp độ mở.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'off',
+    },
     'privacy.profileVisibility': {
       schema: profileVisibility,
       default: 'school',

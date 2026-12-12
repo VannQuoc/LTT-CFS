@@ -1,5 +1,42 @@
 import { z } from 'zod';
 import { defineFeatureSection, toggle } from './registry.js';
+import {
+  notificationEmailPreference,
+  notificationEmailType,
+} from '../email-wire.js';
+
+const emailLabels = {
+  comment: 'Bình luận mới',
+  reply: 'Phản hồi bình luận',
+  reaction: 'Lượt bày tỏ cảm xúc',
+  mention: 'Lượt nhắc tên',
+  post_removed: 'Bài bị gỡ',
+  follow: 'Người theo dõi mới',
+  friend_request: 'Lời mời kết bạn',
+  friend_accept: 'Lời mời kết bạn được chấp nhận',
+  join_approved: 'Yêu cầu tham gia được duyệt',
+  join_rejected: 'Yêu cầu tham gia bị từ chối',
+  place_approved: 'Địa điểm đề xuất được duyệt',
+  place_rejected: 'Địa điểm đề xuất bị từ chối',
+  case_outcome: 'Kết quả xử lý báo cáo',
+  appeal_decision: 'Kết quả kháng nghị',
+};
+const emailPreferences = Object.fromEntries(
+  notificationEmailType.options.map((type) => [
+    notificationEmailPreference(type),
+    toggle(
+      false,
+      `Email · ${emailLabels[type]}`,
+      'Gửi email cho loại thông báo này.',
+      ['user'],
+      ['notification'],
+      { failClosedValue: false },
+    ),
+  ]),
+) as Record<
+  ReturnType<typeof notificationEmailPreference>,
+  ReturnType<typeof toggle>
+>;
 
 export const notificationQuietHours = z
   .strictObject({
@@ -12,6 +49,7 @@ export const notificationFeatures = defineFeatureSection(
   'notification',
   'Thông báo',
   {
+    ...emailPreferences,
     'notification.push.caseOutcome': toggle(
       false,
       'Push kết quả báo cáo',

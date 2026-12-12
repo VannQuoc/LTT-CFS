@@ -385,6 +385,7 @@ services:
       ERASURE_LEDGER_APP_KEY_FILE: /run/secrets/erasure_ledger_app_key
       TURNSTILE_SECRET_FILE: /run/secrets/identity_turnstile
       RESEND_API_KEY_FILE: /run/secrets/identity_resend_api_key
+      RESEND_WEBHOOK_SECRET_FILE: /run/secrets/identity_resend_webhook_secret
       RESEND_FROM_EMAIL: "${RESEND_FROM_EMAIL:-}"
       RESEND_DEBUG: "false"
       GOOGLE_CLIENT_SECRET_FILE: /run/secrets/identity_google_client_secret
@@ -403,6 +404,7 @@ services:
       - erasure_ledger_app_key
       - identity_turnstile
       - identity_resend_api_key
+      - identity_resend_webhook_secret
       - identity_google_client_secret
     deploy:
       <<: *stateless
@@ -471,6 +473,8 @@ secrets:
   identity_turnstile:
     external: true
   identity_resend_api_key:
+    external: true
+  identity_resend_webhook_secret:
     external: true
   identity_google_client_secret:
     external: true
