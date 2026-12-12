@@ -25,5 +25,6 @@ export {
   notificationClient,
   p1Client,
   sessionSync,
+  userSettingsClient,
   useSessionKeeper,
 } from './model/session-runtime';

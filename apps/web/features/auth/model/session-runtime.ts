@@ -6,6 +6,7 @@ import { createCampusClient } from '@/shared/api/campus-client';
 import { createMediaClient } from '@/shared/api/media-client';
 import { createNotificationClient } from '@/shared/api/notification-client';
 import { createP1Client } from '@/shared/api/p1-client';
+import { createUserSettingsClient } from '@/shared/api/user-settings-client';
 import { createAuthClient } from '../api/auth-client';
 import { getSession, useSession } from './session';
 import {
@@ -29,6 +30,10 @@ export const mediaClient = createMediaClient(
   () => getSession()?.accessToken,
 );
 export const notificationClient = createNotificationClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const userSettingsClient = createUserSettingsClient(
   gatewayFetch,
   () => getSession()?.accessToken,
 );

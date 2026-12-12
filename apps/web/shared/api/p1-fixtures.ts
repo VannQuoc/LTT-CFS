@@ -441,6 +441,41 @@ function fakeNotifications(
   return failure(404, 'p1.not_found');
 }
 
+// Cài đặt cá nhân thử: mặc định giống registry, ghi đè lưu theo tài khoản.
+const preferenceDefaults: Record<string, unknown> = {
+  'notification.email.comment': false,
+  'notification.email.mention': false,
+  'notification.quietHours': { start: 22, end: 7 },
+  'privacy.allowMentions': 'everyone',
+  'privacy.profileVisibility': 'school',
+  'privacy.socialLinksVisibility': 'signed_in',
+};
+function fakeUserSettings(viewer: string, method: string, body: unknown) {
+  const key = 'ltt-fixture-user-settings-' + viewer;
+  const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as {
+    version: number;
+    values: Record<string, unknown>;
+  } | null;
+  let current = stored ?? { version: 0, values: {} };
+  const reply = (status = 200) =>
+    Response.json(
+      {
+        ...current,
+        effective: { ...preferenceDefaults, ...current.values },
+        lockedBy: [],
+      },
+      { status },
+    );
+  if (method === 'PUT') {
+    const next = body as { version: number; values: Record<string, unknown> };
+    if (next.version !== current.version)
+      return Response.json({ code: 'p1.conflict', current }, { status: 409 });
+    current = { version: current.version + 1, values: next.values };
+    localStorage.setItem(key, JSON.stringify(current));
+  }
+  return reply();
+}
+
 export function fakeGateway(
   input: Parameters<typeof fetch>[0],
   init?: RequestInit,
@@ -488,6 +523,12 @@ export function fakeGateway(
   if (campus) return campus;
   const media = fakeMedia(path, method);
   if (media) return media;
+  if (path === '/api/settings/me/preferences')
+    return fakeUserSettings(
+      active.id,
+      method,
+      typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    );
   const notification = fakeNotifications(path, method, query, active.id);
   if (notification) return notification;
   if (path === '/api/v1/auth/sessions') {

@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  BellSimpleIcon,
   BookmarkSimpleIcon,
+  LockSimpleIcon,
   CaretRightIcon,
   DevicesIcon,
   HashIcon,
@@ -28,6 +30,8 @@ const shortcuts: Row[] = [
 
 const settings: Row[] = [
   { href: '/settings/profile', label: 'Sửa hồ sơ', icon: PencilSimpleIcon },
+  { href: '/settings/notifications', label: 'Thông báo', icon: BellSimpleIcon },
+  { href: '/settings/privacy', label: 'Quyền riêng tư', icon: LockSimpleIcon },
   { href: '/settings/appearance', label: 'Giao diện', icon: PaletteIcon },
   { href: '/settings/devices', label: 'Thiết bị đăng nhập', icon: DevicesIcon },
 ];
