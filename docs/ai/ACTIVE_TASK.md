@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-12 21:40 +07:00
 
 ## claude/project-thread-touma6
-- **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40, #41, #42.
+- **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40 đến #44.
 - **Agent**: claude
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Nối các trường mới của backend T13d (commit 5c5406c, nhánh claude/project-thread-jvl8wf): `saved` trên bài, `GET /api/community/me/memberships`, `mine` và `reviewerDisplayName` của đánh giá thầy cô, `scoreScale` của quán.
-- **Tiêu chí xong**: Nút lưu lấy trạng thái từ DTO; soạn bài chỉ hiện nơi có quyền đăng (confession cần quyền ẩn danh), có đăng vào nhóm; đánh giá công khai hiện tên khi server trả; form chấm quán theo thang của server; mọi trường mới là tùy chọn để web chạy được với server cũ.
-- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử. Web lint, typecheck, test (78) đạt, `next build` đạt, `test:arch` đạt.
-- **Còn lại**: Nghiệm thu với backend thật sau khi T13d merge; bản đồ khi có PMTiles; trang khách xem link chia sẻ (F11).
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Trang khách cho link chia sẻ (F11), hộp thông báo trong app, cài đặt email thông báo và quyền riêng tư (F09), ảnh đại diện và ảnh bìa hồ sơ.
+- **Tiêu chí xong**: Nút chia sẻ tạo link `/s/<token>`, khách mở được không cần đăng nhập, confession không có tác giả; chuông có số chưa đọc, trang `/notifications` đọc từng mục hoặc tất cả; hai trang cài đặt lưu ngay và chịu 409; Sửa hồ sơ tải ảnh qua Media (`avatar`, `cover`) và trang cá nhân hiện ảnh. Trường mới đều tùy chọn để chạy được với server cũ.
+- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử. Web lint, typecheck, test (104) đạt, `next build` đạt, `test:arch` và kit đạt; Playwright 390/1440 sáng/tối.
+- **Còn lại**: Nghiệm thu với backend thật khi PR #45 merge; avatar ở bài viết và thanh điều hướng (DTO bài chưa có ảnh tác giả); Web Push; SSR trang khách.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`.
-- **Cập nhật**: 2026-12-12 21:55 +07:00
+- **Cập nhật**: 2026-12-13 02:05 +07:00
 
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).

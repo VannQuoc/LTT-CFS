@@ -410,3 +410,11 @@
 - **Đừng đảo ngược khi**: Gateway chưa nhận `X-Act-As` ở tuyến khác (bình luận, cảm xúc). Khi mở rộng, thêm header ở đúng tuyến đó trong client.
 - **Nguồn**: docs/api/admin-settings.md (nhánh backend T16a), F10 R1, Plan 2 §8.11.
 
+## D-059 · Trang khách dựng phía client, thông báo không đoán đích, cài đặt cá nhân chỉ hiện khoá server có
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: (1) `/s/[token]` đọc `GET /api/community/guest-shares/:token` từ trình duyệt, không gửi token hay cookie, có `noindex` và `no-referrer`; confession luôn bỏ tác giả ngay khi parse. Nút chia sẻ thử tạo link khách trước, lỗi thì chép link trong app và nói rõ người nhận phải đăng nhập. (2) Thông báo dựng câu chữ theo registry loại (`features/notifications/kinds.ts`), không bao giờ nêu tên người thực hiện; chỉ gắn link khi `objectId` chắc chắn là bài (`comment`) hay trang của mình (`follow`); loại lạ hiện câu chung. Số chưa đọc tải lại khi mở trang hoặc quay lại tab, không hỏi định kỳ. (3) `/settings/notifications` và `/settings/privacy` chỉ hiện khoá có trong `effective` của `GET /api/settings/me/preferences`; đổi là lưu ngay, 409 thì đọc lại rồi gửi lại đúng một lần. Mặc định nằm ở registry, web chỉ giữ nhãn.
+- **Vì sao**: Web chưa có địa chỉ gateway phía server nên chưa dựng SSR được; thông báo không lưu người thực hiện và `reply`, `reaction`, `mention` có thể trỏ tới bình luận nên đoán đích sẽ ra 404; khoá chưa có trên server thì không nên cho người dùng chỉnh.
+- **Đừng đảo ngược khi**: Chưa có biến môi trường gateway phía server cho web (SSR, F11 R3) hoặc thông báo chưa mang ID bài cha của bình luận. Có thì chuyển trang khách sang server và gắn link cho các loại còn lại.
+- **Nguồn**: docs/api/profiles-and-guest.md, notification.md, notification-email.md (nhánh backend PR #45), docs/api/settings.md.
+

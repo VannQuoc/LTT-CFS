@@ -7,6 +7,7 @@ import { p1Client } from '@/features/auth';
 import { ShareButton } from '@/features/engagement';
 import { PostList } from '@/features/feed';
 import { P1Error } from '@/shared/api/p1-client';
+import { useMediaImage } from '@/features/media';
 import { Avatar, Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 import { FollowButton } from './follow-button';
 import { SocialLinks } from './social-links';
@@ -26,6 +27,32 @@ function ProfileSkeleton() {
       <Skeleton className="h-6 w-40" />
       <Skeleton className="h-4 w-24" />
       <Skeleton className="h-4 w-full" />
+    </div>
+  );
+}
+
+/** Ảnh bìa (nếu có) và avatar đè lên mép dưới, kiểu hồ sơ Discord. */
+function ProfileHero({
+  name,
+  avatarId,
+  bannerId,
+}: {
+  name: string;
+  avatarId?: string | null;
+  bannerId?: string | null;
+}) {
+  const avatar = useMediaImage(avatarId, 320);
+  const banner = useMediaImage(bannerId, 1080);
+  return (
+    <div className="profile-hero" data-banner={bannerId ? '' : undefined}>
+      {bannerId && (
+        <div className="profile-banner">
+          {banner && <img src={banner} alt="" />}
+        </div>
+      )}
+      <span className="profile-avatar-ring">
+        <Avatar size="lg" name={name} src={avatar} />
+      </span>
     </div>
   );
 }
@@ -84,7 +111,11 @@ export function ProfileView({ handle }: { handle: string }) {
   return (
     <main className="page" aria-labelledby="profile-name">
       <section className="profile-header">
-        <Avatar size="lg" name={data.displayName} />
+        <ProfileHero
+          name={data.displayName}
+          avatarId={data.avatarMediaId}
+          bannerId={data.bannerMediaId}
+        />
         <div className="profile-identity">
           <h1 id="profile-name" className="profile-name">
             {data.displayName}

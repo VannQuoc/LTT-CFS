@@ -103,6 +103,9 @@ const profile = z.object({
   bio: z.string(),
   schoolId: z.string().nullable(),
   socialLinks: z.array(socialLink).optional(),
+  // Ảnh hồ sơ (PR #45). Thiếu khi server cũ hơn.
+  avatarMediaId: z.string().nullable().optional(),
+  bannerMediaId: z.string().nullable().optional(),
 });
 const myProfile = profile.extend({
   handleChangedAt: z.iso.datetime({ offset: true }).nullable(),
@@ -401,7 +404,12 @@ export function createP1Client(
     myProfile: (signal?: AbortSignal) =>
       read('/community/me/account', myProfile, { signal }),
     updateMyProfile: (
-      body: Partial<Pick<Profile, 'handle' | 'displayName' | 'bio'>>,
+      body: Partial<
+        Pick<
+          Profile,
+          'handle' | 'displayName' | 'bio' | 'avatarMediaId' | 'bannerMediaId'
+        >
+      >,
     ) => read('/community/me/account', myProfile, json(body, 'PUT')),
     profile: (handle: string, signal?: AbortSignal) =>
       read('/community/accounts/by-handle/' + segment(handle), profile, {
