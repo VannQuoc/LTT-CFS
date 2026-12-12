@@ -20,7 +20,8 @@
 - **Đã làm**: `features/admin/api/settings-client.ts` (registry, ghi lô, lịch sử, tình trạng, xuất/nhập), dữ liệu thử dựng từ registry thật, `model/` (cây nhóm lớn → mục → nhóm con, đọc schema JSON thành điều khiển, bản nháp, câu báo lỗi), khung admin mới có menu phân cấp khai báo quyền, `/admin/settings[/category]`, `/admin/history`, `/admin/transfer`, `/admin/system`, `/admin/school/[schoolId]/...`, công tắc khẩn cấp ở tổng quan.
 - **Kiểm tra**: web lint/typecheck/test (86) đạt, `next build` đạt, `test:arch` đạt, kit đạt; Playwright 390/1440 sáng/tối: sửa số và công tắc, bảng khác biệt, lưu, lịch sử, tìm không dấu, tình trạng, menu 390; 0 lỗi JS. Test khẳng định mọi khoá trong registry có điều khiển riêng và mặc định qua kiểm tra client.
 - **Quyết định**: D-057 trang cài đặt dựng từ registry, nhóm lớn và nhãn nhóm con là dữ liệu UI, server thắng khi có.
-- **Tiếp theo**: Nghiệm thu với backend thật; tầng mod và đổi acc lớp khi có endpoint phạm vi quản lý.
+- **Bổ sung cùng phiên**: theo T16a (cây registry, phạm vi quản lý): khu quản lý mở cho admin trường, mod, quản lý nhóm, quản lý trang; menu dựng theo phạm vi; `/admin/manage`; cài đặt cấp nhóm `/admin/group/[groupId]/...`; đăng bài với tư cách trang ở màn soạn bài. Web test 90 đạt, build đạt.
+- **Tiếp theo**: Nghiệm thu với backend thật khi T16a vào main; hàng chờ kiểm duyệt cho mod.
 - **Rủi ro**: Cấp trường chưa có tuyến ghi lô nên ghi lần lượt, lỗi giữa chừng để lại phần đã ghi (báo lỗi và tải lại registry).
 
 ## 2026-12-12 21:30 +07:00 · claude · claude/project-thread-touma6

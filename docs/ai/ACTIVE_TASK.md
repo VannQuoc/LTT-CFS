@@ -25,8 +25,8 @@
 - **Trạng thái**: đang làm
 - **Mục tiêu**: Trang quản trị cài đặt dựng tự động từ registry của service settings (Plan 2 §8.11), cấp hệ thống và cấp trường.
 - **Tiêu chí xong**: Menu phân cấp theo quyền; nhóm lớn → mục → nhóm con; điều khiển đúng kiểu cho mọi khoá; tìm, lọc; lưu nhiều khoá qua bảng khác biệt, lý do cho khoá rủi ro cao; công tắc khẩn cấp; lịch sử và dùng lại phiên bản; xuất/nhập YAML; tình trạng service; cài đặt trường.
-- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử dựng từ registry thật (214 khoá). Web lint, typecheck, test (86) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối, 0 lỗi JS.
-- **Còn lại**: (1) nghiệm thu với backend thật (MFA mới, `p1.reauth_required`); (2) tầng mod, admin trường và đổi nhanh acc lớp chờ endpoint "phạm vi tôi quản lý"; (3) dùng `group`/`groupLabel`/`category` khi T16a thêm vào registry; (4) cài đặt cấp nhóm.
+- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử dựng từ registry thật (214 khoá). Theo T16a (2d434b0 trên nhánh backend): nhận `group`/`groupLabel`/`category`, `override: null`, `x-step`, ẩn đơn vị "không đơn vị". Tầng quản lý theo `/community/me/management-scopes`: admin trường, mod, quản lý nhóm, quản lý trang vào được khu quản lý và chỉ thấy phần của mình; trang "Quản lý của tôi"; cài đặt cấp nhóm; đăng bài với tư cách trang (`X-Act-As`, D-058). Web lint, typecheck, test (90), build đạt; `test:arch` đạt; Playwright 390/1440, 0 lỗi JS.
+- **Còn lại**: (1) nghiệm thu với backend thật khi T16a vào main (MFA mới, `p1.reauth_required`); (2) hàng chờ kiểm duyệt cho mod (API moderation đã có, chưa có màn); (3) xoá bảng nhãn nhóm con tạm trong catalog khi T16a vào main.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `admin@example.test`, mở `/admin/settings`.
 - **Cập nhật**: 2026-12-12 21:40 +07:00
 
