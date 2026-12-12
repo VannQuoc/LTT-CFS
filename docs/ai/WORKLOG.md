@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-12 21:30 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Danh sách lưu riêng và ảnh quán cho campus.
+- **Đã làm**: Client danh sách lưu và ảnh quán, `media-client.ts` (phiếu, PUT, báo xong, đọc trạng thái), `shared/lib/image.ts` nén WebP và bỏ EXIF qua canvas, `features/media` (hook tải nhiều ảnh, lưới chọn ảnh), `/lists`, `/lists/[id]` (đổi tên, xoá, bỏ mục, thêm ghim), nút Lưu ở thầy cô và quán, ảnh trong form đề xuất và dải ảnh ở chi tiết quán.
+- **Kiểm tra**: web lint/typecheck/test (75) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: lưu quán và thầy cô, thêm ghim, tải 2 ảnh; 0 lỗi JS, 0 tràn ngang.
+- **Tiếp theo**: Nghiệm thu với backend thật; bản đồ khi có PMTiles.
+- **Rủi ro**: PUT ảnh đi thẳng từ trình duyệt tới kho, cần CORS của bucket cho tên miền web; chưa kiểm với kho thật.
+
 ## 2026-12-11 15:35 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Màn Thầy cô và Ăn gì quanh trường (campus) cho bản ra mắt sớm.
 - **Đã làm**: `campus-client.ts` (gỡ `authorId` của đánh giá ẩn danh khi parse, vị trí chỉ trong thân yêu cầu), dữ liệu thử campus, `features/campus` (danh sách và chi tiết thầy cô, sheet đánh giá theo tiêu chí, danh sách quán có lọc, chi tiết quán và chỉ đường, form đề xuất quán), ô Thầy cô và Quán ăn trong Khám phá.
@@ -220,9 +227,3 @@
 - **Đã làm**: Thêm migration, cấu hình phân trang, hợp đồng và tuyến bình luận. Con trỏ cho URL UUID v4 xác thực lớp bọc theo ID công khai trước khi tra DB, còn vị trí và ID nội bộ được mã hoá. Thay đổi chưa commit.
 - **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ chạy 9 test bình luận và 1 test bài viết, thay bước khởi động Testcontainers do thiếu Docker. Hai script bàn giao gặp `spawnSync git EPERM`, đã bàn giao thủ công.
 - **Tiếp theo**: Review C3 và chạy Testcontainers trên CI. C1b xử lý ID công khai của bài confession và `commentCount`.
-
-## 2026-12-04 20:51 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C2 mã hóa con trỏ Content và cấp secret.
-- **Đã làm**: Mã hóa con trỏ feed và quản trị bằng AES-256-GCM. Cấp khóa qua bootstrap, stack và cập nhật service hiện hữu theo D-033. Cập nhật runbook và hợp đồng API.
-- **Kiểm tra**: Turbo 24/24 với pnpm 10.32.1 từ cache, 12 test Content, `test:arch`, `contracts:check` (2/2), `check-stack.mjs` và `agent-kit/check.mjs` đạt. Env đọc khóa từ file và từ chối khóa thiếu hoặc sai. Python 13/14, test ký tag lỗi ở `ssh-keygen`. Máy thiếu Docker và ShellCheck. Serena bị chặn khi tra symbol, script handoff gặp `spawnSync git EPERM` nên bàn giao thủ công.
-- **Tiếp theo**: Review thay đổi chưa commit và chạy cổng Swarm, ký tag trên CI. Gắn khóa trước khi đẩy tag C2 theo `ops/runbooks/content.md`.
