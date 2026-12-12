@@ -8,7 +8,7 @@ type Review = {
   scores: Record<string, number>;
   body: string;
   publishedAt: string;
-  authorId?: string;
+  reviewerName?: string;
   owner: string;
 };
 
@@ -46,7 +46,7 @@ const reviews = new Map<string, Review[]>(
             id: uuid(300 + index),
             version: 1,
             anonymous: false,
-            authorId: uuid(900),
+            reviewerName: 'Gia Huy',
             scores: { clarity: 4, fairness: 5, support: 4 },
             body: 'Chấm công bằng, có đáp án chi tiết sau mỗi bài kiểm tra.',
             publishedAt: '2026-12-05T02:00:00Z',
@@ -67,6 +67,15 @@ const categories = [
   colourToken: colourToken!,
 }));
 const school = { lng: 105.7835, lat: 10.0341 };
+const scoreScale = {
+  min: 1,
+  max: 5,
+  step: 1,
+  aggregate: 'arithmetic_mean',
+  rounding: 'half_up',
+  decimals: 2,
+  minReviewCount: 1,
+};
 const places = [
   ['Bánh mì cô Ba', 0, 15_000, 25_000, '6:00–9:30', 4.6, 0.0012, 0.0006],
   [
@@ -107,10 +116,7 @@ const places = [
   reviewCount: rating === null ? 0 : 12 + index * 3,
   rating: rating as number | null,
 }));
-const placeReviews = new Map<
-  string,
-  { rating: number; body: string; authorId: string }[]
->(
+const placeReviews = new Map<string, { rating: number; body: string }[]>(
   places.map(({ id, rating }) => [
     id,
     rating === null
@@ -119,7 +125,6 @@ const placeReviews = new Map<
           {
             rating: 5,
             body: 'Đông nhưng ra món nhanh, giá hợp túi học sinh.',
-            authorId: uuid(901),
           },
         ],
   ]),
@@ -151,10 +156,21 @@ function summary(teacher: (typeof teachers)[number]) {
   };
 }
 
-function publicReview(review: Review) {
-  const copy: Partial<Review> = { ...review };
-  delete copy.owner;
-  return copy;
+// Như máy chủ T13d: có `mine` theo phiên, tên chỉ khi người viết chọn công khai.
+function publicReview(review: Review, viewer: string) {
+  const { id, version, anonymous, scores, body, publishedAt } = review;
+  return {
+    id,
+    version,
+    anonymous,
+    scores,
+    body,
+    publishedAt,
+    mine: review.owner === viewer,
+    ...(!anonymous && review.reviewerName
+      ? { reviewerDisplayName: review.reviewerName }
+      : {}),
+  };
 }
 const distance = (a: { lng: number; lat: number }, b: typeof a) =>
   Math.hypot((a.lng - b.lng) * 109_500, (a.lat - b.lat) * 110_600);
@@ -285,12 +301,12 @@ export function fakeCampus(
         ).toISOString(),
         ...((existing?.anonymous ?? input.anonymous)
           ? {}
-          : { authorId: uuid(999) }),
+          : { reviewerName: 'Khánh Linh' }),
         owner: viewer,
       };
       if (existing) list.splice(list.indexOf(existing), 1, review);
       else list.unshift(review);
-      return Response.json(publicReview(review));
+      return Response.json(publicReview(review, viewer));
     }
     const mine = list.find(({ owner }) => owner === viewer);
     return Response.json({
@@ -298,8 +314,8 @@ export function fakeCampus(
       criteria,
       scoreMin: 1,
       scoreMax: 5,
-      reviews: list.map(publicReview),
-      myReview: mine ? publicReview(mine) : null,
+      reviews: list.map((item) => publicReview(item, viewer)),
+      myReview: mine ? publicReview(mine, viewer) : null,
     });
   }
   if (route === '/map')
@@ -312,6 +328,7 @@ export function fakeCampus(
       },
       categories,
       labels: [],
+      scoreScale,
     });
   if (route === '/places/search' && method === 'POST') {
     const filter = body as {
@@ -343,13 +360,10 @@ export function fakeCampus(
     if (!place) return notFound();
     const list = placeReviews.get(place.id)!;
     if (placeMatch[2] && method === 'PUT') {
-      list.unshift({
-        ...(body as { rating: number; body: string }),
-        authorId: uuid(999),
-      });
+      list.unshift(body as { rating: number; body: string });
       return Response.json({ ok: true });
     }
-    return Response.json({ ...place, reviews: list });
+    return Response.json({ ...place, reviews: list, scoreScale });
   }
   const photoMatch = /^\/places\/([^/]+)\/photos$/u.exec(route);
   if (photoMatch) {

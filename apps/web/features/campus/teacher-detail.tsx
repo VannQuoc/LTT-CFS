@@ -60,7 +60,9 @@ function Teacher({ schoolId, id }: { schoolId: string; id: string }) {
     );
 
   const teacher = query.data;
-  const others = teacher.reviews.filter((r) => r.id !== teacher.myReview?.id);
+  const others = teacher.reviews.filter(
+    (r) => r.id !== teacher.myReview?.id && !r.mine,
+  );
   return (
     <>
       <section className="detail-card" aria-label="Tổng quan">
@@ -184,7 +186,7 @@ function ReviewCard({
             ? 'Bạn'
             : review.anonymous
               ? 'Ẩn danh'
-              : 'Học sinh trong trường'}
+              : (review.reviewerDisplayName ?? 'Học sinh trong trường')}
           {mine && review.anonymous && ' · ẩn danh'}
         </span>
         <time

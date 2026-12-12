@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-12 21:55 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Nối API mới của backend T13d vào web.
+- **Đã làm**: `myMemberships` trong client, `features/compose/audience.ts` chọn nơi đăng theo quyền (trường, nhóm, người theo dõi); nút lưu đồng bộ `saved` từ DTO; đánh giá thầy cô dùng `mine`, hiện `reviewerDisplayName` khi công khai, không giữ mã người viết; form chấm quán theo `scoreScale`.
+- **Kiểm tra**: web lint/typecheck/test (78) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: soạn confession và bài, đăng vào CLB, trang thầy cô; 0 lỗi JS, 0 tràn ngang.
+- **Tiếp theo**: Nghiệm thu với backend thật khi T13d merge.
+- **Rủi ro**: Danh sách nhóm chỉ đọc trang đầu (`community.group.pageSize`).
+
 ## 2026-12-12 21:30 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Danh sách lưu riêng và ảnh quán cho campus.
 - **Đã làm**: Client danh sách lưu và ảnh quán, `media-client.ts` (phiếu, PUT, báo xong, đọc trạng thái), `shared/lib/image.ts` nén WebP và bỏ EXIF qua canvas, `features/media` (hook tải nhiều ảnh, lưới chọn ảnh), `/lists`, `/lists/[id]` (đổi tên, xoá, bỏ mục, thêm ghim), nút Lưu ở thầy cô và quán, ảnh trong form đề xuất và dải ảnh ở chi tiết quán.
@@ -221,9 +228,3 @@
 - **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ đạt 16/16 (6 C4, 9 C3, 1 C1). Thay bước khởi động Testcontainers do thiếu Docker. `npx` gặp EPERM nên dùng pnpm 10.32.1 từ cache. Script hai đầu phiên gặp `spawnSync git EPERM` nên bàn giao thủ công.
 - **Quyết định**: D-034 đếm cảm xúc khi đọc theo chỉ mục.
 - **Tiếp theo**: Review C4 và chạy Testcontainers trên CI. Số #CFS và C1b thuộc task riêng.
-
-## 2026-12-04 21:14 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C3 bình luận hai cấp và bí danh theo confession.
-- **Đã làm**: Thêm migration, cấu hình phân trang, hợp đồng và tuyến bình luận. Con trỏ cho URL UUID v4 xác thực lớp bọc theo ID công khai trước khi tra DB, còn vị trí và ID nội bộ được mã hoá. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ chạy 9 test bình luận và 1 test bài viết, thay bước khởi động Testcontainers do thiếu Docker. Hai script bàn giao gặp `spawnSync git EPERM`, đã bàn giao thủ công.
-- **Tiếp theo**: Review C3 và chạy Testcontainers trên CI. C1b xử lý ID công khai của bài confession và `commentCount`.
