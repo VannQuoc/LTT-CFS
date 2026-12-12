@@ -37,7 +37,7 @@ const postFields = {
   audience: audience.optional(),
   hashtags: z.array(hashtag).optional(),
   mentions: z.array(mention).optional(),
-  /** Chưa có trên wire: hiện khi backend trả trạng thái đã lưu cho người xem. */
+  /** Trạng thái đã lưu theo người xem (T13d); thiếu khi server cũ hơn. */
   saved: z.boolean().optional(),
 };
 // Confession luôn mất dữ liệu tác giả ngay khi parse, kể cả khi server gửi nhầm.
@@ -124,6 +124,14 @@ const accountHit = z.object({
   handle: z.string(),
   displayName: z.string(),
 });
+const membership = z.object({
+  id: z.string(),
+  type: z.enum(['school', 'grade', 'class', 'club', 'custom']),
+  name: z.string(),
+  roleNames: z.array(z.string()).default([]),
+  canPost: z.boolean(),
+  canPostAnonymously: z.boolean(),
+});
 const trending = z.array(hashtag.extend({ count: z.int().positive() }));
 const searchPost = z.discriminatedUnion('anonymous', [
   anonymousPost.omit({ mine: true, mentions: true }),
@@ -165,6 +173,7 @@ export type MyProfile = z.output<typeof myProfile>;
 export type ProfileCounts = z.output<typeof counts>;
 export type Relation = z.output<typeof relation>;
 export type AccountHit = z.output<typeof accountHit>;
+export type Membership = z.output<typeof membership>;
 export type TrendingHashtag = z.output<typeof trending>[number];
 export type SearchPost = z.output<typeof searchPost>;
 export type GuestShare = z.output<typeof guestShare>;
@@ -339,6 +348,16 @@ export function createP1Client(
       read(postPath(id) + '/reaction', reactionSummary, { method: 'DELETE' }),
 
     // Hồ sơ và quan hệ
+    /** Trường và nhóm của tôi kèm quyền đăng (docs/api/community.md, T13d). */
+    myMemberships: (after?: string, signal?: AbortSignal) =>
+      read(
+        withQuery('/community/me/memberships', { after }),
+        z.object({
+          items: z.array(membership),
+          nextCursor: z.string().nullable(),
+        }),
+        { signal },
+      ),
     myProfile: (signal?: AbortSignal) =>
       read('/community/me/account', myProfile, { signal }),
     updateMyProfile: (

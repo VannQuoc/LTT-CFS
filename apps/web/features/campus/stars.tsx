@@ -34,16 +34,22 @@ export function StarPicker({
   value,
   min,
   max,
+  step = 1,
   onChange,
 }: {
   label: string;
   value: number | null;
   min: number;
   max: number;
+  /** Điểm hợp lệ cách `min` một bội của `step` (`campus.places.ratingPolicy`). */
+  step?: number;
   onChange: (value: number) => void;
 }) {
   const name = useId();
-  const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  const options = Array.from(
+    { length: Math.floor((max - min) / step) + 1 },
+    (_, i) => min + i * step,
+  );
   return (
     <fieldset className="star-picker">
       <legend className="field-label">{label}</legend>

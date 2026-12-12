@@ -81,7 +81,7 @@ function Place({ schoolId, id }: { schoolId: string; id: string }) {
         <div className="score-big">
           <strong>{formatScore(place.rating)}</strong>
           <span>
-            <Stars value={place.rating} />
+            <Stars value={place.rating} max={place.scoreScale?.max ?? 5} />
             <span className="page-hint">
               {place.reviewCount === 0
                 ? 'Chưa có đánh giá'
@@ -138,7 +138,7 @@ function Place({ schoolId, id }: { schoolId: string; id: string }) {
       ) : (
         <ul className="row-list">
           {place.reviews.map((review, index) => (
-            <li key={review.authorId + index}>
+            <li key={index}>
               <article className="review-card">
                 <header className="review-head">
                   <span className="review-who">Học sinh trong trường</span>
@@ -178,6 +178,8 @@ function PlaceReviewSheet({
 }) {
   const bodyId = useId();
   const queryClient = useQueryClient();
+  // Server cũ chưa trả thang điểm: dùng mặc định của `campus.review.scale`.
+  const scale = place.scoreScale ?? { min: 1, max: 5, step: 1 };
   const [rating, setRating] = useState<number | null>(null);
   const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -232,12 +234,12 @@ function PlaceReviewSheet({
               submit.mutate();
             }}
           >
-            {/* Thang mặc định của `campus.review.scale`; tuyến quán chưa trả thang điểm. */}
             <StarPicker
               label="Điểm"
               value={rating}
-              min={1}
-              max={5}
+              min={scale.min}
+              max={scale.max}
+              step={scale.step}
               onChange={setRating}
             />
             <div className="field">
