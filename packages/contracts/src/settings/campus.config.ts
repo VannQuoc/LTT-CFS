@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { campusPlaceScorePolicy } from '../campus-wire.js';
 import {
   config,
   defineConfigSection,
@@ -46,6 +47,20 @@ export const campusConfig = defineConfigSection(
       { roundMinutes: 60, maxDelayMinutes: 10 },
       'Thời gian ẩn danh',
       'Mức làm tròn và khoảng trì hoãn tối đa khi bật trì hoãn.',
+      ['campus'],
+      school,
+    ),
+    'campus.places.ratingPolicy': config(
+      campusPlaceScorePolicy,
+      {
+        step: 1,
+        aggregate: 'arithmetic_mean',
+        rounding: 'half_up',
+        decimals: 2,
+        minReviewCount: 1,
+      },
+      'Cách hiển thị điểm quán',
+      'Bước chấm điểm, cách lấy trung bình, làm tròn và số đánh giá tối thiểu.',
       ['campus'],
       school,
     ),

@@ -44,8 +44,10 @@ export function createAuthRuntime(
   const rateLimit = createGatewayRateLimit({
     rates: () => readGatewayRates(settings),
     maxLocalKeys: () => maxLocalKeys,
-    distributed: (keys, rates) =>
-      valkey ? takeValkeyQuota(valkey, keys, rates) : Promise.resolve(0),
+    distributed: (keys, rates, periods) =>
+      valkey
+        ? takeValkeyQuota(valkey, keys, rates, periods)
+        : Promise.resolve(0),
   });
   const call = createInternalHttp({
     origins: new Map([

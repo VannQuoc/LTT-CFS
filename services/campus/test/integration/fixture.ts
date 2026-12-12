@@ -31,7 +31,10 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
   });
   cleanup.defer(() => db.close());
   if (postgis) await db.execute(sql`CREATE EXTENSION postgis`);
-  const files = ['0000_campus.sql', ...(postgis ? ['0001_places.sql'] : [])];
+  const files = [
+    '0000_campus.sql',
+    ...(postgis ? ['0001_places.sql', '0002_search.sql'] : []),
+  ];
   for (const name of files)
     await db.execute(
       sql.raw(
@@ -73,6 +76,8 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
     },
     reservePhotos: async () => {},
     loadPhotos: async () => [],
+    reviewerNames: async (_school, ids) =>
+      new Map(ids.map((id) => [id, 'Tên công khai'])),
   };
   const settings: Pick<SettingsClient, 'get'> = {
     get: (key) =>
@@ -121,10 +126,17 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
       headers: { 'x-service-token': 'moderation' },
       payload,
     });
+  const guestPlace = (scope: string, id: string) =>
+    http.inject({
+      method: 'GET',
+      url: `/internal/v1/campus/${scope}/guest-places/${id}`,
+      headers: { 'x-service-token': 'gateway' },
+    });
   return {
     db,
     request,
     evidence,
+    guestPlace,
     school,
     otherSchool,
     student,

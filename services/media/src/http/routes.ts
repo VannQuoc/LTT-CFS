@@ -6,6 +6,7 @@ import {
   mediaEvidenceResult,
   mediaHoldInput,
   mediaPostInput,
+  mediaProfileInput,
   mediaRoutes,
   mediaServiceRoutes,
   p1Failure,
@@ -108,6 +109,13 @@ export function registerMediaRoutes(
     mediaRoutes.asset.body,
     async (owner, { id }) =>
       mediaRoutes.asset.result.parse(await media.asset(owner, id)),
+  );
+  register(
+    mediaServiceRoutes.reserveProfile,
+    undefined,
+    mediaProfileInput,
+    async (_, __, body) =>
+      mediaAccepted.parse({ accepted: await media.reserveProfile(body) }),
   );
   register(
     mediaServiceRoutes.reserve,

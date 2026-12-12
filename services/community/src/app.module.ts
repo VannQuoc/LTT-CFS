@@ -29,9 +29,13 @@ import {
   findManagerPermission,
   PgAccounts,
 } from './modules/accounts/infrastructure/pg-accounts.js';
+import { PgProfiles } from './modules/accounts/infrastructure/pg-profiles.js';
+import { registerGuestShares } from './modules/accounts/http/guest-shares.js';
+import { guestShares } from './modules/accounts/infrastructure/pg-guest-shares.js';
 import { capabilities } from './modules/accounts/domain/account-types.js';
 import { Groups } from './modules/groups/application/groups.js';
 import { registerGroupRoutes } from './modules/groups/http/routes.js';
+import { registerMembershipRoutes } from './modules/groups/http/memberships.js';
 import { PgGroups } from './modules/groups/infrastructure/pg-groups.js';
 import { Management } from './modules/management/application/management.js';
 import { registerManagementRoutes } from './modules/management/http/routes.js';
@@ -46,6 +50,9 @@ import { registerNotificationRecipientRoute } from './modules/relations/http/not
 import { registerAudienceRoutes } from './modules/audience/http/routes.js';
 import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
 import { registerPermissionRoutes } from './modules/permissions/http/routes.js';
+import { registerSearchRoutes } from './modules/search/http/routes.js';
+import { communitySearch } from './modules/search/infrastructure/pg-search.js';
+import { communityRoute } from './internal-route.js';
 import { PgPermissionSnapshots } from './modules/permissions/infrastructure/pg-permissions.js';
 
 import {
@@ -117,8 +124,37 @@ export function createCommunityService(
       const accounts = new Accounts(new PgAccounts(database), () =>
         generateHandle(randomBytes),
       );
+      const profiles = new PgProfiles(
+        database,
+        async (userId) => {
+          if (!userPreferences) return;
+          const preferences = await userPreferences(userId);
+          const profile = settingsRegistry['privacy.profileVisibility'];
+          const links = settingsRegistry['privacy.socialLinksVisibility'];
+          const visibility = profile.schema.safeParse(
+            preferences?.['privacy.profileVisibility'] ?? profile.default,
+          );
+          const socialLinks = links.schema.safeParse(
+            preferences?.['privacy.socialLinksVisibility'] ?? links.default,
+          );
+          if (visibility.success && socialLinks.success)
+            return {
+              visibility: visibility.data,
+              socialLinks: socialLinks.data,
+            };
+        },
+        () => settings.get('profile.socialLinks'),
+      );
+      registerGuestShares(
+        server,
+        { verifyAccess, verifyService },
+        guestShares(database),
+        profiles,
+        () => settings.get('web.guest.shareTtlHours'),
+      );
       registerAccountRoutes(server, {
         accounts,
+        profiles,
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -129,10 +165,19 @@ export function createCommunityService(
           ),
           bioMaxLength: settings.get('community.profile.bioMaxLength'),
           maxManagers: settings.get('community.account.maxManagers'),
+          ...(settings.get('profile.socialLinks') && {
+            socialLinks: {
+              max: settings.get('profile.socialLinks.max'),
+              hosts: settings.get('profile.socialLinks.hosts'),
+            },
+          }),
         }),
       });
       const groups = new Groups(
-        new PgGroups(database),
+        new PgGroups(database, () => ({
+          names: settings.get('community.group.spaceNames'),
+          roles: settings.get('community.group.rolePresets'),
+        })),
         settings,
         async (actor) => {
           const account = await accounts.getOrCreateMine(
@@ -143,6 +188,12 @@ export function createCommunityService(
         },
       );
       registerGroupRoutes(server, { groups, verifyService, verifyAccess });
+      registerMembershipRoutes(
+        server,
+        database,
+        { verifyService, verifyAccess },
+        () => settings.get('community.group.pageSize'),
+      );
       const management = new Management(
         new PgManagement(database),
         settings,
@@ -177,8 +228,35 @@ export function createCommunityService(
         new PgPermissionSnapshots(database),
         verifyService,
       );
-      registerAudienceRoutes(server, new PgAudience(database), verifyService);
-      registerMentionLookup(server, database, verifyService);
+      const audience = new PgAudience(database);
+      registerAudienceRoutes(server, audience, verifyService);
+      registerSearchRoutes(
+        communityRoute(server, { verifyService, verifyAccess }),
+        communitySearch(
+          database,
+          audience,
+          async (id) => {
+            const key = 'privacy.searchable';
+            const definition = settingsRegistry[key];
+            if (!userPreferences) return definition.failClosedValue ?? false;
+            const values = await userPreferences(id);
+            const parsed = definition.schema.safeParse(
+              values && Object.hasOwn(values, key)
+                ? values[key]
+                : definition.default,
+            );
+            return parsed.success
+              ? parsed.data
+              : (definition.failClosedValue ?? false);
+          },
+          () => settings.get('community.search.maxCandidates'),
+        ),
+        () => settings.get('content.search.maxResults'),
+      );
+      registerMentionLookup(server, database, verifyService, (userId) => {
+        if (!userPreferences) throw new Error('Chưa kết nối uprefs.');
+        return userPreferences(userId);
+      });
       registerNotificationRecipientRoute(server, database, verifyService);
     },
     async initialize() {

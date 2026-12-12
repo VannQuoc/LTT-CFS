@@ -36,6 +36,9 @@ import { registerCommentRoutes } from './modules/comments/http/routes.js';
 import { PgComments } from './modules/comments/infrastructure/pg-comments.js';
 import { createCursorCodec } from './modules/posts/http/cursor.js';
 import { registerPostRoutes } from './modules/posts/http/routes.js';
+import { registerPostDiscovery } from './modules/posts/http/discovery-routes.js';
+import { registerGuestPostPreview } from './modules/posts/http/guest-preview.js';
+import { contentRoute } from './internal-route.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
 import { createManagerLookup } from './modules/posts/infrastructure/community.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
@@ -79,14 +82,15 @@ export function createContentService(
   let audienceConsumer: Promise<void> | undefined;
   let releases: Promise<void> | undefined;
   let purge: Promise<void> | undefined;
+  const timeoutMs = () => settings.get('ops.serviceHttp.timeoutMs');
   const media = options.SERVICE_SIGNING_KEY
     ? createMediaClient(
         options.MEDIA_ORIGIN ?? 'http://media:3000',
         options.SERVICE_SIGNING_KEY,
-        options.STARTUP_TIMEOUT_MS,
+        timeoutMs,
       )
     : undefined;
-  const audience = createPostAudienceClient(options);
+  const audience = createPostAudienceClient(options, timeoutMs);
   const evidence = new PgEvidence(database, media, audience.lookup);
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
@@ -108,6 +112,7 @@ export function createContentService(
         database,
         verifyService,
         options,
+        timeoutMs,
         audience.lookup,
       );
       registerEvidenceRoutes(
@@ -118,20 +123,44 @@ export function createContentService(
       );
       const roundingMinutes = () =>
         settings.get('content.confession.roundingMinutes');
-      const mentions = new Mentions(createMentionLookup(options), () =>
-        settings.get('content.mention.maxPerItem'),
+      const mentions = new Mentions(
+        createMentionLookup(options, timeoutMs),
+        () => settings.get('content.mention.maxPerItem'),
+      );
+      const posts = new PgPosts(
+        database,
+        roundingMinutes,
+        media,
+        mentions,
+        audience.lookup,
+        () => settings.get('content.hashtag.maxPerPost'),
+      );
+      registerPostDiscovery(
+        contentRoute(server, { verifyService, verifyAccess }),
+        posts,
+        cursors,
+        () => ({
+          pageSize: settings.get('feed.pageSize'),
+          maxPageSize: settings.get('feed.maxPageSize'),
+          trendingHours: settings.get('content.hashtag.trendingWindowHours'),
+          trendingLimit: settings.get('content.hashtag.trendingLimit'),
+          searchLimit: settings.get('content.search.maxResults'),
+        }),
+        audience.profileTarget,
+      );
+      registerGuestPostPreview(
+        server,
+        verifyService,
+        posts,
+        (school) => settings.get('confession.publicWeb', { school }),
+        audience.profileTarget,
+        () => settings.get('web.guest.freeViews'),
       );
       registerPostRoutes(server, {
         cursors,
-        store: new PgPosts(
-          database,
-          roundingMinutes,
-          media,
-          mentions,
-          audience.lookup,
-        ),
+        store: posts,
         placementLookup: audience.placement,
-        managerLookup: createManagerLookup(options),
+        managerLookup: createManagerLookup(options, timeoutMs),
         confessionsEnabled: () => settings.get('content.confession.enabled'),
         verifyService,
         verifyAccess,

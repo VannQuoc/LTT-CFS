@@ -6,6 +6,15 @@ export const exportProjection = (user: string) => ({
     FROM accounts
     WHERE user_id = ${user}
   `,
+  profileSocialLinks: sql`
+    SELECT l.platform, l.url, l.position, l.visible
+    FROM profile_social_links l JOIN accounts a ON a.id = l.account_id
+    WHERE a.user_id = ${user} ORDER BY l.position
+  `,
+  profileMedia: sql`
+    SELECT m.avatar_media_id, m.banner_media_id
+    FROM account_profile_media m JOIN accounts a ON a.id = m.account_id WHERE a.user_id = ${user}
+  `,
   memberships: sql`
     SELECT group_id, status, joined_at, timeout_until
     FROM memberships

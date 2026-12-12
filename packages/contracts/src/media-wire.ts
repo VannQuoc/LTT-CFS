@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+export const profileMedia = z.strictObject({
+  avatarMediaId: z.uuid().nullable().optional(),
+  bannerMediaId: z.uuid().nullable().optional(),
+});
+export const mediaProfileInput = profileMedia.extend({ ownerId: z.uuid() });
+
 export const mediaVariantWidths = [320, 720, 1080] as const;
 
 const empty = z.strictObject({});
@@ -106,6 +112,13 @@ export const campusMediaRemoved = 'campus.place.media.removed.v1';
 export const campusMediaTarget = z.strictObject({ targetId: z.uuid() });
 
 export const mediaServiceRoutes = {
+  reserveProfile: {
+    method: 'POST',
+    path: '/internal/v1/media/profile/reserve',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['gateway'],
+  },
   reserveCampus: {
     method: 'POST',
     path: '/internal/v1/media/campus/reservations',

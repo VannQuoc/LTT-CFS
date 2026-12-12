@@ -12,7 +12,7 @@ import { GroupFailure } from './modules/groups/application/group-failure.js';
 import { RelationFailure } from './modules/relations/domain/relation.js';
 
 type Route = (typeof communityRoutes)[keyof typeof communityRoutes];
-type ServiceRoute = Extract<Route, { permission: 'SERVICE' }>;
+type ServiceRoute = Extract<Route, { permission: 'SERVICE' | 'PUBLIC' }>;
 type UserRoute = Exclude<Route, ServiceRoute>;
 type Server = Parameters<ServiceDefinition['routes']>[0];
 type Handler = (
@@ -91,7 +91,12 @@ function registerRoute(
     method: definition.method,
     url: definition.path,
     exposeHeadRoute: false,
-    config: { permission: definition.permission },
+    config: {
+      permission: definition.permission,
+      ...(definition.path.includes('/guest-shares') && {
+        logFailureContext: false,
+      }),
+    },
     async handler(request, reply) {
       void reply.header('cache-control', 'no-store');
       try {

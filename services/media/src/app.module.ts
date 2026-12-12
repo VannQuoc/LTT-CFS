@@ -65,11 +65,14 @@ export function createMediaService(
       maxBytes: () => settings.get('media.upload.maxImageMB') * 1024 * 1024,
       signedSeconds: () => settings.get('media.signedUrlMinutes') * 60,
       orphanHours: () => settings.get('media.upload.orphanHours'),
+      sweepBatchSize: () => settings.get('media.worker.sweepBatchSize'),
+      expiredGraceMinutes: () =>
+        settings.get('media.worker.expiredGraceMinutes'),
       moderatedDays: () => settings.get('retention.moderatedContentDays'),
       timeoutSeconds: () => settings.get('media.worker.imageTimeoutSeconds'),
       pixels: () => settings.get('media.worker.maxImageMegapixels') * 1_000_000,
       edge: () => settings.get('media.upload.maxImageEdgePx'),
-      retryMs: () => options.CONSUMER_RETRY_MS ?? options.OUTBOX_POLL_MS,
+      retryMs: () => settings.get('media.worker.retryMs'),
       scannerEnabled: () => settings.get('safety.scanner.enabled'),
     },
   );
@@ -111,8 +114,8 @@ export function createMediaService(
           media,
           controller.signal,
           failed,
-          options.OUTBOX_POLL_MS,
-          settings.get('media.worker.sweepSeconds') * 1000,
+          () => settings.get('media.worker.pollMs'),
+          () => settings.get('media.worker.sweepSeconds') * 1000,
         ).catch(exited);
         return;
       }

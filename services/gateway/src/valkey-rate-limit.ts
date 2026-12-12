@@ -9,7 +9,8 @@ local arrivals = {}
 local wait = 0
 for i, key in ipairs(KEYS) do
   local rate = tonumber(ARGV[i])
-  local interval = math.floor(1000000 / rate)
+  local period = tonumber(ARGV[#KEYS + i]) or 1000000
+  local interval = math.floor(period / rate)
   local tat = tonumber(redis.call('GET', key)) or now
   local nextArrival = math.max(tat, now) + interval
   arrivals[i] = nextArrival
@@ -28,6 +29,7 @@ export async function takeValkeyQuota(
   client: ReturnType<typeof createValkeyClient>,
   keys: readonly string[],
   rates: readonly number[],
+  periods: readonly number[] = [],
 ) {
   if (client.status !== 'ready') return 0;
   const valkeyKeys = keys.map(
@@ -39,6 +41,7 @@ export async function takeValkeyQuota(
     valkeyKeys.length,
     ...valkeyKeys,
     ...rates,
+    ...periods,
   );
   if (typeof wait !== 'number' || !Number.isSafeInteger(wait) || wait < 0)
     throw new Error('Phản hồi giới hạn tần suất không hợp lệ.');

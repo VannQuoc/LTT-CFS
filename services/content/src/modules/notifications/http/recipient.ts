@@ -21,6 +21,7 @@ export function registerContentNotificationRoute(
   database: DbSession,
   verify: ReturnType<typeof createServiceTokenVerifier>,
   options: ReturnType<typeof env.read>,
+  timeoutMs: () => number,
   audience: import('../../posts/infrastructure/audience.js').AudienceLookup,
 ) {
   const sign = createServiceTokenSigner('content', options.SERVICE_SIGNING_KEY);
@@ -38,7 +39,7 @@ export function registerContentNotificationRoute(
       method: route.method,
       headers: { 'x-service-token': sign(route.target) },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
     if (!response.ok) {
       await response.body?.cancel();

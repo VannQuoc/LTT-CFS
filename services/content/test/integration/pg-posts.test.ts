@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { confessionId, mediaPostPublished, postId } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
+import { writeExportPart } from '@ltt/service-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { expect, it, vi } from 'vitest';
 import { listPage } from '../../src/modules/posts/application/posts.js';
@@ -14,10 +15,205 @@ import {
 import { PgComments } from '../../src/modules/comments/infrastructure/pg-comments.js';
 import { PgReactions } from '../../src/modules/reactions/infrastructure/pg-reactions.js';
 import { PgEvidence } from '../../src/modules/moderation/infrastructure/pg-evidence.js';
+import { exportProjection } from '../../src/export-projection.js';
+import { eraseUser } from '../../src/modules/erasure/infrastructure/pg-erasure.js';
 
 const owner = '01900000-0000-7000-8000-000000000011';
 const admin = '01900000-0000-7000-8000-000000000012';
 const nil = '00000000-0000-0000-0000-000000000000';
+
+it('lập chỉ mục hashtag, tìm bài theo quyền và giữ mục lưu riêng', async ({
+  onTestFinished,
+}) => {
+  const postgres = await startPostgres();
+  onTestFinished(async () => {
+    await postgres.stop();
+  });
+  const db = openPostgres({
+    connectionString: `postgres://ltt:test-only@${portOf(postgres, 5432)}/ltt`,
+    maxConnections: 2,
+    maxWaiting: 8,
+    timeoutMs: 5000,
+    idleTimeoutMs: 1000,
+  });
+  onTestFinished(() => db.close());
+  const { readdir } = await import('node:fs/promises');
+  for (const file of (
+    await readdir(new URL('../../src/db/migrations/', import.meta.url))
+  ).sort())
+    await migrate(db, file);
+
+  const schoolId = randomUUID();
+  const viewer = randomUUID();
+  const other = randomUUID();
+  const key = 'school:' + schoolId;
+  const scope = {
+    schoolId,
+    key,
+    scopeType: 'school',
+    scopeId: schoolId,
+    spaceId: null,
+  } as const;
+  let hasSchool = true;
+  let blocked = false;
+  const posts = new PgPosts(
+    db,
+    () => 60,
+    undefined,
+    undefined,
+    async (actor) => ({
+      ...publicViewer,
+      keys:
+        actor === owner || (actor === viewer && hasSchool)
+          ? ['public', key]
+          : ['public'],
+      blockedUserIds:
+        actor === viewer && blocked
+          ? [owner]
+          : actor === owner && blocked
+            ? [viewer]
+            : [],
+    }),
+    () => 2,
+  );
+
+  const anonymous = await posts.create(
+    owner,
+    { body: 'Cách tìm kiếm #Đề_Thi #de_thi', anonymous: true },
+    null,
+    undefined,
+    scope,
+  );
+  const named = await posts.create(
+    owner,
+    { body: 'Tìm kiếm #Đề_Thi', anonymous: false },
+    'Tác giả bí mật',
+    undefined,
+    scope,
+  );
+  const old = await posts.create(
+    owner,
+    { body: 'Ngoài cửa sổ #Đề_Thi', anonymous: false },
+    'Tên',
+    undefined,
+    scope,
+  );
+  await db.execute(
+    sql`UPDATE posts SET created_at = now() - interval '2 days' WHERE id = ${old.id}`,
+  );
+  const tag = { kind: 'tag', key: 'de_thi' } as const;
+  const saved = { kind: 'saved' } as const;
+  const first = (await posts.listCollection(viewer, undefined, 1, tag))[0]!;
+  expect(
+    await posts.listCollection(viewer, first.position, 10, tag),
+  ).toHaveLength(2);
+  expect(await posts.listCollection(other, undefined, 10, tag)).toEqual([]);
+  expect(await posts.trending(other, schoolId, 24, 10)).toBeUndefined();
+  expect(await posts.trending(viewer, schoolId, 24, 10)).toEqual([
+    { key: 'de_thi', display: 'Đề_Thi', count: 2 },
+  ]);
+  expect(
+    (await posts.search(viewer, 'tim kiem', 5)).map(({ id }) => id),
+  ).toEqual(expect.arrayContaining([named.id, anonymous.id]));
+  expect(await posts.search(other, 'tim kiem', 5)).toEqual([]);
+  expect(await posts.search(viewer, 'Tác giả bí mật', 5)).toEqual([]);
+
+  expect(await posts.setSaved(other, anonymous.id, true)).toBe(false);
+  expect(await posts.setSaved(viewer, anonymous.id, true)).toBe(true);
+  expect(await posts.read(viewer, anonymous.id)).toMatchObject({ saved: true });
+  expect(await posts.read(owner, anonymous.id)).toMatchObject({ saved: false });
+  expect(
+    (await posts.search(viewer, 'tim kiem', 5)).find(
+      ({ id }) => id === anonymous.id,
+    ),
+  ).toMatchObject({ saved: true });
+  expect(
+    (await posts.listCollection(viewer, undefined, 10, tag)).find(
+      ({ post }) => post.id === anonymous.id,
+    )?.post,
+  ).toMatchObject({ saved: true });
+  const exported = await db.execute(exportProjection(viewer).savedPosts);
+  expect(exported).toEqual([
+    { post_id: anonymous.id, saved_at: expect.anything() },
+  ]);
+  expect(await posts.setSaved(viewer, anonymous.id, true)).toBe(true);
+  expect(await db.execute(exportProjection(viewer).savedPosts)).toEqual(
+    exported,
+  );
+  const exportId = randomUUID();
+  const event = {
+    event_id: exportId,
+    entity_id: exportId,
+    version: 1,
+    payload: {
+      userId: viewer,
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+    },
+  };
+  const parts: unknown[] = [];
+  const storage = {
+    async headObject() {
+      return undefined;
+    },
+    async putStream(_key: string, stream: AsyncIterable<Uint8Array>) {
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      parts.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    },
+    async deleteObject() {},
+  };
+  await writeExportPart(db, storage, 'content', exportProjection, event);
+  await writeExportPart(db, storage, 'content', exportProjection, event);
+  expect(parts).toEqual([
+    expect.objectContaining({
+      savedPosts: [{ post_id: anonymous.id, saved_at: expect.any(String) }],
+    }),
+  ]);
+  expect(JSON.stringify(parts)).not.toContain(owner);
+  await posts.setSaved(other, anonymous.id, false);
+  expect(await posts.listCollection(other, undefined, 10, saved)).toEqual([]);
+  expect(await posts.setSaved(viewer, named.id, true)).toBe(true);
+  const bookmark = (
+    await posts.listCollection(viewer, undefined, 1, saved)
+  )[0]!;
+  expect(bookmark.post.saved).toBe(true);
+  expect(
+    await posts.listCollection(viewer, bookmark.position, 1, saved),
+  ).toHaveLength(1);
+
+  blocked = true;
+  expect(await posts.search(viewer, 'tim kiem', 5)).toEqual([
+    expect.objectContaining({ id: anonymous.id, author: null, mine: false }),
+  ]);
+  expect(
+    (await posts.listCollection(viewer, undefined, 10, tag)).map(
+      ({ post }) => post.id,
+    ),
+  ).toEqual([anonymous.id]);
+  expect(await posts.trending(viewer, schoolId, 24, 10)).toEqual([
+    { key: 'de_thi', display: 'Đề_Thi', count: 1 },
+  ]);
+  expect(
+    (await posts.listCollection(viewer, undefined, 10, saved)).map(
+      ({ post }) => post.id,
+    ),
+  ).toEqual([anonymous.id]);
+  hasSchool = false;
+  expect(await posts.listCollection(viewer, undefined, 10, saved)).toEqual([]);
+  hasSchool = true;
+  expect(await posts.edit(owner, anonymous.id, 'Cách tìm kiếm #Mới')).toBe(
+    true,
+  );
+  expect(await posts.listCollection(viewer, undefined, 10, tag)).toEqual([]);
+  expect((await posts.search(viewer, '#moi', 5))[0]?.hashtags).toEqual([
+    { key: 'moi', display: 'Mới' },
+  ]);
+  const eventId = randomUUID();
+  await eraseUser(db, viewer, eventId);
+  await eraseUser(db, viewer, eventId);
+  expect(await db.execute(exportProjection(viewer).savedPosts)).toEqual([]);
+  expect(await posts.setSaved(viewer, anonymous.id, true)).toBe(false);
+}, 120_000);
 
 it('lọc cùng phạm vi cho feed, bài, bình luận, cảm xúc và báo cáo', async ({
   onTestFinished,
@@ -104,6 +300,30 @@ it('lọc cùng phạm vi cho feed, bài, bình luận, cảm xúc và báo cáo
   const groupPost = await make(groupMembers, 'group', groupId);
   const spacePost = await make(groupMembers, 'group', groupId, spaceId);
   const followerPost = await make(followers, null, null);
+  const profile = {
+    kind: 'profile',
+    accountId: randomUUID(),
+    ownerId: owner,
+  } as const;
+  expect(
+    (await posts.listCollection(follower, undefined, 10, profile)).map(
+      ({ post }) => post.id,
+    ),
+  ).toEqual([followerPost.id]);
+  expect(await posts.listCollection(blocked, undefined, 10, profile)).toEqual(
+    [],
+  );
+  expect(await posts.guestPreview(publicPost.id, () => false)).toBeUndefined();
+  expect(
+    await posts.guestPreview(publicPost.id, (id) => id === schoolId),
+  ).toEqual({
+    id: publicPost.id,
+    body: 'public',
+    author: null,
+    confessionNumber: publicPost.confessionNumber,
+  });
+  expect(await posts.guestPreview(schoolPost.id, () => true)).toBeUndefined();
+  expect(await posts.guestPreview(followerPost.id, () => true)).toBeUndefined();
   const all = [
     publicPost,
     schoolPost,
@@ -326,6 +546,7 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     '0007_media.sql',
     '0008_act_as.sql',
     '0010_post_audiences.sql',
+    '0011_post_discovery.sql',
   ]) {
     await migrate(db, file);
   }
@@ -355,6 +576,21 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     'Tên hiển thị',
   );
   expect(named.author).toEqual({ id: owner, displayName: 'Tên hiển thị' });
+  const profile = { accountId: randomUUID(), ownerId: owner };
+  const profilePosts = await posts.listCollection(admin, undefined, 10, {
+    kind: 'profile',
+    ...profile,
+  });
+  expect(profilePosts.map(({ post }) => post.id)).toEqual([named.id]);
+  expect(profilePosts[0]?.post.saved).toBe(false);
+  expect((await posts.guestProfilePosts(profile, 1))[0]).not.toHaveProperty(
+    'saved',
+  );
+  expect(
+    (await posts.guestProfilePosts(profile, 1)).map(({ id }) => id),
+  ).toEqual([named.id]);
+  expect(await posts.guestProfilePosts(profile, 0)).toEqual([]);
+  expect(await posts.guestPreview(secret.id, () => true)).toBeUndefined();
   const exact = '2026-12-03T09:47:31.123Z';
   await db.execute(sql`UPDATE posts SET created_at = ${exact}::timestamptz`);
   const listed = await posts.list(owner, undefined, 10, 'visible');
@@ -523,6 +759,7 @@ it('gắn ảnh vào bài ẩn danh và phát trạng thái ảnh theo phiên b�
       '0007_media.sql',
       '0008_act_as.sql',
       '0010_post_audiences.sql',
+      '0011_post_discovery.sql',
     ])
       await migrate(db, file);
     const reserve = vi.fn(async () => false);

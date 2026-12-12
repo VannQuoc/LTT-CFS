@@ -40,6 +40,7 @@ export function mentionTokens(body: string, limit: number) {
 
 export function createMentionLookup(
   options: ReturnType<typeof env.read>,
+  timeoutMs: () => number,
 ): Lookup {
   const route = communityRoutes.mentionLookup;
   const sign = createServiceTokenSigner('content', options.SERVICE_SIGNING_KEY);
@@ -56,7 +57,7 @@ export function createMentionLookup(
         },
         body: JSON.stringify(query),
         redirect: 'error',
-        signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs()),
       },
     );
     if (!response.ok) {

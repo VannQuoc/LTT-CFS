@@ -19,6 +19,8 @@ import { Groups } from '../../src/modules/groups/application/groups.js';
 import { hashInviteCode } from '../../src/modules/groups/infrastructure/invite-code.js';
 import { registerGroupRoutes } from '../../src/modules/groups/http/routes.js';
 import { PgGroups } from '../../src/modules/groups/infrastructure/pg-groups.js';
+import { PgAudience } from '../../src/modules/audience/infrastructure/pg-audience.js';
+import { communitySearch } from '../../src/modules/search/infrastructure/pg-search.js';
 import { TestGroupSettings } from '../group-settings.js';
 
 let db: ServiceDatabase;
@@ -47,6 +49,9 @@ beforeAll(async () => {
       '0003_moderation_tags_badges.sql',
       '0004_relations.sql',
       '0005_change_events.sql',
+      '0009_search.sql',
+      '0010_profile_social_links.sql',
+      '0012_profile_media.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${name}`, import.meta.url),
@@ -97,6 +102,43 @@ async function assign(group: string, user: string, position: number) {
   await db.execute(sql`INSERT INTO member_roles (group_id, user_id, role_id)
     SELECT group_id, ${user}, id FROM roles WHERE group_id = ${group} AND position = ${position}`);
 }
+
+it('tìm tài khoản không dấu và chỉ trả nhóm đang có quyền xem', async () => {
+  const group = await setup();
+  const outsider = randomUUID();
+  const account = await accounts.getOrCreateMine(group.owner);
+  await db.execute(
+    sql`UPDATE accounts SET display_name = 'Đặng Ánh' WHERE id = ${account.id}`,
+  );
+  let discoverable = true;
+  const search = communitySearch(
+    db,
+    new PgAudience(db),
+    async () => discoverable,
+    () => 100,
+  );
+  expect(await search.accounts(outsider, 'dang anh', 1)).toEqual([
+    { id: account.id, handle: account.handle, displayName: 'Đặng Ánh' },
+  ]);
+  expect(await search.accounts(outsider, account.handle, 1)).toEqual([
+    expect.objectContaining({ id: account.id }),
+  ]);
+  discoverable = false;
+  expect(await search.accounts(outsider, 'dang anh', 1)).toEqual([]);
+  discoverable = true;
+  await db.execute(
+    sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${outsider}, ${group.owner})`,
+  );
+  expect(await search.accounts(outsider, 'dang anh', 1)).toEqual([]);
+  expect(await search.groups(outsider, 'nhom thu', 10)).toEqual([]);
+  expect(await search.groups(group.owner, 'nhom thu', 10)).toEqual([
+    { id: group.id, name: 'Nhóm thử', schoolId: group.school },
+  ]);
+  await db.execute(
+    sql`UPDATE groups SET status = 'archived' WHERE id = ${group.id}`,
+  );
+  expect(await search.groups(group.owner, 'nhom thu', 10)).toEqual([]);
+});
 
 async function request(owner: string, id: string, actor: string) {
   expect(await groups.join(actor, id)).toEqual({ status: 'pending' });

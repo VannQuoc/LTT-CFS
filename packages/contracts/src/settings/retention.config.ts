@@ -98,7 +98,7 @@ export const retentionConfig = defineConfigSection(
       30,
       'Nhật ký email',
       'Thời gian giữ nhật ký gửi email.',
-      ['notification'],
+      ['notification', 'identity'],
       { unit: 'ngày' },
     ),
     'retention.dataExportDays': config(

@@ -6,6 +6,35 @@ export const contentConfig = defineConfigSection(
   'content',
   'Bài viết và confession',
   {
+    'content.hashtag.maxPerPost': config(
+      z.int().min(0).max(50),
+      10,
+      'Giới hạn hashtag',
+      'Số hashtag khác nhau được lập chỉ mục cho mỗi bài.',
+      ['content'],
+    ),
+    'content.hashtag.trendingWindowHours': config(
+      z.int().min(1).max(720),
+      168,
+      'Cửa sổ hashtag thịnh hành',
+      'Chỉ đếm các bài đăng trong số giờ này.',
+      ['content'],
+      { unit: 'giờ' },
+    ),
+    'content.hashtag.trendingLimit': config(
+      z.int().min(1).max(100),
+      10,
+      'Giới hạn hashtag thịnh hành',
+      'Số hashtag tối đa mỗi lần đọc.',
+      ['content'],
+    ),
+    'content.search.maxResults': config(
+      z.int().min(1).max(100),
+      20,
+      'Giới hạn kết quả tìm kiếm',
+      'Số kết quả tối đa trên mỗi loại tìm kiếm.',
+      ['content', 'community', 'campus'],
+    ),
     'content.moderation.contextComments': config(
       z.int().min(0).max(20),
       5,

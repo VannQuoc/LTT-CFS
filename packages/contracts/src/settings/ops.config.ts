@@ -2,6 +2,22 @@ import { z } from 'zod';
 import { config, defineConfigSection } from './registry.js';
 
 export const opsConfig = defineConfigSection('ops', 'Vận hành', {
+  'ops.serviceHttp.timeoutMs': config(
+    z.int().min(100).max(60000),
+    5000,
+    'Hạn HTTP giữa các service',
+    'Thời gian tối đa cho HTTP nội bộ của Content, Campus, Moderation, Notification và Settings.',
+    ['content', 'campus', 'moderation', 'notification', 'settings'],
+    { unit: 'ms' },
+  ),
+  'ops.settings.reconcileMs': config(
+    z.int().min(1000).max(3600000),
+    30000,
+    'Chu kỳ đối soát cấu hình',
+    'Khoảng chờ giữa các lần đồng bộ lại cấu hình và tuỳ chọn sang KV.',
+    ['settings'],
+    { unit: 'ms' },
+  ),
   'ops.gateway.upstreamTimeoutMs': config(
     z.int().min(100).max(30000),
     5000,
@@ -25,6 +41,13 @@ export const opsConfig = defineConfigSection('ops', 'Vận hành', {
     'Số byte UTF-8 tối đa của tệp nhập cài đặt.',
     ['settings'],
     { unit: 'byte' },
+  ),
+  'ops.settings.historyPageSize': config(
+    z.int().min(1).max(100),
+    25,
+    'Cỡ trang lịch sử cấu hình',
+    'Số bản ghi lịch sử mặc định trong web quản trị và CLI loopback.',
+    ['settings'],
   ),
   'ops.maintenance.banner': config(
     z.string(),

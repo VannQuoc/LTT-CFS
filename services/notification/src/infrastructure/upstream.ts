@@ -5,6 +5,8 @@ import {
   contentNotificationResult,
   contentNotificationRoute,
   internalRoutes,
+  emailRoutes,
+  notificationEmailResult,
   moderationNotificationRecipients,
   moderationNotificationRoute,
   notificationRecipientResult,
@@ -12,12 +14,16 @@ import {
 import type {
   contentNotificationQuery,
   InternalRouteDefinition,
+  notificationEmailDelivery,
 } from '@ltt/contracts';
 import { createServiceTokenSigner } from '@ltt/service-kit';
 import type { z } from 'zod';
 import type { env } from '../env.js';
 
-export function createUpstream(options: ReturnType<typeof env.read>) {
+export function createUpstream(
+  options: ReturnType<typeof env.read>,
+  timeoutMs: () => number,
+) {
   const sign = createServiceTokenSigner(
     'notification',
     options.SERVICE_SIGNING_KEY,
@@ -36,7 +42,7 @@ export function createUpstream(options: ReturnType<typeof env.read>) {
       method: route.method,
       headers: { 'x-service-token': sign(route.target) },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
     if (!result.ok) {
       await result.body?.cancel();
@@ -45,6 +51,32 @@ export function createUpstream(options: ReturnType<typeof env.read>) {
     return schema.parse(await result.json());
   }
   return {
+    async deliverEmail(
+      input: z.infer<typeof notificationEmailDelivery>,
+      timeoutMs: number,
+    ) {
+      const route = emailRoutes.deliver;
+      if (!internalRoutes.allows(route.target, route, 'notification'))
+        throw new Error('Tuyến gửi email chưa được cấp.');
+      const response = await fetch(
+        new URL(route.path, options.IDENTITY_ORIGIN ?? 'http://identity:3000'),
+        {
+          method: route.method,
+          headers: {
+            'x-service-token': sign(route.target),
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(input),
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeoutMs),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error('Tuyến gửi email không khả dụng.');
+      }
+      return notificationEmailResult.parse(await response.json());
+    },
     loadReports: (caseId: string, closedAt: string) =>
       get(
         moderationNotificationRoute,

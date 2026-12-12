@@ -2,10 +2,19 @@ import { z } from 'zod';
 import { createRegistry } from './registry.js';
 import { authConfig, identityConfig } from './auth.config.js';
 import { campusConfig, campusFeatures } from './campus.config.js';
-import { communityConfig } from './community.config.js';
+import {
+  communityConfig,
+  communityRolePresetConstraint,
+} from './community.config.js';
+import {
+  confessionGuestFeatures,
+  profileConfig,
+  profileFeatures,
+  webGuestConfig,
+} from './discovery.settings.js';
 import { contentConfig } from './content.config.js';
 import { displayConfig } from './display.config.js';
-import { emailConfig } from './email.config.js';
+import { emailConfig, emailFeatures } from './email.config.js';
 import { feedConfig } from './feed.config.js';
 import { mediaConfig } from './media.config.js';
 import { messagingConfig } from './messaging.config.js';
@@ -26,14 +35,20 @@ import { releaseFeatures } from './release.features.js';
 import { safetyFeatures } from './safety.features.js';
 
 export * from './registry.js';
+export * from './admin-metadata.js';
 export { scannerThresholds } from './media.config.js';
-export const configConstraints = [mediaConfig.constraint];
+export const configConstraints = [
+  mediaConfig.constraint,
+  communityRolePresetConstraint,
+];
 
 export const configSections = [
   authConfig,
   identityConfig,
   campusConfig,
   communityConfig,
+  profileConfig,
+  webGuestConfig,
   contentConfig,
   displayConfig,
   emailConfig,
@@ -50,9 +65,12 @@ export const configSections = [
 export const featureSections = [
   authFeatures,
   contentFeatures,
+  confessionGuestFeatures,
+  profileFeatures,
   displayFeatures,
   groupFeatures,
   notificationFeatures,
+  emailFeatures,
   campusFeatures,
   opsFeatures,
   privacyFeatures,

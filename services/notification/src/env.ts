@@ -61,6 +61,12 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ của Community.',
   },
+  IDENTITY_ORIGIN: {
+    schema: httpOrigin,
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Identity.',
+  },
   MODERATION_ORIGIN: {
     schema: httpOrigin,
     required: false,

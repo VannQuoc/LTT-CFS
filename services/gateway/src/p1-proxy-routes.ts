@@ -36,6 +36,12 @@ import {
   reactionSummaries,
   reactionSummary,
   setReaction,
+  hashtagParams,
+  handleParams,
+  postSearchResults,
+  searchQuery,
+  searchSchoolParams,
+  trendingHashtags,
 } from '@ltt/contracts';
 import type {
   communityRoutes,
@@ -45,6 +51,7 @@ import type {
   campusRoutes,
   notificationRoutes,
   mediaRoutes,
+  emailRoutes,
 } from '@ltt/contracts';
 import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
@@ -61,6 +68,8 @@ type NotificationUpstream =
 type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];
 type MediaUpstream = (typeof mediaRoutes)[keyof typeof mediaRoutes];
 type SettingsUpstream = (typeof settingsHttpRoutes)[number];
+type EmailUpstream = (typeof emailRoutes)[
+  'webhook' | 'verifyUnsubscribe' | 'unsubscribe'];
 type CallOptions = Parameters<ReturnType<typeof createInternalHttp>>[2];
 type ProxyDefinition =
   | (typeof identityGatewayRoutes)[keyof typeof identityGatewayRoutes]
@@ -74,6 +83,7 @@ type ProxyDefinition =
         | NotificationUpstream
         | CampusUpstream
         | MediaUpstream
+        | EmailUpstream
       )['target'];
       method: (
         | Upstream
@@ -83,8 +93,10 @@ type ProxyDefinition =
         | NotificationUpstream
         | CampusUpstream
         | MediaUpstream
+        | EmailUpstream
       )['method'];
       spacePermission?: { flag: 'MANAGE_ROLES'; spaceParam: 'spaceId' };
+      guest?: boolean;
       route:
         | Upstream
         | CommunityUpstream
@@ -92,7 +104,8 @@ type ProxyDefinition =
         | ModerationUpstream
         | NotificationUpstream
         | CampusUpstream
-        | MediaUpstream;
+        | MediaUpstream
+        | EmailUpstream;
     };
 
 export type ExposeRoute = (
@@ -100,12 +113,15 @@ export type ExposeRoute = (
   handler: (
     request: FastifyRequest,
     reply: FastifyReply,
-    send: (options?: CallOptions, route?: Upstream) => Promise<Response>,
+    send: (
+      options?: CallOptions,
+      route?: Upstream | EmailUpstream,
+    ) => Promise<Response>,
+    userId?: string,
   ) => Promise<unknown>,
   p1?: boolean,
-  prepare?: (
-    request: FastifyRequest,
-  ) => Exclude<CallOptions, undefined> | undefined,
+  prepare?: (request: FastifyRequest) => CallOptions | Promise<CallOptions>,
+  scope?: Parameters<import('@ltt/service-kit').ServiceDefinition['routes']>[0],
 ) => void;
 
 function invalid(reply: FastifyReply) {
@@ -133,6 +149,93 @@ function emptyInput(request: FastifyRequest) {
 }
 
 export function registerP1Proxies(expose: ExposeRoute) {
+  for (const [path, route] of [
+    [p1Paths.savedPosts, p1Routes.savedPosts],
+    [p1Paths.hashtagFeed, p1Routes.hashtagFeed],
+    [p1Paths.profilePosts, p1Routes.profilePosts],
+  ] as const) {
+    expose(
+      upstreamRoute(path, route),
+      async (_request, reply, send) => {
+        const response = await send();
+        return response.ok
+          ? reply.send(feedPage.parse(await response.json()))
+          : reply;
+      },
+      true,
+      (request) => {
+        const query = feedQuery.safeParse(request.query);
+        const params =
+          route === p1Routes.profilePosts
+            ? handleParams.safeParse(request.params)
+            : hashtagParams.safeParse(request.params);
+        if (
+          !query.success ||
+          (route !== p1Routes.savedPosts && !params.success) ||
+          request.body !== undefined
+        )
+          return;
+        const { cursor, limit } = query.data;
+        return {
+          ...(params.success && { params: params.data }),
+          query: {
+            ...(cursor && { cursor }),
+            ...(limit !== undefined && { limit: String(limit) }),
+          },
+        };
+      },
+    );
+  }
+  for (const route of [p1Routes.savePost, p1Routes.unsavePost]) {
+    expose(
+      upstreamRoute(p1Paths.savedPost, route),
+      async (_request, reply, send) => {
+        const response = await send();
+        if (!response.ok) return reply;
+        if (response.status !== 204) {
+          await response.body?.cancel();
+          throw new Error('Phản hồi cập nhật bài đã lưu không hợp lệ.');
+        }
+        return reply.code(204).send();
+      },
+      true,
+      (request) => {
+        const params = postParams.safeParse(request.params);
+        if (params.success && emptyInput(request))
+          return { params: params.data };
+      },
+    );
+  }
+  expose(
+    upstreamRoute(p1Paths.trendingHashtags, p1Routes.trendingHashtags),
+    async (_request, reply, send) => {
+      const response = await send();
+      return response.ok
+        ? reply.send(trendingHashtags.parse(await response.json()))
+        : reply;
+    },
+    true,
+    (request) => {
+      const params = searchSchoolParams.safeParse(request.params);
+      if (params.success && emptyInput(request)) return { params: params.data };
+    },
+  );
+  expose(
+    upstreamRoute(p1Paths.searchPosts, p1Routes.searchPosts),
+    async (_request, reply, send) => {
+      const response = await send();
+      return response.ok
+        ? reply.send(postSearchResults.parse(await response.json()))
+        : reply;
+    },
+    true,
+    (request) => {
+      const query = searchQuery.safeParse(request.query);
+      if (!query.success || request.body !== undefined) return;
+      const { q, limit } = query.data;
+      return { query: { q, ...(limit && { limit }) } };
+    },
+  );
   for (const route of [p1Routes.requestExport, p1Routes.exportState]) {
     expose(
       upstreamRoute(p1Paths.exportState, route),

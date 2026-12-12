@@ -10,7 +10,7 @@ import { createServiceTokenSigner } from '@ltt/service-kit';
 export function createMediaClient(
   origin: string,
   signingKey: string,
-  timeoutMs: number,
+  timeoutMs: () => number,
 ) {
   const sign = createServiceTokenSigner('content', signingKey);
   async function call<R>(
@@ -28,7 +28,7 @@ export function createMediaClient(
       },
       body: JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
     if (!response.ok) {
       await response.body?.cancel();

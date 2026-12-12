@@ -101,6 +101,8 @@ describe('hợp đồng tài khoản Community', () => {
   it('đăng ký quyền của từng tuyến và lỗi xung đột', () => {
     for (const definition of Object.values(communityRoutes)) {
       const mentionLookup = definition === communityRoutes.mentionLookup;
+      const campusReviewerNames =
+        definition === communityRoutes.campusReviewerNames;
       const moderationOnly = definition === communityRoutes.moderationCommand;
       const notificationRecipient =
         definition === communityRoutes.notificationRecipient;
@@ -108,7 +110,14 @@ describe('hợp đồng tài khoản Community', () => {
         internalRoutes.allows('community', definition, 'notification'),
       ).toBe(notificationRecipient);
       expect(internalRoutes.allows('community', definition, 'gateway')).toBe(
-        !moderationOnly && !notificationRecipient && !mentionLookup,
+        !moderationOnly &&
+          !notificationRecipient &&
+          !mentionLookup &&
+          !campusReviewerNames &&
+          definition !== communityRoutes.profilePostTarget,
+      );
+      expect(internalRoutes.allows('community', definition, 'campus')).toBe(
+        campusReviewerNames || definition === communityRoutes.permissionCheck,
       );
       expect(internalRoutes.allows('community', definition, 'moderation')).toBe(
         moderationOnly || definition === communityRoutes.permissionCheck,
@@ -118,17 +127,23 @@ describe('hợp đồng tài khoản Community', () => {
         definition === communityRoutes.permissionCheck ||
         definition === communityRoutes.managerPermission ||
         definition === communityRoutes.audienceKeys ||
+        definition === communityRoutes.profilePostTarget ||
         notificationRecipient ||
         mentionLookup;
       expect(internalRoutes.allows('community', definition, 'content')).toBe(
         contentAllowed,
       );
       expect(definition.permission).toBe(
-        contentAllowed || moderationOnly
+        contentAllowed ||
+          moderationOnly ||
+          campusReviewerNames ||
+          definition === communityRoutes.guestProfilePreview
           ? 'SERVICE'
-          : definition.path.startsWith('/internal/v1/admin/')
-            ? 'SYSTEM_ADMIN'
-            : 'OWN_SESSION',
+          : definition === communityRoutes.resolveGuestShare
+            ? 'PUBLIC'
+            : definition.path.startsWith('/internal/v1/admin/')
+              ? 'SYSTEM_ADMIN'
+              : 'OWN_SESSION',
       );
     }
     expect(p1Problem.parse(p1Failure('p1.conflict')).status).toBe(409);

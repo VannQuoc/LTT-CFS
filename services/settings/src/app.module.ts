@@ -33,7 +33,10 @@ import {
   PgSettingsStore,
   settingsRows,
 } from './modules/settings/infrastructure/pg-settings.js';
-import { registerSettingsRoutes } from './modules/settings/http/routes.js';
+import {
+  registerEmailUnsubscribe,
+  registerSettingsRoutes,
+} from './modules/settings/http/routes.js';
 import { createSettingsAuthorization } from './modules/settings/infrastructure/authorization.js';
 import {
   erasureConsumer,
@@ -54,10 +57,14 @@ export function createSettingsService(
   let svcstat: KV | undefined;
   let syncUser:
     ((userId: string, tx?: DbSession) => Promise<boolean>) | undefined;
-  const auth = createSettingsAuthorization(options, async (kid) => {
-    if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
-    return keyFor(kid);
-  });
+  const auth = createSettingsAuthorization(
+    options,
+    async (kid) => {
+      if (!keyFor) throw new Error('Nguồn JWKS chưa sẵn sàng.');
+      return keyFor(kid);
+    },
+    () => store.operationalNumber('ops.serviceHttp.timeoutMs'),
+  );
   const dependencies = createDependencies(options);
   let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
@@ -76,6 +83,11 @@ export function createSettingsService(
 
   return {
     routes(server) {
+      const syncPreferences = (userId: string) => {
+        if (!syncUser) throw new Error('Chưa kết nối uprefs.');
+        return syncUser(userId);
+      };
+      registerEmailUnsubscribe(server, auth, prefs, syncPreferences);
       registerSettingsRoutes(server, {
         auth,
         store,
@@ -83,10 +95,7 @@ export function createSettingsService(
         useCase,
         environment: options.APP_ENV,
         operatorToken: options.OPERATOR_TOKEN,
-        syncPreferences(userId) {
-          if (!syncUser) throw new Error('Chưa kết nối uprefs.');
-          return syncUser(userId);
-        },
+        syncPreferences,
         async status() {
           if (!svcstat) throw new Error('Chưa kết nối svcstat.');
           const instances = [];
@@ -228,8 +237,16 @@ export function createSettingsService(
       );
       track(
         (async () => {
+          let interval = options.SETTINGS_RECONCILE_MS;
           while (!signal.aborted) {
-            await waitBetweenRuns(options.SETTINGS_RECONCILE_MS, signal);
+            try {
+              interval = await store.operationalNumber(
+                'ops.settings.reconcileMs',
+              );
+            } catch {
+              failed();
+            }
+            await waitBetweenRuns(interval, signal);
             if (signal.aborted) break;
             try {
               await reconcile();

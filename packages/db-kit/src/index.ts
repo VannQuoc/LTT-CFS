@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { SQLWrapper } from 'drizzle-orm';
+import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import type { MigrationConfig } from 'drizzle-orm/migrator';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -39,4 +39,16 @@ export async function runMigrations(
 
 export function isUnexpired(expiresAt: SQLWrapper) {
   return sql`(${expiresAt} IS NULL OR ${expiresAt} > now())`;
+}
+
+export function textSearch(value: SQL, query: string) {
+  const document = sql`public.search_fold(${value})`;
+  const term = sql`public.search_fold(${query})`;
+  const vector = sql`to_tsvector('simple', ${document})`;
+  const terms = sql`plainto_tsquery('simple', ${term})`;
+  return {
+    matches: sql`(${vector} @@ ${terms} OR ${term} OPERATOR(public.<%) ${document})`,
+    rank: sql`(${document} = ${term}) DESC, (strpos(${document}, ${term}) > 0) DESC,
+      ts_rank(${vector}, ${terms}) DESC, public.word_similarity(${term}, ${document}) DESC`,
+  };
 }

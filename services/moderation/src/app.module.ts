@@ -56,10 +56,14 @@ export function createModerationService(
   );
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const auth = () =>
-    createUpstream(options, (kid) => {
-      if (!keyFor) throw new Error('Nguồn khoá chưa sẵn sàng.');
-      return keyFor(kid);
-    });
+    createUpstream(
+      options,
+      (kid) => {
+        if (!keyFor) throw new Error('Nguồn khoá chưa sẵn sàng.');
+        return keyFor(kid);
+      },
+      () => settings.get('ops.serviceHttp.timeoutMs'),
+    );
   let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   const failed = () => logger.log('error', 'service.backgroundFailed');

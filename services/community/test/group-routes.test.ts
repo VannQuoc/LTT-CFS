@@ -40,6 +40,7 @@ it('xác thực từng tuyến nhóm trước khi đọc hay ghi và kiểm tra 
   try {
     const routes = Object.values(communityRoutes).filter(
       (route) =>
+        route !== communityRoutes.searchGroups &&
         /\/(?:groups|schools|invites|join-requests)(?:\/|$)/u.test(
           route.path,
         ) &&

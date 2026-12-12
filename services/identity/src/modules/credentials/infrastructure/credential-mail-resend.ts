@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { Resend } from 'resend';
+import type { CreateEmailOptions } from 'resend';
 import type {
   CredentialMailMessage,
   MailTransport,
@@ -8,7 +9,7 @@ import type {
 
 type RetryPolicy = { timeoutMs: number; retries: number; retryDelayMs: number };
 
-function escapeHtml(value: string) {
+export function escapeHtml(value: string) {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -68,25 +69,68 @@ function render(message: CredentialMailMessage, origin: string) {
   }
 }
 
-export function createCredentialMailResend(options: {
+type SenderOptions = {
   apiKey: string;
-  from: string;
-  origin: string;
-  hashKey: string;
+  from: string | (() => string | null);
   policy: () => RetryPolicy;
-}): MailTransport {
+};
+type ResendMessage = Pick<CreateEmailOptions, 'to' | 'headers'> & {
+  subject: string;
+  text: string;
+  html: string;
+};
+
+export function createResendSender(options: SenderOptions) {
   const resend = new Resend(options.apiKey, {
     baseUrl: 'https://api.resend.com',
   });
+  return async (
+    message: ResendMessage,
+    idempotencyKey: string,
+    savedFrom?: string | null,
+  ) => {
+    const { timeoutMs, retries, retryDelayMs } = options.policy();
+    const from =
+      savedFrom ??
+      (typeof options.from === 'function' ? options.from() : options.from);
+    if (!from) throw new Error('Chưa có địa chỉ gửi email.');
+    const payload = { ...message, from };
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const response = await resend.emails
+        .send(payload, {
+          idempotencyKey,
+          signal: AbortSignal.timeout(timeoutMs),
+        })
+        .catch(() => undefined);
+      if (response?.data) return;
+      const status = response?.error?.statusCode;
+      const retryable =
+        status == null ||
+        status === 429 ||
+        status >= 500 ||
+        response?.error?.name === 'concurrent_idempotent_requests';
+      if (!retryable || attempt === retries) break;
+      await setTimeout(retryDelayMs);
+    }
+    throw new Error('Không gửi được email giao dịch.');
+  };
+}
 
+export function createCredentialMailResend(
+  options: SenderOptions & {
+    origin: string;
+    hashKey: string;
+  },
+): MailTransport {
+  return credentialResendTransport(createResendSender(options), options);
+}
+
+export function credentialResendTransport(
+  send: ReturnType<typeof createResendSender>,
+  options: { origin: string; hashKey: string },
+): MailTransport {
   return {
-    async send(message) {
-      const { timeoutMs, retries, retryDelayMs } = options.policy();
-      const payload = {
-        ...render(message, options.origin),
-        from: options.from,
-        to: [message.email],
-      };
+    send(message) {
       const idempotencyKey =
         'deliveryId' in message
           ? createHmac('sha256', options.hashKey)
@@ -99,25 +143,10 @@ export function createCredentialMailResend(options: {
               )
               .digest('hex')
           : randomUUID();
-
-      for (let attempt = 0; attempt <= retries; attempt++) {
-        const response = await resend.emails
-          .send(payload, {
-            idempotencyKey,
-            signal: AbortSignal.timeout(timeoutMs),
-          })
-          .catch(() => undefined);
-        if (response?.data) return;
-        const status = response?.error?.statusCode;
-        const retryable =
-          status == null ||
-          status === 429 ||
-          status >= 500 ||
-          response?.error?.name === 'concurrent_idempotent_requests';
-        if (!retryable || attempt === retries) break;
-        await setTimeout(retryDelayMs);
-      }
-      throw new Error('Không gửi được email giao dịch.');
+      return send(
+        { ...render(message, options.origin), to: [message.email] },
+        idempotencyKey,
+      );
     },
   };
 }

@@ -1,5 +1,25 @@
 # API Community
 
+## Trường và nhóm của tôi
+
+`GET /api/community/me/memberships` yêu cầu access token và cờ `OWN_SESSION`. Gateway và Community lấy người xem từ phiên. Trang kế tiếp dùng `?after=<nextCursor>`, kích thước lấy từ `community.group.pageSize`. Ví dụ phản hồi `200`.
+
+```json
+{
+  "items": [{
+    "id": "01900000-0000-7000-8000-000000000003",
+    "type": "club",
+    "name": "Câu lạc bộ sách",
+    "roleNames": ["Thành viên"],
+    "canPost": true,
+    "canPostAnonymously": false
+  }],
+  "nextCursor": null
+}
+```
+
+`roleNames` liệt kê vai đã gán trực tiếp. Quyền đăng tính theo vai hiện hành, vai mặc định và thời hạn hạn chế ở cấp nhóm. Đích đăng trong một không gian cụ thể tiếp tục kiểm tra quyền ghi đè của không gian tại lúc đăng. Trang bỏ nhóm lưu trữ hoặc tư cách đã bị cấm/xóa.
+
 Các tuyến trong bảng đã được mở qua Gateway ở T12.7b. Gửi `Authorization: Bearer <access-token>`. Gateway chuyển tiếp bearer cùng `X-Service-Token`, kiểm tra quyền quản trị hệ thống và MFA trước khi gọi tuyến `SYSTEM_ADMIN` và đặt `Cache-Control: no-store` trên phản hồi. Các tuyến `SERVICE` chỉ dùng nội bộ.
 
 Danh sách đường dẫn công khai theo `communityPaths` và `communityRoutes` trong Contracts.
@@ -85,6 +105,8 @@ Danh sách đường dẫn công khai theo `communityPaths` và `communityRoutes
 
 ## Tài khoản và hồ sơ
 
+Xem [hồ sơ cơ bản, liên kết chia sẻ và mã mời đăng ký](profiles-and-guest.md) để biết trường ảnh, liên kết và quy tắc đọc hồ sơ F04a.
+
 | Phương thức | Đường dẫn Gateway | Đường dẫn nội bộ | Quyền | Kết quả |
 |---|---|---|---|---|
 | GET | `/api/community/me/account` | `/internal/v1/community/me/account` | `OWN_SESSION` | 200, hồ sơ của tôi |
@@ -98,10 +120,10 @@ Danh sách đường dẫn công khai theo `communityPaths` và `communityRoutes
 | POST | `/api/admin/community/accounts` | `/internal/v1/admin/community/accounts` | `SYSTEM_ADMIN` | 201, trang vừa tạo |
 
 - DTO tài khoản gồm `id` (UUIDv7), `type`, `handle`, `displayName`, `bio` và `schoolId` (UUID hoặc `null`). Hai tuyến hồ sơ cá nhân trả thêm `handleChangedAt` (ISO 8601 có múi giờ hoặc `null`).
-- Lần đầu gọi GET hồ sơ tự tạo tài khoản cá nhân. Handle ban đầu có tiền tố `u` và 10 ký tự base32 chữ thường ngẫu nhiên. Tên hiển thị ban đầu dùng handle. PUT nhận ít nhất một trường trong `handle`, `displayName`, `bio`, `schoolId` và trả 404 nếu tài khoản chưa được tạo.
+- Lần đầu gọi GET hồ sơ tự tạo tài khoản cá nhân. Handle ban đầu có tiền tố `u` và 10 ký tự base32 chữ thường ngẫu nhiên. Tên hiển thị ban đầu dùng handle. PUT nhận ít nhất một trường hồ sơ và trả 404 nếu tài khoản chưa được tạo.
 - Handle dài 3–30 ký tự, dùng chữ thường ASCII, chữ số, dấu chấm hoặc gạch dưới. Ký tự đầu và cuối phải là chữ hoặc số. Hai dấu chấm liền nhau bị từ chối. Tuyến tra cứu cắt khoảng trắng hai đầu và chuyển về chữ thường.
 - Handle đang dùng, dành riêng hoặc được giữ cho tài khoản khác trả `p1.conflict` (409). Khi đổi tên, handle cũ được giữ trong `community.handle.reserveDays` ngày, mặc định 30. Chủ cũ có thể lấy lại ngay. Tra tên cũ trả 404. Liên kết mention lưu theo ID vẫn trỏ cùng tài khoản.
-- Độ dài tên và giới thiệu khi sửa hồ sơ do `community.profile.displayNameMaxLength` và `community.profile.bioMaxLength` quy định. Trường tự khai phục vụ gợi ý. Quyền thành viên và quyền xem vẫn phụ thuộc vào dữ liệu nhóm và phân quyền. Có thể xoá khai báo trường bằng `schoolId: null`. Avatar thuộc T14.
+- Độ dài tên và giới thiệu khi sửa hồ sơ do `community.profile.displayNameMaxLength` và `community.profile.bioMaxLength` quy định. Trường tự khai phục vụ gợi ý. Quyền thành viên và quyền xem vẫn phụ thuộc vào dữ liệu nhóm và phân quyền. Có thể xoá khai báo trường bằng `schoolId: null`.
 
 | Năng lực | `personal` | `school_page` | `group_page` | `confession_page` |
 |---|---|---|---|---|
@@ -212,7 +234,7 @@ Các đường dẫn trong bảng dùng tiền tố `/api/community` và quyền
 | `GET /relations?accounts=…` | 200, `{ items }` |
 
 - Chủ tài khoản cá nhân riêng tư duyệt lượt theo dõi mới. Lượt đang hoạt động được giữ khi bật riêng tư. Community xử lý như tài khoản riêng tư nếu không đọc được `privacy.privateAccount`. Trang luôn nhận lượt theo dõi trực tiếp. Hai yêu cầu kết bạn ngược chiều tự tạo một tình bạn.
-- Chặn chỉ áp dụng giữa hai người dùng. Khi chặn, Community gỡ lượt theo dõi, tình bạn và yêu cầu giữa hai người trong cùng giao dịch. Theo dõi hoặc kết bạn qua lượt chặn trả `p1.not_found` (404). Tra cứu theo handle của người chặn trả 404 cho người bị chặn. Tắt tiếng áp dụng cho mọi loại tài khoản và giữ nguyên quan hệ theo dõi.
+- Chặn chỉ áp dụng giữa hai người dùng. Khi chặn, Community gỡ lượt theo dõi, tình bạn và yêu cầu giữa hai người trong cùng giao dịch. Theo dõi, kết bạn hoặc mở hồ sơ qua lượt chặn trả `p1.not_found` (404). Tắt tiếng áp dụng cho mọi loại tài khoản và giữ nguyên quan hệ theo dõi.
 - Chỉ chủ tài khoản và người theo dõi đã được duyệt xem được danh sách theo dõi của tài khoản cá nhân riêng tư. Hai bên trong quan hệ chặn nhận 404 khi mở danh sách theo dõi của nhau. Các trang tài khoản lọc chặn hai chiều theo người xem. Mục `/me/blocks` hiển thị các tài khoản mà chính người xem đã chặn để họ có thể gỡ chặn. Mục yêu cầu chỉ hiển thị yêu cầu đến của người xem.
 - Trang trả `{ items, nextCursor }`, mỗi mục gồm `id`, `type`, `handle`, `displayName`. Gửi lại `nextCursor` làm `cursor` của trang tiếp theo. `limit` nhận từ 1 đến 100, mặc định theo `community.relation.pageSize`. Số đếm tính lượt theo dõi đang hoạt động khi đọc. `following` của trang luôn bằng 0.
 - Đọc lô nhận danh sách UUID tài khoản phân cách bằng dấu phẩy, không trùng và có tối đa `community.relation.maxBatch` mục trong giới hạn hợp đồng 100. Kết quả giữ thứ tự, bỏ tài khoản không tồn tại hoặc không hoạt động. Mỗi mục gồm `accountId`, `following`, `followsMe`, `friend`, `blocked`, `muted`. `followsMe` chỉ báo lượt theo dõi đã hoạt động. `blocked` chỉ báo chặn do người xem thực hiện.

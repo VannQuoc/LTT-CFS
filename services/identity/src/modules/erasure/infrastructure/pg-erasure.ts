@@ -249,6 +249,9 @@ export class PgErasure {
       sql`DELETE FROM password_changed_alerts WHERE user_id = ${userId}`,
     );
     await new PgAuthThrottle(tx, this.hashKey).clearAccount(email);
+    await tx.execute(
+      sql`DELETE FROM signup_invites WHERE issuer_id = ${userId}`,
+    );
     await new PgCredentialRequestLimits(tx, this.hashKey).clearAccount(
       userId,
       email,

@@ -73,6 +73,7 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
     AUTH_HASH_KEY: 'fixture',
     TURNSTILE_SECRET: undefined,
     RESEND_API_KEY: undefined,
+    RESEND_WEBHOOK_SECRET: undefined,
     RESEND_FROM_EMAIL: undefined,
     RESEND_DEBUG: undefined,
     GOOGLE_CLIENT_ID: undefined,

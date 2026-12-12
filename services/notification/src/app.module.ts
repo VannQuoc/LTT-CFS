@@ -4,6 +4,7 @@ import { exportProjection } from './export-projection.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   erasureCompletionSubjects,
+  notificationEmailPreference,
   notificationQuietHours,
 } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
@@ -38,6 +39,8 @@ import { createUpstream } from './infrastructure/upstream.js';
 import { createWebPush } from './infrastructure/web-push.js';
 import { PgPush } from './infrastructure/pg-push.js';
 import { quietHours } from './application/push-policy.js';
+import { emailPolicy } from './application/email-policy.js';
+import { PgEmailQueue } from './infrastructure/pg-email.js';
 import type { env } from './env.js';
 
 export const serviceName = 'notification';
@@ -58,20 +61,29 @@ export function createNotificationService(
   );
   const store = new PgNotifications(database);
   const pushStore = new PgPush(database);
+  const emailQueue = new PgEmailQueue(database);
+  const legacyPushOrigins = new Set(
+    options.PUSH_ORIGINS?.split(',').filter(Boolean),
+  );
   const push =
     options.VAPID_PRIVATE_KEY &&
-    options.VAPID_CONTACT &&
-    options.PUSH_ORIGINS &&
     options.APP_ENV !== 'staging' &&
     options.APP_ENV !== 'drill'
       ? createWebPush(
           options.VAPID_PRIVATE_KEY,
-          options.VAPID_CONTACT,
-          new Set(options.PUSH_ORIGINS.split(',')),
-          options.STARTUP_TIMEOUT_MS,
+          () =>
+            settings.get('notification.push.contact') ?? options.VAPID_CONTACT,
+          () => {
+            const configured = settings.get('notification.push.origins');
+            return configured ? new Set(configured) : legacyPushOrigins;
+          },
+          () => settings.get('notification.push.sendTimeoutMs'),
+          () => settings.get('notification.push.vapidTtlSeconds'),
         )
       : undefined;
-  const upstream = createUpstream(options);
+  const upstream = createUpstream(options, () =>
+    settings.get('ops.serviceHttp.timeoutMs'),
+  );
   const activityStore = new PgActivity(database);
   const registry = new NotificationTypeRegistry([new CaseOutcome()]);
   let exportWorker: Promise<void> | undefined;
@@ -105,12 +117,12 @@ export function createNotificationService(
     },
     async initialize() {
       await database.execute(
-        sql`SELECT 1 FROM notifications, activity_notifications, deleted_notification_posts, erased_recipients, push_subscriptions, push_dispatch, outbox, inbox LIMIT 0`,
+        sql`SELECT 1 FROM notifications, activity_notifications, deleted_notification_posts, erased_recipients, push_subscriptions, push_dispatch, notification_email_queue, outbox, inbox LIMIT 0`,
       );
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
-      const preferences = push && (await openNatsUserPreferences(connection));
+      const preferences = await openNatsUserPreferences(connection);
       const publish = createEventPublisher(
         connection,
         options.STARTUP_TIMEOUT_MS,
@@ -132,6 +144,63 @@ export function createNotificationService(
         ).catch(workerFailed);
       }
       workers = [
+        (async () => {
+          while (!controller.signal.aborted) {
+            try {
+              const batch = await emailQueue.pending(
+                settings.get('email.notification.batchSize'),
+              );
+              for (const { id } of batch) {
+                if (controller.signal.aborted) break;
+                await emailQueue.process(
+                  id,
+                  settings.get('email.notification.maxAgeHours'),
+                  async (job) => {
+                    if (settings.get('email.transport') !== 'resend') return;
+                    try {
+                      const prefs = await preferences(job.recipient);
+                      const quiet = notificationQuietHours.safeParse(
+                        prefs?.['notification.quietHours'],
+                      );
+                      const preference = notificationEmailPreference(job.type);
+                      const policy = emailPolicy(
+                        prefs?.[preference] ?? settings.get(preference),
+                        new Date(),
+                        (quiet.success && quiet.data) || {
+                          start: settings.get(
+                            'notification.push.quietStartHour',
+                          ),
+                          end: settings.get('notification.push.quietEndHour'),
+                        },
+                      );
+                      if (policy.retryAt) return policy.retryAt;
+                      if (
+                        policy.enabled &&
+                        (await upstream.eligible(job.recipient))
+                      )
+                        await upstream.deliverEmail(
+                          job,
+                          settings.get('email.notification.upstreamTimeoutMs'),
+                        );
+                    } catch {
+                      failed();
+                      return new Date(
+                        Date.now() + settings.get('email.notification.retryMs'),
+                      );
+                    }
+                  },
+                );
+              }
+            } catch {
+              failed();
+            }
+            await delay(settings.get('email.notification.pollMs'), undefined, {
+              signal: controller.signal,
+            });
+          }
+        })().catch(() => {
+          if (!controller.signal.aborted) workerFailed();
+        }),
         runDurableConsumer(connection, {
           signal: controller.signal,
           name: consumerName,

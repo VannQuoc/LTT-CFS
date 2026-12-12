@@ -5,6 +5,7 @@ import {
   hasPermission,
   internalRoutes,
   permissionResult,
+  profilePostTarget,
 } from '@ltt/contracts';
 import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -34,12 +35,16 @@ export const publicViewer: Snapshot = {
   accountId: null,
 };
 
-export function createPostAudienceClient(options: Options) {
+export function createPostAudienceClient(
+  options: Options,
+  timeoutMs: () => number,
+) {
   const sign = createServiceTokenSigner('content', options.SERVICE_SIGNING_KEY);
   async function get(
     route:
       | typeof communityRoutes.audienceKeys
-      | typeof communityRoutes.permissionCheck,
+      | typeof communityRoutes.permissionCheck
+      | typeof communityRoutes.profilePostTarget,
     query: Record<string, string>,
   ) {
     if (!internalRoutes.allows(route.target, route, 'content'))
@@ -53,7 +58,7 @@ export function createPostAudienceClient(options: Options) {
       method: route.method,
       headers: { 'x-service-token': sign(route.target) },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
   }
   const lookup: AudienceLookup = async (userId) => {
@@ -142,15 +147,26 @@ export function createPostAudienceClient(options: Options) {
       spaceId: spaceId ?? null,
     };
   };
-  return { lookup, placement };
+  async function profileTarget(key: string, viewerId?: string) {
+    const response = await get(
+      communityRoutes.profilePostTarget,
+      viewerId ? { handle: key, viewerId } : { id: key },
+    );
+    if (response.ok) return profilePostTarget.parse(await response.json());
+    await response.body?.cancel();
+    if (response.status === 404) return;
+    throw new Error('Không đọc được quyền xem hồ sơ.');
+  }
+
+  return { lookup, placement, profileTarget };
 }
 
 export function postAudienceCondition(viewer: Snapshot) {
   const blocked = sql.param(viewer.blockedUserIds);
   return sql`p.audience_key = ANY(${sql.param(viewer.keys)}::text[])
     AND (p.space_id IS NULL OR p.space_id = ANY(${sql.param(viewer.spaces)}::uuid[]))
-    AND NOT coalesce(p.actor_user_id = ANY(${blocked}::uuid[])
-      OR (NOT p.anonymous AND p.author_account_id IS NULL AND p.author_id = ANY(${blocked}::uuid[])), false)`;
+    AND (p.anonymous OR NOT coalesce(p.actor_user_id = ANY(${blocked}::uuid[])
+      OR (p.author_account_id IS NULL AND p.author_id = ANY(${blocked}::uuid[])), false))`;
   // D-052: chặn không lọc nội dung ẩn danh, nếu không người chặn suy ra được ai viết confession nào.
 }
 

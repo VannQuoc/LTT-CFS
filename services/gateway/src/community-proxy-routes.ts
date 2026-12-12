@@ -2,6 +2,7 @@ import * as wire from '@ltt/contracts';
 import type { FastifyRequest } from '@ltt/service-kit';
 import { z } from 'zod';
 import type { ExposeRoute } from './p1-proxy-routes.js';
+import type { createInternalHttp } from './internal-http.js';
 
 const { communityPaths: paths, communityRoutes: routes } = wire;
 const empty = z.strictObject({});
@@ -11,12 +12,15 @@ type Params = Readonly<Record<string, string>>;
 type Query = Readonly<
   Record<string, string | number | readonly string[] | undefined>
 >;
-type PublicRouteKey = {
-  [K in keyof typeof routes]: (typeof routes)[K]['permission'] extends
-    'OWN_SESSION' | 'SYSTEM_ADMIN'
-    ? K
-    : never;
-}[keyof typeof routes];
+type PublicRouteKey = Exclude<
+  {
+    [K in keyof typeof routes]: (typeof routes)[K]['permission'] extends
+      'OWN_SESSION' | 'SYSTEM_ADMIN'
+      ? K
+      : never;
+  }[keyof typeof routes],
+  'issueGuestShare' | 'revokeGuestShare'
+>;
 
 type ProxyRoute = {
   path: string;
@@ -29,6 +33,30 @@ type ProxyRoute = {
 };
 
 const proxyRoutes = {
+  myMemberships: {
+    path: paths.myMemberships,
+    params: empty,
+    query: wire.myMembershipsQuery,
+    response: wire.myMembershipsResult,
+  },
+  myManagementScopes: {
+    path: paths.myManagementScopes,
+    params: empty,
+    query: wire.myManagementScopesQuery,
+    response: wire.myManagementScopesResult,
+  },
+  searchAccounts: {
+    path: paths.searchAccounts,
+    params: empty,
+    query: wire.searchQuery,
+    response: wire.accountSearchResults,
+  },
+  searchGroups: {
+    path: paths.searchGroups,
+    params: empty,
+    query: wire.searchQuery,
+    response: wire.groupSearchResults,
+  },
   myAccount: { path: paths.myAccount, params: empty, response: wire.myAccount },
   updateMyAccount: {
     path: paths.updateMyAccount,
@@ -39,7 +67,7 @@ const proxyRoutes = {
   accountByHandle: {
     path: paths.accountByHandle,
     params: wire.handleParams,
-    response: wire.accountItem,
+    response: wire.profileItem,
   },
   managers: {
     path: paths.managers,
@@ -516,7 +544,10 @@ function prepareRequest(route: ProxyRoute, request: FastifyRequest) {
   };
 }
 
-export function registerCommunityProxies(expose: ExposeRoute) {
+export function registerCommunityProxies(
+  expose: ExposeRoute,
+  call: ReturnType<typeof createInternalHttp>,
+) {
   for (const key of Object.keys(proxyRoutes) as PublicRouteKey[]) {
     const proxy: ProxyRoute = proxyRoutes[key];
     const route = routes[key];
@@ -530,7 +561,31 @@ export function registerCommunityProxies(expose: ExposeRoute) {
           spacePermission: proxy.spacePermission,
         }),
       },
-      async (_request, reply, send) => {
+      async (request, reply, send, userId) => {
+        if (key === 'updateMyAccount' && userId) {
+          const { avatarMediaId, bannerMediaId } = wire.updateMyAccount.parse(
+            request.body,
+          );
+          if (avatarMediaId || bannerMediaId) {
+            const reserved = await call(
+              'media',
+              wire.mediaServiceRoutes.reserveProfile,
+              {
+                body: { ownerId: userId, avatarMediaId, bannerMediaId },
+                requestId: request.id,
+              },
+            );
+            if (!reserved.ok) {
+              await reserved.body?.cancel();
+              throw new Error('Không giữ được ảnh hồ sơ.');
+            }
+            if (!wire.mediaAccepted.parse(await reserved.json()).accepted)
+              return reply
+                .code(400)
+                .type('application/problem+json')
+                .send(wire.p1Failure('p1.invalid_request'));
+          }
+        }
         const response = await send();
         if (!response.ok) return reply;
         if (proxy.status !== 204 && response.status !== (proxy.status ?? 200)) {

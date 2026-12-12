@@ -10,18 +10,31 @@ type Profile = {
   schoolId: string | null;
 };
 
+export type ProfileMedia = {
+  avatarMediaId?: string | null | undefined;
+  bannerMediaId?: string | null | undefined;
+};
+
+export type SocialLink = { platform: string; url: string; visible: boolean };
+type LinkLimits = {
+  max: number;
+  hosts: Partial<Record<SocialLink['platform'], readonly string[]>>;
+};
+
 export type PublicAccount = Profile & {
   id: string;
   type: AccountType;
 };
 
-export type Account = PublicAccount & {
-  handleChangedAt: string | null;
-};
+export type Account = PublicAccount &
+  ProfileMedia & {
+    handleChangedAt: string | null;
+    socialLinks?: SocialLink[];
+  };
 
 export type ProfileUpdate = {
   [Key in keyof Profile]?: Profile[Key] | undefined;
-};
+} & ProfileMedia & { socialLinks?: SocialLink[] | undefined };
 
 export interface PageInput extends Profile {
   type: Exclude<AccountType, 'personal'>;
@@ -41,6 +54,7 @@ export interface AccountLimits {
   displayNameMaxLength: number;
   bioMaxLength: number;
   maxManagers: number;
+  socialLinks?: LinkLimits;
 }
 
 export interface AccountTransaction {
@@ -147,6 +161,21 @@ export class Accounts {
     )
       throw new AccountFailure('p1.invalid_request');
 
+    const links = input.socialLinks?.map((link) => {
+      const url = new URL(link.url);
+      if (
+        url.protocol !== 'https:' ||
+        url.username ||
+        url.password ||
+        url.port ||
+        !limits.socialLinks?.hosts[link.platform]?.includes(url.hostname)
+      )
+        throw new AccountFailure('p1.invalid_request');
+      return { ...link, url: url.href };
+    });
+    if (links && (!limits.socialLinks || links.length > limits.socialLinks.max))
+      throw new AccountFailure('p1.invalid_request');
+
     return this.#store.transaction(async (tx) => {
       const account = await tx.lockMine(userId);
       if (!account) throw new AccountFailure('p1.not_found');
@@ -156,11 +185,18 @@ export class Accounts {
       } else if (
         input.displayName === undefined &&
         input.bio === undefined &&
-        input.schoolId === undefined
+        input.schoolId === undefined &&
+        links === undefined &&
+        input.avatarMediaId === undefined &&
+        input.bannerMediaId === undefined
       ) {
         return account;
       }
-      return tx.updateProfile(account, input, limits.reserveDays);
+      return tx.updateProfile(
+        account,
+        { ...input, ...(links && { socialLinks: links }) },
+        limits.reserveDays,
+      );
     });
   }
 

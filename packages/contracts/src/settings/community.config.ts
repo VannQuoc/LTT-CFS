@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  defaultGroupRolePresets,
+  groupRolePresets,
+} from './group-role-presets.js';
 import { handle } from '../community-wire.js';
 import { config, defineConfigSection } from './registry.js';
 
@@ -6,6 +10,13 @@ export const communityConfig = defineConfigSection(
   'community',
   'Tài khoản và hồ sơ',
   {
+    'community.search.maxCandidates': config(
+      z.int().min(100).max(500),
+      100,
+      'Giới hạn xét tài khoản tìm kiếm',
+      'Số tài khoản so khớp tối đa được kiểm tra quyền riêng tư cho mỗi lượt tìm.',
+      ['community'],
+    ),
     'community.permissions.gatewayTtlMs': config(
       z.int().min(1).max(5000),
       5000,
@@ -117,6 +128,29 @@ export const communityConfig = defineConfigSection(
       'Áp dụng khi không truyền giới hạn phân trang.',
       ['community'],
     ),
+    'community.group.spaceNames': config(
+      z.strictObject({
+        public: z.string().trim().min(1).max(100),
+        members: z.string().trim().min(1).max(100),
+        announcements: z.string().trim().min(1).max(100),
+      }),
+      {
+        public: 'Công khai',
+        members: 'Thành viên',
+        announcements: 'Thông báo',
+      },
+      'Tên không gian ban đầu',
+      'Tên ba không gian bắt buộc tạo cho mỗi nhóm mới.',
+      ['community'],
+    ),
+    'community.group.rolePresets': config(
+      groupRolePresets,
+      defaultGroupRolePresets,
+      'Mẫu vai trò nhóm mới',
+      'Tên, thứ tự, quyền và quyền ghi thông báo của từng vai theo loại nhóm. Vai mặc định phải đứng đầu.',
+      ['community'],
+      { risk: 'high' },
+    ),
     'community.role.maxPerGroup': config(
       z.int().min(1).max(250),
       100,
@@ -210,3 +244,18 @@ export const communityConfig = defineConfigSection(
     ),
   },
 );
+
+export const communityRolePresetConstraint = {
+  id: 'community.group.rolePresetCapacity',
+  schema: z
+    .strictObject({
+      'community.group.rolePresets': groupRolePresets,
+      'community.role.maxPerGroup':
+        communityConfig.entries['community.role.maxPerGroup'].schema,
+    })
+    .refine((values) =>
+      Object.values(values['community.group.rolePresets']).every(
+        (roles) => roles.length <= values['community.role.maxPerGroup'],
+      ),
+    ),
+};

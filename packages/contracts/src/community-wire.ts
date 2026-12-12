@@ -4,7 +4,8 @@ import {
   managementRoutes,
 } from './community-management-wire.js';
 import { internal, postId } from './p1-wire.js';
-import { permissionsWire } from './permissions.js';
+import { profileMedia } from './media-wire.js';
+import { permissionFlags, permissionsWire } from './permissions.js';
 
 export const handle = z
   .string()
@@ -18,6 +19,29 @@ export const accountType = z.enum([
 ]);
 export const managerRole = z.enum(['owner', 'admin', 'editor']);
 export const accountId = postId;
+export const profileVisibility = z.enum(['public', 'school', 'followers']);
+export const socialLinksVisibility = z.enum(['public', 'signed_in', 'self']);
+export const socialPlatform = z.enum([
+  'facebook',
+  'instagram',
+  'threads',
+  'tiktok',
+  'locket',
+  'zalo',
+  'telegram',
+  'x',
+  'youtube',
+  'discord',
+  'github',
+  'spotify',
+  'website',
+]);
+export const profileSocialLink = z.strictObject({
+  platform: socialPlatform,
+  url: z.string().max(2048).url(),
+  visible: z.boolean(),
+});
+export const profileSocialLinks = z.array(profileSocialLink).max(30);
 export const accountItem = z.strictObject({
   id: accountId,
   type: accountType,
@@ -26,9 +50,23 @@ export const accountItem = z.strictObject({
   bio: z.string().max(1000),
   schoolId: z.uuid().nullable(),
 });
+export const profileItem = accountItem.extend({
+  socialLinks: profileSocialLinks.optional(),
+  ...profileMedia.shape,
+});
+export const profilePostTarget = z.strictObject({
+  accountId,
+  ownerId: z.uuid().nullable(),
+});
+export const profilePostTargetQuery = z.union([
+  z.strictObject({ handle, viewerId: z.uuid() }),
+  z.strictObject({ id: accountId }),
+]);
 export const myAccount = accountItem
   .extend({
     handleChangedAt: z.iso.datetime({ offset: true }).nullable(),
+    socialLinks: profileSocialLinks.optional(),
+    ...profileMedia.shape,
   })
   .strict();
 export const updateMyAccount = z
@@ -37,6 +75,8 @@ export const updateMyAccount = z
     displayName: z.string().trim().min(1).max(100).optional(),
     bio: z.string().max(1000).optional(),
     schoolId: z.uuid().nullable().optional(),
+    socialLinks: profileSocialLinks.optional(),
+    ...profileMedia.shape,
   })
   .refine((input) => Object.values(input).some((value) => value !== undefined));
 export const accountParams = z.strictObject({ id: accountId });
@@ -127,6 +167,65 @@ export const newPageAccount = z.strictObject({
 
 export const groupId = postId;
 export const groupType = z.enum(['school', 'grade', 'class', 'club', 'custom']);
+export const myMembershipsQuery = z.strictObject({
+  after: z.uuid().optional(),
+});
+export const myMembershipsResult = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      type: groupType,
+      name: z.string(),
+      roleNames: z.array(z.string()),
+      canPost: z.boolean(),
+      canPostAnonymously: z.boolean(),
+    }),
+  ),
+  nextCursor: z.uuid().nullable(),
+});
+const managementCursor = z.string().refine((value) => {
+  const [kind, id, extra] = value.split(':');
+  return (
+    (kind === 'account' || kind === 'group') &&
+    extra === undefined &&
+    z.uuid().safeParse(id).success
+  );
+});
+export const myManagementScopesQuery = z.strictObject({
+  after: managementCursor.optional(),
+});
+const managementGroupItem = z.strictObject({
+  id: z.uuid(),
+  type: groupType,
+  name: z.string(),
+  flags: z.array(z.enum(permissionFlags)),
+});
+export const myManagementScopesResult = z.strictObject({
+  schools: z.array(managementGroupItem),
+  groups: z.array(managementGroupItem),
+  accounts: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      type: accountType,
+      name: z.string(),
+      role: managerRole,
+    }),
+  ),
+  nextCursor: managementCursor.nullable(),
+});
+export const campusReviewerNamesBatchSize = 500;
+export const campusReviewerNamesInput = z.strictObject({
+  schoolId: z.uuid(),
+  userIds: z.array(z.uuid()).min(1).max(campusReviewerNamesBatchSize),
+});
+export const campusReviewerNamesResult = z.strictObject({
+  names: z.array(
+    z.strictObject({
+      userId: z.uuid(),
+      displayName: z.string().min(1).max(100),
+    }),
+  ),
+});
 export const permissionString = permissionsWire;
 const groupName = z.string().trim().min(1).max(100);
 const academicYear = z.string().regex(/^[0-9]{4}-[0-9]{4}$/u);
@@ -312,6 +411,18 @@ export const mentionLookupResult = z
   .max(mentionLookupBatchSize);
 
 export const communityRoutes = {
+  searchAccounts: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/search/accounts',
+    'OWN_SESSION',
+  ),
+  searchGroups: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/search/groups',
+    'OWN_SESSION',
+  ),
   mentionLookup: {
     ...internal(
       'community',
@@ -481,6 +592,27 @@ export const communityRoutes = {
     'OWN_SESSION',
   ),
   ...managementRoutes,
+  myMemberships: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/memberships',
+    'OWN_SESSION',
+  ),
+  myManagementScopes: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/me/management-scopes',
+    'OWN_SESSION',
+  ),
+  campusReviewerNames: {
+    ...internal(
+      'community',
+      'POST',
+      '/internal/v1/community/campus/reviewer-names',
+      'SERVICE',
+    ),
+    callers: ['campus'],
+  },
   createSchool: internal(
     'community',
     'POST',
@@ -589,6 +721,45 @@ export const communityRoutes = {
     '/internal/v1/community/accounts/by-handle/:handle',
     'OWN_SESSION',
   ),
+  profilePostTarget: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/profile-post-target',
+      'SERVICE',
+    ),
+    callers: ['content'],
+  },
+  issueGuestShare: internal(
+    'community',
+    'POST',
+    '/internal/v1/community/guest-shares',
+    'OWN_SESSION',
+  ),
+  revokeGuestShare: internal(
+    'community',
+    'DELETE',
+    '/internal/v1/community/guest-shares/:token',
+    'OWN_SESSION',
+  ),
+  resolveGuestShare: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/guest-shares/:token',
+      'PUBLIC',
+    ),
+    callers: ['gateway'],
+  },
+  guestProfilePreview: {
+    ...internal(
+      'community',
+      'GET',
+      '/internal/v1/community/guest-profiles/:id',
+      'SERVICE',
+    ),
+    callers: ['gateway'],
+  },
   managers: internal(
     'community',
     'GET',
@@ -628,6 +799,8 @@ export const communityRoutes = {
 } as const;
 
 export const communityPaths = {
+  searchAccounts: '/api/community/search/accounts',
+  searchGroups: '/api/community/search/groups',
   follow: '/api/community/accounts/:id/follow',
   unfollow: '/api/community/accounts/:id/follow',
   followers: '/api/community/accounts/:id/followers',
@@ -655,6 +828,8 @@ export const communityPaths = {
   groupSpaces: '/api/community/groups/:id/spaces',
   joinGroup: '/api/community/groups/:id/join',
   leaveGroup: '/api/community/groups/:id/membership',
+  myMemberships: '/api/community/me/memberships',
+  myManagementScopes: '/api/community/me/management-scopes',
   cancelJoinRequest: '/api/community/groups/:id/join-request',
   joinRequests: '/api/community/groups/:id/join-requests',
   approveJoinRequest: '/api/community/join-requests/:id/approve',
@@ -667,6 +842,9 @@ export const communityPaths = {
   myAccount: '/api/community/me/account',
   updateMyAccount: '/api/community/me/account',
   accountByHandle: '/api/community/accounts/by-handle/:handle',
+  issueGuestShare: '/api/community/guest-shares',
+  revokeGuestShare: '/api/community/guest-shares/:token',
+  resolveGuestShare: '/api/community/guest-shares/:token',
   managers: '/api/community/accounts/:id/managers',
   addManager: '/api/community/accounts/:id/managers',
   manager: '/api/community/accounts/:id/managers/:userId',

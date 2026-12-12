@@ -1,4 +1,9 @@
-import { configSections, featureSections, scopes } from '@ltt/contracts';
+import {
+  adminSettingMetadata,
+  configSections,
+  featureSections,
+  scopes,
+} from '@ltt/contracts';
 import type {
   AppEnvironment,
   GroupKind,
@@ -16,6 +21,7 @@ const entries = [...configSections, ...featureSections].flatMap((section) =>
     section: section.id,
     sectionLabel: section.label,
     layer: section.kind,
+    ...adminSettingMetadata(section.id, key, setting),
     key,
     setting,
   })),
@@ -51,6 +57,32 @@ type Row = {
   deleted: boolean;
 };
 
+export function registryTree(items: ReturnType<typeof registry>['items']) {
+  type Group = { group: string; groupLabel: string; keys: string[] };
+  const categories = new Map<
+    string,
+    { label: string; groups: Map<string, Group> }
+  >();
+  for (const { category, group, groupLabel, sectionLabel, key } of items) {
+    let section = categories.get(category);
+    if (!section) {
+      section = { label: sectionLabel, groups: new Map() };
+      categories.set(category, section);
+    }
+    let subgroup = section.groups.get(group);
+    if (!subgroup) {
+      subgroup = { group, groupLabel, keys: [] };
+      section.groups.set(group, subgroup);
+    }
+    subgroup.keys.push(key);
+  }
+  return Array.from(categories, ([category, { label, groups }]) => ({
+    category,
+    label,
+    groups: [...groups.values()],
+  }));
+}
+
 export function isForced(key: string, environment: AppEnvironment) {
   return byKey.get(key)?.setting.forcedValues?.[environment] !== undefined;
 }
@@ -80,15 +112,8 @@ export function registry(
           lock ?? candidates.findLast((row) => row && !row.deleted);
         const forced = setting.forcedValues?.[environment];
         const missingRequirements = [...(setting.requires ?? [])];
-        const {
-          label,
-          description,
-          apply,
-          risk,
-          unit,
-          recommended,
-          offWarning,
-        } = setting;
+        const { label, description, apply, risk, recommended, offWarning } =
+          setting;
         const effective =
           forced === undefined
             ? resolveSetting(setting, candidates, groupKind)
@@ -99,13 +124,8 @@ export function registry(
           description,
           apply,
           risk,
-          unit,
           recommended,
           offWarning,
-          schema: z.toJSONSchema(setting.schema, {
-            io: 'input',
-            unrepresentable: 'any',
-          }),
           default: setting.default,
           scopes: setting.scopes,
           readers: setting.readers,

@@ -1,4 +1,7 @@
 import {
+  emailRoutes,
+  notificationEmailPreference,
+  notificationEmailRecipient,
   p1Failure,
   settingsAddress,
   settingsIfMatch,
@@ -20,6 +23,7 @@ import {
   isForced,
   preferenceResult,
   registry,
+  registryTree,
   validatePreferences,
 } from './registry.js';
 import { SettingsFailure, SettingsVersionConflict } from '../domain/state.js';
@@ -92,6 +96,14 @@ export function registerSettingsRoutes(
   },
 ) {
   const { auth, store, prefs, useCase, environment } = deps;
+  async function historyPageSize() {
+    const key = 'ops.settings.historyPageSize';
+    const limit = (await store.snapshot('platform')).find(
+      (row) => row.scope === 'platform' && row.key === key && !row.deleted,
+    )?.value;
+    const definition = settingsRegistry[key];
+    return definition.schema.parse(limit ?? definition.default);
+  }
   function register(
     route: Route,
     run: (request: FastifyRequest, actor: string) => Promise<unknown>,
@@ -167,12 +179,13 @@ export function registerSettingsRoutes(
         scopeId?: string;
       };
       const { schoolId, groupKind } = await access(request, actor, scopeId);
-      return registry(
+      const result = registry(
         scope,
         await store.snapshot(scope, scopeId, schoolId),
         environment,
         groupKind,
       );
+      return { ...result, tree: registryTree(result.items) };
     });
     register(
       routes.change,
@@ -306,10 +319,14 @@ export function registerSettingsRoutes(
         scopeId?: string;
       };
       await access(request, actor, scopeId);
+      const query = parse(routes.history.query, request.query);
       return store.historyPage(
         scope,
         scopeId,
-        parse(routes.history.query, request.query),
+        query,
+        query.limit === undefined
+          ? await historyPageSize()
+          : Number(query.limit),
       );
     });
   }
@@ -479,12 +496,63 @@ export function registerSettingsRoutes(
       });
       try {
         const result = definitionFor({ scope: 'platform', key: address.key });
-        return store.history(result.address, 2147483648, 25);
+        return store.history(
+          result.address,
+          2147483648,
+          await historyPageSize(),
+        );
       } catch (error) {
         return reply.code(404).send({
           code:
             error instanceof SettingsFailure ? error.code : 'unknown_setting',
         });
+      }
+    },
+  );
+}
+
+export function registerEmailUnsubscribe(
+  server: FastifyInstance,
+  auth: Auth,
+  prefs: Pick<PgPreferences, 'unsubscribe'>,
+  sync: (userId: string) => Promise<boolean>,
+) {
+  const route = emailRoutes.unsubscribe;
+  server.post(
+    route.path,
+    {
+      config: { permission: route.permission, logFailureContext: false },
+    },
+    async (request, reply) => {
+      try {
+        if (
+          !(await auth.verifyService(
+            singleHeader(request, 'x-service-token'),
+            route,
+          ))
+        )
+          throw new SettingsAccessError('p1.invalid_session');
+        const { recipient, type } = parse(
+          notificationEmailRecipient,
+          request.body,
+        );
+        const row = await prefs.unsubscribe(
+          recipient,
+          notificationEmailPreference(type),
+          request.id,
+        );
+        if (row.version && !(await sync(recipient)))
+          throw new SettingsAccessError('p1.unavailable');
+        return reply.code(204).send();
+      } catch (error) {
+        // Liên kết cũ của tài khoản đã xoá không cần ghi thêm cài đặt.
+        if (error instanceof SettingsFailure && error.status === 403)
+          return reply.code(204).send();
+        const body = problem(error);
+        return reply
+          .code(body.status)
+          .type('application/problem+json')
+          .send(body);
       }
     },
   );

@@ -45,12 +45,14 @@ export function publicPost(post: Post) {
     anonymous: post.anonymous,
     author: post.anonymous ? null : post.author,
     mine: post.mine,
+    ...(post.saved !== undefined && { saved: post.saved }),
     ...(post.commentCount !== undefined && { commentCount: post.commentCount }),
     ...(post.confessionNumber !== undefined && {
       confessionNumber: post.confessionNumber,
     }),
     ...(post.audience && { audience: post.audience }),
     ...(post.mentions?.length && { mentions: post.mentions }),
+    ...(post.hashtags?.length && { hashtags: post.hashtags }),
     ...(post.mediaIds?.length && { mediaIds: post.mediaIds }),
   };
 }
