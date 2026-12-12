@@ -1,5 +1,6 @@
 import { fakePreferences } from '@/features/appearance/api/preferences-fixture';
 import { hashtagKey, hashtagPattern } from '../lib/hashtag';
+import { fakeCampus } from './campus-fixtures';
 import type {
   AdminPost,
   AdminUser,
@@ -249,6 +250,14 @@ export function fakeGateway(
     headers.get('authorization') !== 'Bearer ' + makeToken(active.id)
   )
     return failure(401, 'signed_out');
+  const campus = fakeCampus(
+    path,
+    method,
+    query,
+    typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    active.id,
+  );
+  if (campus) return campus;
   if (path === '/api/v1/auth/sessions') {
     return Response.json({
       items: [

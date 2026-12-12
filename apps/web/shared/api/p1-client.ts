@@ -189,14 +189,15 @@ export class P1Error extends Error {
   }
 }
 
-const segment = encodeURIComponent;
-const json = (body: unknown, method = 'POST'): RequestInit => ({
+export const segment = encodeURIComponent;
+export const json = (body: unknown, method = 'POST'): RequestInit => ({
   method,
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(body),
 });
 
-export function createP1Client(
+/** Gọi gateway kèm access token trong bộ nhớ; dùng chung cho mọi client P1. */
+export function createGatewayRequest(
   request: typeof fetch,
   accessToken: () => string | undefined,
 ) {
@@ -236,6 +237,15 @@ export function createP1Client(
     const text = search.toString();
     return path + (text ? '?' + text : '');
   }
+
+  return { send, read, withQuery };
+}
+
+export function createP1Client(
+  request: typeof fetch,
+  accessToken: () => string | undefined,
+) {
+  const { send, read, withQuery } = createGatewayRequest(request, accessToken);
 
   function page<T>(
     path: string,

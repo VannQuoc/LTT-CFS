@@ -2,6 +2,8 @@
 
 import {
   BookmarkSimpleIcon,
+  ChalkboardTeacherIcon,
+  ForkKnifeIcon,
   HashIcon,
   MagnifyingGlassIcon,
 } from '@phosphor-icons/react';
@@ -13,6 +15,18 @@ import { useMyProfile } from '@/features/profile';
 import { Skeleton } from '@/shared/ui';
 
 const tiles: { href: string; label: string; hint: string; icon: Icon }[] = [
+  {
+    href: '/teachers',
+    label: 'Thầy cô',
+    hint: 'Đánh giá cách dạy, có thể ẩn danh',
+    icon: ChalkboardTeacherIcon,
+  },
+  {
+    href: '/food',
+    label: 'Ăn gì quanh trường',
+    hint: 'Quán, giá, giờ mở cửa',
+    icon: ForkKnifeIcon,
+  },
   {
     href: '/search',
     label: 'Tìm kiếm',
@@ -28,7 +42,7 @@ const tiles: { href: string; label: string; hint: string; icon: Icon }[] = [
 ];
 
 /**
- * Khám phá: lối vào tiện ích của trường (navigation.md §1). Thầy cô, quán ăn, TKB…
+ * Khám phá: lối vào tiện ích của trường (navigation.md §1). TKB, lưu bút…
  * thêm vào lưới khi màn tương ứng có trong app.
  */
 export function ExploreView() {

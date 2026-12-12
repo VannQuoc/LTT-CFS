@@ -13,6 +13,7 @@ export {
 } from './model/session';
 export {
   authClient,
+  campusClient,
   p1Client,
   sessionSync,
   useSessionKeeper,
