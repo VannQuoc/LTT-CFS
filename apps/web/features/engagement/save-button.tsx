@@ -3,7 +3,7 @@
 import { BookmarkSimpleIcon } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { p1Client } from '@/features/auth';
 import { cn } from '@/shared/ui';
@@ -11,8 +11,8 @@ import { cn } from '@/shared/ui';
 export const savedPostsKey = ['posts', 'saved'] as const;
 
 /**
- * Lưu bài vào mục Đã lưu, cập nhật lạc quan. Feed hiện chưa trả trạng thái đã lưu
- * (`saved` chưa có trên DTO) nên mặc định là chưa lưu; lưu lại là thao tác idempotent.
+ * Lưu bài vào mục Đã lưu, cập nhật lạc quan. Trạng thái đầu lấy từ `saved` của DTO
+ * (T13d); server cũ không gửi thì coi là chưa lưu, vì lưu lại là thao tác idempotent.
  */
 export function SaveButton({
   postId,
@@ -25,6 +25,11 @@ export function SaveButton({
   const router = useRouter();
   const [saved, setSaved] = useState(initial);
   const busy = useRef(false);
+
+  // Đồng bộ khi dữ liệu bài được tải lại từ server.
+  useEffect(() => {
+    if (!busy.current) setSaved(initial);
+  }, [initial]);
 
   async function toggle() {
     if (busy.current) return;

@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-12 21:55 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Nối API mới của backend T13d vào web.
+- **Đã làm**: `myMemberships` trong client, `features/compose/audience.ts` chọn nơi đăng theo quyền (trường, nhóm, người theo dõi); nút lưu đồng bộ `saved` từ DTO; đánh giá thầy cô dùng `mine`, hiện `reviewerDisplayName` khi công khai, không giữ mã người viết; form chấm quán theo `scoreScale`.
+- **Kiểm tra**: web lint/typecheck/test (78) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: soạn confession và bài, đăng vào CLB, trang thầy cô; 0 lỗi JS, 0 tràn ngang.
+- **Tiếp theo**: Nghiệm thu với backend thật khi T13d merge.
+- **Rủi ro**: Danh sách nhóm chỉ đọc trang đầu (`community.group.pageSize`).
+
 ## 2026-12-12 21:40 +07:00 · claude · claude/project-thread-1qmgm0
 - **Task**: Admin web chỉnh mọi cài đặt, phân cấp, dễ thao tác.
 - **Đã làm**: `features/admin/api/settings-client.ts` (registry, ghi lô, lịch sử, tình trạng, xuất/nhập), dữ liệu thử dựng từ registry thật, `model/` (cây nhóm lớn → mục → nhóm con, đọc schema JSON thành điều khiển, bản nháp, câu báo lỗi), khung admin mới có menu phân cấp khai báo quyền, `/admin/settings[/category]`, `/admin/history`, `/admin/transfer`, `/admin/system`, `/admin/school/[schoolId]/...`, công tắc khẩn cấp ở tổng quan.
@@ -223,10 +230,3 @@
 - **Kiểm tra**: Turbo 20/20, `test:arch`, `contracts:check`, `ai-docs.mjs check` và `git diff --check` đạt. PostgreSQL 18.4 cục bộ đạt 6/6 với cấu hình tạm thay phần khởi động Testcontainers do máy thiếu Docker. Bản build trả 200 ở hai health endpoint. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Ghi bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
 - **Quyết định**: D-035 cố định thứ tự bit, tập quyền kế thừa và quy tắc `VIEW_SPACE`.
 - **Tiếp theo**: Review T12.1 và chạy Testcontainers trên CI.
-
-## 2026-12-04 21:27 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C4 cảm xúc cho bài viết và bình luận.
-- **Đã làm**: Migration 0003, hai khoá cấu hình và năm tuyến Content/Gateway. Đọc theo lô bỏ qua đối tượng không còn hiển thị và các loại cảm xúc đã rút khỏi cấu hình. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ đạt 16/16 (6 C4, 9 C3, 1 C1). Thay bước khởi động Testcontainers do thiếu Docker. `npx` gặp EPERM nên dùng pnpm 10.32.1 từ cache. Script hai đầu phiên gặp `spawnSync git EPERM` nên bàn giao thủ công.
-- **Quyết định**: D-034 đếm cảm xúc khi đọc theo chỉ mục.
-- **Tiếp theo**: Review C4 và chạy Testcontainers trên CI. Số #CFS và C1b thuộc task riêng.

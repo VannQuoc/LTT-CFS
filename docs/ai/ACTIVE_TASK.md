@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-12 21:40 +07:00
 
 ## claude/project-thread-touma6
-- **Issue**: Yêu cầu của chủ dự án ngày 11/12/2026 (làm frontend trong lúc Codex làm backend), chưa có issue riêng. Lát 1 đã merge ở PR #40.
+- **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40, #41, #42.
 - **Agent**: claude
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Màn Thầy cô (`/teachers`, `/teachers/[id]`) và Ăn gì quanh trường (`/food`, `/food/[id]`, `/food/suggest`) theo docs/api/campus.md.
-- **Tiêu chí xong**: Danh sách thầy cô tìm và lọc môn, chi tiết có điểm theo tiêu chí, viết và sửa đánh giá (ẩn danh mặc định); danh sách quán lọc gần tôi, đang mở, giá, loại; chi tiết quán, chỉ đường, đánh giá; đề xuất quán mới hoặc sửa quán; lint, typecheck, test, build đạt; ảnh 390/1440 sáng và tối không lỗi JS, không tràn ngang.
-- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử; thêm danh sách lưu riêng (`/lists`, `/lists/[id]`, nút Lưu ở thầy cô và quán, ghim riêng) và ảnh quán (nén WebP trên máy, phiếu Media `purpose: campus`, dải ảnh ở chi tiết quán). Web lint, typecheck, test (75) đạt, `next build` đạt, `test:arch` đạt.
-- **Còn lại**: (1) bản đồ MapLibre khi có nguồn PMTiles; (2) nghiệm thu với backend thật khi bật `release.campus`, gồm CORS của bucket cho PUT ảnh từ trình duyệt; (3) trang khách xem link chia sẻ (F11, chờ backend).
-- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`, mở `/explore`.
-- **Cập nhật**: 2026-12-12 21:30 +07:00
+- **Mục tiêu**: Nối các trường mới của backend T13d (commit 5c5406c, nhánh claude/project-thread-jvl8wf): `saved` trên bài, `GET /api/community/me/memberships`, `mine` và `reviewerDisplayName` của đánh giá thầy cô, `scoreScale` của quán.
+- **Tiêu chí xong**: Nút lưu lấy trạng thái từ DTO; soạn bài chỉ hiện nơi có quyền đăng (confession cần quyền ẩn danh), có đăng vào nhóm; đánh giá công khai hiện tên khi server trả; form chấm quán theo thang của server; mọi trường mới là tùy chọn để web chạy được với server cũ.
+- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử. Web lint, typecheck, test (78) đạt, `next build` đạt, `test:arch` đạt.
+- **Còn lại**: Nghiệm thu với backend thật sau khi T13d merge; bản đồ khi có PMTiles; trang khách xem link chia sẻ (F11).
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`.
+- **Cập nhật**: 2026-12-12 21:55 +07:00
 
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).

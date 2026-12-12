@@ -14,7 +14,6 @@ const teacher = z.object({
   averages: scores,
   rating: z.number().nullable(),
 });
-// Đánh giá ẩn danh mất authorId ngay khi parse, kể cả khi server gửi nhầm.
 const teacherReview = z
   .object({
     id: z.string(),
@@ -23,10 +22,21 @@ const teacherReview = z
     scores,
     body: z.string(),
     publishedAt: z.iso.datetime({ offset: true }),
-    authorId: z.string().optional(),
+    mine: z.boolean().optional(),
+    reviewerDisplayName: z.string().optional(),
   })
-  .transform(({ authorId, ...review }) =>
-    review.anonymous ? review : { ...review, authorId },
+  // Đánh giá ẩn danh mất tên ngay khi parse, kể cả khi server gửi nhầm. Mã người
+  // viết (`authorId` của bản cũ) không bao giờ được giữ lại.
+  .transform(
+    ({
+      reviewerDisplayName,
+      ...review
+    }): typeof review & {
+      reviewerDisplayName?: string;
+    } =>
+      review.anonymous || reviewerDisplayName === undefined
+        ? review
+        : { ...review, reviewerDisplayName },
   );
 const teacherDetail = teacher.extend({
   criteria: z.array(z.string()),
@@ -41,6 +51,14 @@ const category = z.object({
   iconKey: z.string(),
   colourToken: z.string(),
 });
+// Thang điểm quán (T13d); thiếu khi server cũ hơn thì giao diện dùng 1–5.
+const scoreScale = z.object({
+  min: z.int(),
+  max: z.int(),
+  step: z.int().positive(),
+  decimals: z.int().min(0).max(3),
+  minReviewCount: z.int().positive(),
+});
 const map = z.object({
   viewport: z
     .object({
@@ -52,6 +70,7 @@ const map = z.object({
     .nullable(),
   categories: z.array(category),
   labels: z.array(z.object({ id: z.string(), label: z.string() })),
+  scoreScale: scoreScale.optional(),
 });
 const place = z.object({
   id: z.string(),
@@ -66,9 +85,8 @@ const place = z.object({
   rating: z.number().nullable(),
 });
 const placeDetail = place.extend({
-  reviews: z.array(
-    z.object({ rating: z.int(), body: z.string(), authorId: z.string() }),
-  ),
+  reviews: z.array(z.object({ rating: z.int(), body: z.string() })),
+  scoreScale: scoreScale.optional(),
 });
 const contribution = z.object({
   id: z.string(),
@@ -111,6 +129,7 @@ export type PlacePhoto = z.output<typeof photo>;
 export type SavedDraft =
   | { type: 'teacher' | 'place'; targetId: string; note?: string }
   | { type: 'pin'; label: string; coordinates: GeoPoint; note?: string };
+export type ScoreScale = z.output<typeof scoreScale>;
 export type TeacherReviewInput = {
   anonymous: boolean;
   scores: Record<string, number>;

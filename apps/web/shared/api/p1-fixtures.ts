@@ -350,7 +350,38 @@ export function fakeGateway(
   const withOwnership = (item: AdminPost) => ({
     ...item,
     mine: owners.get(item.id) === active.id,
+    saved: saved.get(active.id)?.has(item.id) ?? false,
   });
+  if (path === '/api/community/me/memberships')
+    return Response.json({
+      items: [
+        {
+          id: schoolId,
+          type: 'school',
+          name: 'THPT Lý Tự Trọng',
+          roleNames: ['Học sinh'],
+          canPost: true,
+          canPostAnonymously: true,
+        },
+        {
+          id: '01948800-0000-7000-8000-00000000c001',
+          type: 'club',
+          name: 'CLB Sách',
+          roleNames: ['Thành viên'],
+          canPost: true,
+          canPostAnonymously: false,
+        },
+        {
+          id: '01948800-0000-7000-8000-00000000c002',
+          type: 'class',
+          name: '11A3',
+          roleNames: [],
+          canPost: false,
+          canPostAnonymously: false,
+        },
+      ],
+      nextCursor: null,
+    });
   if (path === '/api/content/feed') {
     return paginate(
       posts.filter(({ status }) => status === 'visible').map(withOwnership),

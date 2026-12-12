@@ -16,11 +16,13 @@ function clientReturning(body: unknown) {
 }
 
 describe('campus client', () => {
-  it('gỡ authorId của đánh giá ẩn danh dù server gửi nhầm', async () => {
+  it('đánh giá ẩn danh không giữ tên hay mã người viết dù server gửi nhầm', async () => {
     const { client } = clientReturning({
       ...review,
       anonymous: true,
+      mine: true,
       authorId: '01948800-0000-4000-8000-000000000999',
+      reviewerDisplayName: 'Lan',
     });
     const result = await client.reviewTeacher(school, 't', {
       anonymous: true,
@@ -28,20 +30,24 @@ describe('campus client', () => {
       body: 'x',
     });
     expect(result).not.toHaveProperty('authorId');
+    expect(result).not.toHaveProperty('reviewerDisplayName');
+    expect(result.mine).toBe(true);
   });
 
-  it('giữ authorId của đánh giá ghi tên', async () => {
+  it('đánh giá công khai giữ tên hiển thị, bỏ mã người viết', async () => {
     const { client } = clientReturning({
       ...review,
       anonymous: false,
       authorId: '01948800-0000-4000-8000-000000000999',
+      reviewerDisplayName: 'Lan',
     });
     const result = await client.reviewTeacher(school, 't', {
       anonymous: false,
       scores: { clarity: 5 },
       body: 'x',
     });
-    expect(result).toHaveProperty('authorId');
+    expect(result).not.toHaveProperty('authorId');
+    expect(result).toHaveProperty('reviewerDisplayName', 'Lan');
   });
 
   it('gửi vị trí trong thân yêu cầu, không đưa lên URL', async () => {
