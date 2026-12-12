@@ -9,6 +9,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { campusClient } from '@/features/auth';
+import { ImagePicker, useImageUpload } from '@/features/media';
 import type { GeoPoint } from '@/shared/api/campus-client';
 import { P1Error } from '@/shared/api/p1-client';
 import { Button, Input, Skeleton } from '@/shared/ui';
@@ -19,6 +20,7 @@ import { BackBar, CampusError, SchoolGate } from './use-school';
 /** Theo `campus.api.limits` mặc định; máy chủ vẫn là nơi kiểm thật. */
 const maxName = 160;
 const maxHours = 2000;
+const maxPhotos = 8;
 const thousands = z
   .string()
   .trim()
@@ -78,6 +80,7 @@ function SuggestForm({
   const hoursId = useId();
   const [locating, setLocating] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const photos = useImageUpload('campus', maxPhotos);
   const map = useQuery({
     queryKey: [...placesKey(schoolId), 'map'],
     queryFn: ({ signal }) => campusClient.map(schoolId, signal),
@@ -161,6 +164,10 @@ function SuggestForm({
 
   const onSubmit = handleSubmit(async (values) => {
     setFailure(null);
+    if (photos.busy) {
+      setFailure('Đợi ảnh tải xong rồi gửi nhé.');
+      return;
+    }
     const location = parseCoordinates(values.location) as GeoPoint;
     try {
       await campusClient.suggestPlace(
@@ -172,7 +179,11 @@ function SuggestForm({
           priceMin: Number(values.priceMin) * 1000,
           priceMax: Number(values.priceMax) * 1000,
           hours: values.hours.trim(),
-          mediaIds: current.data?.mediaIds ?? [],
+          // Bản sửa thay cả bộ ảnh khi duyệt, nên giữ ảnh cũ và thêm ảnh mới.
+          mediaIds: [
+            ...(current.data?.mediaIds ?? []),
+            ...photos.readyIds,
+          ].slice(0, maxPhotos),
         },
         placeId,
       );
@@ -185,7 +196,7 @@ function SuggestForm({
         error instanceof P1Error && error.status === 400
           ? 'Thông tin chưa hợp lệ. Kiểm tra lại tên, giá và vị trí.'
           : error instanceof P1Error && error.status === 403
-            ? 'Tài khoản của bạn chưa được đề xuất quán ở trường này.'
+            ? 'Tài khoản của bạn chưa được đề xuất quán hoặc đính kèm ảnh ở trường này.'
             : 'Chưa gửi được. Kiểm tra mạng rồi thử lại.',
       );
     }
@@ -264,6 +275,11 @@ function SuggestForm({
       >
         Dùng vị trí hiện tại
       </Button>
+      <ImagePicker
+        label="Ảnh quán"
+        upload={photos}
+        max={maxPhotos - (current.data?.mediaIds.length ?? 0)}
+      />
       {failure && (
         <p className="form-error" role="alert">
           {failure}

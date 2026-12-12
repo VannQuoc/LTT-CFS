@@ -5,6 +5,7 @@ import {
   ChalkboardTeacherIcon,
   ForkKnifeIcon,
   HashIcon,
+  ListBulletsIcon,
   MagnifyingGlassIcon,
 } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
@@ -26,6 +27,12 @@ const tiles: { href: string; label: string; hint: string; icon: Icon }[] = [
     label: 'Ăn gì quanh trường',
     hint: 'Quán, giá, giờ mở cửa',
     icon: ForkKnifeIcon,
+  },
+  {
+    href: '/lists',
+    label: 'Danh sách của tôi',
+    hint: 'Thầy cô, quán, ghim đã lưu',
+    icon: ListBulletsIcon,
   },
   {
     href: '/search',

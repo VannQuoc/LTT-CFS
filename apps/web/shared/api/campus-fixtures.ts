@@ -159,6 +159,83 @@ function publicReview(review: Review) {
 const distance = (a: { lng: number; lat: number }, b: typeof a) =>
   Math.hypot((a.lng - b.lng) * 109_500, (a.lat - b.lat) * 110_600);
 
+type Saved = {
+  id: string;
+  owner: string;
+  name: string;
+  items: {
+    id: string;
+    type: 'teacher' | 'place' | 'pin';
+    targetId: string | null;
+    label: string | null;
+    coordinates: { lng: number; lat: number } | null;
+    note: string | null;
+  }[];
+};
+// Giữ qua lần tải lại trang trong cùng tab, như dữ liệu thật trên máy chủ.
+const storeKey = 'ltt-fixture-campus-saved';
+const savedLists: Saved[] = JSON.parse(
+  (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(storeKey)) ||
+    '[]',
+);
+const persist = () =>
+  sessionStorage.setItem(storeKey, JSON.stringify(savedLists));
+let counter = 1000 + Math.floor(Math.random() * 1_000_000);
+const nextId = () => uuid(counter++);
+// Ảnh dev là SVG data URL để không gọi ra mạng.
+const swatch = (hue: number) =>
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540"><rect width="100%" height="100%" fill="hsl(${hue} 70% 75%)"/><circle cx="360" cy="270" r="120" fill="hsl(${hue} 60% 55%)"/></svg>`,
+  );
+const assets = new Map<string, { state: 'queued' | 'ready'; hue: number }>();
+export const fixtureStorageHost = 'storage.fixtures.invalid';
+
+export function assetStatus(id: string) {
+  const asset = assets.get(id);
+  if (!asset) return null;
+  // Mỗi lần hỏi lại thì ảnh "xử lý" xong, để giao diện đi qua trạng thái chờ.
+  const state = asset.state;
+  asset.state = 'ready';
+  return {
+    id,
+    state,
+    scanStatus: 'skipped',
+    blurhash: null,
+    variants:
+      state === 'ready'
+        ? [{ width: 720, height: 540, url: swatch(asset.hue) }]
+        : [],
+  };
+}
+
+/** Phiếu, PUT và báo xong của Media trong chế độ dữ liệu thử. */
+export function fakeMedia(path: string, method: string): Response | null {
+  if (path === '/api/media/tickets' && method === 'POST') {
+    const id = nextId();
+    assets.set(id, { state: 'queued', hue: (counter * 47) % 360 });
+    return Response.json({
+      id,
+      url: 'https://' + fixtureStorageHost + '/' + id,
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      headers: {
+        'content-type': 'image/webp',
+        'content-length': '1',
+        'if-none-match': '*',
+      },
+    });
+  }
+  const done = /^\/api\/media\/tickets\/([^/]+)\/complete$/u.exec(path);
+  const read = /^\/api\/media\/assets\/([^/]+)$/u.exec(path);
+  const id = done?.[1] ?? read?.[1];
+  if (!id) return null;
+  if (done) assets.get(id)!.state = 'queued';
+  const status = assetStatus(id);
+  return status
+    ? Response.json(status)
+    : Response.json({ code: 'not_found' }, { status: 404 });
+}
+
 /** Trả Response nếu đường dẫn thuộc campus, ngược lại trả null. */
 export function fakeCampus(
   path: string,
@@ -273,6 +350,97 @@ export function fakeCampus(
       return Response.json({ ok: true });
     }
     return Response.json({ ...place, reviews: list });
+  }
+  const photoMatch = /^\/places\/([^/]+)\/photos$/u.exec(route);
+  if (photoMatch) {
+    const place = places.find(({ id }) => id === photoMatch[1]);
+    if (!place) return notFound();
+    const ids = place.mediaIds.length
+      ? place.mediaIds
+      : places.indexOf(place) < 3
+        ? [0, 1, 2].map((n) => 'seed-' + place.id + '-' + n)
+        : [];
+    return Response.json(
+      ids.map((id, n) => ({
+        id: id.startsWith('seed-')
+          ? uuid(600 + places.indexOf(place) * 3 + n)
+          : id,
+        state: 'ready',
+        scanStatus: 'skipped',
+        blurhash: null,
+        variants: [
+          {
+            width: 720,
+            height: 540,
+            url: swatch((places.indexOf(place) * 60 + n * 25) % 360),
+          },
+        ],
+      })),
+    );
+  }
+  if (route === '/saved' && method === 'GET')
+    return Response.json(
+      savedLists
+        .filter(({ owner }) => owner === viewer)
+        .map(({ id, name }) => ({ id, name })),
+    );
+  if (route === '/saved' && method === 'POST') {
+    const list = {
+      id: nextId(),
+      owner: viewer,
+      name: (body as { name: string }).name,
+      items: [],
+    };
+    savedLists.push(list);
+    persist();
+    return Response.json({ id: list.id, name: list.name });
+  }
+  const savedMatch = /^\/saved\/([^/]+)(?:\/items(?:\/([^/]+))?)?$/u.exec(
+    route,
+  );
+  if (savedMatch) {
+    const list = savedLists.find(
+      ({ id, owner }) => id === savedMatch[1] && owner === viewer,
+    );
+    if (!list) return notFound();
+    const isItems = route.includes('/items');
+    if (!isItems && method === 'GET')
+      return Response.json({ id: list.id, name: list.name, items: list.items });
+    if (!isItems && method === 'PUT') {
+      list.name = (body as { name: string }).name;
+      persist();
+      return Response.json({ id: list.id, name: list.name });
+    }
+    if (!isItems && method === 'DELETE') {
+      savedLists.splice(savedLists.indexOf(list), 1);
+      persist();
+      return Response.json({ ok: true });
+    }
+    if (isItems && method === 'POST') {
+      const draft = body as {
+        type: 'teacher' | 'place' | 'pin';
+        targetId?: string;
+        label?: string;
+        coordinates?: { lng: number; lat: number };
+        note?: string;
+      };
+      const item = {
+        id: nextId(),
+        type: draft.type,
+        targetId: draft.targetId ?? null,
+        label: draft.label ?? null,
+        coordinates: draft.coordinates ?? null,
+        note: draft.note ?? null,
+      };
+      list.items.push(item);
+      persist();
+      return Response.json(item);
+    }
+    if (isItems && method === 'DELETE') {
+      list.items = list.items.filter(({ id }) => id !== savedMatch[2]);
+      persist();
+      return Response.json({ ok: true });
+    }
   }
   if (route === '/contributions' && method === 'POST')
     return Response.json({

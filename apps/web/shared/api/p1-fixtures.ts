@@ -1,6 +1,6 @@
 import { fakePreferences } from '@/features/appearance/api/preferences-fixture';
 import { hashtagKey, hashtagPattern } from '../lib/hashtag';
-import { fakeCampus } from './campus-fixtures';
+import { fakeCampus, fakeMedia, fixtureStorageHost } from './campus-fixtures';
 import type {
   AdminPost,
   AdminUser,
@@ -230,6 +230,8 @@ export function fakeGateway(
     ({ id }) => id === localStorage.getItem(signInKey),
   );
 
+  if (url.hostname === fixtureStorageHost)
+    return new Response(null, { status: 200 });
   if (path === '/api/v1/auth/register')
     return new Response(null, { status: 202 });
   if (path === '/api/v1/auth/login' || path === '/api/v1/auth/refresh') {
@@ -258,6 +260,8 @@ export function fakeGateway(
     active.id,
   );
   if (campus) return campus;
+  const media = fakeMedia(path, method);
+  if (media) return media;
   if (path === '/api/v1/auth/sessions') {
     return Response.json({
       items: [
