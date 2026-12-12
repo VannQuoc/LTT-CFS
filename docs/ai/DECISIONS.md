@@ -394,3 +394,19 @@
 - **Đừng đảo ngược khi**: Chưa có PMTiles tự host. Khi Campus trả tên hiển thị hoặc có tuyến tra tên, thay nhãn chung bằng tên thật (vẫn không bao giờ cho đánh giá ẩn danh).
 - **Nguồn**: docs/api/campus.md, Plan 2 §5 và §8.7, D-050.
 
+## D-057 · Trang cài đặt quản trị dựng từ registry, cây nhóm là dữ liệu giao diện
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: `apps/web/features/admin` vẽ mọi khoá config và tính năng từ `GET /api/admin/settings/{platform|school/:id}`: điều khiển chọn theo schema JSON (số có khoảng và đơn vị, công tắc, chọn, danh sách, đối tượng, có thể tắt), lưu nhiều khoá qua bảng khác biệt. Nhóm lớn (6 nhóm) và nhãn nhóm con (đoạn giữa của tên khoá) nằm ở `model/catalog.ts`; khi registry gửi `group`, `groupLabel`, `category` thì dùng giá trị của server. Mục chưa xếp rơi vào nhóm "Khác" thay vì bị ẩn. Menu khai báo điều kiện quyền cho từng mục.
+- **Vì sao**: Chủ dự án yêu cầu admin chỉnh được từng thông số, không set cứng; registry đã có nhãn, mô tả, khoảng hợp lệ nên web không cần biết từng khoá. Registry chưa có nhóm con nên web tạm giữ bảng nhãn.
+- **Đừng đảo ngược khi**: Chưa có `groupLabel`/`category` trên wire (T16a). Khi có, xoá bảng nhãn nhóm con trong catalog; test `settings-model.test.ts` báo khi một khoá mới chưa có nhãn hoặc phải rơi về ô JSON.
+- **Nguồn**: Plan 2 §8.11, Plan 3 §13, docs/api/settings.md.
+
+## D-058 · Đăng thay trang là lựa chọn theo tab, chỉ áp vào bài viết
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: Trang đang "đóng vai" lưu trong `sessionStorage` theo người dùng (`features/auth/model/management.ts`), chỉ có hiệu lực khi trang còn trong `accounts` của phạm vi quản lý. Web chỉ gửi `X-Act-As` khi tạo bài viết không ẩn danh; confession luôn đăng bằng chính mình và ẩn danh. Khu quản lý mở cho ai có ít nhất một trường, nhóm hoặc trang trong phạm vi quản lý; menu và trang dựng theo cờ quyền trả về.
+- **Vì sao**: Gateway chỉ nhận `X-Act-As` ở tạo, sửa bài và xoá bài của trang, từ chối ở tuyến khác; gửi header cho mọi yêu cầu sẽ làm hỏng các tuyến còn lại. Giữ theo tab để không vô tình đăng dưới tên trang ở thiết bị khác.
+- **Đừng đảo ngược khi**: Gateway chưa nhận `X-Act-As` ở tuyến khác (bình luận, cảm xúc). Khi mở rộng, thêm header ở đúng tuyến đó trong client.
+- **Nguồn**: docs/api/admin-settings.md (nhánh backend T16a), F10 R1, Plan 2 §8.11.
+

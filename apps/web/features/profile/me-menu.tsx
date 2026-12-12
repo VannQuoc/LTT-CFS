@@ -13,7 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import Link from 'next/link';
-import { canOpenAdmin, useAccount, useSignOut } from '@/features/auth';
+import { useAccount, useAdminAccess, useSignOut } from '@/features/auth';
 import { ThemeSwitch } from '@/features/appearance';
 import { Avatar, Skeleton } from '@/shared/ui';
 import { useMyProfile } from './use-my-profile';
@@ -41,7 +41,7 @@ export function MeMenu() {
     profile.data?.displayName ||
     (account.status === 'ready' && account.account.displayName) ||
     'Tài khoản';
-  const admin = account.status === 'ready' && canOpenAdmin(account.account);
+  const { access } = useAdminAccess();
 
   return (
     <main className="page" aria-labelledby="me-title">
@@ -91,12 +91,19 @@ export function MeMenu() {
         ))}
       </ul>
 
-      {admin && (
-        <Link href="/admin" className="manage-card">
+      {access.any && (
+        <Link
+          href={access.system ? '/admin' : '/admin/manage'}
+          className="manage-card"
+        >
           <ShieldCheckIcon size={24} aria-hidden="true" />
           <span>
-            <strong>Quản trị hệ thống</strong>
-            <span>Bài viết, người dùng, số liệu</span>
+            <strong>{access.system ? 'Quản trị hệ thống' : 'Quản lý'}</strong>
+            <span>
+              {access.system
+                ? 'Cài đặt, bài viết, người dùng, tình trạng'
+                : 'Trường, nhóm và trang bạn quản lý'}
+            </span>
           </span>
           <CaretRightIcon size={20} aria-hidden="true" />
         </Link>

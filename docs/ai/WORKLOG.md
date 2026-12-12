@@ -22,6 +22,15 @@
 - **Tiếp theo**: Nghiệm thu với backend thật khi T13d merge.
 - **Rủi ro**: Danh sách nhóm chỉ đọc trang đầu (`community.group.pageSize`).
 
+## 2026-12-12 21:40 +07:00 · claude · claude/project-thread-1qmgm0
+- **Task**: Admin web chỉnh mọi cài đặt, phân cấp, dễ thao tác.
+- **Đã làm**: `features/admin/api/settings-client.ts` (registry, ghi lô, lịch sử, tình trạng, xuất/nhập), dữ liệu thử dựng từ registry thật, `model/` (cây nhóm lớn → mục → nhóm con, đọc schema JSON thành điều khiển, bản nháp, câu báo lỗi), khung admin mới có menu phân cấp khai báo quyền, `/admin/settings[/category]`, `/admin/history`, `/admin/transfer`, `/admin/system`, `/admin/school/[schoolId]/...`, công tắc khẩn cấp ở tổng quan.
+- **Kiểm tra**: web lint/typecheck/test (86) đạt, `next build` đạt, `test:arch` đạt, kit đạt; Playwright 390/1440 sáng/tối: sửa số và công tắc, bảng khác biệt, lưu, lịch sử, tìm không dấu, tình trạng, menu 390; 0 lỗi JS. Test khẳng định mọi khoá trong registry có điều khiển riêng và mặc định qua kiểm tra client.
+- **Quyết định**: D-057 trang cài đặt dựng từ registry, nhóm lớn và nhãn nhóm con là dữ liệu UI, server thắng khi có.
+- **Bổ sung cùng phiên**: theo T16a (cây registry, phạm vi quản lý): khu quản lý mở cho admin trường, mod, quản lý nhóm, quản lý trang; menu dựng theo phạm vi; `/admin/manage`; cài đặt cấp nhóm `/admin/group/[groupId]/...`; đăng bài với tư cách trang ở màn soạn bài. Web test 90 đạt, build đạt.
+- **Tiếp theo**: Nghiệm thu với backend thật khi T16a vào main; hàng chờ kiểm duyệt cho mod.
+- **Rủi ro**: Cấp trường chưa có tuyến ghi lô nên ghi lần lượt, lỗi giữa chừng để lại phần đã ghi (báo lỗi và tải lại registry).
+
 ## 2026-12-12 21:30 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Danh sách lưu riêng và ảnh quán cho campus.
 - **Đã làm**: Client danh sách lưu và ảnh quán, `media-client.ts` (phiếu, PUT, báo xong, đọc trạng thái), `shared/lib/image.ts` nén WebP và bỏ EXIF qua canvas, `features/media` (hook tải nhiều ảnh, lưới chọn ảnh), `/lists`, `/lists/[id]` (đổi tên, xoá, bỏ mục, thêm ghim), nút Lưu ở thầy cô và quán, ảnh trong form đề xuất và dải ảnh ở chi tiết quán.
@@ -221,10 +230,3 @@
 - **Kiểm tra**: Turbo 20/20, `test:arch`, `contracts:check`, `ai-docs.mjs check` và `git diff --check` đạt. PostgreSQL 18.4 cục bộ đạt 6/6 với cấu hình tạm thay phần khởi động Testcontainers do máy thiếu Docker. Bản build trả 200 ở hai health endpoint. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Ghi bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
 - **Quyết định**: D-035 cố định thứ tự bit, tập quyền kế thừa và quy tắc `VIEW_SPACE`.
 - **Tiếp theo**: Review T12.1 và chạy Testcontainers trên CI.
-
-## 2026-12-04 21:27 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C4 cảm xúc cho bài viết và bình luận.
-- **Đã làm**: Migration 0003, hai khoá cấu hình và năm tuyến Content/Gateway. Đọc theo lô bỏ qua đối tượng không còn hiển thị và các loại cảm xúc đã rút khỏi cấu hình. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ đạt 16/16 (6 C4, 9 C3, 1 C1). Thay bước khởi động Testcontainers do thiếu Docker. `npx` gặp EPERM nên dùng pnpm 10.32.1 từ cache. Script hai đầu phiên gặp `spawnSync git EPERM` nên bàn giao thủ công.
-- **Quyết định**: D-034 đếm cảm xúc khi đọc theo chỉ mục.
-- **Tiếp theo**: Review C4 và chạy Testcontainers trên CI. Số #CFS và C1b thuộc task riêng.

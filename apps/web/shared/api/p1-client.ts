@@ -163,6 +163,33 @@ export type Hashtag = z.output<typeof hashtag>;
 export type Mention = z.output<typeof mention>;
 export type CommentItem = z.output<typeof comment>;
 export type ReactionSummary = z.output<typeof reactionSummary>;
+// Phạm vi quản lý (docs/api/admin-settings.md): trường, nhóm có quyền quản lý
+// và các trang (acc lớp, trang trường…) mình được đăng thay.
+const managedGroup = z.object({
+  id: z.string(),
+  type: z.string(),
+  name: z.string(),
+  flags: z.array(z.string()),
+});
+const managedAccount = z.object({
+  id: z.string(),
+  type: z.string(),
+  name: z.string(),
+  role: z.string(),
+});
+const managementPage = z.object({
+  schools: z.array(managedGroup),
+  groups: z.array(managedGroup),
+  accounts: z.array(managedAccount),
+  nextCursor: z.string().nullable(),
+});
+export type ManagedGroup = z.output<typeof managedGroup>;
+export type ManagedAccount = z.output<typeof managedAccount>;
+export type ManagementScopes = Omit<
+  z.output<typeof managementPage>,
+  'nextCursor'
+>;
+export const actAsHeader = 'x-act-as';
 export type AdminPost = z.output<typeof adminPost>;
 export type AdminStatus = z.output<typeof adminStatus>;
 export type AdminUser = z.output<typeof adminUser>;
@@ -286,7 +313,16 @@ export function createP1Client(
       page('/content/feed', post, cursor, {}, signal),
     post: (id: string, signal?: AbortSignal) =>
       read(postPath(id), post, { signal }),
-    createPost: (body: CreatePost) => read('/content/posts', post, json(body)),
+    /** `actAs`: đăng thay một trang mình quản lý; chỉ cho bài không ẩn danh. */
+    createPost: (body: CreatePost, actAs?: string) => {
+      const init = json(body);
+      if (actAs)
+        init.headers = {
+          'content-type': 'application/json',
+          [actAsHeader]: actAs,
+        };
+      return read('/content/posts', post, init);
+    },
     deletePost: (id: string) => action(postPath(id), 'DELETE'),
     hashtagPosts: (tag: string, cursor?: string, signal?: AbortSignal) =>
       page(
@@ -393,6 +429,25 @@ export function createP1Client(
       ),
     shareLink: (target: { kind: 'profile' | 'post'; id: string }) =>
       read('/community/guest-shares', guestShare, json(target)),
+
+    /** Đọc hết các trang của phạm vi quản lý rồi gộp lại. */
+    async managementScopes(signal?: AbortSignal): Promise<ManagementScopes> {
+      const all: ManagementScopes = { schools: [], groups: [], accounts: [] };
+      let after: string | undefined;
+      for (let page = 0; page < 50; page += 1) {
+        const result = await read(
+          withQuery('/community/me/management-scopes', { after }),
+          managementPage,
+          { signal },
+        );
+        all.schools.push(...result.schools);
+        all.groups.push(...result.groups);
+        all.accounts.push(...result.accounts);
+        if (!result.nextCursor || result.nextCursor === after) break;
+        after = result.nextCursor;
+      }
+      return all;
+    },
 
     // Quản trị hệ thống
     stats: (signal?: AbortSignal) => read('/admin/stats', stats, { signal }),
