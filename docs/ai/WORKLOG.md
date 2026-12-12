@@ -15,6 +15,13 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-13 01:55 +07:00 · claude · claude/project-thread-1qmgm0
+- **Task**: Màn hàng đợi kiểm duyệt cho mod (sau PR #44).
+- **Đã làm**: `moderation-client.ts` theo `moderationRoutes` (`/api/v1/moderation/cases`), `moderation/` (chọn hàng đợi, danh sách và hồ sơ hai cột, nhận giữ có đếm ngược, bằng chứng, xử lý, đóng, kháng nghị), tuyến `/admin/moderation[/platform|/school/:id|/group/:id]`, menu "Kiểm duyệt" và nút ở "Quản lý của tôi", `groupModeration` trong `adminAccess`, fixture kiểm duyệt.
+- **Kiểm tra**: web lint, typecheck, test (100), build đạt; `test:arch` đạt; Playwright luồng ẩn tạm, đóng, kháng nghị, mobile 390, 0 lỗi JS.
+- **Tiếp theo**: backend thêm khoá config danh sách quy định cộng đồng cho mod; nghiệm thu với backend thật.
+- **Rủi ro**: chưa thử MFA mới (`p1.reauth_required`) với backend thật ở cấp hệ thống.
+
 ## 2026-12-12 21:55 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Nối API mới của backend T13d vào web.
 - **Đã làm**: `myMemberships` trong client, `features/compose/audience.ts` chọn nơi đăng theo quyền (trường, nhóm, người theo dõi); nút lưu đồng bộ `saved` từ DTO; đánh giá thầy cô dùng `mine`, hiện `reviewerDisplayName` khi công khai, không giữ mã người viết; form chấm quán theo `scoreScale`.
@@ -223,10 +230,3 @@
 - **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và kiểm tra ma trận nội bộ đạt. PostgreSQL 18.4 cục bộ đạt 18/18 với fixture thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
 - **Quyết định**: D-036 ghi cách tạo tài khoản cá nhân khi dùng lần đầu, giữ handle cũ theo config và giới hạn xác minh UUID người quản lý.
 - **Tiếp theo**: Review T12.2, xác minh Testcontainers trên CI. Proxy Gateway và triển khai ở T12.7.
-
-## 2026-12-04 21:49 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.1 khung dịch vụ Community và phân quyền.
-- **Đã làm**: Registry 30 cờ, bộ tính quyền, schema nhóm/vai trò, adapter PostgreSQL và dòng test tích hợp trên CI. Thay đổi chưa commit trên `60fbae6`.
-- **Kiểm tra**: Turbo 20/20, `test:arch`, `contracts:check`, `ai-docs.mjs check` và `git diff --check` đạt. PostgreSQL 18.4 cục bộ đạt 6/6 với cấu hình tạm thay phần khởi động Testcontainers do máy thiếu Docker. Bản build trả 200 ở hai health endpoint. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Ghi bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
-- **Quyết định**: D-035 cố định thứ tự bit, tập quyền kế thừa và quy tắc `VIEW_SPACE`.
-- **Tiếp theo**: Review T12.1 và chạy Testcontainers trên CI.
