@@ -7,50 +7,23 @@ import {
   SignOutIcon,
   ShieldCheckIcon,
 } from '@phosphor-icons/react';
-import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Avatar } from '@/shared/ui';
 import { ProgressLink } from '@/shared/ui/progress-link';
-import { failureMessage } from '../model/messages';
 import { canOpenAdmin } from '../model/route-access';
-import { getSession, tokenSessionId } from '../model/session';
-import { authClient, sessionSync } from '../model/session-runtime';
+import { useSignOut } from '../model/use-sign-out';
 import { useAccount } from './account-provider';
 
 export function AccountMenu({ inAdmin = false }: { inAdmin?: boolean }) {
   const account = useAccount();
   const name =
     (account.status === 'ready' && account.account.displayName) || 'Tài khoản';
-  const router = useRouter();
   const details = useRef<HTMLDetailsElement>(null);
   const summary = useRef<HTMLElement>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
+  const { signOut, pending, error } = useSignOut();
 
   function close() {
     if (details.current) details.current.open = false;
-  }
-
-  async function signOut() {
-    const session = getSession();
-    if (!session) return;
-    const id = tokenSessionId(session.accessToken);
-    if (!id) {
-      setError('Chưa xác định được phiên này. Tải lại trang rồi thử lại.');
-      return;
-    }
-    setPending(true);
-    setError('');
-    const result = await authClient.revokeSession(session.accessToken, id);
-    setPending(false);
-    if (!result.ok && result.failure.code !== 'identity.session_not_found') {
-      setError(failureMessage(result.failure));
-      return;
-    }
-    if (tokenSessionId(getSession()?.accessToken ?? '') === id) {
-      sessionSync().signOut();
-      router.replace('/login');
-    }
   }
 
   return (

@@ -1,5 +1,13 @@
 import { fakePreferences } from '@/features/appearance/api/preferences-fixture';
-import type { AdminPost, AdminUser, CreatePost } from './p1-client';
+import { hashtagKey, hashtagPattern } from '../lib/hashtag';
+import { fakeCampus, fakeMedia, fixtureStorageHost } from './campus-fixtures';
+import type {
+  AdminPost,
+  AdminUser,
+  CommentItem,
+  CreatePost,
+  ReactionSummary,
+} from './p1-client';
 
 const signInKey = 'ltt-demo-account';
 const sessionId = '01948800-0000-7000-8000-000000000001';
@@ -22,30 +30,172 @@ const accounts: AdminUser[] = [
   },
 ];
 const notes = [
-  'Chiều nay ai để quên một chiếc ô xanh ở thư viện thì hỏi cô thủ thư nha. Mình gửi cô rồi.',
-  'Hôm nay cả lớp ở lại tập văn nghệ. Tới lúc tắt đèn mới phát hiện tụi mình tập nhầm nhạc suốt nửa tiếng.',
-  'Bạn nào còn ảnh hôm hội thao gửi mình với. Tấm kéo co lớp mình thiếu mất đoạn vui nhất.',
-  'Tiết cuối nhìn ra sân thấy phượng nở rồi. Tự nhiên thấy năm học trôi nhanh ghê.',
-  'Mai nhóm mình ngồi thư viện ôn Toán sau tiết 5. Ai cần đề thử thì qua lấy nhé.',
-  'Cảm ơn bạn đã chừa cho mình chỗ ngồi cạnh cửa sổ hôm trời mưa.',
+  'Chiều nay ai để quên một chiếc ô xanh ở thư viện thì hỏi cô thủ thư nha. Mình gửi cô rồi. #lost_found',
+  'Hôm nay cả lớp ở lại tập văn nghệ. Tới lúc tắt đèn mới phát hiện tụi mình tập nhầm nhạc suốt nửa tiếng. #VănNghệ',
+  'Bạn nào còn ảnh hôm hội thao gửi mình với. Tấm kéo co lớp mình thiếu mất đoạn vui nhất. @khanh.linh',
+  'Gửi bạn nam áo khoác xám hay ngồi bàn cuối thư viện tầng 2: hôm mưa cảm ơn bạn đã cho mình đứng chung ô tới cổng. Mình quên hỏi tên. Nếu đọc được thì thứ Sáu mình mời bạn trà tắc nha. #crush',
+  'Mai nhóm mình ngồi thư viện ôn Toán sau tiết 5. Ai cần đề thử thì qua lấy nhé. #đề_thi',
+  'Tiết cuối nhìn ra sân thấy phượng nở rồi. Tự nhiên thấy năm học trôi nhanh ghê. #tâm_sự',
 ];
+const schoolId = '01948800-0000-7000-8000-00000000a001';
+const profiles = new Map([
+  [
+    'demo-admin',
+    {
+      id: '01948800-0000-7000-8000-00000000b001',
+      type: 'personal' as const,
+      handle: 'minh.anh',
+      displayName: 'Minh Anh',
+      bio: 'Lớp 11A3 · CLB Sách. Thích trà tắc và nhạc indie.',
+      schoolId,
+      handleChangedAt: null,
+      socialLinks: [
+        {
+          platform: 'instagram',
+          url: 'https://instagram.com/minhanh',
+          visible: true,
+        },
+        {
+          platform: 'threads',
+          url: 'https://threads.net/@minhanh',
+          visible: true,
+        },
+        { platform: 'zalo', url: 'https://zalo.me/0900000000', visible: true },
+      ],
+    },
+  ],
+  [
+    'demo-reader',
+    {
+      id: '01948800-0000-7000-8000-00000000b002',
+      type: 'personal' as const,
+      handle: 'khanh.linh',
+      displayName: 'Khánh Linh',
+      bio: '',
+      schoolId,
+      handleChangedAt: null,
+      socialLinks: [],
+    },
+  ],
+]);
+
+function entities(body: string) {
+  const tags = new Map<string, string>();
+  for (const match of body.matchAll(hashtagPattern))
+    if (!tags.has(hashtagKey(match[1]!)))
+      tags.set(hashtagKey(match[1]!), match[1]!);
+  const hashtags = [...tags].map(([key, display]) => ({ key, display }));
+  const mentions = [...profiles.values()]
+    .filter(({ handle }) => body.toLowerCase().includes('@' + handle))
+    .map(({ id, handle, displayName }) => ({
+      id,
+      handle,
+      displayName,
+      tokens: [handle],
+    }));
+  return {
+    ...(hashtags.length && { hashtags }),
+    ...(mentions.length && { mentions }),
+  };
+}
 const posts: AdminPost[] = Array.from({ length: 24 }, (_, index) => {
   const author = accounts[index % 2]!;
+  const body = notes[index % notes.length]!;
   const fields = {
     id: '01948800-0000-7000-8000-' + String(index + 1).padStart(12, '0'),
-    body: notes[index % notes.length]!,
+    body,
     createdAt: new Date(Date.now() - index * 3_600_000).toISOString(),
     mine: false,
     status: index % 11 === 10 ? 'hidden' : 'visible',
+    commentCount: index % 3 === 0 ? 2 : 0,
+    ...entities(body),
   } as const;
   return index % 2
-    ? { ...fields, anonymous: true, author: null }
+    ? {
+        ...fields,
+        anonymous: true,
+        author: null,
+        confessionNumber: 1300 - index,
+        mentions: undefined,
+      }
     : {
         ...fields,
         anonymous: false,
         author: { id: author.id, displayName: author.displayName },
       };
 });
+const comments = new Map<string, CommentItem[]>();
+const reactions = new Map<string, Map<string, string>>();
+const saved = new Map<string, Set<string>>();
+const following = new Set<string>();
+
+function summary(id: string, viewer: string): ReactionSummary {
+  const byUser = reactions.get(id) ?? new Map<string, string>();
+  const counts: Record<string, number> = {};
+  const seed = Number.parseInt(id.slice(-2), 16) || 0;
+  if (seed % 3) counts.like = seed % 40;
+  if (seed % 5 === 1) counts.haha = 3;
+  for (const kind of byUser.values()) counts[kind] = (counts[kind] ?? 0) + 1;
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  return {
+    target: 'post',
+    id,
+    counts,
+    total,
+    mine: byUser.get(viewer) ?? null,
+  };
+}
+
+function seedComments(postId: string, viewer: string): CommentItem[] {
+  if (!comments.has(postId)) {
+    const post = posts.find(({ id }) => id === postId);
+    const list: CommentItem[] =
+      post && post.commentCount
+        ? [
+            {
+              id: postId.slice(0, -4) + 'c001',
+              postId,
+              parentId: null,
+              replyToId: null,
+              body: post.anonymous
+                ? 'Ai đây ta, mình đoán là lớp 11 😆'
+                : 'Hay quá, cho mình xin với!',
+              createdAt: new Date(Date.now() - 1_800_000).toISOString(),
+              anonymous: post.anonymous,
+              author: post.anonymous
+                ? null
+                : { id: 'demo-reader', displayName: 'Khánh Linh' },
+              anonymousLabel: post.anonymous
+                ? { kind: 'alias', number: 1 }
+                : null,
+              mine: false,
+              removed: false,
+              replyCount: 1,
+            },
+            {
+              id: postId.slice(0, -4) + 'c002',
+              postId,
+              parentId: null,
+              replyToId: null,
+              body: 'Cảm ơn mọi người đã đọc nha.',
+              createdAt: new Date(Date.now() - 900_000).toISOString(),
+              anonymous: post.anonymous,
+              author: post.anonymous
+                ? null
+                : { id: 'demo-admin', displayName: 'Minh Anh' },
+              anonymousLabel: post.anonymous ? { kind: 'post_author' } : null,
+              mine: false,
+              removed: false,
+              replyCount: 0,
+            },
+          ]
+        : [];
+    comments.set(postId, list);
+  }
+  return comments
+    .get(postId)!
+    .map((item) => ({ ...item, mine: item.mine && Boolean(viewer) }));
+}
 // Quyền xoá trong dữ liệu dev nằm ngoài DTO, kể cả với confession.
 const owners = new Map(
   posts.map(({ id }, index) => [id, accounts[index % 2]!.id]),
@@ -80,6 +230,8 @@ export function fakeGateway(
     ({ id }) => id === localStorage.getItem(signInKey),
   );
 
+  if (url.hostname === fixtureStorageHost)
+    return new Response(null, { status: 200 });
   if (path === '/api/v1/auth/register')
     return new Response(null, { status: 202 });
   if (path === '/api/v1/auth/login' || path === '/api/v1/auth/refresh') {
@@ -100,6 +252,16 @@ export function fakeGateway(
     headers.get('authorization') !== 'Bearer ' + makeToken(active.id)
   )
     return failure(401, 'signed_out');
+  const campus = fakeCampus(
+    path,
+    method,
+    query,
+    typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    active.id,
+  );
+  if (campus) return campus;
+  const media = fakeMedia(path, method);
+  if (media) return media;
   if (path === '/api/v1/auth/sessions') {
     return Response.json({
       items: [
@@ -128,7 +290,38 @@ export function fakeGateway(
   const withOwnership = (item: AdminPost) => ({
     ...item,
     mine: owners.get(item.id) === active.id,
+    saved: saved.get(active.id)?.has(item.id) ?? false,
   });
+  if (path === '/api/community/me/memberships')
+    return Response.json({
+      items: [
+        {
+          id: schoolId,
+          type: 'school',
+          name: 'THPT Lý Tự Trọng',
+          roleNames: ['Học sinh'],
+          canPost: true,
+          canPostAnonymously: true,
+        },
+        {
+          id: '01948800-0000-7000-8000-00000000c001',
+          type: 'club',
+          name: 'CLB Sách',
+          roleNames: ['Thành viên'],
+          canPost: true,
+          canPostAnonymously: false,
+        },
+        {
+          id: '01948800-0000-7000-8000-00000000c002',
+          type: 'class',
+          name: '11A3',
+          roleNames: [],
+          canPost: false,
+          canPostAnonymously: false,
+        },
+      ],
+      nextCursor: null,
+    });
   if (path === '/api/content/feed') {
     return paginate(
       posts.filter(({ status }) => status === 'visible').map(withOwnership),
@@ -136,7 +329,9 @@ export function fakeGateway(
     );
   }
   if (path === '/api/content/posts' && method === 'POST') {
-    const { body, anonymous } = JSON.parse(String(init?.body)) as CreatePost;
+    const { body, anonymous, audience } = JSON.parse(
+      String(init?.body),
+    ) as CreatePost;
     if (!body.trim() || body.trim().length > 2000)
       return failure(400, 'invalid_body');
     const fields = {
@@ -145,9 +340,19 @@ export function fakeGateway(
       createdAt: new Date().toISOString(),
       mine: true,
       status: 'visible',
+      commentCount: 0,
+      ...(audience && { audience }),
+      ...entities(body),
     } as const;
     const item: AdminPost = anonymous
-      ? { ...fields, anonymous: true, author: null }
+      ? {
+          ...fields,
+          anonymous: true,
+          author: null,
+          mentions: undefined,
+          confessionNumber:
+            1301 + posts.filter((post) => post.anonymous).length,
+        }
       : {
           ...fields,
           anonymous: false,
@@ -164,6 +369,192 @@ export function fakeGateway(
       return failure(404, 'post_not_found');
     posts.splice(index, 1);
     owners.delete(id);
+    return noContent();
+  }
+
+  const viewer = active.id;
+  const visible = () =>
+    posts.filter(({ status }) => status === 'visible').map(withOwnership);
+  const postMatch = /^\/api\/content\/posts\/([^/]+)(\/[a-z]+)?$/u.exec(path);
+  if (postMatch) {
+    const id = decodeURIComponent(postMatch[1]!);
+    const tail = postMatch[2];
+    const post = visible().find((item) => item.id === id);
+    if (!post && method !== 'DELETE') return failure(404, 'p1.not_found');
+    if (!tail && method === 'GET') return Response.json(post);
+    if (tail === '/comments' && method === 'GET')
+      return paginate(
+        seedComments(id, viewer).filter(({ parentId }) => !parentId),
+        query.get('cursor'),
+      );
+    if (tail === '/comments' && method === 'POST') {
+      const input = JSON.parse(String(init?.body)) as {
+        body: string;
+        anonymous: boolean;
+        parentId?: string;
+      };
+      const list = seedComments(id, viewer);
+      const parent = list.find((item) => item.id === input.parentId);
+      const item: CommentItem = {
+        id: crypto.randomUUID(),
+        postId: id,
+        parentId: parent ? (parent.parentId ?? parent.id) : null,
+        replyToId: parent?.parentId ? parent.id : null,
+        body: input.body,
+        createdAt: new Date().toISOString(),
+        anonymous: input.anonymous,
+        author: input.anonymous
+          ? null
+          : { id: viewer, displayName: active.displayName },
+        anonymousLabel: input.anonymous
+          ? owners.get(id) === viewer
+            ? { kind: 'post_author' }
+            : { kind: 'alias', number: 2 }
+          : null,
+        mine: true,
+        removed: false,
+        replyCount: 0,
+      };
+      comments.set(id, [...list, item]);
+      const root = list.find((entry) => entry.id === item.parentId);
+      if (root) root.replyCount += 1;
+      const target = posts.find((entry) => entry.id === id);
+      if (target) target.commentCount = (target.commentCount ?? 0) + 1;
+      return Response.json(item, { status: 201 });
+    }
+    if (tail === '/reaction') {
+      const byUser = reactions.get(id) ?? new Map<string, string>();
+      if (method === 'PUT')
+        byUser.set(
+          viewer,
+          (JSON.parse(String(init?.body)) as { kind: string }).kind,
+        );
+      else byUser.delete(viewer);
+      reactions.set(id, byUser);
+      return Response.json(summary(id, viewer));
+    }
+    if (tail === '/saved') {
+      const mine = saved.get(viewer) ?? new Set<string>();
+      if (method === 'PUT') mine.add(id);
+      else mine.delete(id);
+      saved.set(viewer, mine);
+      return noContent();
+    }
+  }
+  if (path.startsWith('/api/content/comments/') && path.endsWith('/replies')) {
+    const id = path.split('/')[4]!;
+    const all = [...comments.values()].flat();
+    return paginate(
+      all.filter(({ parentId }) => parentId === id),
+      query.get('cursor'),
+    );
+  }
+  if (path === '/api/content/reactions') {
+    const ids = (query.get('posts') ?? '').split(',').filter(Boolean);
+    return Response.json({ items: ids.map((id) => summary(id, viewer)) });
+  }
+  if (path === '/api/content/saved-posts') {
+    const mine = saved.get(viewer) ?? new Set<string>();
+    return paginate(
+      visible().filter(({ id }) => mine.has(id)),
+      query.get('cursor'),
+    );
+  }
+  if (path.startsWith('/api/content/hashtags/')) {
+    const key = decodeURIComponent(path.split('/')[4]!);
+    return paginate(
+      visible().filter(({ hashtags }) =>
+        hashtags?.some((tag) => tag.key === key),
+      ),
+      query.get('cursor'),
+    );
+  }
+  if (path.endsWith('/hashtags/trending')) {
+    const counts = new Map<
+      string,
+      { key: string; display: string; count: number }
+    >();
+    for (const post of visible())
+      for (const tag of post.hashtags ?? [])
+        counts.set(tag.key, {
+          ...tag,
+          count: (counts.get(tag.key)?.count ?? 0) + 1,
+        });
+    return Response.json(
+      [...counts.values()].sort((a, b) => b.count - a.count),
+    );
+  }
+  if (path.startsWith('/api/content/profiles/')) {
+    const handle = decodeURIComponent(path.split('/')[4]!);
+    const owner = [...profiles].find(
+      ([, profile]) => profile.handle === handle,
+    )?.[0];
+    return paginate(
+      visible().filter((post) => !post.anonymous && post.author?.id === owner),
+      query.get('cursor'),
+    );
+  }
+  if (path === '/api/content/search/posts') {
+    const term = hashtagKey(query.get('q') ?? '');
+    return Response.json(
+      visible()
+        .filter(({ body }) => hashtagKey(body).includes(term))
+        .slice(0, 20),
+    );
+  }
+  if (path === '/api/community/me/account') {
+    const profile = profiles.get(viewer)!;
+    if (method === 'PUT')
+      Object.assign(profile, JSON.parse(String(init?.body)));
+    return Response.json(profile);
+  }
+  if (path.startsWith('/api/community/accounts/by-handle/')) {
+    const handle = decodeURIComponent(path.split('/').at(-1)!);
+    const profile = [...profiles.values()].find(
+      (item) => item.handle === handle,
+    );
+    if (!profile) return failure(404, 'p1.not_found');
+    return Response.json(profile);
+  }
+  if (path === '/api/community/search/accounts') {
+    const term = hashtagKey(query.get('q') ?? '');
+    return Response.json(
+      [...profiles.values()]
+        .filter(({ handle, displayName }) =>
+          hashtagKey(handle + ' ' + displayName).includes(term),
+        )
+        .map(({ id, handle, displayName }) => ({ id, handle, displayName })),
+    );
+  }
+  if (path === '/api/community/relations') {
+    const id = query.get('accounts') ?? '';
+    return Response.json({
+      items: [
+        {
+          accountId: id,
+          following: following.has(id) ? 'active' : 'none',
+          followsMe: true,
+          friend: 'none',
+          blocked: false,
+          muted: false,
+        },
+      ],
+    });
+  }
+  const accountMatch =
+    /^\/api\/community\/accounts\/([^/]+)\/(counts|follow)$/u.exec(path);
+  if (accountMatch) {
+    const id = accountMatch[1]!;
+    if (accountMatch[2] === 'counts')
+      return Response.json({
+        followers: 12 + (following.has(id) ? 1 : 0),
+        following: 30,
+      });
+    if (method === 'PUT') {
+      following.add(id);
+      return Response.json({ status: 'active' });
+    }
+    following.delete(id);
     return noContent();
   }
 

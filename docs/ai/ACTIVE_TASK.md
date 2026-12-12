@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## claude/project-thread-touma6
+- **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40, #41, #42.
+- **Agent**: claude
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Nối các trường mới của backend T13d (commit 5c5406c, nhánh claude/project-thread-jvl8wf): `saved` trên bài, `GET /api/community/me/memberships`, `mine` và `reviewerDisplayName` của đánh giá thầy cô, `scoreScale` của quán.
+- **Tiêu chí xong**: Nút lưu lấy trạng thái từ DTO; soạn bài chỉ hiện nơi có quyền đăng (confession cần quyền ẩn danh), có đăng vào nhóm; đánh giá công khai hiện tên khi server trả; form chấm quán theo thang của server; mọi trường mới là tùy chọn để web chạy được với server cũ.
+- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử. Web lint, typecheck, test (78) đạt, `next build` đạt, `test:arch` đạt.
+- **Còn lại**: Nghiệm thu với backend thật sau khi T13d merge; bản đồ khi có PMTiles; trang khách xem link chia sẻ (F11).
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`.
+- **Cập nhật**: 2026-12-12 21:55 +07:00
+
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).
 - **Agent**: claude
@@ -36,7 +47,7 @@
 - **Trạng thái**: chờ review
 - **Mục tiêu**: Kênh email cho notification qua Resend, webhook Resend có kiểm chữ ký lưu bản băm địa chỉ bị dội, List-Unsubscribe một chạm, khoá quyền riêng tư F09 phía backend.
 - **Tiêu chí xong**: Xác minh và chống phát lại webhook, chặn hai luồng thư, tra địa chỉ tại Identity, áp dụng hủy nhận theo loại và quyền nhắc tên.
-- **Đã xong**: T15d chưa commit. Đã cập nhật API, runbook, ma trận gọi nội bộ và D-055. Turbo 32/32, unit 714 ca, tích hợp 174/175 qua PostgreSQL 18.4, NATS 2.12.4 và stub kết nối Valkey cho Settings. Contracts, kiến trúc, stack và kit đạt. Deploy 21/22.
+- **Đã xong**: T15d chưa commit. Đã cập nhật API, runbook, ma trận gọi nội bộ và D-057. Turbo 32/32, unit 714 ca, tích hợp 174/175 qua PostgreSQL 18.4, NATS 2.12.4 và stub kết nối Valkey cho Settings. Contracts, kiến trúc, stack và kit đạt. Deploy 21/22.
 - **Còn lại**: Review trên PR #39. Chạy ca hạn mức Gateway với Valkey 9 và ca ký manifest trên CI Linux. Máy hiện tại thiếu Docker và Windows `ssh-keygen` không ghi được khóa công khai. Cấp secret webhook và áp migration Identity 0017, Notification 0005 trước khi bật. Bảy khóa F09 đã vào registry, phần áp dụng chờ tính năng sở hữu.
 - **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/notification-email.md`, kiểm tra CI của PR #39 sau khi đẩy commit.
 - **Cập nhật**: 2026-12-12 21:05 +07:00

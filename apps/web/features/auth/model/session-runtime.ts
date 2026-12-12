@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { gatewayFetch } from '@/shared/api/gateway-fetch';
+import { createCampusClient } from '@/shared/api/campus-client';
+import { createMediaClient } from '@/shared/api/media-client';
 import { createP1Client } from '@/shared/api/p1-client';
 import { createAuthClient } from '../api/auth-client';
 import { getSession, useSession } from './session';
@@ -14,6 +16,14 @@ import type { RefreshOutcome, SessionSync } from './session-sync';
 
 export const authClient = createAuthClient(gatewayFetch);
 export const p1Client = createP1Client(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const campusClient = createCampusClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const mediaClient = createMediaClient(
   gatewayFetch,
   () => getSession()?.accessToken,
 );

@@ -15,6 +15,36 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-12 21:55 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Nối API mới của backend T13d vào web.
+- **Đã làm**: `myMemberships` trong client, `features/compose/audience.ts` chọn nơi đăng theo quyền (trường, nhóm, người theo dõi); nút lưu đồng bộ `saved` từ DTO; đánh giá thầy cô dùng `mine`, hiện `reviewerDisplayName` khi công khai, không giữ mã người viết; form chấm quán theo `scoreScale`.
+- **Kiểm tra**: web lint/typecheck/test (78) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: soạn confession và bài, đăng vào CLB, trang thầy cô; 0 lỗi JS, 0 tràn ngang.
+- **Tiếp theo**: Nghiệm thu với backend thật khi T13d merge.
+- **Rủi ro**: Danh sách nhóm chỉ đọc trang đầu (`community.group.pageSize`).
+
+## 2026-12-12 21:30 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Danh sách lưu riêng và ảnh quán cho campus.
+- **Đã làm**: Client danh sách lưu và ảnh quán, `media-client.ts` (phiếu, PUT, báo xong, đọc trạng thái), `shared/lib/image.ts` nén WebP và bỏ EXIF qua canvas, `features/media` (hook tải nhiều ảnh, lưới chọn ảnh), `/lists`, `/lists/[id]` (đổi tên, xoá, bỏ mục, thêm ghim), nút Lưu ở thầy cô và quán, ảnh trong form đề xuất và dải ảnh ở chi tiết quán.
+- **Kiểm tra**: web lint/typecheck/test (75) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: lưu quán và thầy cô, thêm ghim, tải 2 ảnh; 0 lỗi JS, 0 tràn ngang.
+- **Tiếp theo**: Nghiệm thu với backend thật; bản đồ khi có PMTiles.
+- **Rủi ro**: PUT ảnh đi thẳng từ trình duyệt tới kho, cần CORS của bucket cho tên miền web; chưa kiểm với kho thật.
+
+## 2026-12-11 15:35 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Màn Thầy cô và Ăn gì quanh trường (campus) cho bản ra mắt sớm.
+- **Đã làm**: `campus-client.ts` (gỡ `authorId` của đánh giá ẩn danh khi parse, vị trí chỉ trong thân yêu cầu), dữ liệu thử campus, `features/campus` (danh sách và chi tiết thầy cô, sheet đánh giá theo tiêu chí, danh sách quán có lọc, chi tiết quán và chỉ đường, form đề xuất quán), ô Thầy cô và Quán ăn trong Khám phá.
+- **Kiểm tra**: web lint/typecheck/test (70) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối, 0 lỗi JS, 0 tràn ngang sau khi sửa ô giá ở 390 px.
+- **Quyết định**: D-056 quán ăn dạng danh sách trước, bản đồ khi có PMTiles; đánh giá ghi tên hiện "Học sinh trong trường" vì chưa có tuyến tra tên.
+- **Tiếp theo**: Bản đồ MapLibre, ảnh quán, danh sách lưu campus.
+- **Rủi ro**: Tuyến quán chưa trả thang điểm nên form dùng 1–5 mặc định của `campus.review.scale`.
+
+## 2026-12-11 15:20 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Frontend phần app theo hướng `cfs` trong lúc Codex làm backend.
+- **Đã làm**: Khung 5 mục (nút + mở sheet Tạo, thanh trái và cột phải trên desktop), confession giấy note có số #CFS, soạn bài có phạm vi, chi tiết bài và bình luận ẩn danh, cảm xúc nhấn giữ, lưu bài, hồ sơ `/u/[handle]`, mục Tôi, sửa hồ sơ, đã lưu, hashtag, tìm kiếm, Khám phá; đổi wordmark sang LTT CFS.
+- **Kiểm tra**: web lint/typecheck/test (62) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối với dữ liệu thử, 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: D-055 schema client nới lỏng, màu note ở client; thêm `@tanstack/react-query`, `vaul`, `sonner` theo Plan 2 §5.
+- **Tiếp theo**: Nghiệm thu với backend thật; màn Thầy cô và Bản đồ.
+- **Rủi ro**: Các tuyến T13c/F04a/F11 mới có trên nhánh backend, chưa vào main; feed chưa trả trạng thái đã lưu.
+
 ## 2026-12-11 14:35 +07:00 · claude · claude/project-thread-jvl8wf
 - **Task**: Backend đi trước frontend sau khi PR #37 merge; mở PR #39.
 - **Đã làm**: Khởi động lại nhánh từ main (d9b288c). Commit T13b (672524e) sau khi sửa lỗi chặn làm lộ người viết confession (D-052), sửa check-nats (ce52e9f), T13c hashtag, bài đã lưu, tìm kiếm (0cda562), F04a+F11 hồ sơ, link công khai, lời mời (a080b82).
@@ -199,30 +229,3 @@
 - **Kiểm tra**: Turbo 20/20, `test:arch`, `contracts:check`, `ai-docs.mjs check` và `git diff --check` đạt. PostgreSQL 18.4 cục bộ đạt 6/6 với cấu hình tạm thay phần khởi động Testcontainers do máy thiếu Docker. Bản build trả 200 ở hai health endpoint. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Ghi bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
 - **Quyết định**: D-035 cố định thứ tự bit, tập quyền kế thừa và quy tắc `VIEW_SPACE`.
 - **Tiếp theo**: Review T12.1 và chạy Testcontainers trên CI.
-
-## 2026-12-04 21:27 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C4 cảm xúc cho bài viết và bình luận.
-- **Đã làm**: Migration 0003, hai khoá cấu hình và năm tuyến Content/Gateway. Đọc theo lô bỏ qua đối tượng không còn hiển thị và các loại cảm xúc đã rút khỏi cấu hình. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ đạt 16/16 (6 C4, 9 C3, 1 C1). Thay bước khởi động Testcontainers do thiếu Docker. `npx` gặp EPERM nên dùng pnpm 10.32.1 từ cache. Script hai đầu phiên gặp `spawnSync git EPERM` nên bàn giao thủ công.
-- **Quyết định**: D-034 đếm cảm xúc khi đọc theo chỉ mục.
-- **Tiếp theo**: Review C4 và chạy Testcontainers trên CI. Số #CFS và C1b thuộc task riêng.
-
-## 2026-12-04 21:14 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C3 bình luận hai cấp và bí danh theo confession.
-- **Đã làm**: Thêm migration, cấu hình phân trang, hợp đồng và tuyến bình luận. Con trỏ cho URL UUID v4 xác thực lớp bọc theo ID công khai trước khi tra DB, còn vị trí và ID nội bộ được mã hoá. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 28/28, `test:arch`, `contracts:check` 2/2 và `ai-docs.mjs check` đạt. PostgreSQL 18.4 cục bộ chạy 9 test bình luận và 1 test bài viết, thay bước khởi động Testcontainers do thiếu Docker. Hai script bàn giao gặp `spawnSync git EPERM`, đã bàn giao thủ công.
-- **Tiếp theo**: Review C3 và chạy Testcontainers trên CI. C1b xử lý ID công khai của bài confession và `commentCount`.
-
-## 2026-12-04 20:51 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: C2 mã hóa con trỏ Content và cấp secret.
-- **Đã làm**: Mã hóa con trỏ feed và quản trị bằng AES-256-GCM. Cấp khóa qua bootstrap, stack và cập nhật service hiện hữu theo D-033. Cập nhật runbook và hợp đồng API.
-- **Kiểm tra**: Turbo 24/24 với pnpm 10.32.1 từ cache, 12 test Content, `test:arch`, `contracts:check` (2/2), `check-stack.mjs` và `agent-kit/check.mjs` đạt. Env đọc khóa từ file và từ chối khóa thiếu hoặc sai. Python 13/14, test ký tag lỗi ở `ssh-keygen`. Máy thiếu Docker và ShellCheck. Serena bị chặn khi tra symbol, script handoff gặp `spawnSync git EPERM` nên bàn giao thủ công.
-- **Tiếp theo**: Review thay đổi chưa commit và chạy cổng Swarm, ký tag trên CI. Gắn khóa trước khi đẩy tag C2 theo `ops/runbooks/content.md`.
-
-## 2026-12-04 20:41 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: Hoàn tất bước mở rộng C1 cho confession.
-- **Đã làm**: Tách tác giả bằng migration và trigger, lưu UUID v4, làm tròn giờ đăng và thêm cờ bật confession. DTO giữ UUID v7 trong phản hồi. Content C1 hỗ trợ cả hai dạng ID khi xoá và kiểm duyệt. Thay đổi đang ở worktree, chưa commit.
-- **Kiểm tra**: Turbo lint/typecheck/test/build 24/24, `test:arch`, `contracts:check` (Turbo 2/2) và `ai-docs.mjs check` đạt. Tích hợp đạt trên PostgreSQL 18.4 với fixture thay bước khởi động container. Bốn cặp handler Gateway/Content từ v0.2.0 và C1 chạy được với ID lấy từ API và role `content_app`. Tra Context7 cho Zod 4.6.7 và PostgreSQL 18.
-- **Quyết định**: D-032 giải quyết hai điểm chặn trước đó bằng UUID nil và lộ trình chuyển ID qua hai bản phát hành.
-- **Tiếp theo**: Claude review và commit. C1b sẽ trả UUID v4 cho bài ẩn danh và ràng buộc phiên bản ID theo loại bài.
-- **Rủi ro**: Content v0.2.0 trả 404 khi chủ bài xoá confession bằng UUID v7 và trả 400 khi nhận UUID v4 trực tiếp. API C1 chỉ phát UUID v7. Testcontainers thiếu Docker. Serena bị chặn khi tra symbol, hai script handoff gặp `spawnSync git EPERM`; đã bàn giao thủ công. Dùng pnpm 10.32.1 có sẵn vì `npx` gặp EPERM khi ghi cache npm.

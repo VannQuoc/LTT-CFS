@@ -1,0 +1,74 @@
+import { z } from 'zod';
+import { createGatewayRequest, json, P1Error, segment } from './p1-client';
+
+// Luồng tải ảnh của Media (packages/contracts media-wire.ts): xin phiếu, PUT thẳng
+// lên kho với đúng header phiếu cấp, báo xong, rồi đợi ảnh qua xử lý.
+const mediaType = z.enum([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+const ticket = z.object({
+  id: z.string(),
+  url: z.string(),
+  expiresAt: z.string(),
+  headers: z.object({
+    'content-type': mediaType,
+    'content-length': z.string(),
+    'if-none-match': z.literal('*'),
+  }),
+});
+const asset = z.object({
+  id: z.string(),
+  state: z.enum(['ticket', 'queued', 'ready', 'rejected', 'deleted']),
+  scanStatus: z.string(),
+  blurhash: z.string().nullable(),
+  variants: z.array(
+    z.object({ width: z.int(), height: z.int(), url: z.string() }),
+  ),
+});
+
+export type MediaType = z.output<typeof mediaType>;
+export type MediaAsset = z.output<typeof asset>;
+export type MediaPurpose =
+  'post' | 'story' | 'message' | 'view_once' | 'avatar' | 'cover' | 'campus';
+
+export function createMediaClient(
+  request: typeof fetch,
+  accessToken: () => string | undefined,
+) {
+  const { read } = createGatewayRequest(request, accessToken);
+  const assetPath = (id: string) => '/media/assets/' + segment(id);
+  return {
+    ticket: (purpose: MediaPurpose, file: { size: number; type: MediaType }) =>
+      read(
+        '/media/tickets',
+        ticket,
+        json({ purpose, bytes: file.size, type: file.type }),
+      ),
+    /** PUT không kèm token: URL ký sẵn chỉ dùng được một lần cho đúng tệp. */
+    async put(
+      upload: z.output<typeof ticket>,
+      body: Blob,
+      signal?: AbortSignal,
+    ) {
+      const response = await request(upload.url, {
+        method: 'PUT',
+        headers: upload.headers,
+        body,
+        credentials: 'omit',
+        signal,
+      });
+      if (!response.ok) throw new P1Error(response.status, 'upload_failed');
+    },
+    complete: (id: string) =>
+      read('/media/tickets/' + segment(id) + '/complete', asset, {
+        method: 'POST',
+      }),
+    asset: (id: string, signal?: AbortSignal) =>
+      read(assetPath(id), asset, { signal }),
+  };
+}
+
+export type MediaClient = ReturnType<typeof createMediaClient>;

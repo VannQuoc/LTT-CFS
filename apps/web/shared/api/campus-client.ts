@@ -1,0 +1,271 @@
+import { z } from 'zod';
+import { createGatewayRequest, json, segment } from './p1-client';
+
+// Schema phía client cho docs/api/campus.md (hợp đồng gốc: packages/contracts
+// campus-wire.ts). Dùng z.object (không strict) để backend thêm trường không làm
+// hỏng client, giống p1-client.
+const point = z.object({ lng: z.number(), lat: z.number() });
+const scores = z.record(z.string(), z.number());
+const teacher = z.object({
+  id: z.string(),
+  name: z.string(),
+  subject: z.string(),
+  reviewCount: z.int().nonnegative(),
+  averages: scores,
+  rating: z.number().nullable(),
+});
+const teacherReview = z
+  .object({
+    id: z.string(),
+    version: z.int().positive(),
+    anonymous: z.boolean(),
+    scores,
+    body: z.string(),
+    publishedAt: z.iso.datetime({ offset: true }),
+    mine: z.boolean().optional(),
+    reviewerDisplayName: z.string().optional(),
+  })
+  // Đánh giá ẩn danh mất tên ngay khi parse, kể cả khi server gửi nhầm. Mã người
+  // viết (`authorId` của bản cũ) không bao giờ được giữ lại.
+  .transform(
+    ({
+      reviewerDisplayName,
+      ...review
+    }): typeof review & {
+      reviewerDisplayName?: string;
+    } =>
+      review.anonymous || reviewerDisplayName === undefined
+        ? review
+        : { ...review, reviewerDisplayName },
+  );
+const teacherDetail = teacher.extend({
+  criteria: z.array(z.string()),
+  scoreMin: z.number(),
+  scoreMax: z.number(),
+  reviews: z.array(teacherReview),
+  myReview: teacherReview.nullable(),
+});
+const category = z.object({
+  id: z.string(),
+  name: z.string(),
+  iconKey: z.string(),
+  colourToken: z.string(),
+});
+// Thang điểm quán (T13d); thiếu khi server cũ hơn thì giao diện dùng 1–5.
+const scoreScale = z.object({
+  min: z.int(),
+  max: z.int(),
+  step: z.int().positive(),
+  decimals: z.int().min(0).max(3),
+  minReviewCount: z.int().positive(),
+});
+const map = z.object({
+  viewport: z
+    .object({
+      west: z.number(),
+      south: z.number(),
+      east: z.number(),
+      north: z.number(),
+    })
+    .nullable(),
+  categories: z.array(category),
+  labels: z.array(z.object({ id: z.string(), label: z.string() })),
+  scoreScale: scoreScale.optional(),
+});
+const place = z.object({
+  id: z.string(),
+  categoryId: z.string(),
+  name: z.string(),
+  location: point,
+  priceMin: z.int().nonnegative(),
+  priceMax: z.int().nonnegative(),
+  hours: z.string(),
+  mediaIds: z.array(z.string()),
+  reviewCount: z.int().nonnegative(),
+  rating: z.number().nullable(),
+});
+const placeDetail = place.extend({
+  reviews: z.array(z.object({ rating: z.int(), body: z.string() })),
+  scoreScale: scoreScale.optional(),
+});
+const contribution = z.object({
+  id: z.string(),
+  placeId: z.string().nullable(),
+  status: z.enum(['pending', 'approved', 'rejected']),
+});
+const ok = z.object({ ok: z.literal(true) });
+const savedList = z.object({ id: z.string(), name: z.string() });
+const savedItem = z.object({
+  id: z.string(),
+  type: z.enum(['teacher', 'place', 'pin']),
+  targetId: z.string().nullable(),
+  label: z.string().nullable(),
+  coordinates: point.nullable(),
+  note: z.string().nullable(),
+});
+const savedListDetail = savedList.extend({ items: z.array(savedItem) });
+const photo = z.object({
+  id: z.string(),
+  state: z.string(),
+  blurhash: z.string().nullable(),
+  variants: z.array(
+    z.object({ width: z.int(), height: z.int(), url: z.string() }),
+  ),
+});
+
+export type Teacher = z.output<typeof teacher>;
+export type TeacherReview = z.output<typeof teacherReview>;
+export type TeacherDetail = z.output<typeof teacherDetail>;
+export type MapCategory = z.output<typeof category>;
+export type SchoolMap = z.output<typeof map>;
+export type Place = z.output<typeof place>;
+export type PlaceDetail = z.output<typeof placeDetail>;
+export type Contribution = z.output<typeof contribution>;
+export type GeoPoint = z.output<typeof point>;
+export type SavedList = z.output<typeof savedList>;
+export type SavedItem = z.output<typeof savedItem>;
+export type SavedListDetail = z.output<typeof savedListDetail>;
+export type PlacePhoto = z.output<typeof photo>;
+export type SavedDraft =
+  | { type: 'teacher' | 'place'; targetId: string; note?: string }
+  | { type: 'pin'; label: string; coordinates: GeoPoint; note?: string };
+export type ScoreScale = z.output<typeof scoreScale>;
+export type TeacherReviewInput = {
+  anonymous: boolean;
+  scores: Record<string, number>;
+  body: string;
+};
+export type PlaceSearch = {
+  near?: GeoPoint & { meters: number };
+  categoryId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  after?: string;
+};
+export type PlaceDraft = {
+  categoryId: string;
+  name: string;
+  location: GeoPoint;
+  priceMin: number;
+  priceMax: number;
+  hours: string;
+  mediaIds: string[];
+};
+
+export function createCampusClient(
+  request: typeof fetch,
+  accessToken: () => string | undefined,
+) {
+  const { read, withQuery } = createGatewayRequest(request, accessToken);
+  const base = (schoolId: string) => '/v1/campus/' + segment(schoolId);
+
+  return {
+    teachers: (
+      schoolId: string,
+      filters: { name?: string; subject?: string; after?: string },
+      signal?: AbortSignal,
+    ) =>
+      read(withQuery(base(schoolId) + '/teachers', filters), z.array(teacher), {
+        signal,
+      }),
+    teacher: (
+      schoolId: string,
+      id: string,
+      after?: string,
+      signal?: AbortSignal,
+    ) =>
+      read(
+        withQuery(base(schoolId) + '/teachers/' + segment(id), { after }),
+        teacherDetail,
+        { signal },
+      ),
+    reviewTeacher: (schoolId: string, id: string, body: TeacherReviewInput) =>
+      read(
+        base(schoolId) + '/teachers/' + segment(id) + '/my-review',
+        teacherReview,
+        json(body, 'PUT'),
+      ),
+    map: (schoolId: string, signal?: AbortSignal) =>
+      read(base(schoolId) + '/map', map, { signal }),
+    // `near` chỉ đi trong thân yêu cầu, dùng một lần để lọc (docs/api/campus.md).
+    searchPlaces: (schoolId: string, body: PlaceSearch, signal?: AbortSignal) =>
+      read(base(schoolId) + '/places/search', z.array(place), {
+        ...json(body),
+        signal,
+      }),
+    place: (schoolId: string, id: string, signal?: AbortSignal) =>
+      read(base(schoolId) + '/places/' + segment(id), placeDetail, { signal }),
+    reviewPlace: (
+      schoolId: string,
+      id: string,
+      body: { rating: number; body: string },
+    ) =>
+      read(
+        base(schoolId) + '/places/' + segment(id) + '/my-review',
+        ok,
+        json(body, 'PUT'),
+      ),
+    photos: (schoolId: string, id: string, signal?: AbortSignal) =>
+      read(
+        base(schoolId) + '/places/' + segment(id) + '/photos',
+        z.array(photo),
+        { signal },
+      ),
+
+    // Danh sách lưu riêng: chỉ chủ sở hữu đọc và sửa được.
+    savedLists: (schoolId: string, after?: string, signal?: AbortSignal) =>
+      read(
+        withQuery(base(schoolId) + '/saved', { after }),
+        z.array(savedList),
+        {
+          signal,
+        },
+      ),
+    savedList: (
+      schoolId: string,
+      id: string,
+      after?: string,
+      signal?: AbortSignal,
+    ) =>
+      read(
+        withQuery(base(schoolId) + '/saved/' + segment(id), { after }),
+        savedListDetail,
+        { signal },
+      ),
+    createList: (schoolId: string, name: string) =>
+      read(base(schoolId) + '/saved', savedList, json({ name })),
+    renameList: (schoolId: string, id: string, name: string) =>
+      read(
+        base(schoolId) + '/saved/' + segment(id),
+        savedList,
+        json({ name }, 'PUT'),
+      ),
+    deleteList: (schoolId: string, id: string) =>
+      read(base(schoolId) + '/saved/' + segment(id), ok, { method: 'DELETE' }),
+    addSavedItem: (schoolId: string, listId: string, draft: SavedDraft) =>
+      read(
+        base(schoolId) + '/saved/' + segment(listId) + '/items',
+        savedItem,
+        json(draft),
+      ),
+    deleteSavedItem: (schoolId: string, listId: string, itemId: string) =>
+      read(
+        base(schoolId) +
+          '/saved/' +
+          segment(listId) +
+          '/items/' +
+          segment(itemId),
+        ok,
+        { method: 'DELETE' },
+      ),
+    suggestPlace: (schoolId: string, draft: PlaceDraft, placeId?: string) =>
+      read(
+        base(schoolId) + '/contributions',
+        contribution,
+        json(placeId ? { placeId, draft } : { draft }),
+      ),
+  };
+}
+
+export type CampusClient = ReturnType<typeof createCampusClient>;

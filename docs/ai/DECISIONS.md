@@ -396,7 +396,23 @@
 - **Đừng đảo ngược khi**: Không đưa bài ẩn danh vào phép lọc theo chủ hồ sơ. Chỉ xuất dữ liệu khách từ DTO riêng. Tách quyền gia nhập trường khỏi việc xác minh mã ở Identity.
 - **Nguồn**: F04a, F11, Plan 2 §6, Plan 4 §3 và §14.1, D-036, D-051, D-052.
 
-## D-055 · Gửi email thông báo qua Identity và áp dụng tùy chọn nhắc tên
+## D-055 · Web đọc API bằng schema nới lỏng và tự chọn màu giấy confession
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: `apps/web/shared/api/p1-client.ts` dùng `z.object` (bỏ qua trường lạ) thay vì `strictObject` của `packages/contracts`, và luôn biến `author` của confession, bình luận ẩn danh thành `null` khi parse. Màu giấy confession lấy từ số `#CFS` (hoặc ID công khai khi chưa có số), danh sách lệch một màu khi hai note liền nhau trùng màu. Dữ liệu dùng TanStack Query, sheet dùng Vaul, toast dùng Sonner tự style (Plan 2 §5).
+- **Vì sao**: Backend thêm trường theo kiểu chỉ thêm (hashtags, saved…); client strict sẽ vỡ ngay khi server mới hơn web. DTO chưa có `note_color` (F03.R2) nên client phải tự chọn màu.
+- **Đừng đảo ngược khi**: Contracts chưa có bản schema nới lỏng cho client. Khi Content trả `noteColor`, dùng giá trị đó thay cho số `#CFS`.
+- **Nguồn**: docs/api/p1-slice.md, content-discovery.md, profiles-and-guest.md (nhánh backend); F03.R2; Plan 2 §4.4, §5.
+
+## D-056 · Quán ăn dạng danh sách trước bản đồ, đánh giá ghi tên chưa hiện tên
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: `/food` ra mắt dạng danh sách có lọc (gần tôi, đang mở, giá, loại) và nút chỉ đường mở Google Maps hoặc Apple Maps. Vị trí quán khi đề xuất lấy từ vị trí hiện tại của máy hoặc toạ độ dán vào. Đánh giá thầy cô và quán không ẩn danh hiện "Học sinh trong trường" thay cho tên.
+- **Vì sao**: Plan 2 §5 chọn MapLibre GL + PMTiles trên R2 nhưng chưa có tệp PMTiles; dùng nguồn bản đồ bên ngoài sẽ gửi vị trí người xem ra ngoài. Campus chỉ trả `authorId`, Community chưa có tuyến tra tên theo nhiều ID.
+- **Đừng đảo ngược khi**: Chưa có PMTiles tự host. Khi Campus trả tên hiển thị hoặc có tuyến tra tên, thay nhãn chung bằng tên thật (vẫn không bao giờ cho đánh giá ẩn danh).
+- **Nguồn**: docs/api/campus.md, Plan 2 §5 và §8.7, D-050.
+
+## D-057 · Gửi email thông báo qua Identity và áp dụng tùy chọn nhắc tên
 
 - **Ngày**: 2026-12-11
 - **Quyết định**: Notification giữ hàng đợi theo sự kiện, đọc `uprefs` rồi gọi tuyến SERVICE của Identity bằng mã người nhận. Identity tra địa chỉ khi gửi, giữ sổ chặn HMAC và dùng chung hạn mức với thư giao dịch. Thư bảo mật và OTP có dự phòng trong hạn mức ngày và vẫn áp dụng chặn địa chỉ đã dội hoặc báo thư rác.
@@ -404,10 +420,10 @@
 - **Đừng đảo ngược khi**: Xác minh HMAC trên byte gốc và ghi ID webhook trong cùng giao dịch với sổ chặn. Gateway chuyển token hủy nhận cho Identity xác minh, rồi gọi Settings để cập nhật đúng một khóa và đồng bộ `uprefs`. Community kết hợp tùy chọn nhắc tên với quan hệ hiện hành trước khi Content tạo liên kết.
 - **Nguồn**: T15d, F09 §2–4, Plan 3 §5.12, D-044, RFC 8058, tài liệu Resend và Svix. Context7 trả tài liệu Resend hiện hành khi truy vấn bản SDK 6.42.0.
 
-## D-056 · Cây quản trị và cấu hình vận hành
+## D-058 · Cây quản trị và cấu hình vận hành
 
 - **Ngày**: 2026-12-12
 - **Quyết định**: Settings dựng cây từ metadata của cùng bộ mục trả qua registry đang có. Gateway hỗ trợ hậu tố `/registry` cho platform và school. Phạm vi quản lý lấy từ phiên và tính quyền hiện hành tại Community. Giữ ghi lịch sử cùng giao dịch cập nhật.
 - **Vì sao**: Cùng nguồn schema giúp web dựng biểu mẫu và cây theo phạm vi. Giá trị email theo từng người giữ quyền từ chối kể cả khi admin đổi mặc định hệ thống. Identity chụp nội dung thư khi giữ lượt gửi để thử lại ổn định.
 - **Đừng đảo ngược khi**: Hậu tố registry dùng chung quyền và handler. Chỉ đưa tham số sản phẩm vào registry và giữ bí mật ngoài cây. Mở ngoại lệ thư bảo mật qua cấu hình rủi ro cao, mặc định tắt.
-- **Nguồn**: T16a, yêu cầu chủ dự án, Plan 3 §13, D-044, D-055, RFC 8292.
+- **Nguồn**: T16a, yêu cầu chủ dự án, Plan 3 §13, D-044, D-057, RFC 8292.

@@ -1,7 +1,8 @@
 'use client';
 
 import { AccountProvider, useSessionKeeper } from '@/features/auth';
-import { SocialShell } from '@/features/shell/social-shell';
+import { AppShell } from '@/features/shell';
+import { QueryProvider } from '@/shared/api/query-provider';
 import { PublicHeader } from '@/shared/ui/public-header';
 import { AppearanceSettings } from './appearance-settings';
 
@@ -10,18 +11,20 @@ export function AppearanceShell() {
 
   if (signedIn) {
     return (
-      <AccountProvider>
-        <SocialShell>
-          <AppearanceSettings />
-        </SocialShell>
-      </AccountProvider>
+      <QueryProvider>
+        <AccountProvider>
+          <AppShell>
+            <AppearanceSettings />
+          </AppShell>
+        </AccountProvider>
+      </QueryProvider>
     );
   }
 
   return (
     <>
       <PublicHeader />
-      <div className="social-content">
+      <div className="guest-page">
         <AppearanceSettings />
       </div>
     </>
