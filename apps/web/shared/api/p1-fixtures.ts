@@ -1,7 +1,12 @@
 import { fakeSettings } from '@/features/admin/api/settings-fixture';
 import { fakePreferences } from '@/features/appearance/api/preferences-fixture';
 import { hashtagKey, hashtagPattern } from '../lib/hashtag';
-import { fakeCampus, fakeMedia, fixtureStorageHost } from './campus-fixtures';
+import {
+  fakeCampus,
+  fakeMedia,
+  fixtureStorageHost,
+  guestPlace,
+} from './campus-fixtures';
 import type {
   AdminPost,
   AdminUser,
@@ -278,6 +283,164 @@ function paginate<T extends { id: string }>(items: T[], cursor: string | null) {
   });
 }
 
+// Link khách lưu trong localStorage để mở được ở tab khác, kể cả khi đã đăng xuất.
+const guestKey = 'ltt-fixture-guest-shares';
+type GuestTarget = { kind: string; id: string; schoolId?: string };
+function guestShares(): Record<string, GuestTarget> {
+  try {
+    return JSON.parse(localStorage.getItem(guestKey) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+function guestPostPreview(post: AdminPost) {
+  return post.anonymous
+    ? {
+        id: post.id,
+        body: post.body,
+        author: null,
+        confessionNumber: post.confessionNumber,
+      }
+    : { id: post.id, body: post.body, author: post.author };
+}
+function resolveGuest(token: string) {
+  const target = guestShares()[token];
+  if (!target) return failure(404, 'p1.not_found');
+  if (target.kind === 'post') {
+    const post = posts.find(
+      ({ id, status }) => id === target.id && status === 'visible',
+    );
+    return post
+      ? Response.json({ kind: 'post', item: guestPostPreview(post) })
+      : failure(404, 'p1.not_found');
+  }
+  if (target.kind === 'place') {
+    const item = guestPlace(target.id);
+    return item
+      ? Response.json({ kind: 'place', item })
+      : failure(404, 'p1.not_found');
+  }
+  const entry = [...profiles].find(([, item]) => item.id === target.id);
+  if (!entry) return failure(404, 'p1.not_found');
+  const [owner, profile] = entry;
+  return Response.json({
+    kind: 'profile',
+    item: { ...profile, schoolId: null },
+    posts: posts
+      .filter(
+        (post) =>
+          !post.anonymous &&
+          post.status === 'visible' &&
+          post.author?.id === owner,
+      )
+      .slice(0, 3)
+      .map(guestPostPreview),
+  });
+}
+function createGuestShare(target: GuestTarget) {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  localStorage.setItem(
+    guestKey,
+    JSON.stringify({ ...guestShares(), [token]: target }),
+  );
+  return Response.json(
+    { token, expiresAt: new Date(Date.now() + 144 * 3_600_000).toISOString() },
+    { status: 201 },
+  );
+}
+
+// Hộp thông báo thử: mỗi tài khoản một bộ, đã đọc giữ trong bộ nhớ của tab.
+const noticeSeeds: [string, string, string | null, number, number, boolean][] =
+  [
+    ['comment', '01948800-0000-7000-8000-000000000001', null, 3, 4, false],
+    ['reaction', '01948800-0000-7000-8000-000000000003', null, 12, 30, false],
+    ['follow', '01948800-0000-7000-8000-00000000b002', null, 2, 90, false],
+    ['mention', '01948800-0000-7000-8000-000000000003', null, 1, 200, true],
+    ['reply', '01948800-0000-7000-8000-00000000d001', null, 1, 600, true],
+    [
+      'appeal_decision',
+      '01948800-0000-7000-8000-00000000e001',
+      'overturn',
+      1,
+      1500,
+      true,
+    ],
+    [
+      'case_outcome',
+      '01948800-0000-7000-8000-00000000e002',
+      null,
+      1,
+      3000,
+      true,
+    ],
+    ['join_approved', classGroupId, null, 1, 5000, true],
+    [
+      'post_removed',
+      '01948800-0000-7000-8000-000000000011',
+      null,
+      1,
+      9000,
+      true,
+    ],
+    [
+      'friend_request',
+      '01948800-0000-7000-8000-00000000b001',
+      null,
+      1,
+      12000,
+      true,
+    ],
+  ];
+const notices = new Map<string, ReturnType<typeof seedNotices>>();
+function seedNotices(viewer: string) {
+  return noticeSeeds.map(
+    ([type, objectId, outcome, count, minutes, read], index) => {
+      const updatedAt = new Date(Date.now() - minutes * 60_000).toISOString();
+      return {
+        id: viewer + '-n' + String(index).padStart(2, '0'),
+        type,
+        objectId,
+        outcome,
+        count,
+        updatedAt,
+        readAt: read ? updatedAt : null,
+      };
+    },
+  );
+}
+function fakeNotifications(
+  path: string,
+  method: string,
+  query: URLSearchParams,
+  viewer: string,
+) {
+  if (!path.startsWith('/api/v1/notifications')) return null;
+  if (!notices.has(viewer)) notices.set(viewer, seedNotices(viewer));
+  const list = notices.get(viewer)!;
+  const now = new Date().toISOString();
+  if (path === '/api/v1/notifications' && method === 'GET')
+    return paginate(list, query.get('cursor'));
+  if (path === '/api/v1/notifications/unread')
+    return Response.json({ count: list.filter((item) => !item.readAt).length });
+  if (path === '/api/v1/notifications/read-all' && method === 'POST') {
+    const unread = list.filter((item) => !item.readAt);
+    for (const item of unread) item.readAt = now;
+    return Response.json({ count: unread.length });
+  }
+  const match = /^\/api\/v1\/notifications\/([^/]+)\/read$/.exec(path);
+  if (match && method === 'POST') {
+    const item = list.find(({ id }) => id === decodeURIComponent(match[1]!));
+    if (!item || item.readAt) return Response.json({ count: 0 });
+    item.readAt = now;
+    return Response.json({ count: 1 });
+  }
+  return failure(404, 'p1.not_found');
+}
+
 export function fakeGateway(
   input: Parameters<typeof fetch>[0],
   init?: RequestInit,
@@ -292,6 +455,9 @@ export function fakeGateway(
 
   if (url.hostname === fixtureStorageHost)
     return new Response(null, { status: 200 });
+  const guestPath = '/api/community/guest-shares/';
+  if (path.startsWith(guestPath) && method === 'GET')
+    return resolveGuest(decodeURIComponent(path.slice(guestPath.length)));
   if (path === '/api/v1/auth/register')
     return new Response(null, { status: 202 });
   if (path === '/api/v1/auth/login' || path === '/api/v1/auth/refresh') {
@@ -322,6 +488,8 @@ export function fakeGateway(
   if (campus) return campus;
   const media = fakeMedia(path, method);
   if (media) return media;
+  const notification = fakeNotifications(path, method, query, active.id);
+  if (notification) return notification;
   if (path === '/api/v1/auth/sessions') {
     return Response.json({
       items: [
@@ -571,6 +739,14 @@ export function fakeGateway(
         .filter(({ body }) => hashtagKey(body).includes(term))
         .slice(0, 20),
     );
+  }
+  if (path === '/api/community/guest-shares' && method === 'POST')
+    return createGuestShare(JSON.parse(String(init?.body)));
+  if (path.startsWith(guestPath) && method === 'DELETE') {
+    const shares = guestShares();
+    delete shares[decodeURIComponent(path.slice(guestPath.length))];
+    localStorage.setItem(guestKey, JSON.stringify(shares));
+    return noContent();
   }
   if (path === '/api/community/me/account') {
     const profile = profiles.get(viewer)!;

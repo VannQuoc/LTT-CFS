@@ -1741,6 +1741,129 @@ input:focus-visible + .image-add,
   background: var(--color-bg-subtle);
 }
 
+.guest-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-16);
+}
+
+.guest-invite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-subtle);
+}
+
+.guest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+/* Thông báo */
+.app-topbar-actions {
+  display: flex;
+  align-items: center;
+}
+
+.bell-mark {
+  position: relative;
+  display: inline-flex;
+}
+
+.bell-badge {
+  position: absolute;
+  top: -4px;
+  inset-inline-start: 14px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--color-bg);
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-size: var(--text-12);
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.notice-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(var(--space-8) * -1);
+}
+
+.notice-body {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--space-12);
+  min-height: 56px;
+  padding: var(--space-12) var(--space-8);
+  border-radius: var(--radius-md);
+  color: var(--color-fg);
+  text-align: start;
+}
+
+.notice-body:hover {
+  background: var(--color-bg-subtle);
+}
+
+.notice-body[aria-disabled='true'] {
+  cursor: default;
+}
+
+.notice-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  color: var(--color-fg-muted);
+}
+
+.notice[data-unread] .notice-icon {
+  color: var(--color-accent-ink);
+}
+
+.notice-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--color-fg-muted);
+  font-size: var(--text-15);
+}
+
+.notice[data-unread] .notice-text {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.notice-text time {
+  color: var(--color-fg-muted);
+  font-size: var(--text-13);
+  font-weight: 400;
+}
+
+.notice-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: var(--space-16);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
 @media (min-width: 1024px) {
   .filter-row {
     flex-wrap: wrap;
