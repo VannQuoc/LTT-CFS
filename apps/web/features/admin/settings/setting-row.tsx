@@ -17,7 +17,7 @@ import {
   shownLocked,
   shownValue,
 } from '../model/draft';
-import { describeValue, sameValue } from '../model/schema';
+import { describeValue, fieldKind, sameValue } from '../model/schema';
 import { SettingField } from './setting-field';
 
 export const SettingRow = memo(function SettingRow({
@@ -105,7 +105,14 @@ export const SettingRow = memo(function SettingRow({
             )}
           </div>
         </div>
-        <div className="setting-control">
+        <div
+          className="setting-control"
+          data-wide={
+            ['record', 'objectList'].includes(fieldKind(item.schema).kind)
+              ? true
+              : undefined
+          }
+        >
           <SettingField
             schema={item.schema}
             value={value}

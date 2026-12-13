@@ -1,4 +1,8 @@
-import { configSections, featureSections } from '@ltt/contracts';
+import {
+  adminSettingMetadata,
+  configSections,
+  featureSections,
+} from '@ltt/contracts';
 import type { SettingDefinition } from '@ltt/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -68,14 +72,29 @@ describe('registry thật', () => {
   });
 
   it('mọi mục đều có nhóm lớn và mọi nhóm con đều có nhãn tiếng Việt', () => {
-    const uncategorised = definitions.filter(
-      ({ section }) => categoryOf({ section: section.id }) === 'other',
-    );
-    expect(uncategorised.map(({ key }) => key)).toEqual([]);
-    const unlabeled = definitions.filter(
-      ({ key }) => groupLabelOf({ key }) === 'Khác',
-    );
-    expect(unlabeled.map(({ key }) => key)).toEqual([]);
+    // Đi đúng đường dữ liệu thật: metadata do service settings gửi trong
+    // /registry (T16a), qua schema client, rồi mới xếp cây. Nhãn nhóm con lấy
+    // từ server nên khoá mới của backend không làm hỏng test này nữa.
+    const served = definitions.map(({ key, section, setting }) => {
+      const meta = adminSettingMetadata(section.id, key, setting);
+      return {
+        key,
+        section: section.id,
+        category: meta.category,
+        group: meta.group === 'general' ? '' : meta.group,
+        groupLabel: meta.groupLabel,
+      };
+    });
+    expect(
+      served
+        .filter((item) => categoryOf(item) === 'other')
+        .map(({ key }) => key),
+    ).toEqual([]);
+    expect(
+      served
+        .filter((item) => groupLabelOf(item) === 'Khác')
+        .map(({ key }) => key),
+    ).toEqual([]);
   });
 });
 
@@ -170,5 +189,37 @@ describe('bản nháp', () => {
         mutation: { action: 'set', value: 10, locked: true },
       },
     ]);
+  });
+});
+
+describe('điều khiển cho kiểu lồng nhau', () => {
+  const byKey = new Map(definitions.map((entry) => [entry.key, entry]));
+
+  it('tên miền theo mạng xã hội là bản ghi theo khoá có danh sách', () => {
+    const { schema } = byKey.get('profile.socialLinks.hosts')!;
+    const kind = fieldKind(schema);
+    expect(kind.kind).toBe('record');
+    if (kind.kind !== 'record') return;
+    expect(kind.keys).toContain('facebook');
+    expect(fieldKind(kind.value).kind).toBe('list');
+    expect(validate(schema, { facebook: ['facebook.com'] })).toBeNull();
+    expect(validate(schema, { myspace: ['myspace.com'] })).not.toBeNull();
+    expect(validate(schema, { facebook: ['Facebook.com'] })).not.toBeNull();
+  });
+
+  it('quy tắc cộng đồng là danh sách đối tượng, thiếu trường thì báo lỗi', () => {
+    const { schema } = byKey.get('moderation.rules')!;
+    const kind = fieldKind(schema);
+    expect(kind.kind).toBe('objectList');
+    const rule = {
+      id: 'spam',
+      title: 'Spam',
+      description: 'Quảng cáo lặp lại.',
+      order: 0,
+      active: true,
+    };
+    expect(validate(schema, [rule])).toBeNull();
+    expect(validate(schema, [{ ...rule, title: '' }])).not.toBeNull();
+    expect(validate(schema, [{ ...rule, extra: 1 }])).not.toBeNull();
   });
 });
