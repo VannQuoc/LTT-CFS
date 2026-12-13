@@ -190,6 +190,8 @@ export function createIdentityService(
     bypassSuppression: setting('email.security.bypassSuppression'),
     copy: setting('email.notification.copy'),
     sender: senderAddress(),
+    windowSeconds: setting('email.notification.rateWindowSeconds'),
+    webhookMaxRecipients: setting('email.webhook.maxRecipients'),
   }));
   const resend = resendKey
     ? createResendSender({
@@ -238,11 +240,14 @@ export function createIdentityService(
         })
       : undefined,
   });
-  const passwordHasher = new Argon2Passwords(() => ({
-    maxConcurrent: setting('auth.hash.maxConcurrent'),
-    maxQueued: setting('auth.hash.maxQueued'),
-    retryAfterSeconds: setting('auth.hash.retryAfterSeconds'),
-  }));
+  const passwordHasher = new Argon2Passwords(
+    () => ({
+      maxConcurrent: setting('auth.hash.maxConcurrent'),
+      maxQueued: setting('auth.hash.maxQueued'),
+      retryAfterSeconds: setting('auth.hash.retryAfterSeconds'),
+    }),
+    () => setting('auth.hash.argon2Cost'),
+  );
   const accounts = new PasswordAccounts(
     new PgCredentials(db),
     passwordHasher,
@@ -368,6 +373,7 @@ export function createIdentityService(
     undefined,
     options.MEDIA_ERASURE_ENABLED,
     options.CAMPUS_ENABLED,
+    () => setting('identity.erasure.scanMultiplier'),
   );
   const erasureHandler = createErasureHandler({
     operations: {

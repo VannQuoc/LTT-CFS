@@ -23,10 +23,12 @@ type Policy = {
   bypassSuppression?: boolean;
   copy: Copy;
   sender?: string | null;
+  windowSeconds?: number;
+  webhookMaxRecipients?: number;
 };
 const webhookEvent = z.object({
   type: z.string(),
-  data: z.object({ to: z.array(z.email()).min(1).max(50) }).optional(),
+  data: z.object({ to: z.array(z.email()).min(1) }).optional(),
 });
 
 export class EmailDelivery {
@@ -70,7 +72,13 @@ export class EmailDelivery {
           ? 'complaint'
           : undefined;
     if (!reason) return true;
-    if (!data) return false;
+    if (
+      !data ||
+      data.to.length >
+        (this.policy().webhookMaxRecipients ??
+          settingsRegistry['email.webhook.maxRecipients'].default)
+    )
+      return false;
     await this.db.transaction(async (tx) => {
       const [first] = await tx.execute(sql`
         INSERT INTO email_webhook_receipts VALUES (${id}, to_timestamp(${expiresAt}))
@@ -97,15 +105,18 @@ export class EmailDelivery {
   }
 
   private async counts(tx: DbSession, recipient: string | null) {
+    const window =
+      this.policy().windowSeconds ??
+      settingsRegistry['email.notification.rateWindowSeconds'].default;
     const [row] = await tx.execute<{ daily: number; hourly: number }>(sql`
       SELECT count(*) FILTER (
         WHERE created_at >= date_trunc('day', statement_timestamp(), 'UTC')
       )::int AS daily, count(*) FILTER (
-        WHERE recipient_id = ${recipient} AND created_at >= statement_timestamp() - interval '1 hour'
+        WHERE recipient_id = ${recipient} AND created_at >= statement_timestamp() - make_interval(secs => ${window})
       )::int AS hourly
       FROM email_log WHERE created_at >= least(
         date_trunc('day', statement_timestamp(), 'UTC'),
-        statement_timestamp() - interval '1 hour'
+        statement_timestamp() - make_interval(secs => ${window})
       )
     `);
     return row!;

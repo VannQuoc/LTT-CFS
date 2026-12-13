@@ -4,6 +4,8 @@ import {
   notificationEmailRecipient,
   notificationUnsubscribeInput,
   resendWebhookInput,
+  resendWebhookBodyCeilingBytes,
+  settingsRegistry,
 } from '@ltt/contracts';
 import type { FastifyRequest, ServiceDefinition } from '@ltt/service-kit';
 import type { ExposeRoute } from './p1-proxy-routes.js';
@@ -22,6 +24,7 @@ const confirmation =
 export function registerEmailProxies(
   server: Parameters<ServiceDefinition['routes']>[0],
   expose: ExposeRoute,
+  maxBodyBytes = () => settingsRegistry['email.webhook.maxBodyBytes'].default,
 ) {
   void server.register(async (scope) => {
     const types = [
@@ -32,7 +35,7 @@ export function registerEmailProxies(
     for (const type of types) scope.removeContentTypeParser(type);
     scope.addContentTypeParser(
       types,
-      { parseAs: 'buffer', bodyLimit: 65536 },
+      { parseAs: 'buffer', bodyLimit: resendWebhookBodyCeilingBytes },
       (_request, payload, done) => done(null, payload),
     );
     expose(
@@ -54,7 +57,8 @@ export function registerEmailProxies(
         if (
           request.headers['content-type']?.split(';')[0]?.toLowerCase() !==
             'application/json' ||
-          !Buffer.isBuffer(request.body)
+          !Buffer.isBuffer(request.body) ||
+          request.body.byteLength > maxBodyBytes()
         )
           return;
         const parsed = resendWebhookInput.safeParse({

@@ -3,6 +3,7 @@ import { enqueue, recordInbox, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { ObjectStore } from '@ltt/object-store';
 import { erasureCompletionSubjects, mediaVariantWidths } from '@ltt/contracts';
+import type { SettingValue } from '@ltt/contracts';
 import type { ImageType } from './images.js';
 import type { Cdn } from './cdn.js';
 
@@ -80,6 +81,9 @@ export class PgMedia {
     timeoutSeconds(): number;
     pixels(): number;
     edge(): number;
+    blurhash(): SettingValue<'media.worker.blurhash'>;
+    webp(): SettingValue<'media.worker.webp'>;
+    native(): SettingValue<'media.worker.native'>;
     retryMs(): number;
     scannerEnabled(): boolean;
   };

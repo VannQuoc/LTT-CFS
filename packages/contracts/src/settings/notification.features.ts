@@ -39,6 +39,38 @@ const emailPreferences = Object.fromEntries(
   ]),
 ) as Record<NotificationEmailPreference, ReturnType<typeof toggle>>;
 
+const groupedActivity = {
+  comment: ['comment', true],
+  reply: ['reply', true],
+  reaction: ['reaction', true],
+  mention: ['mention', true],
+  follow: ['follow', true],
+  friend_request: ['friendRequest', false],
+  friend_accept: ['friendAccept', false],
+} as const;
+type GroupableActivity = keyof typeof groupedActivity;
+const grouping = Object.fromEntries(
+  (Object.keys(groupedActivity) as GroupableActivity[]).map((type) => [
+    `notification.group.${groupedActivity[type][0]}`,
+    toggle(
+      groupedActivity[type][1],
+      `Gộp thông báo · ${emailLabels[type]}`,
+      'Gộp các hoạt động cùng đối tượng trong cửa sổ gộp.',
+      ['platform'],
+      ['notification'],
+    ),
+  ]),
+) as Record<
+  `notification.group.${(typeof groupedActivity)[GroupableActivity][0]}`,
+  ReturnType<typeof toggle>
+>;
+
+export function notificationGroupingKey(type: string) {
+  return Object.hasOwn(groupedActivity, type)
+    ? (`notification.group.${groupedActivity[type as GroupableActivity][0]}` as const)
+    : undefined;
+}
+
 export const notificationQuietHours = z
   .strictObject({
     start: z.int().min(0).max(23),
@@ -51,6 +83,7 @@ export const notificationFeatures = defineFeatureSection(
   'Thông báo',
   {
     ...emailPreferences,
+    ...grouping,
     'notification.push.caseOutcome': toggle(
       false,
       'Push kết quả báo cáo',
@@ -64,7 +97,7 @@ export const notificationFeatures = defineFeatureSection(
       default: null,
       label: 'Giờ yên lặng',
       description:
-        'Giờ bắt đầu và kết thúc theo giờ Việt Nam. Bỏ trống để dùng mặc định.',
+        'Giờ bắt đầu và kết thúc theo múi giờ do quản trị cấu hình. Bỏ trống để dùng mặc định.',
       scopes: ['user'],
       readers: ['notification'],
       apply: 'live',

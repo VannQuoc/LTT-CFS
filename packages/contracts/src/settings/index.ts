@@ -90,4 +90,7 @@ export function isSettingKey(value: string): value is SettingKey {
   return Object.hasOwn(settingsRegistry, value);
 }
 
-export { notificationQuietHours } from './notification.features.js';
+export {
+  notificationGroupingKey,
+  notificationQuietHours,
+} from './notification.features.js';

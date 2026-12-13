@@ -148,12 +148,11 @@ export function createSettingsService(
       syncUser = synchronize;
 
       const reconcile = async () => {
+        const batch = await store.operationalNumber(
+          'ops.settings.reconcileBatchSize',
+        );
         for (const layer of ['config', 'feature'] as const) {
-          for await (const row of settingsRows(
-            database,
-            layer,
-            options.OUTBOX_BATCH_SIZE,
-          )) {
+          for await (const row of settingsRows(database, layer, batch)) {
             if (signal.aborted) return;
             await writeVersionedKv(
               kv[buckets[layer]],
@@ -164,7 +163,7 @@ export function createSettingsService(
             await markSynced(database, layer, row);
           }
         }
-        for await (const userId of prefs.users(options.OUTBOX_BATCH_SIZE)) {
+        for await (const userId of prefs.users(batch)) {
           if (signal.aborted) return;
           await synchronize(userId);
         }

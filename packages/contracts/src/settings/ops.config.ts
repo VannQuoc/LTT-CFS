@@ -10,6 +10,13 @@ export const opsConfig = defineConfigSection('ops', 'Vận hành', {
     ['content', 'campus', 'moderation', 'notification', 'settings'],
     { unit: 'ms' },
   ),
+  'ops.settings.reconcileBatchSize': config(
+    z.int().min(1).max(1000),
+    50,
+    'Cỡ lô đối soát cấu hình',
+    'Số dòng đọc mỗi lượt khi đồng bộ cơ sở dữ liệu với KV.',
+    ['settings'],
+  ),
   'ops.settings.reconcileMs': config(
     z.int().min(1000).max(3600000),
     30000,
@@ -33,6 +40,13 @@ export const opsConfig = defineConfigSection('ops', 'Vận hành', {
     'Độ trễ event loop kích hoạt tự bảo vệ.',
     ['gateway'],
     { unit: 'ms' },
+  ),
+  'ops.settings.importMaxDepth': config(
+    z.int().min(4).max(32),
+    32,
+    'Độ sâu tệp YAML',
+    'Giới hạn số lớp lồng nhau khi kiểm tra tệp nhập.',
+    ['settings'],
   ),
   'ops.settings.importMaxBytes': config(
     z.int().min(1).max(131072),

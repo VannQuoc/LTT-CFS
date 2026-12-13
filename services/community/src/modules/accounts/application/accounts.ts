@@ -130,16 +130,23 @@ async function claimHandle(
 export class Accounts {
   readonly #store: AccountStore;
   readonly #generate: () => string;
+  readonly #creationAttempts: () => number;
 
-  constructor(store: AccountStore, generate: () => string) {
+  constructor(
+    store: AccountStore,
+    generate: () => string,
+    creationAttempts: () => number,
+  ) {
     this.#store = store;
     this.#generate = generate;
+    this.#creationAttempts = creationAttempts;
   }
 
   async getOrCreateMine(userId: string, reserved: readonly string[] = []) {
     const existing = await this.#store.findMine(userId);
     if (existing) return existing;
-    for (let attempt = 0; attempt < 5; attempt++) {
+    const maxAttempts = this.#creationAttempts();
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const handle = this.#generate();
       if (reserved.includes(handle)) continue;
       const created = await this.#store.tryCreateMine(userId, handle);

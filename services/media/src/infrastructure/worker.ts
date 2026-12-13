@@ -44,6 +44,9 @@ async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
       {
         edge: media.settings.edge(),
         pixels: media.settings.pixels(),
+        blurhash: media.settings.blurhash(),
+        webp: media.settings.webp(),
+        native: media.settings.native(),
       },
       deadline,
     );

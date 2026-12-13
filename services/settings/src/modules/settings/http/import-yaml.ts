@@ -3,7 +3,11 @@ import { settingsImportFile } from '@ltt/contracts';
 import { isAlias, isNode, isPair, isScalar, parseDocument, visit } from 'yaml';
 import { SettingsFailure } from '../domain/state.js';
 
-export function readImportYaml(source: string, maxBytes: number) {
+export function readImportYaml(
+  source: string,
+  maxBytes: number,
+  maxDepth: number,
+) {
   if (Buffer.byteLength(source, 'utf8') > maxBytes || !source.isWellFormed())
     throw new SettingsFailure(400, 'invalid_import_size');
   try {
@@ -23,7 +27,7 @@ export function readImportYaml(source: string, maxBytes: number) {
       throw new SettingsFailure(400, 'invalid_import_yaml');
     visit(doc, (_key, node, path) => {
       if (
-        path.length > 32 ||
+        path.length > maxDepth ||
         isAlias(node) ||
         (isNode(node) && (node.tag || ('anchor' in node && node.anchor))) ||
         (isPair(node) &&

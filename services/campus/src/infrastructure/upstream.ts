@@ -1,5 +1,4 @@
 import {
-  campusReviewerNamesBatchSize,
   campusReviewerNamesResult,
   communityRoutes,
   hasPermission,
@@ -27,6 +26,7 @@ export function createUpstream(
   options: ReturnType<typeof env.read>,
   keyFor: ServiceTokenKeySource,
   timeoutMs: () => number,
+  reviewerBatchSize: () => number,
 ) {
   const sign = createServiceTokenSigner('campus', options.SERVICE_SIGNING_KEY);
   const verifyService = createServiceTokenVerifier('campus', keyFor);
@@ -44,11 +44,8 @@ export function createUpstream(
     );
     const names = new Map<string, string>();
     const ids = [...new Set(userIds)];
-    for (
-      let offset = 0;
-      offset < ids.length;
-      offset += campusReviewerNamesBatchSize
-    ) {
+    const batch = reviewerBatchSize();
+    for (let offset = 0; offset < ids.length; offset += batch) {
       const response = await fetch(
         new URL(
           route.path,
@@ -62,7 +59,7 @@ export function createUpstream(
           },
           body: JSON.stringify({
             schoolId,
-            userIds: ids.slice(offset, offset + campusReviewerNamesBatchSize),
+            userIds: ids.slice(offset, offset + batch),
           }),
           redirect: 'error',
           signal: AbortSignal.timeout(timeoutMs()),

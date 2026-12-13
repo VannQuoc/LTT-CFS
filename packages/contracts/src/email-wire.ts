@@ -51,11 +51,15 @@ export const unsubscribeToken = z
 export const notificationUnsubscribeInput = z.strictObject({
   token: unsubscribeToken,
 });
+export const resendWebhookBodyCeilingBytes = 65_536;
 export const resendWebhookInput = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u),
   timestamp: z.string().regex(/^\d{1,12}$/u),
   signature: z.string().min(1).max(1024),
-  payload: z.base64().min(1).max(87384),
+  payload: z
+    .base64()
+    .min(1)
+    .max(4 * Math.ceil(resendWebhookBodyCeilingBytes / 3)),
 });
 
 export const emailRoutes = {

@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   erasureCompletionSubjects,
   notificationEmailPreference,
+  notificationGroupingKey,
   notificationQuietHours,
 } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
@@ -38,7 +39,7 @@ import {
 import { createUpstream } from './infrastructure/upstream.js';
 import { createWebPush } from './infrastructure/web-push.js';
 import { PgPush } from './infrastructure/pg-push.js';
-import { quietHours } from './application/push-policy.js';
+import { quietUntil } from './application/push-policy.js';
 import { emailPolicy } from './application/email-policy.js';
 import { PgEmailQueue } from './infrastructure/pg-email.js';
 import type { env } from './env.js';
@@ -172,6 +173,7 @@ export function createNotificationService(
                           ),
                           end: settings.get('notification.push.quietEndHour'),
                         },
+                        settings.get('notification.quietUtcOffsetMinutes'),
                       );
                       if (policy.retryAt) return policy.retryAt;
                       if (
@@ -224,9 +226,12 @@ export function createNotificationService(
           maxDeliver: options.CONSUMER_MAX_DELIVER,
           retryMs: options.CONSUMER_RETRY_MS,
           failed,
-          handle: consumeActivity(activityStore, upstream, () =>
-            settings.get('notification.groupWindowMinutes'),
-          ),
+          handle: consumeActivity(activityStore, upstream, (type) => {
+            const key = notificationGroupingKey(type);
+            return key && settings.get(key)
+              ? settings.get('notification.groupWindowMinutes')
+              : 0;
+          }),
         }).catch(workerFailed),
         runOutbox(database, {
           signal: controller.signal,
@@ -248,7 +253,13 @@ export function createNotificationService(
             const days = settings.get('retention.notificationDays');
             const batch = settings.get('notification.retention.batchSize');
             await Promise.all([
-              pushStore.purge(days, batch).catch(failed),
+              pushStore
+                .purge(
+                  days,
+                  batch,
+                  settings.get('notification.push.rateWindowSeconds'),
+                )
+                .catch(failed),
               activityStore.purge(days, batch).catch(failed),
             ]);
             await delay(
@@ -267,7 +278,7 @@ export function createNotificationService(
             while (!controller.signal.aborted) {
               try {
                 const batch = await pushStore.pending(
-                  options.OUTBOX_BATCH_SIZE,
+                  settings.get('notification.push.batchSize'),
                 );
                 for (const { recipient, id, type } of batch) {
                   if (controller.signal.aborted) break;
@@ -287,12 +298,13 @@ export function createNotificationService(
                   const enabled =
                     preference !== undefined &&
                     prefs?.[preference] === true &&
-                    !quietHours(
+                    !quietUntil(
                       new Date(),
                       allowed?.start ??
                         settings.get('notification.push.quietStartHour'),
                       allowed?.end ??
                         settings.get('notification.push.quietEndHour'),
+                      settings.get('notification.quietUtcOffsetMinutes'),
                     ) &&
                     (await upstream.eligible(recipient));
                   await pushStore.dispatch(
@@ -302,6 +314,9 @@ export function createNotificationService(
                       enabled,
                       ttlSeconds,
                       maxPerHour: settings.get('notification.push.maxPerHour'),
+                      windowSeconds: settings.get(
+                        'notification.push.rateWindowSeconds',
+                      ),
                     },
                     (endpoint) => push.deliver(endpoint, ttlSeconds),
                     failed,
@@ -310,7 +325,7 @@ export function createNotificationService(
               } catch {
                 failed();
               }
-              await delay(options.OUTBOX_POLL_MS, undefined, {
+              await delay(settings.get('notification.push.pollMs'), undefined, {
                 signal: controller.signal,
               });
             }

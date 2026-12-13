@@ -40,7 +40,6 @@ export type ActivityNotice = {
 type Definition = {
   type: Type;
   subject: string;
-  aggregate: boolean;
   resolve(payload: unknown): Promise<Target | null>;
 };
 
@@ -55,20 +54,18 @@ export function consumeActivity(
     ReturnType<typeof createUpstream>,
     'eligible' | 'loadContent' | 'loadAppeal'
   >,
-  window: () => number,
+  window: (type: Type) => number,
 ) {
-  const content = (type: ContentKind, aggregate: boolean): Definition => ({
+  const content = (type: ContentKind): Definition => ({
     type,
     subject: contentActivitySubjects[type],
-    aggregate,
     resolve: async (payload) =>
       (await upstream.loadContent(type, activityReference.parse(payload).id))
         .notice,
   });
-  const community = (type: CommunityKind, aggregate = false): Definition => ({
+  const community = (type: CommunityKind): Definition => ({
     type,
     subject: communityActivitySubjects[type],
-    aggregate,
     async resolve(payload) {
       const { actorId, recipientId, id } =
         communityActivityPayload.parse(payload);
@@ -82,12 +79,12 @@ export function consumeActivity(
   });
 
   const registry = new NotificationTypeRegistry<Definition>([
-    content('comment', true),
-    content('reply', true),
-    content('reaction', true),
-    content('mention', true),
-    content('post_removed', false),
-    community('follow', true),
+    content('comment'),
+    content('reply'),
+    content('reaction'),
+    content('mention'),
+    content('post_removed'),
+    community('follow'),
     community('friend_request'),
     community('friend_accept'),
     community('join_approved'),
@@ -95,7 +92,6 @@ export function consumeActivity(
     ...(['approved', 'rejected'] as const).map((outcome): Definition => ({
       subject: campusContributionSubjects[outcome],
       type: `place_${outcome}`,
-      aggregate: false,
       async resolve(payload) {
         const event = campusContributionDecided.parse(payload);
         return {
@@ -107,7 +103,6 @@ export function consumeActivity(
     {
       type: 'appeal_decision',
       subject: moderationActivitySubject,
-      aggregate: false,
       async resolve(payload) {
         const { notice } = await upstream.loadAppeal(
           activityReference.parse(payload).id,
@@ -149,7 +144,7 @@ export function consumeActivity(
         type: definition.type,
         occurredAt,
       },
-      definition.aggregate ? window() : 0,
+      window(definition.type),
     );
   };
 }

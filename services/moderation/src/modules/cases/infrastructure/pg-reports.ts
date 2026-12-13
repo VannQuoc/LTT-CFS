@@ -36,7 +36,7 @@ export class PgReports implements ReportStore {
     limits: ReportLimits,
     hold: (caseId: string, version: number) => Promise<EvidenceHold>,
   ) {
-    const { targetId, targetType, version, reason, note } = report;
+    const { targetId, targetType, version, reason, note, ruleId } = report;
     const target = `${targetType}:${targetId}`;
     const reserved = await this.db.transaction(async (tx) => {
       await tx.execute(
@@ -147,8 +147,8 @@ export class PgReports implements ReportStore {
           report_count = report_count + 1 WHERE id = ${current.id}
       `);
       const [receipt] = await tx.execute<{ id: string }>(sql`
-        INSERT INTO reports (case_id, reporter_id, reason, note)
-        VALUES (${current.id}, ${reporterId}, ${reason}, ${note ?? null})
+        INSERT INTO reports (case_id, reporter_id, reason, note, rule_id)
+        VALUES (${current.id}, ${reporterId}, ${reason}, ${note ?? null}, ${ruleId ?? null})
         RETURNING id
       `);
       if (!receipt) throw new Error('Thiếu biên nhận báo cáo.');

@@ -69,6 +69,7 @@ export type GatewayProxy = {
   permissions?: ReturnType<typeof createPermissionCache>;
   publicOrigin: string;
   trustedPeers: readonly string[];
+  webhookMaxBodyBytes?: () => number;
 };
 
 function header(request: FastifyRequest, name: string) {
@@ -164,6 +165,7 @@ export function registerProxyRoutes(
     permissions,
     publicOrigin,
     trustedPeers,
+    webhookMaxBodyBytes,
   }: GatewayProxy,
 ) {
   const peers = new BlockList();
@@ -641,6 +643,6 @@ export function registerProxyRoutes(
   registerModerationProxies(expose);
   registerCampusProxies(expose);
   registerNotificationProxies(expose);
-  registerEmailProxies(server, expose);
+  registerEmailProxies(server, expose, webhookMaxBodyBytes);
   registerMediaProxies(expose);
 }

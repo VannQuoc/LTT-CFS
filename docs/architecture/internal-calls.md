@@ -248,6 +248,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `media` | `POST /internal/v1/media/post-reservations` | `SERVICE` | `content` |
 | `media` | `POST /internal/v1/media/holds` | `SERVICE` | `content` |
 | `media` | `POST /internal/v1/media/evidence` | `SERVICE` | `content` |
+| `moderation` | `GET /internal/v1/moderation/rules` | `OWN_SESSION` | `gateway` |
 | `moderation` | `GET /internal/v1/moderation/version` | `OWN_SESSION` | `gateway` |
 | `moderation` | `POST /internal/v1/moderation/reports` | `OWN_SESSION` | `gateway` |
 | `moderation` | `GET /internal/v1/moderation/cases` | `MODERATE_REPORTS` | `gateway` |

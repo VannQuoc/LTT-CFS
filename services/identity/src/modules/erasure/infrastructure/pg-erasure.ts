@@ -6,6 +6,7 @@ import {
   identityUserErased,
   identityUserErasedPayload,
   maxAccessTokenTtlSeconds,
+  settingsRegistry,
 } from '@ltt/contracts';
 import type { ErasureLedgerEntry, ErasureParticipant } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
@@ -105,6 +106,7 @@ export class PgErasure {
 
   private readonly mediaEnabled: boolean;
   private readonly campusEnabled: boolean;
+  private readonly scanMultiplier: () => number;
 
   constructor(
     db: ServiceDatabase,
@@ -112,12 +114,15 @@ export class PgErasure {
     clock = () => new Date(),
     mediaEnabled = false,
     campusEnabled = false,
+    scanMultiplier = () =>
+      settingsRegistry['identity.erasure.scanMultiplier'].default,
   ) {
     this.mediaEnabled = mediaEnabled;
     this.campusEnabled = campusEnabled;
     this.db = db;
     this.hashKey = hashKey;
     this.clock = clock;
+    this.scanMultiplier = scanMultiplier;
   }
 
   private async withActor(
@@ -270,10 +275,11 @@ export class PgErasure {
   }
 
   async eraseDue(now: Date, batchSize: number) {
+    const maxAttempts = batchSize * this.scanMultiplier();
     let count = 0;
     for (
       let attempt = 0;
-      attempt < batchSize * 2 && count < batchSize;
+      attempt < maxAttempts && count < batchSize;
       attempt++
     ) {
       const result = await this.db.transaction(async (tx) => {

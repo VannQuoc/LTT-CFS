@@ -70,6 +70,8 @@ export function createAuthRuntime(
     call,
     ttlMs: () => settings.get('community.permissions.gatewayTtlMs'),
     maxEntries: () => settings.get('community.permissions.gatewayMaxEntries'),
+    refreshAttempts: () =>
+      settings.get('community.permissions.gatewayRefreshAttempts'),
   });
   const maxLagMs = () =>
     settings.get('auth.session.revocationMaxLagSeconds') * 1000;
@@ -130,7 +132,13 @@ export function createAuthRuntime(
         }
         await source.run({
           signal,
-          heartbeatMs: Math.max(500, Math.floor(maxLagMs() / 4)),
+          heartbeatMs: Math.min(
+            Math.floor(maxLagMs() / 2),
+            Math.max(
+              settings.get('auth.session.revocationHeartbeatFloorMs'),
+              Math.floor(maxLagMs() / 4),
+            ),
+          ),
           handle: auth.handle,
           caughtUp: auth.caughtUp,
           stale: auth.stale,
@@ -143,7 +151,10 @@ export function createAuthRuntime(
         source = undefined;
       }
       if (!signal.aborted)
-        await waitBetweenRuns(options.STARTUP_TIMEOUT_MS, signal);
+        await waitBetweenRuns(
+          settings.get('auth.session.revocationReconnectMs'),
+          signal,
+        );
     }
   }
 
@@ -151,6 +162,7 @@ export function createAuthRuntime(
     call,
     authenticate: auth.authenticate,
     rateLimit,
+    webhookMaxBodyBytes: () => settings.get('email.webhook.maxBodyBytes'),
     permissions,
     async initialize() {
       await settings.start();

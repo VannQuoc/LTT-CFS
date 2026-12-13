@@ -248,16 +248,23 @@ export function registerSettingsRoutes(
         ) as { scopeId?: string };
         const target = await importTarget(request, actor, scopeId);
         const { yaml } = parse(routes.importPreview.body, request.body);
-        const limitKey = 'ops.settings.importMaxBytes';
-        const limitDefinition = settingsRegistry[limitKey];
-        const configured = (await store.snapshot('platform')).find(
-          (row) =>
-            row.scope === 'platform' && row.key === limitKey && !row.deleted,
-        );
-        const limit = limitDefinition.schema.safeParse(configured?.value);
+        const snapshot = await store.snapshot('platform');
+        const bound = (
+          key: 'ops.settings.importMaxBytes' | 'ops.settings.importMaxDepth',
+        ) => {
+          const definition = settingsRegistry[key];
+          const value = definition.schema.safeParse(
+            snapshot.find(
+              (row) =>
+                row.scope === 'platform' && row.key === key && !row.deleted,
+            )?.value,
+          );
+          return value.success ? value.data : definition.default;
+        };
         const { file, fileHash } = readImportYaml(
           yaml,
-          limit.success ? limit.data : limitDefinition.default,
+          bound('ops.settings.importMaxBytes'),
+          bound('ops.settings.importMaxDepth'),
         );
         for (const [key, value] of Object.entries(file.effective ?? {}))
           target.definition(key).validate(value);

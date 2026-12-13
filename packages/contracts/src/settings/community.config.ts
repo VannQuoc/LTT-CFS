@@ -25,12 +25,26 @@ export const communityConfig = defineConfigSection(
       ['gateway'],
       { unit: 'ms' },
     ),
+    'community.permissions.gatewayRefreshAttempts': config(
+      z.int().min(1).max(10),
+      2,
+      'Số lần tra quyền lại',
+      'Số lượt lấy quyền khi quyền thay đổi giữa hai lần đọc.',
+      ['gateway'],
+    ),
     'community.permissions.gatewayMaxEntries': config(
       z.int().min(1).max(100000),
       10000,
       'Số kết quả quyền giữ tại Gateway',
       'Giới hạn số kết quả giữ trong bộ nhớ cho mỗi loại quyền tài khoản và không gian.',
       ['gateway'],
+    ),
+    'community.handle.creationAttempts': config(
+      z.int().min(1).max(20),
+      5,
+      'Số lần cấp handle mới',
+      'Số lần sinh handle khi gặp tên được dùng hoặc giữ chỗ.',
+      ['community'],
     ),
     'community.handle.reserveDays': config(
       z.int().min(1).max(365),

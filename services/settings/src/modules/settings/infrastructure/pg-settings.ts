@@ -184,7 +184,10 @@ export class PgSettingsStore implements SettingsStore {
   }
 
   async operationalNumber(
-    key: 'ops.serviceHttp.timeoutMs' | 'ops.settings.reconcileMs',
+    key:
+      | 'ops.serviceHttp.timeoutMs'
+      | 'ops.settings.reconcileMs'
+      | 'ops.settings.reconcileBatchSize',
   ) {
     const [row] = await this.#database.execute<{ value: Value }>(sql`
       SELECT value FROM config_values WHERE key = ${key} AND scope_type = 'platform'

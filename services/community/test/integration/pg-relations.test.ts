@@ -52,8 +52,10 @@ beforeAll(async () => {
         await tx.execute(sql.raw(migration));
       });
     }
-    accounts = new Accounts(new PgAccounts(db), () =>
-      generateHandle(randomBytes),
+    accounts = new Accounts(
+      new PgAccounts(db),
+      () => generateHandle(randomBytes),
+      () => 5,
     );
     relations = new Relations(
       new PgRelations(db),

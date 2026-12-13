@@ -25,6 +25,7 @@ const labels: Readonly<Record<string, string>> = {
   places: 'Địa điểm',
   profile: 'Hồ sơ',
   push: 'Thông báo đẩy',
+  queue: 'Hàng đợi',
   relation: 'Quan hệ',
   retention: 'Lưu trữ',
   review: 'Đánh giá',
@@ -40,6 +41,7 @@ const labels: Readonly<Record<string, string>> = {
   unsubscribe: 'Hủy nhận thư',
   upload: 'Tải lên',
   webhook: 'Webhook',
+  worker: 'Bộ xử lý nền',
 };
 
 function addNumericSteps(value: unknown): void {

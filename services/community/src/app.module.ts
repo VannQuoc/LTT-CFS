@@ -121,8 +121,10 @@ export function createCommunityService(
         issuer: 'identity',
         audience: 'ltt',
       });
-      const accounts = new Accounts(new PgAccounts(database), () =>
-        generateHandle(randomBytes),
+      const accounts = new Accounts(
+        new PgAccounts(database),
+        () => generateHandle(randomBytes),
+        () => settings.get('community.handle.creationAttempts'),
       );
       const profiles = new PgProfiles(
         database,

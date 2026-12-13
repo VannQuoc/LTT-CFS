@@ -2,7 +2,7 @@
 
 ## Cài đặt email
 
-`GET /api/settings/me/preferences` và `PUT /api/settings/me/preferences` dùng access token. Dùng phiên bản từ lần đọc gần nhất và giữ các giá trị muốn tiếp tục ghi đè. Ví dụ body ghi nhận email nhắc tên, tắt email bình luận và đặt giờ yên lặng theo giờ Việt Nam.
+`GET /api/settings/me/preferences` và `PUT /api/settings/me/preferences` dùng access token. Dùng phiên bản từ lần đọc gần nhất và giữ các giá trị muốn tiếp tục ghi đè. Ví dụ body ghi nhận email nhắc tên, tắt email bình luận và đặt giờ yên lặng. Múi giờ mặc định là UTC+7, quản trị viên đổi bằng `notification.quietUtcOffsetMinutes`.
 
 ```json
 {

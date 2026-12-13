@@ -21,11 +21,29 @@ export const moderationReason = z.enum([
   'immediate_danger',
   'other',
 ]);
-export const moderationReport = moderationTarget.extend({
-  version: z.int().positive(),
-  reason: moderationReason,
-  note: z.string().trim().min(1).max(2000).optional(),
+const moderationRuleId = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/u);
+const moderationNote = z.string().trim().min(1).max(2000);
+export const moderationRule = z.strictObject({
+  id: moderationRuleId,
+  title: z.string().trim().min(1).max(128),
+  description: z.string().trim().min(1).max(400),
+  order: z.int().min(0).max(10000),
+  active: z.boolean(),
 });
+export const moderationRules = z
+  .array(moderationRule)
+  .max(100)
+  .refine((rules) => new Set(rules.map(({ id }) => id)).size === rules.length);
+export type ModerationRule = z.output<typeof moderationRule>;
+
+export const moderationReport = moderationTarget
+  .extend({
+    version: z.int().positive(),
+    reason: moderationReason.optional(),
+    ruleId: moderationRuleId.optional(),
+    note: moderationNote.optional(),
+  })
+  .refine(({ reason, ruleId }) => reason !== undefined || ruleId !== undefined);
 export const moderationReportReceipt = z.strictObject({ id: z.uuid() });
 export const moderationTier = z.enum(['group', 'school', 'platform']);
 export const moderationPriority = z.enum(['normal', 'high', 'urgent']);
@@ -142,22 +160,28 @@ export const moderationActionKind = z.enum([
   'ban',
 ]);
 const moderationJustification = z.strictObject({
-  rule: z.string().trim().min(1).max(128),
-  reason: z.string().trim().min(1).max(2000),
+  rule: z.string().trim().min(1).max(128).optional(),
+  reason: moderationNote.optional(),
+  ruleId: moderationRuleId.optional(),
+  note: moderationNote.optional(),
 });
+type ModerationJustification = z.output<typeof moderationJustification>;
+const hasJustification = ({ ruleId, rule, reason }: ModerationJustification) =>
+  ruleId !== undefined || (rule !== undefined && reason !== undefined);
 export const moderationAction = moderationJustification
   .extend({
     operationId: z.uuid(),
     kind: moderationActionKind,
     durationMinutes: z.int().positive().optional(),
   })
+  .refine(hasJustification)
   .refine(
     (data) =>
       (data.kind === 'timeout') === (data.durationMinutes !== undefined),
   );
-export const moderationClose = moderationJustification.extend({
-  outcome: moderationOutcome,
-});
+export const moderationClose = moderationJustification
+  .extend({ outcome: moderationOutcome })
+  .refine(hasJustification);
 export const moderationAppeal = z.strictObject({
   body: z.string().trim().min(1).max(2000),
 });
@@ -166,6 +190,7 @@ export const moderationAppealDecision = moderationJustification
     result: z.enum(['uphold', 'reduce', 'overturn']),
     durationMinutes: z.int().positive().optional(),
   })
+  .refine(hasJustification)
   .refine(
     ({ result, durationMinutes }) =>
       result === 'reduce' || durationMinutes === undefined,
@@ -201,6 +226,7 @@ export const moderationCaseHistory = z.strictObject({
     z.strictObject({
       kind: z.string(),
       rule: z.string(),
+      ruleId: moderationRuleId.optional(),
       reason: z.string(),
       at: z.iso.datetime(),
     }),
@@ -275,6 +301,15 @@ function http<
 }
 
 export const moderationRoutes = {
+  rules: http(
+    'GET',
+    '/api/v1/moderation/rules',
+    '/internal/v1/moderation/rules',
+    empty,
+    z.union([moderationTarget, moderationCaseParams, moderationScope]),
+    empty,
+    z.strictObject({ items: z.array(moderationRule) }),
+  ),
   version: http(
     'GET',
     '/api/v1/moderation/version',

@@ -100,7 +100,11 @@ beforeEach(async () => {
     {
       routes(server) {
         registerAccountRoutes(server, {
-          accounts: new Accounts(store, () => generateHandle(randomBytes)),
+          accounts: new Accounts(
+            store,
+            () => generateHandle(randomBytes),
+            () => 5,
+          ),
           verifyService,
           verifyAccess,
           limits,
@@ -387,20 +391,20 @@ it('chỉ hiện id người quản lý trong danh sách và không log dữ li�
   }
 });
 
-it('thử sinh lại handle tối đa năm lần khi đụng tên', async () => {
+it('dừng thử sinh lại handle theo giới hạn cấu hình khi đụng tên', async () => {
   store.findMine.mockResolvedValue(undefined);
   try {
     const generate = vi.fn(() => 'utest234567');
     await expect(
-      new Accounts(store, generate).getOrCreateMine(owner),
+      new Accounts(store, generate, () => 3).getOrCreateMine(owner),
     ).rejects.toMatchObject({ code: 'p1.conflict' });
-    expect(generate).toHaveBeenCalledTimes(5);
-    expect(store.tryCreateMine).toHaveBeenCalledTimes(5);
+    expect(generate).toHaveBeenCalledTimes(3);
+    expect(store.tryCreateMine).toHaveBeenCalledTimes(3);
     store.tryCreateMine
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(account);
     await expect(
-      new Accounts(store, generate).getOrCreateMine(owner),
+      new Accounts(store, generate, () => 5).getOrCreateMine(owner),
     ).resolves.toEqual(account);
   } finally {
     store.findMine.mockResolvedValue(account);

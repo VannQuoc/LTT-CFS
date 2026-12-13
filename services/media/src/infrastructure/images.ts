@@ -1,10 +1,28 @@
 import { createHash } from 'node:crypto';
-import { mediaVariantWidths } from '@ltt/contracts';
+import { mediaVariantWidths, settingsRegistry } from '@ltt/contracts';
+import type { SettingValue } from '@ltt/contracts';
 import { encode } from 'blurhash';
 import sharp from 'sharp';
 
-sharp.concurrency(1);
-sharp.cache(false);
+type Native = SettingValue<'media.worker.native'>;
+let native: Native | undefined;
+
+function configureNative(next: Native) {
+  if (
+    native?.threads === next.threads &&
+    native.cacheMemoryMiB === next.cacheMemoryMiB &&
+    native.cacheFiles === next.cacheFiles &&
+    native.cacheItems === next.cacheItems
+  )
+    return;
+  sharp.concurrency(next.threads);
+  sharp.cache({
+    memory: next.cacheMemoryMiB,
+    files: next.cacheFiles,
+    items: next.cacheItems,
+  });
+  native = next;
+}
 
 export const imageFormats = {
   'image/jpeg': 'jpeg',
@@ -45,9 +63,18 @@ function perceptualHash(gray: Buffer) {
 export async function processImage(
   input: Uint8Array,
   type: ImageType,
-  limits: { pixels: number; edge: number },
+  limits: {
+    pixels: number;
+    edge: number;
+    native?: Native;
+    blurhash?: SettingValue<'media.worker.blurhash'>;
+    webp?: SettingValue<'media.worker.webp'>;
+  },
   deadline: number,
 ) {
+  configureNative(
+    limits.native ?? settingsRegistry['media.worker.native'].default,
+  );
   const signal = () => {
     const seconds = Math.ceil((deadline - Date.now()) / 1000);
     if (seconds < 1) throw new RejectedImage('Ảnh vượt quá thời gian xử lý.');
@@ -58,6 +85,9 @@ export async function processImage(
     pages: 1,
     failOn: 'warning',
   });
+  const { previewEdge, componentsX, componentsY } =
+    limits.blurhash ?? settingsRegistry['media.worker.blurhash'].default;
+  const webp = limits.webp ?? settingsRegistry['media.worker.webp'].default;
   try {
     const { format } = await source.timeout({ seconds: signal() }).metadata();
     if (format !== imageFormats[type])
@@ -65,7 +95,7 @@ export async function processImage(
     const image = source.autoOrient().toColourspace('srgb');
     const preview = await image
       .clone()
-      .resize(32, 32, { fit: 'inside' })
+      .resize(previewEdge, previewEdge, { fit: 'inside' })
       .ensureAlpha()
       .raw()
       .timeout({ seconds: signal() })
@@ -84,7 +114,7 @@ export async function processImage(
       const variant = await image
         .clone()
         .resize(edge, edge, { fit: 'inside', withoutEnlargement: true })
-        .webp()
+        .webp(webp)
         .timeout({ seconds: signal() })
         .toBuffer({ resolveWithObject: true });
       variants.push({ width, ...variant });
@@ -98,8 +128,8 @@ export async function processImage(
         new Uint8ClampedArray(preview.data),
         preview.info.width,
         preview.info.height,
-        4,
-        3,
+        componentsX,
+        componentsY,
       ),
     };
   } catch (error) {

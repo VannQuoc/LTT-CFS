@@ -20,7 +20,7 @@ export async function eraseReporter(db: ServiceDatabase, event: unknown) {
       sql`INSERT INTO erased_reporters VALUES (${userId}) ON CONFLICT DO NOTHING`,
     );
     await tx.execute(sql`
-      UPDATE reports SET reporter_id = NULL, note = NULL WHERE reporter_id = ${userId}
+      UPDATE reports SET reporter_id = NULL, note = NULL, rule_id = NULL WHERE reporter_id = ${userId}
     `);
     await tx.execute(
       sql`UPDATE appeals SET user_id = NULL, body = NULL WHERE user_id = ${userId}`,

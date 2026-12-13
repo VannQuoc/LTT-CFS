@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resendWebhookBodyCeilingBytes } from '../email-wire.js';
 import {
   config,
   defineConfigSection,
@@ -33,6 +34,21 @@ export const emailConfig = defineConfigSection('email', 'Email', {
     'Tiêu đề và lời nhắc dạng văn bản. Liên kết ứng dụng và hủy nhận do máy chủ thêm.',
     ['identity'],
     { risk: 'high' },
+  ),
+  'email.webhook.maxBodyBytes': config(
+    z.int().min(1024).max(resendWebhookBodyCeilingBytes),
+    65536,
+    'Kích thước webhook email',
+    'Số byte tối đa Gateway chuyển để xác minh chữ ký.',
+    ['gateway'],
+    { unit: 'byte' },
+  ),
+  'email.webhook.maxRecipients': config(
+    z.int().min(1).max(50),
+    50,
+    'Số đích tối đa mỗi webhook',
+    'Chặn payload webhook chứa nhiều hơn số đích cho phép.',
+    ['identity'],
   ),
   'email.webhook.toleranceSeconds': config(
     z.int().min(1).max(300),
@@ -88,11 +104,19 @@ export const emailConfig = defineConfigSection('email', 'Email', {
     'Phần của trần ngày dành cho email bảo mật và OTP.',
     ['identity'],
   ),
+  'email.notification.rateWindowSeconds': config(
+    z.int().min(60).max(86400),
+    3600,
+    'Cửa sổ hạn mức email thông báo',
+    'Độ dài cửa sổ trượt cho hạn mức gửi đến mỗi người.',
+    ['identity'],
+    { unit: 'giây' },
+  ),
   'email.notification.maxPerHour': config(
     z.int().min(1).max(100),
     4,
-    'Email thông báo mỗi giờ',
-    'Giới hạn mỗi người nhận trong một giờ.',
+    'Email trong cửa sổ hạn mức',
+    'Giới hạn email cho mỗi người nhận trong cửa sổ đã đặt.',
     ['identity'],
   ),
   'email.notification.batchSize': config(

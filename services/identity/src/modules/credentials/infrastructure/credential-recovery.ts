@@ -52,6 +52,8 @@ export function createCredentialRecovery({
         turnstileEnabled,
         ttlMinutes: () => setting('auth.passwordReset.ttlMinutes'),
         resendSeconds: () => setting('auth.passwordReset.resendSeconds'),
+        accountMaxRequests: () =>
+          setting('auth.passwordReset.accountMaxRequests'),
         requestLimit: () => setting('auth.passwordReset.sourceLimit'),
         password: () => ({
           minLength: setting('auth.passwordPolicy.minLength'),

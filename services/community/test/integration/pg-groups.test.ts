@@ -59,8 +59,10 @@ beforeAll(async () => {
       );
       await db.transaction((tx) => tx.execute(sql.raw(migration)));
     }
-    accounts = new Accounts(new PgAccounts(db), () =>
-      generateHandle(randomBytes),
+    accounts = new Accounts(
+      new PgAccounts(db),
+      () => generateHandle(randomBytes),
+      () => 5,
     );
     return () => cleanup.disposeAsync();
   } catch (error) {

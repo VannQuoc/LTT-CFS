@@ -109,6 +109,41 @@ const mediaSection = defineConfigSection('media', 'Ảnh và media', {
     ['media'],
     { unit: 'ms' },
   ),
+  'media.worker.blurhash': config(
+    z.strictObject({
+      previewEdge: z.int().min(8).max(128),
+      componentsX: z.int().min(1).max(9),
+      componentsY: z.int().min(1).max(9),
+    }),
+    { previewEdge: 32, componentsX: 4, componentsY: 3 },
+    'Chất lượng ảnh xem trước',
+    'Cạnh ảnh lấy mẫu và số thành phần màu của BlurHash.',
+    ['media'],
+  ),
+  'media.worker.webp': config(
+    z.strictObject({
+      quality: z.int().min(1).max(100),
+      alphaQuality: z.int().min(0).max(100),
+      effort: z.int().min(0).max(6),
+    }),
+    { quality: 80, alphaQuality: 100, effort: 4 },
+    'Chất lượng bản WebP',
+    'Chất lượng màu, độ trong suốt và mức công sức nén ảnh.',
+    ['media'],
+  ),
+  'media.worker.native': config(
+    z.strictObject({
+      threads: z.int().min(1).max(8),
+      cacheMemoryMiB: z.int().min(0).max(128),
+      cacheFiles: z.int().min(0).max(32),
+      cacheItems: z.int().min(0).max(200),
+    }),
+    { threads: 1, cacheMemoryMiB: 0, cacheFiles: 0, cacheItems: 0 },
+    'Tài nguyên bộ xử lý ảnh',
+    'Số luồng cho mỗi ảnh, dung lượng MiB, số tệp và số mục cache native. Giá trị cache 0 tắt phần tương ứng.',
+    ['media'],
+    { risk: 'high' },
+  ),
   'media.worker.pollMs': config(
     z.int().min(100).max(60000),
     1000,

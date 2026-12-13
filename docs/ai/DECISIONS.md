@@ -426,4 +426,13 @@
 - **Quyết định**: Settings dựng cây từ metadata của cùng bộ mục trả qua registry đang có. Gateway hỗ trợ hậu tố `/registry` cho platform và school. Phạm vi quản lý lấy từ phiên và tính quyền hiện hành tại Community. Giữ ghi lịch sử cùng giao dịch cập nhật.
 - **Vì sao**: Cùng nguồn schema giúp web dựng biểu mẫu và cây theo phạm vi. Giá trị email theo từng người giữ quyền từ chối kể cả khi admin đổi mặc định hệ thống. Identity chụp nội dung thư khi giữ lượt gửi để thử lại ổn định.
 - **Đừng đảo ngược khi**: Hậu tố registry dùng chung quyền và handler. Chỉ đưa tham số sản phẩm vào registry và giữ bí mật ngoài cây. Mở ngoại lệ thư bảo mật qua cấu hình rủi ro cao, mặc định tắt.
-- **Nguồn**: T16a, yêu cầu chủ dự án, Plan 3 §13, D-044, D-057, RFC 8292.
+- **Bổ sung (T16b)**: Cây quản trị dùng cùng metadata cho các tham số vận hành bổ sung. Kiểm tra kiến trúc quét mọi service và chỉ chấp nhận literal đã ghi giá trị, số lần xuất hiện và lý do trong danh mục ngoại lệ. Xem [rà soát toàn backend](../api/admin-settings.md#rà-toàn-bộ-backend-t16b).
+- **Nguồn**: T16a, T16b, yêu cầu chủ dự án, Plan 3 §13, D-044, D-057, RFC 8292.
+
+## D-061 · Danh sách quy tắc của kiểm duyệt
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Settings quản lý `moderation.rules` ở cấp hệ thống và trường. Giá trị trường thay toàn bộ mặc định, nhóm thuộc trường kế thừa danh sách trường. Moderation xác định phạm vi từ nội dung hoặc hồ sơ và kiểm tra mã đang bật tại lúc ghi.
+- **Vì sao**: Cùng một danh sách phục vụ người báo cáo và người xử lý, có lịch sử sửa đổi qua Settings. Hồ sơ giữ mã quy tắc cùng tiêu đề tại thời điểm quyết định.
+- **Đừng đảo ngược khi**: Quyền theo đích và phạm vi của trường tiếp tục được kiểm tra. Giữ dạng yêu cầu cũ trong thời gian hai phiên bản triển khai song song.
+- **Nguồn**: T16c, Plan 3 §5.17 và §13, D-058.

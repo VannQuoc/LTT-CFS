@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { checkServiceOperationalLiterals } from './service-operational-literals.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const productRoots = ['apps', 'packages', 'services'];
@@ -22,6 +23,7 @@ const focusedNames = new Set(['fit', 'fdescribe', 'xit', 'xtest', 'xdescribe']);
 const testRunners = new Set(['test', 'it', 'describe', 'suite']);
 const errors = [];
 const servicePackages = new Map();
+const serviceSources = [];
 const configOptions = new Map();
 
 function parts(path) {
@@ -279,6 +281,16 @@ for (const path of manifests) {
 for (const area of productRoots) {
   for (const path of walk(join(root, area))) {
     if (sourceExtension.test(path)) inspect(path);
+    const segments = parts(path);
+    if (
+      area === 'services' &&
+      segments[2] === 'src' &&
+      sourceExtension.test(path) &&
+      !testName.test(path) &&
+      !segments.slice(3).some((part) => testDirs.has(part))
+    ) {
+      serviceSources.push([segments.join('/'), readFileSync(path, 'utf8')]);
+    }
     if (parts(path).length !== 3 || parts(path).at(-1) !== 'package.json')
       continue;
     const manifest = JSON.parse(readFileSync(path, 'utf8'));
@@ -311,6 +323,17 @@ for (const area of productRoots) {
 for (const path of walk(join(root, 'tools'))) {
   if (sourceExtension.test(path)) inspect(path);
 }
+errors.push(
+  ...checkServiceOperationalLiterals(
+    serviceSources,
+    JSON.parse(
+      readFileSync(
+        join(root, 'tools/service-operational-exceptions.json'),
+        'utf8',
+      ),
+    ),
+  ),
+);
 
 if (errors.length > 0) {
   console.error(errors.sort().join('\n'));

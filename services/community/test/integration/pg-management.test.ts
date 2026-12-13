@@ -70,8 +70,10 @@ beforeAll(async () => {
       },
       managementPolicy,
     );
-    accounts = new Accounts(new PgAccounts(db), () =>
-      generateHandle(randomBytes),
+    accounts = new Accounts(
+      new PgAccounts(db),
+      () => generateHandle(randomBytes),
+      () => 5,
     );
     return () => cleanup.disposeAsync();
   } catch (error) {
