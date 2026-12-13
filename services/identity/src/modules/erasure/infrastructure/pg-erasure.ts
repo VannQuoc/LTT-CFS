@@ -244,6 +244,8 @@ export class PgErasure {
       sql`DELETE FROM session_reuse_alerts WHERE user_id = ${userId}`,
     );
     await tx.execute(sql`DELETE FROM email_otps WHERE user_id = ${userId}`);
+    await tx.execute(sql`DELETE FROM pending_signup_school_grants
+      WHERE user_id = ${userId} OR issuer_id = ${userId}`);
     await tx.execute(
       sql`DELETE FROM password_resets WHERE user_id = ${userId}`,
     );

@@ -143,7 +143,9 @@ describe('hợp đồng tài khoản Community', () => {
             ? 'PUBLIC'
             : definition.path.startsWith('/internal/v1/admin/')
               ? 'SYSTEM_ADMIN'
-              : 'OWN_SESSION',
+              : definition === communityRoutes.groupDiscovery
+                ? 'MANAGE_GROUP'
+                : 'OWN_SESSION',
       );
     }
     expect(p1Problem.parse(p1Failure('p1.conflict')).status).toBe(409);

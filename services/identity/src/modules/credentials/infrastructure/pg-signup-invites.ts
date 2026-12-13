@@ -47,12 +47,12 @@ export class PgSignupInvites {
 }
 
 export async function redeemSignupInvite(tx: DbSession, code: string) {
-  const [row] = await tx.execute(sql`
+  const [row] = await tx.execute<{ schoolId: string; issuerId: string }>(sql`
     UPDATE signup_invites AS i SET redeemed_at = statement_timestamp()
     WHERE i.code_hash = ${digest(code)} AND i.redeemed_at IS NULL
       AND i.expires_at > statement_timestamp()
       AND EXISTS (SELECT 1 FROM users WHERE id = i.issuer_id AND status = 'active')
-    RETURNING i.school_id
+    RETURNING i.school_id AS "schoolId", i.issuer_id AS "issuerId"
   `);
-  return row !== undefined;
+  return row;
 }

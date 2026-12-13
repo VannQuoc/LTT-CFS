@@ -66,11 +66,58 @@ export function communitySearch(
       return match ? [match[1] ?? match[2]] : [];
     });
     const { matches, rank } = textSearch(sql`g.name`, query);
-    return db.execute(sql`
-      SELECT g.id, g.name, g.school_id AS "schoolId" FROM groups g
-      WHERE g.status = 'active' AND g.id = ANY(${sql.param(ids)}::uuid[]) AND ${matches}
+    return groupResults(sql`
+      SELECT ${publicColumns} FROM groups g
+      WHERE g.status = 'active' AND ${matches}
+        AND (g.id = ANY(${sql.param(ids)}::uuid[]) OR (${discoverable(actor)}))
       ORDER BY ${rank}, g.id LIMIT ${limit}
     `);
   }
-  return { accounts, groups };
+
+  const publicColumns = sql`g.id, g.name, g.school_id AS "schoolId", g.join_policy AS "joinPolicy"`;
+  function discoverable(actor: string) {
+    return sql`g.type <> 'school' AND g.discoverability = 'discoverable'
+      AND EXISTS (
+        SELECT 1 FROM groups school WHERE school.id = g.school_id
+          AND school.type = 'school' AND school.status = 'active'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM memberships WHERE group_id IN (g.id, g.school_id)
+          AND user_id = ${actor} AND status = 'banned'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM erased_signup_users WHERE user_id = ${actor}
+      )`;
+  }
+
+  async function groupResults(query: Parameters<typeof db.execute>[0]) {
+    const rows = await db.execute<{
+      id: string;
+      name: string;
+      schoolId: string;
+      joinPolicy: string | null;
+    }>(query);
+    return rows.map(({ joinPolicy, ...group }) => ({
+      ...group,
+      ...(joinPolicy && { joinPolicy }),
+    }));
+  }
+
+  function discover(
+    actor: string,
+    schoolId: string | undefined,
+    limit: number,
+  ) {
+    return groupResults(sql`
+      SELECT ${publicColumns} FROM groups g
+      WHERE g.status = 'active' AND (${discoverable(actor)})
+        AND EXISTS (
+          SELECT 1 FROM memberships WHERE group_id = g.school_id
+            AND user_id = ${actor} AND status = 'active'
+        )
+        AND (${schoolId ? sql`g.school_id = ${schoolId}` : sql`true`})
+      ORDER BY g.name, g.id LIMIT ${limit}
+    `);
+  }
+  return { accounts, groups, discover };
 }

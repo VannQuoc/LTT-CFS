@@ -183,6 +183,26 @@ Các đường dẫn bên dưới dùng tiền tố `/api` khi gọi Gateway và
 - Mã sai, đã hết hạn, hết lượt, bị thu hồi hoặc thuộc nhóm lưu trữ đều trả cùng lỗi `p1.not_found` (404). Người bị cấm hoặc không đáp ứng `schoolOnly` nhận cùng lỗi khi dùng mã. Tuyến quản lý đơn dùng 404 cho người ngoài và 403 cho thành viên thiếu quyền.
 - Nhóm lưu trữ chỉ đọc. Chủ nhóm phải chuyển quyền trước khi rời. Tuyến chuyển quyền nhận `{ userId }` của thành viên đang hoạt động và không bị giới hạn thời gian.
 
+### Khám phá và chính sách tham gia (T16d)
+
+Người có `MANAGE_GROUP` sửa chính sách qua tuyến nhóm. Mặc định nhóm mới lấy từ `community.group.defaultDiscoverability` (ẩn) và `community.group.defaultJoinPolicy` (duyệt đơn). Nhóm cũ vẫn ẩn trong khám phá và dùng chính sách tham gia hiện có đến khi được cập nhật.
+
+```http
+PATCH /api/community/groups/01900000-0000-7000-8abc-000000000005/discovery
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"discoverability":"discoverable","joinPolicy":"request_approval"}
+```
+
+Phản hồi `200` là DTO nhóm với hai trường vừa lưu. `GET /api/community/search/groups?q=robot` trả nhóm tìm thấy cho người đã đăng nhập. `GET /api/community/groups/discover?schoolId=01900000-0000-7000-8abc-000000000004&limit=10` chỉ trả nhóm bật khám phá trong các trường người xem đang là thành viên. Có thể bỏ `schoolId` để đọc tất cả trường của mình. Kết quả chỉ có dữ liệu công khai của nhóm:
+
+```json
+[{"id":"01900000-0000-7000-8abc-000000000005","name":"Câu lạc bộ Robot","schoolId":"01900000-0000-7000-8abc-000000000004","joinPolicy":"request_approval"}]
+```
+
+Tuyến `POST /api/community/groups/:id/join` trả `{"status":"member"}` khi vào thẳng theo `open`, hoặc `{"status":"pending"}` theo `request_approval`. Với `invite_only`, dùng luồng nhận mã mời của nhóm. Người có `APPROVE_JOIN_REQUESTS` đọc và duyệt đơn qua các tuyến hiện có. Điều kiện thành viên trường, lệnh cấm và quyền đọc nội dung áp dụng ở các tuyến tương ứng.
+
 ## Role, ghi đè, thành viên, tag, huy hiệu, nhật ký
 
 Các đường dẫn trong bảng dùng tiền tố `/api/community/groups/:id` khi gọi Gateway.

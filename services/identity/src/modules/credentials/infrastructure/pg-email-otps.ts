@@ -4,7 +4,11 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
-import { sql } from '@ltt/db-kit';
+import {
+  identitySignupSchoolGranted,
+  identitySignupSchoolGrant,
+} from '@ltt/contracts';
+import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type {
   EmailOtpStore,
@@ -120,6 +124,27 @@ export class PgEmailOtps implements EmailOtpStore {
       await tx.execute(
         sql`UPDATE users SET email_verified_at = clock_timestamp() WHERE id = ${user.id}`,
       );
+      const [grant] = await tx.execute<{
+        schoolId: string;
+        issuerId: string;
+      }>(sql`
+        DELETE FROM pending_signup_school_grants WHERE user_id = ${user.id}
+        RETURNING school_id AS "schoolId", issuer_id AS "issuerId"
+      `);
+      if (grant)
+        await enqueue(tx, {
+          subject: identitySignupSchoolGranted,
+          envelope: {
+            event_id: randomUUID(),
+            entity_id: user.id,
+            version: 1,
+            payload: identitySignupSchoolGrant.parse({
+              ...grant,
+              userId: user.id,
+            }),
+          },
+          trace: {},
+        });
       return true;
     });
   }

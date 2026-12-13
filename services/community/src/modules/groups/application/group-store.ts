@@ -9,6 +9,11 @@ export type Group = {
   academicYear: string | null;
   ownerUserId: string | null;
   status: 'active' | 'archived';
+  discoverability?: 'hidden' | 'discoverable' | null;
+  joinPolicy?: 'open' | 'request_approval' | 'invite_only' | null;
+};
+export type GroupDiscovery = {
+  [K in 'discoverability' | 'joinPolicy']-?: NonNullable<Group[K]>;
 };
 export type Membership = {
   status: 'active' | 'banned';
@@ -74,6 +79,7 @@ export interface GroupTransaction extends GroupReader {
   lockGroup(id: string): Promise<Group | undefined>;
   lockSchool(id: string): Promise<void>;
   insertGroup(input: NewGroupRow): Promise<Group>;
+  setDiscovery(id: string, value: GroupDiscovery): Promise<Group>;
   addMember(groupId: string, userId: string): Promise<boolean>;
   removeMember(groupId: string, userId: string): Promise<void>;
   pending(groupId: string, userId: string): Promise<boolean>;

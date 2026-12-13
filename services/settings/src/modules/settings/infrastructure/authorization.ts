@@ -132,7 +132,7 @@ export function createSettingsAuthorization(
         scope === 'school' ? 'MANAGE_SCHOOL_SETTINGS' : 'MANAGE_GROUP';
       if (
         !result.scope ||
-        (scope === 'school' && result.scope.type !== 'school') ||
+        (scope === 'school') !== (result.scope.type === 'school') ||
         !(access === 'member'
           ? result.member
           : hasPermission(BigInt(result.permissions), permission))

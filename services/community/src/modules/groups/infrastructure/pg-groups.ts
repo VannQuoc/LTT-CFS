@@ -20,6 +20,7 @@ import {
 } from '../domain/default-roles.js';
 import type {
   Group,
+  GroupDiscovery,
   GroupReader,
   GroupPermission,
   CreatedInvite,
@@ -39,14 +40,19 @@ const defaultTemplate = () => ({
   names: settingsRegistry['community.group.spaceNames'].default,
   roles: settingsRegistry['community.group.rolePresets'].default,
 });
-type GroupTemplate = () => { names: SpaceNames; roles: RolePresets };
+type GroupTemplate = () => {
+  names: SpaceNames;
+  roles: RolePresets;
+  discovery?: GroupDiscovery;
+};
 const announcementPosting = announcementPermissions.reduce(
   (bits, name) => bits | permissionBit[name],
   0n,
 );
 
 const groupColumns = sql`id, type, name, school_id AS "schoolId", parent_id AS "parentId",
-  academic_year AS "academicYear", status, owner_user_id AS "ownerUserId"`;
+  academic_year AS "academicYear", status, owner_user_id AS "ownerUserId",
+  discoverability, join_policy AS "joinPolicy"`;
 const requestColumns = sql`id, user_id AS "userId", to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`;
 const inviteColumns = sql`id, created_by AS "createdBy", uses, max_uses AS "maxUses",
   to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "expiresAt"`;
@@ -105,14 +111,16 @@ export class PgGroupSession implements GroupTransaction {
 
   async insertGroup(input: NewGroupRow) {
     const { type, parentId, schoolId, name, academicYear, ownerUserId } = input;
+    const template = this.template();
+    const discovery = type === 'school' ? undefined : template.discovery;
     const [group] = await this.db.execute<Group>(sql`
-      INSERT INTO groups (type, parent_id, school_id, name, academic_year, owner_user_id)
-      VALUES (${type}, ${parentId}, ${schoolId}, ${name}, ${academicYear}, ${ownerUserId})
+      INSERT INTO groups (type, parent_id, school_id, name, academic_year, owner_user_id, discoverability, join_policy)
+      VALUES (${type}, ${parentId}, ${schoolId}, ${name}, ${academicYear}, ${ownerUserId},
+        ${discovery?.discoverability ?? null}, ${discovery?.joinPolicy ?? null})
       RETURNING ${groupColumns}
     `);
     if (!group) throw new Error('Thiếu nhóm sau khi tạo.');
 
-    const template = this.template();
     const roles = compileRolePreset(template.roles[type], permissionBit);
     const insertedRoles = await this.db.execute<{
       id: string;
@@ -205,6 +213,18 @@ export class PgGroupSession implements GroupTransaction {
       FOR UPDATE
     `);
     return existing?.status === 'active';
+  }
+
+  async setDiscovery(
+    id: string,
+    { discoverability, joinPolicy }: GroupDiscovery,
+  ) {
+    const [group] = await this.db.execute<Group>(sql`
+      UPDATE groups SET discoverability = ${discoverability}, join_policy = ${joinPolicy}
+      WHERE id = ${id} RETURNING ${groupColumns}
+    `);
+    if (!group) throw new Error('Thiếu nhóm sau khi cập nhật.');
+    return group;
   }
 
   async removeMember(groupId: string, userId: string) {

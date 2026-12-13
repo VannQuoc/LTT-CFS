@@ -72,4 +72,8 @@ Hồ sơ công khai trả thêm mảng `posts` theo `web.guest.freeViews`. Đị
 {"code": "KCnOBHD5eJ72FERTg6ix94cPTkFDCw_uGJ7elQsct0A", "expiresAt": "2026-12-18T06:00:00.000Z"}
 ```
 
-Truyền `inviteCode` vào yêu cầu `POST /api/v1/auth/register` cùng các trường đăng ký hiện có. Mã chỉ dùng một lần. Mã hết hạn, sai hoặc đã dùng trả 400 cho yêu cầu đăng ký. Khi tạo thành công, Identity trả 202 và tiếp tục xác minh email. Mã mời đăng ký và mã gia nhập trường là hai luồng riêng. F11 §3 không yêu cầu điền sẵn trường hay lớp. Hạn mã và số mã còn trong kỳ được đặt bằng `auth.signupInvites.ttlHours`, `auth.signupInvites.userQuota` và `auth.signupInvites.schoolQuota`. Cấp hết hạn mức trả 409. Đăng ký dùng bộ giới hạn hiện hành của Gateway và Identity.
+Truyền `inviteCode` vào yêu cầu `POST /api/v1/auth/register` cùng các trường đăng ký hiện có. Mã chỉ dùng một lần. Mã hết hạn, sai hoặc đã dùng trả 400 cho yêu cầu đăng ký. Khi tạo thành công, Identity trả 202 và tiếp tục xác minh email. Hạn mã và số mã còn trong kỳ được đặt bằng `auth.signupInvites.ttlHours`, `auth.signupInvites.userQuota` và `auth.signupInvites.schoolQuota`. Cấp hết hạn mức trả 409.
+
+`auth.signupInvites.grantSchoolMembership` mặc định tắt. Khi bật ở thời điểm dùng mã, xác minh email phát sự kiện để Community cấp tư cách thành viên trường. Người mời phải còn là thành viên đang hoạt động của trường lúc xử lý. Sau khi sự kiện đến, `GET /api/community/me/memberships` hiển thị trường mới. Dữ liệu lớp và khối vẫn theo cơ chế hiện hành.
+
+Trước khi bật cờ, áp dụng migration Identity `0019_signup_school_grants.sql`, Community `0013_group_discovery.sql` và cấp consumer NATS `community-signup-school`.

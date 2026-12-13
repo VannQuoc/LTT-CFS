@@ -65,6 +65,8 @@ Authorization: Bearer <access-token>
 
 Tuyến dùng `OWN_SESSION` và lấy tài khoản từ token. Trường cần `MANAGE_SCHOOL_SETTINGS` hoặc `MODERATE_REPORTS`. Nhóm cần quyền quản lý nhóm, vai trò hoặc không gian. `flags` là các quyền hiệu lực truy xuất qua Community. `accounts` có thể dùng làm đích `X-Act-As`, thao tác ghi kiểm tra quyền lại ở tuyến đích. Dùng `after` với `nextCursor` cho tới khi nhận `null`, kể cả khi trang hiện tại trống do lọc theo quyền.
 
+Người kiểm duyệt trường có thể nhận trường cùng các cờ kiểm duyệt trong phạm vi quản lý. Mở registry trường cần `MANAGE_SCHOOL_SETTINGS`, mở registry nhóm cần `MANAGE_GROUP` trên một nhóm, và mở registry hệ thống cần `SYSTEM_ADMIN` độc lập. Quyền kiểm duyệt bài và bình luận phục vụ luồng kiểm duyệt.
+
 ## Khóa mới
 
 | Khóa | Mặc định | Phạm vi |
@@ -199,3 +201,22 @@ Authorization: Bearer <access-token>
 ```
 
 Quyền ghi và lịch sử dùng cùng scope của Settings. Xem [cách đọc và gửi mã quy tắc](moderation.md#quy-tắc-cộng-đồng).
+
+### Mặc định khám phá nhóm và mã mời vào trường
+
+`community.group.defaultDiscoverability` và `community.group.defaultJoinPolicy` áp dụng khi tạo nhóm. Người quản lý sửa từng nhóm theo [API Community](community.md#khám-phá-và-chính-sách-tham-gia-t16d).
+
+Bật cấp thành viên qua mã mời cho một trường bằng yêu cầu sau. Quản trị hệ thống dùng tuyến tương ứng dưới `/platform/values/` để đặt mặc định.
+
+```http
+PUT /api/admin/settings/school/01900000-0000-7000-8abc-000000000004/values/auth.signupInvites.grantSchoolMembership
+Authorization: Bearer <access-token>
+If-Match: "0"
+Content-Type: application/json
+
+{"version":0,"mutation":{"action":"set","value":true,"reason":"Duyệt cấp thành viên qua mã mời","confirmed":true}}
+```
+
+```json
+{"version":1,"override":{"value":true,"locked":false}}
+```

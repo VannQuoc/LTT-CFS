@@ -1,6 +1,7 @@
 import {
   accountSearchResults,
   communityRoutes,
+  discoverGroupsQuery,
   groupSearchResults,
   searchQuery,
 } from '@ltt/contracts';
@@ -29,4 +30,13 @@ export function registerSearchRoutes(
       return response.parse(await run(actor, query.q, limit));
     });
   }
+  route(communityRoutes.discoverGroups, async (actor, request, reply) => {
+    const { limit, schoolId } = routeInput(discoverGroupsQuery, request.query);
+    const max = maxResults();
+    const size = Number(limit ?? max);
+    if (size > max) return failure(reply, 'p1.invalid_request');
+    return groupSearchResults.parse(
+      await search.discover(actor, schoolId, size),
+    );
+  });
 }

@@ -3,6 +3,7 @@ import {
   identityErasureLogged,
   identityExportRequested,
   identitySessionRevoked,
+  identitySignupSchoolGranted,
   identityUserErased,
   p1Routes,
 } from '@ltt/contracts';
@@ -249,7 +250,9 @@ export function createIdentityService(
     () => setting('auth.hash.argon2Cost'),
   );
   const accounts = new PasswordAccounts(
-    new PgCredentials(db),
+    new PgCredentials(db, (school) =>
+      settings.get('auth.signupInvites.grantSchoolMembership', { school }),
+    ),
     passwordHasher,
     gate,
   );
@@ -394,6 +397,7 @@ export function createIdentityService(
     identityExportRequested,
     identityUserErased,
     identityErasureLogged,
+    identitySignupSchoolGranted,
   ]);
 
   async function repeat(interval: () => number, work: () => Promise<void>) {

@@ -219,6 +219,34 @@ describe('Gateway chuyển tiếp Community', () => {
   }[] = [
     { key: 'myAccount', path: '/api/community/me/account', sent: profile },
     {
+      key: 'discoverGroups',
+      path: '/api/community/groups/discover',
+      query: '?schoolId=' + id,
+      normalized: '?schoolId=' + id,
+      sent: [
+        { id, name: 'Nhóm thử', schoolId: id, joinPolicy: 'request_approval' },
+      ],
+    },
+    {
+      key: 'groupDiscovery',
+      path: `/api/community/groups/${id}/discovery`,
+      payload: { discoverability: 'discoverable', joinPolicy: 'invite_only' },
+      forwarded: { discoverability: 'discoverable', joinPolicy: 'invite_only' },
+      sent: {
+        id,
+        schoolId: id,
+        name: 'Nhóm thử',
+        type: 'club',
+        academicYear: null,
+        parentId: null,
+        status: 'active',
+        membership: null,
+        permissions: '0',
+        discoverability: 'discoverable',
+        joinPolicy: 'invite_only',
+      },
+    },
+    {
       key: 'updateMyAccount',
       path: '/api/community/me/account',
       payload: { displayName: '  Alice  ' },

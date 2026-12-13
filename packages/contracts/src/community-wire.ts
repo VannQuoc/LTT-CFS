@@ -6,6 +6,7 @@ import {
 import { internal, postId } from './p1-wire.js';
 import { profileMedia } from './media-wire.js';
 import { permissionFlags, permissionsWire } from './permissions.js';
+import { groupDiscoverySettings } from './search-wire.js';
 
 export const handle = z
   .string()
@@ -231,24 +232,26 @@ const groupName = z.string().trim().min(1).max(100);
 const academicYear = z.string().regex(/^[0-9]{4}-[0-9]{4}$/u);
 const dateTime = z.iso.datetime({ offset: true });
 
-export const groupItem = z.strictObject({
-  id: groupId,
-  type: groupType,
-  name: groupName,
-  schoolId: groupId,
-  parentId: groupId.nullable(),
-  academicYear: academicYear.nullable(),
-  status: z.enum(['active', 'archived']),
-  membership: z
-    .strictObject({
-      status: z.enum(['active', 'banned']),
-      roles: z.array(
-        z.strictObject({ id: postId, name: z.string(), position: z.int() }),
-      ),
-    })
-    .nullable(),
-  permissions: permissionString,
-});
+export const groupItem = z
+  .strictObject({
+    id: groupId,
+    type: groupType,
+    name: groupName,
+    schoolId: groupId,
+    parentId: groupId.nullable(),
+    academicYear: academicYear.nullable(),
+    status: z.enum(['active', 'archived']),
+    membership: z
+      .strictObject({
+        status: z.enum(['active', 'banned']),
+        roles: z.array(
+          z.strictObject({ id: postId, name: z.string(), position: z.int() }),
+        ),
+      })
+      .nullable(),
+    permissions: permissionString,
+  })
+  .extend(groupDiscoverySettings.partial().shape);
 export const spaceItem = z.strictObject({
   id: postId,
   kind: z.string(),
@@ -421,6 +424,12 @@ export const communityRoutes = {
     'community',
     'GET',
     '/internal/v1/community/search/groups',
+    'OWN_SESSION',
+  ),
+  discoverGroups: internal(
+    'community',
+    'GET',
+    '/internal/v1/community/groups/discover',
     'OWN_SESSION',
   ),
   mentionLookup: {
@@ -625,6 +634,15 @@ export const communityRoutes = {
     '/internal/v1/community/groups',
     'OWN_SESSION',
   ),
+  groupDiscovery: {
+    ...internal(
+      'community',
+      'PATCH',
+      '/internal/v1/community/groups/:id/discovery',
+      'OWN_SESSION',
+    ),
+    permission: 'MANAGE_GROUP',
+  },
   group: internal(
     'community',
     'GET',
@@ -801,6 +819,8 @@ export const communityRoutes = {
 export const communityPaths = {
   searchAccounts: '/api/community/search/accounts',
   searchGroups: '/api/community/search/groups',
+  discoverGroups: '/api/community/groups/discover',
+  groupDiscovery: '/api/community/groups/:id/discovery',
   follow: '/api/community/accounts/:id/follow',
   unfollow: '/api/community/accounts/:id/follow',
   followers: '/api/community/accounts/:id/followers',

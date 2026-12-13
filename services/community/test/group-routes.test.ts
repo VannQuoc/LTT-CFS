@@ -41,6 +41,7 @@ it('xác thực từng tuyến nhóm trước khi đọc hay ghi và kiểm tra 
     const routes = Object.values(communityRoutes).filter(
       (route) =>
         route !== communityRoutes.searchGroups &&
+        route !== communityRoutes.discoverGroups &&
         /\/(?:groups|schools|invites|join-requests)(?:\/|$)/u.test(
           route.path,
         ) &&
@@ -48,7 +49,7 @@ it('xác thực từng tuyến nhóm trước khi đọc hay ghi và kiểm tra 
           (definition) => definition === route,
         ),
     );
-    expect(routes).toHaveLength(15);
+    expect(routes).toHaveLength(16);
     for (const route of routes) {
       const url = route.path.replaceAll(/:\w+/gu, 'x'.repeat(65));
       const request = { method: route.method, url };

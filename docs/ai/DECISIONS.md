@@ -380,18 +380,22 @@
 
 ## D-053 · Hashtag, bài đã lưu và tìm kiếm theo quyền hiện hành
 
+- **Chủ dự án duyệt**: 2026-12-14. Sửa mục 2 theo D-062. Nhóm bật khám phá xuất hiện trong tìm kiếm cho người dùng đã đăng nhập, với trường dữ liệu công khai. Danh sách khám phá của trường dùng tư cách thành viên trường hiện hành.
+
 - **Ngày**: 2026-12-11
 - **Quyết định**: Lập chỉ mục hashtag trong giao dịch tạo/sửa bài và tính thịnh hành theo trường đã ghi nhận cùng quyền đọc của người xem. Dùng con trỏ feed cho hashtag, gắn con trỏ mục lưu với chủ tài khoản. Bản xuất mục lưu chỉ mang ID công khai và thời điểm lưu.
-- **Vì sao**: Dùng lại điều kiện quyền đọc T13b cho mọi đường đọc bài; nhóm chỉ xuất hiện với thành viên có quyền xem vì mô hình hiện tại chưa lưu chế độ khám phá nhóm. Mỗi service tìm trên DB riêng với `unaccent`, full-text và `pg_trgm`; Gateway cung cấp các tuyến theo loại để giao diện tải song song.
+- **Vì sao**: Dùng lại điều kiện quyền đọc T13b cho mọi đường đọc bài. Bản đầu chỉ hiện nhóm cho thành viên có quyền xem. D-062 bổ sung kết quả công khai cho nhóm bật khám phá. Mỗi service tìm trên DB riêng với `unaccent`, full-text và `pg_trgm`; Gateway cung cấp các tuyến theo loại để giao diện tải song song.
 - **Đừng đảo ngược khi**: Luôn áp dụng D-052 và bỏ dấu hiệu sở hữu khỏi kết quả tìm bài. Giữ từ điển bỏ dấu cố định khi dùng chỉ mục biểu thức hoặc xây lại chỉ mục khi đổi từ điển.
 - **Nguồn**: T13c, F02, Plan 2 §8.2, Plan 3 §5.14, Plan 4 §10, D-051, D-052.
 
 ## D-054 · Hồ sơ, liên kết xem trước và mã mời đăng ký
 
+- **Chủ dự án duyệt**: 2026-12-14. Sửa mục 2 theo D-062. Cờ mặc định tắt. Khi bật theo trường của mã, xác minh email khởi động luồng cấp tư cách thành viên trường.
+
 - **Ngày**: 2026-12-11
 - **Quyết định**: Community kiểm hồ sơ theo cài đặt từng người, tư cách thành viên và chặn hai chiều. Content áp dụng quyền đọc bài cùng điều kiện có tên trước khi phân trang. Gateway giữ ảnh đúng mục đích tại Media trước khi Community ghi ID.
 - **Quyết định về chia sẻ**: Community giữ bản băm token theo tài khoản tạo liên kết, gắn với ID ổn định của tài nguyên. Gateway đọc lại bản xem trước từ service sở hữu mỗi lượt. Khách có hạn theo IP và nhận `noindex`. Confession dùng ID công khai và cần cờ trường.
-- **Quyết định về đăng ký**: Gateway kiểm tư cách thành viên của người mời, Identity giới hạn số mã theo người và trường. Mã được tiêu thụ trong giao dịch tạo tài khoản; mời đăng ký giữ luồng OTP và không cấp quyền gia nhập trường.
+- **Quyết định về đăng ký**: Gateway kiểm tư cách thành viên của người mời, Identity giới hạn số mã theo người và trường. Mã được tiêu thụ trong giao dịch tạo tài khoản và giữ luồng OTP. Cấp tư cách thành viên trường qua mã cần bật cờ D-062.
 - **Vì sao**: Đọc lại dữ liệu từ service sở hữu giúp áp dụng quyền hiện hành và thu hồi ngay. Giữ việc tiêu thụ mã cùng giao dịch tạo tài khoản tránh mất mã khi yêu cầu đăng ký thất bại.
 - **Đừng đảo ngược khi**: Không đưa bài ẩn danh vào phép lọc theo chủ hồ sơ. Chỉ xuất dữ liệu khách từ DTO riêng. Tách quyền gia nhập trường khỏi việc xác minh mã ở Identity.
 - **Nguồn**: F04a, F11, Plan 2 §6, Plan 4 §3 và §14.1, D-036, D-051, D-052.
@@ -430,6 +434,8 @@
 
 ## D-059 · Gửi email thông báo qua Identity và áp dụng tùy chọn nhắc tên
 
+- **Chủ dự án duyệt**: 2026-12-14.
+
 - **Ngày**: 2026-12-11
 - **Quyết định**: Notification giữ hàng đợi theo sự kiện, đọc `uprefs` rồi gọi tuyến SERVICE của Identity bằng mã người nhận. Identity tra địa chỉ khi gửi, giữ sổ chặn HMAC và dùng chung hạn mức với thư giao dịch. Thư bảo mật và OTP có dự phòng trong hạn mức ngày và vẫn áp dụng chặn địa chỉ đã dội hoặc báo thư rác.
 - **Vì sao**: Identity đã sở hữu địa chỉ, khoá gửi và đường thư giao dịch. Giữ xử lý chặn tại Identity cho phép kiểm tra chung ngay cả khi Notification chưa được bật trong manifest. Queue, log dịch vụ và nội dung thư thông báo không chứa thông tin tác giả hay nội dung bài.
@@ -437,6 +443,8 @@
 - **Nguồn**: T15d, F09 §2–4, Plan 3 §5.12, D-044, RFC 8058, tài liệu Resend và Svix. Context7 trả tài liệu Resend hiện hành khi truy vấn bản SDK 6.42.0.
 
 ## D-060 · Cây quản trị và cấu hình vận hành
+
+- **Chủ dự án duyệt**: 2026-12-14. Quyền kiểm duyệt chỉ cấp quyền nghiệp vụ kiểm duyệt. Quyền cây và registry phải kiểm tra riêng ở đúng cấp. Quản trị trường cần quyền hệ thống riêng để mở cài đặt cấp hệ thống.
 
 - **Ngày**: 2026-12-12
 - **Quyết định**: Settings dựng cây từ metadata của cùng bộ mục trả qua registry đang có. Gateway hỗ trợ hậu tố `/registry` cho platform và school. Phạm vi quản lý lấy từ phiên và tính quyền hiện hành tại Community. Giữ ghi lịch sử cùng giao dịch cập nhật.
@@ -452,3 +460,12 @@
 - **Vì sao**: Cùng một danh sách phục vụ người báo cáo và người xử lý, có lịch sử sửa đổi qua Settings. Hồ sơ giữ mã quy tắc cùng tiêu đề tại thời điểm quyết định.
 - **Đừng đảo ngược khi**: Quyền theo đích và phạm vi của trường tiếp tục được kiểm tra. Giữ dạng yêu cầu cũ trong thời gian hai phiên bản triển khai song song.
 - **Nguồn**: T16c, Plan 3 §5.17 và §13, D-060.
+
+## D-062 · Khám phá nhóm và mã mời cấp tư cách thành viên trường
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Community lưu `discoverability` và `joinPolicy` của nhóm. Nhóm mới lấy mặc định hệ thống từ registry. Nhóm cũ mặc định ẩn và giữ luồng tham gia trước đây tới khi chỉnh chính sách. Người có `MANAGE_GROUP` được sửa. Người có `APPROVE_JOIN_REQUESTS` được duyệt đơn trong phạm vi.
+- **Quyết định về mã mời**: Identity lấy cờ cấp trường khi tiêu thụ mã và ghi ý định cùng giao dịch đăng ký. Xác minh email đưa sự kiện vào outbox. Community kiểm trường và người mời còn đủ điều kiện trước khi cấp thành viên, xử lý lặp an toàn và giữ trạng thái cấm, xoá.
+- **Vì sao**: Danh sách công khai có thể hiển thị nhóm cho người chưa tham gia trong khi quyền đọc nội dung tiếp tục do hệ thống phân quyền quyết định. Community sở hữu tư cách thành viên, Identity sở hữu trạng thái xác minh.
+- **Đừng đảo ngược khi**: Cấp durable consumer cùng migration trước khi bật cờ. Giữ kiểm tra thành viên và dấu xoá tại Community khi xử lý sự kiện nhận lại.
+- **Nguồn**: T16d, chủ dự án, D-053, D-054, D-060.

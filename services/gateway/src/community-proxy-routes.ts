@@ -15,7 +15,7 @@ type Query = Readonly<
 type PublicRouteKey = Exclude<
   {
     [K in keyof typeof routes]: (typeof routes)[K]['permission'] extends
-      'OWN_SESSION' | 'SYSTEM_ADMIN'
+      'OWN_SESSION' | 'SYSTEM_ADMIN' | 'MANAGE_GROUP'
       ? K
       : never;
   }[keyof typeof routes],
@@ -56,6 +56,18 @@ const proxyRoutes = {
     params: empty,
     query: wire.searchQuery,
     response: wire.groupSearchResults,
+  },
+  discoverGroups: {
+    path: paths.discoverGroups,
+    params: empty,
+    query: wire.discoverGroupsQuery,
+    response: wire.groupSearchResults,
+  },
+  groupDiscovery: {
+    path: paths.groupDiscovery,
+    params: wire.groupParams,
+    body: wire.groupDiscoverySettings,
+    response: wire.groupItem,
   },
   myAccount: { path: paths.myAccount, params: empty, response: wire.myAccount },
   updateMyAccount: {

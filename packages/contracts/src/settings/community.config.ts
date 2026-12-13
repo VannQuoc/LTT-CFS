@@ -4,12 +4,27 @@ import {
   groupRolePresets,
 } from './group-role-presets.js';
 import { handle } from '../community-wire.js';
+import { groupDiscoverability, groupJoinPolicy } from '../search-wire.js';
 import { config, defineConfigSection } from './registry.js';
 
 export const communityConfig = defineConfigSection(
   'community',
   'Tài khoản và hồ sơ',
   {
+    'community.group.defaultDiscoverability': config(
+      groupDiscoverability,
+      'hidden',
+      'Khả năng tìm thấy mặc định',
+      'Mặc định cho nhóm mới. Người quản lý nhóm có thể đổi.',
+      ['community'],
+    ),
+    'community.group.defaultJoinPolicy': config(
+      groupJoinPolicy,
+      'request_approval',
+      'Cách tham gia nhóm mặc định',
+      'Mặc định cho nhóm mới. Đơn xin vào dùng luồng duyệt thành viên.',
+      ['community'],
+    ),
     'community.search.maxCandidates': config(
       z.int().min(100).max(500),
       100,

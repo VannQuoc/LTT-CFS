@@ -20,6 +20,10 @@ import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
 import { communityEventSender } from './change-events.js';
 import {
+  grantSignupSchool,
+  signupSchoolConsumer,
+} from './modules/groups/infrastructure/signup-school-grants.js';
+import {
   registerAccountRoutes,
   registerManagerPermissionRoute,
 } from './modules/accounts/http/routes.js';
@@ -77,6 +81,7 @@ export function createCommunityService(
     },
   );
   let consumer: Promise<void> | undefined;
+  let signupSchoolWorker: Promise<void> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
@@ -179,6 +184,12 @@ export function createCommunityService(
         new PgGroups(database, () => ({
           names: settings.get('community.group.spaceNames'),
           roles: settings.get('community.group.rolePresets'),
+          discovery: {
+            discoverability: settings.get(
+              'community.group.defaultDiscoverability',
+            ),
+            joinPolicy: settings.get('community.group.defaultJoinPolicy'),
+          },
         })),
         settings,
         async (actor) => {
@@ -295,6 +306,18 @@ export function createCommunityService(
         failed,
         handle: (event) => eraseUser(database, event),
       });
+      signupSchoolWorker = runDurableConsumer(connection, {
+        signal: controller.signal,
+        name: signupSchoolConsumer,
+        timeout: options.STARTUP_TIMEOUT_MS,
+        maxDeliver: options.CONSUMER_MAX_DELIVER,
+        retryMs: options.CONSUMER_RETRY_MS,
+        failed,
+        handle: (event) => grantSignupSchool(database, event),
+      }).catch(() => {
+        workerStopped = true;
+        failed();
+      });
       outbox = runOutbox(database, {
         signal: controller.signal,
         batchSize: options.OUTBOX_BATCH_SIZE,
@@ -322,7 +345,7 @@ export function createCommunityService(
     },
     async stop() {
       controller.abort();
-      await Promise.all([outbox, consumer]);
+      await Promise.all([outbox, consumer, signupSchoolWorker]);
       await exportWorker;
       settings.stop();
     },

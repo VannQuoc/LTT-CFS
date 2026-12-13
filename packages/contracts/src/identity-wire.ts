@@ -240,6 +240,12 @@ export const userErasureEnvelope = z
   .refine((event) => event.entity_id === event.payload.userId);
 
 export const identityUserErased = 'identity.user.erased.v1';
+export const identitySignupSchoolGranted = 'identity.signup.school-granted.v1';
+export const identitySignupSchoolGrant = z.strictObject({
+  userId: z.uuid(),
+  schoolId: z.uuid(),
+  issuerId: z.uuid(),
+});
 export const identityUserErasedPayload = z.strictObject({ userId: z.uuid() });
 export const identityErasureLogged = 'identity.erasure.logged.v1';
 export const identityErasureLoggedPayload = z

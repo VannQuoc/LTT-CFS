@@ -97,6 +97,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
 | `community` | `GET /internal/v1/community/search/accounts` | `OWN_SESSION` | `gateway` |
 | `community` | `GET /internal/v1/community/search/groups` | `OWN_SESSION` | `gateway` |
+| `community` | `GET /internal/v1/community/groups/discover` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/community/mentions/lookup` | `SERVICE` | `content` |
 | `community` | `GET /internal/v1/community/notification-recipient` | `SERVICE` | `notification`, `content` |
 | `community` | `POST /internal/v1/community/moderation/command` | `SERVICE` | `moderation` |
@@ -160,6 +161,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `POST /internal/v1/community/campus/reviewer-names` | `SERVICE` | `campus` |
 | `community` | `POST /internal/v1/admin/community/schools` | `SYSTEM_ADMIN` | `gateway` |
 | `community` | `POST /internal/v1/community/groups` | `OWN_SESSION` | `gateway` |
+| `community` | `PATCH /internal/v1/community/groups/:id/discovery` | `MANAGE_GROUP` | `gateway` |
 | `community` | `GET /internal/v1/community/groups/:id` | `OWN_SESSION` | `gateway` |
 | `community` | `GET /internal/v1/community/groups/:id/spaces` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/community/groups/:id/join` | `OWN_SESSION` | `gateway` |

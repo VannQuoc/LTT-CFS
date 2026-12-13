@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { identitySignupSchoolGranted } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { expect, it } from 'vitest';
@@ -7,6 +8,7 @@ import { PasswordAccounts } from '../../src/modules/credentials/application/pass
 import { Argon2Passwords } from '../../src/modules/credentials/infrastructure/argon2-passwords.js';
 import { PgCredentials } from '../../src/modules/credentials/infrastructure/pg-credentials.js';
 import { PgSignupInvites } from '../../src/modules/credentials/infrastructure/pg-signup-invites.js';
+import { PgEmailOtps } from '../../src/modules/credentials/infrastructure/pg-email-otps.js';
 
 it('giới hạn mã theo người và trường, dùng đúng một lần cùng giao dịch tạo tài khoản', async () => {
   await using cleanup = new AsyncDisposableStack();
@@ -24,8 +26,11 @@ it('giới hạn mã theo người và trường, dùng đúng một lần cùng
   cleanup.defer(() => db.close());
   for (const file of [
     '0000_users.sql',
+    '0002_sessions.sql',
+    '0004_email_verification.sql',
     '0006_user_directory.sql',
     '0016_signup_invites.sql',
+    '0019_signup_school_grants.sql',
   ])
     await db.execute(
       sql.raw(
@@ -104,6 +109,43 @@ it('giới hạn mã theo người và trường, dùng đúng một lần cùng
       sql`SELECT email FROM users WHERE email = 'expired@example.test'`,
     ),
   ).toEqual([]);
+  const targetSchool = randomUUID();
+  const scoped = new PgCredentials(db, (id) => id === targetSchool);
+  const otps = new PgEmailOtps(db, 'khóa-thử');
+  for (const [schoolId, grants] of [
+    [targetSchool, true],
+    [randomUUID(), false],
+  ] as const) {
+    const invitation = await invites.issue(issuer, schoolId, {
+      ...limits,
+      userQuota: 10,
+    });
+    if (invitation.status !== 'issued')
+      throw new Error('Thiếu mã cấp thành viên.');
+    const email = `${schoolId}@example.test`;
+    const userId = await scoped.createWithInvite(
+      email,
+      'hash',
+      undefined,
+      invitation.code,
+    );
+    if (!userId) throw new Error('Thiếu tài khoản.');
+    const events = () =>
+      db.execute(sql`SELECT envelope->'payload' AS payload FROM outbox
+      WHERE subject = ${identitySignupSchoolGranted} AND envelope->>'entity_id' = ${userId}`);
+    expect(await events()).toEqual([]);
+    const otp = await otps.issue(email, userId, {
+      ttlMinutes: 5,
+      resendSeconds: 60,
+      maxAttempts: 5,
+    });
+    if (!otp) throw new Error('Thiếu OTP.');
+    expect(await otps.confirm(email, otp.code, 5)).toBe(true);
+    expect(await otps.confirm(email, otp.code, 5)).toBe(false);
+    expect(await events()).toEqual(
+      grants ? [{ payload: { userId, schoolId, issuerId: issuer } }] : [],
+    );
+  }
 });
 
 it('chỉ tạo một tài khoản khi hai yêu cầu đăng ký cùng email chạy đồng thời', async () => {

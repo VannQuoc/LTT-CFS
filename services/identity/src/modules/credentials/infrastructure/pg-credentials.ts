@@ -12,9 +12,14 @@ class SignupEmailTaken extends Error {}
 
 export class PgCredentials implements CredentialStore {
   readonly #database: ServiceDatabase;
+  readonly #grantsSchool: (schoolId: string) => boolean;
 
-  constructor(database: ServiceDatabase) {
+  constructor(
+    database: ServiceDatabase,
+    grantsSchool = (_schoolId: string) => false,
+  ) {
     this.#database = database;
+    this.#grantsSchool = grantsSchool;
   }
 
   async create(
@@ -33,10 +38,16 @@ export class PgCredentials implements CredentialStore {
   ) {
     try {
       return await this.#database.transaction(async (tx) => {
-        if (!(await redeemSignupInvite(tx, code)))
-          throw new InvalidSignupInvite();
+        const invite = await redeemSignupInvite(tx, code);
+        if (!invite) throw new InvalidSignupInvite();
         const id = await this.insert(tx, email, passwordHash, displayName);
         if (!id) throw new SignupEmailTaken();
+        if (this.#grantsSchool(invite.schoolId)) {
+          await tx.execute(sql`
+            INSERT INTO pending_signup_school_grants (user_id, issuer_id, school_id)
+            VALUES (${id}, ${invite.issuerId}, ${invite.schoolId})
+          `);
+        }
         return id;
       });
     } catch (error) {

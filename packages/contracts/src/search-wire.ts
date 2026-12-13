@@ -13,6 +13,20 @@ export const searchQuery = z.strictObject({
     .optional(),
 });
 
+export const groupDiscoverability = z.enum(['hidden', 'discoverable']);
+export const groupJoinPolicy = z.enum([
+  'open',
+  'request_approval',
+  'invite_only',
+]);
+export const groupDiscoverySettings = z.strictObject({
+  discoverability: groupDiscoverability,
+  joinPolicy: groupJoinPolicy,
+});
+export const discoverGroupsQuery = z.strictObject({
+  limit: searchQuery.shape.limit,
+  schoolId: z.uuid().optional(),
+});
 export const searchSchoolParams = z.strictObject({ schoolId: z.uuid() });
 export const accountSearchResults = z.array(
   z.strictObject({
@@ -26,6 +40,7 @@ export const groupSearchResults = z.array(
     id: z.uuid(),
     name: z.string(),
     schoolId: z.uuid(),
+    joinPolicy: groupJoinPolicy.optional(),
   }),
 );
 export const placeSearchResults = z.array(

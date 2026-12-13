@@ -19,6 +19,8 @@ import { Groups } from '../../src/modules/groups/application/groups.js';
 import { hashInviteCode } from '../../src/modules/groups/infrastructure/invite-code.js';
 import { registerGroupRoutes } from '../../src/modules/groups/http/routes.js';
 import { PgGroups } from '../../src/modules/groups/infrastructure/pg-groups.js';
+import { grantSignupSchool } from '../../src/modules/groups/infrastructure/signup-school-grants.js';
+import { myManagementScopes } from '../../src/modules/permissions/infrastructure/pg-permissions.js';
 import { PgAudience } from '../../src/modules/audience/infrastructure/pg-audience.js';
 import { communitySearch } from '../../src/modules/search/infrastructure/pg-search.js';
 import { TestGroupSettings } from '../group-settings.js';
@@ -52,6 +54,8 @@ beforeAll(async () => {
       '0009_search.sql',
       '0010_profile_social_links.sql',
       '0012_profile_media.sql',
+      '0006_user_erasure.sql',
+      '0013_group_discovery.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${name}`, import.meta.url),
@@ -147,6 +151,94 @@ async function request(owner: string, id: string, actor: string) {
   const page = await groups.requests(owner, id, {});
   return page.items.find((item) => item.userId === actor)!.id;
 }
+
+it('khám phá nhóm công khai đúng danh sách và dùng quyền duyệt riêng với quyền quản lý', async () => {
+  const { owner, school, id } = await setup();
+  const outsider = randomUUID();
+  const mod = randomUUID();
+  const search = communitySearch(
+    db,
+    new PgAudience(db),
+    async () => true,
+    () => 100,
+  );
+  const policy = {
+    discoverability: 'discoverable',
+    joinPolicy: 'request_approval',
+  } as const;
+  await assign(school, mod, 2);
+  const scopes = await myManagementScopes(db, mod, undefined, 20);
+  expect(scopes.schools).toEqual([
+    expect.objectContaining({
+      id: school,
+      flags: expect.arrayContaining(['MODERATE_REPORTS']),
+    }),
+  ]);
+  expect(scopes.schools[0]?.flags).not.toContain('MANAGE_SCHOOL_SETTINGS');
+  expect(scopes.groups).toEqual([]);
+  await assign(id, mod, 1);
+  await expect(groups.changeDiscovery(mod, id, policy)).rejects.toMatchObject({
+    code: 'p1.forbidden',
+  });
+  await groups.changeDiscovery(owner, id, policy);
+  const entry = {
+    id,
+    schoolId: school,
+    name: 'Nhóm thử',
+    joinPolicy: 'request_approval',
+  };
+  expect(await search.groups(outsider, 'nhom thu', 10)).toContainEqual(entry);
+  expect(await search.discover(outsider, school, 10)).toEqual([]);
+  await db.execute(
+    sql`INSERT INTO memberships (group_id, user_id) VALUES (${school}, ${outsider})`,
+  );
+  expect(await search.discover(outsider, school, 10)).toEqual([entry]);
+  const requestId = await request(owner, id, outsider);
+  await groups.changeDiscovery(owner, id, {
+    ...policy,
+    joinPolicy: 'invite_only',
+  });
+  await expect(
+    groups.decide(owner, requestId, 'approved'),
+  ).rejects.toMatchObject({ code: 'p1.conflict' });
+  await expect(groups.join(outsider, id)).rejects.toMatchObject({
+    code: 'p1.forbidden',
+  });
+  await groups.changeDiscovery(owner, id, {
+    discoverability: 'hidden',
+    joinPolicy: 'request_approval',
+  });
+  expect(await search.discover(outsider, school, 10)).toEqual([]);
+  await groups.decide(mod, requestId, 'approved');
+  expect((await groups.group(outsider, id)).membership?.status).toBe('active');
+});
+
+it('cấp thành viên trường đúng một lần và từ chối khi người mời hoặc người nhận không còn hợp lệ', async () => {
+  const { owner, school } = await setup();
+  const userId = randomUUID();
+  const event = (recipient: string, issuerId = owner) => ({
+    event_id: randomUUID(),
+    entity_id: recipient,
+    version: 1,
+    payload: { userId: recipient, schoolId: school, issuerId },
+  });
+  const issued = event(userId);
+  await Promise.all([
+    grantSignupSchool(db, issued),
+    grantSignupSchool(db, issued),
+  ]);
+  const invalidIssuer = randomUUID();
+  const erased = randomUUID();
+  await db.execute(
+    sql`INSERT INTO erased_signup_users (user_id) VALUES (${erased})`,
+  );
+  await grantSignupSchool(db, event(randomUUID(), invalidIssuer));
+  await grantSignupSchool(db, event(erased));
+  expect(
+    await db.execute(sql`SELECT user_id FROM memberships
+    WHERE group_id = ${school} AND user_id <> ${owner}`),
+  ).toEqual([{ user_id: userId }]);
+});
 
 const conflict = { code: 'p1.conflict' };
 const forbidden = { code: 'p1.forbidden' };
