@@ -1,3 +1,4 @@
+import { fakeModeration } from '@/features/admin/api/moderation-fixture';
 import { fakeSettings } from '@/features/admin/api/settings-fixture';
 import { fakePreferences } from '@/features/appearance/api/preferences-fixture';
 import { hashtagKey, hashtagPattern } from '../lib/hashtag';
@@ -91,7 +92,12 @@ const managementScopes: Record<string, unknown> = {
         id: classGroupId,
         type: 'class',
         name: 'Lớp 11A3',
-        flags: ['VIEW_SPACE', 'MANAGE_GROUP'],
+        flags: [
+          'VIEW_SPACE',
+          'MANAGE_GROUP',
+          'MANAGE_POSTS',
+          'MANAGE_COMMENTS',
+        ],
       },
     ],
     accounts: [managedAccounts[1]],
@@ -632,6 +638,30 @@ export function fakeGateway(
     schools: { id: string; flags: string[] }[];
     groups: { id: string; flags: string[] }[];
   };
+  const moderation = fakeModeration(
+    path,
+    method,
+    query,
+    typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    active.id,
+    (tier, id) =>
+      tier === 'platform'
+        ? active.systemAdmin
+        : tier === 'school'
+          ? scopes.schools.some(
+              (school) =>
+                school.id === id && school.flags.includes('MODERATE_REPORTS'),
+            )
+          : scopes.groups.some(
+              (group) =>
+                group.id === id &&
+                (group.flags.includes('MANAGE_POSTS') ||
+                  group.flags.includes('MANAGE_COMMENTS')),
+            ),
+    schoolId,
+    classGroupId,
+  );
+  if (moderation) return moderation;
   const settings = fakeSettings(
     path,
     method,

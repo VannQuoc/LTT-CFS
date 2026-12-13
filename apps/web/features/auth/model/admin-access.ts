@@ -14,6 +14,8 @@ export type AdminAccess = {
   schoolSettings: ManagedGroup[];
   /** Trường mình kiểm duyệt báo cáo. */
   moderation: ManagedGroup[];
+  /** Nhóm mình kiểm duyệt (quản lý bài hoặc bình luận được báo cáo). */
+  groupModeration: ManagedGroup[];
   /** Nhóm mình chỉnh được cài đặt cấp nhóm. */
   groupSettings: ManagedGroup[];
   /** Nhóm mình có quyền quản lý khác (thành viên, vai, không gian). */
@@ -36,6 +38,9 @@ export function adminAccess(
       has(school, 'MANAGE_SCHOOL_SETTINGS'),
     ),
     moderation: schools.filter((school) => has(school, 'MODERATE_REPORTS')),
+    groupModeration: groups.filter(
+      (group) => has(group, 'MANAGE_POSTS') || has(group, 'MANAGE_COMMENTS'),
+    ),
     groupSettings: groups.filter((group) => has(group, 'MANAGE_GROUP')),
     groups,
     accounts,
