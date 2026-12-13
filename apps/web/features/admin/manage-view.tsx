@@ -2,6 +2,7 @@
 
 import {
   CheckCircleIcon,
+  FlagIcon,
   GraduationCapIcon,
   SlidersHorizontalIcon,
   UserCircleIcon,
@@ -17,6 +18,7 @@ import type { ManagedGroup } from '@/shared/api/p1-client';
 import { Avatar, Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 import { ProgressLink } from '@/shared/ui/progress-link';
 import { AdminOverview } from './admin-views';
+import { queueHref } from './moderation/model';
 
 /** Nhãn cho những quyền admin hay hỏi; quyền khác hiện theo số lượng. */
 const flagLabels: Record<string, string> = {
@@ -202,6 +204,17 @@ export function ManageView() {
                       <p className="manage-name">{school.name}</p>
                       <Flags group={school} />
                     </div>
+                    {access.moderation.some(({ id }) => id === school.id) && (
+                      <ProgressLink
+                        className="inline-action"
+                        href={queueHref({
+                          tier: 'school',
+                          scopeId: school.id,
+                        })}
+                      >
+                        <FlagIcon size={16} aria-hidden="true" /> Kiểm duyệt
+                      </ProgressLink>
+                    )}
                     {access.schoolSettings.some(
                       ({ id }) => id === school.id,
                     ) && (
@@ -237,6 +250,16 @@ export function ManageView() {
                       </p>
                       <Flags group={group} />
                     </div>
+                    {access.groupModeration.some(
+                      ({ id }) => id === group.id,
+                    ) && (
+                      <ProgressLink
+                        className="inline-action"
+                        href={queueHref({ tier: 'group', scopeId: group.id })}
+                      >
+                        <FlagIcon size={16} aria-hidden="true" /> Kiểm duyệt
+                      </ProgressLink>
+                    )}
                     {access.groupSettings.some(({ id }) => id === group.id) && (
                       <ProgressLink
                         className="inline-action"

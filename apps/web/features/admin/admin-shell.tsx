@@ -5,6 +5,7 @@ import {
   ArrowsLeftRightIcon,
   ChartBarIcon,
   ClockCounterClockwiseIcon,
+  FlagIcon,
   GraduationCapIcon,
   HeartbeatIcon,
   IdentificationBadgeIcon,
@@ -34,6 +35,7 @@ import { ProgressLink } from '@/shared/ui/progress-link';
 import { RouteSkeleton } from '@/shared/ui/route-skeleton';
 import { ThemeSwitch } from '@/features/appearance';
 import { categories } from './model/catalog';
+import { queuesFor } from './moderation/model';
 
 /**
  * Menu quản trị dựng theo quyền của tài khoản: admin hệ thống thấy mọi mục;
@@ -61,6 +63,17 @@ function buildNavigation(access: AdminAccess): NavGroup[] {
     Icon: IdentificationBadgeIcon,
   });
   groups.push({ links: top });
+  const queues = queuesFor(access);
+  if (queues.length)
+    groups.push({
+      label: 'Kiểm duyệt',
+      links: queues.map((queue) => ({
+        href: queue.href,
+        label: queue.name,
+        Icon: FlagIcon,
+        match: queue.href,
+      })),
+    });
   if (access.system)
     groups.push({
       label: 'Cài đặt hệ thống',

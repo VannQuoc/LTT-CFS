@@ -54,4 +54,19 @@ describe('adminAccess', () => {
     expect(access.any).toBe(true);
     expect(access.accounts.map(({ name }) => name)).toEqual(['Lớp 11A3']);
   });
+
+  it('nhóm có quyền quản lý bài hoặc bình luận có hàng đợi kiểm duyệt', () => {
+    const access = adminAccess(
+      {},
+      {
+        schools: [],
+        groups: [
+          { ...school(['MANAGE_COMMENTS']), id: 'g1', type: 'class' },
+          { ...school(['MANAGE_GROUP']), id: 'g2', type: 'club' },
+        ],
+        accounts: [],
+      },
+    );
+    expect(access.groupModeration.map(({ id }) => id)).toEqual(['g1']);
+  });
 });
