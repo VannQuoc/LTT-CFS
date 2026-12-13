@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { AdminOverview } from '@/features/admin/admin-views';
+import { AdminHome } from '@/features/admin/manage-view';
 
-export const metadata: Metadata = { title: 'Tổng quan quản trị' };
+export const metadata: Metadata = { title: 'Quản trị' };
 
 export default function AdminPage() {
-  return <AdminOverview />;
+  return <AdminHome />;
 }

@@ -10,12 +10,13 @@ import {
 import { useRef } from 'react';
 import { Avatar } from '@/shared/ui';
 import { ProgressLink } from '@/shared/ui/progress-link';
-import { canOpenAdmin } from '../model/route-access';
+import { useAdminAccess } from '../model/management';
 import { useSignOut } from '../model/use-sign-out';
 import { useAccount } from './account-provider';
 
 export function AccountMenu({ inAdmin = false }: { inAdmin?: boolean }) {
   const account = useAccount();
+  const { access } = useAdminAccess();
   const name =
     (account.status === 'ready' && account.account.displayName) || 'Tài khoản';
   const details = useRef<HTMLDetailsElement>(null);
@@ -58,13 +59,14 @@ export function AccountMenu({ inAdmin = false }: { inAdmin?: boolean }) {
             <DevicesIcon size={20} aria-hidden="true" /> Thiết bị đăng nhập
           </ProgressLink>
         )}
-        {!inAdmin &&
-          account.status === 'ready' &&
-          canOpenAdmin(account.account) && (
-            <ProgressLink href="/admin" onClick={close}>
-              <ShieldCheckIcon size={20} aria-hidden="true" /> Quản trị
-            </ProgressLink>
-          )}
+        {!inAdmin && access.any && (
+          <ProgressLink
+            href={access.system ? '/admin' : '/admin/manage'}
+            onClick={close}
+          >
+            <ShieldCheckIcon size={20} aria-hidden="true" /> Quản lý
+          </ProgressLink>
+        )}
         <button type="button" disabled={pending} onClick={() => void signOut()}>
           <SignOutIcon size={20} aria-hidden="true" />{' '}
           {pending ? 'Đang đăng xuất…' : 'Đăng xuất'}

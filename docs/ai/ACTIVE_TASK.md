@@ -19,6 +19,17 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+## claude/project-thread-1qmgm0
+- **Issue**: Yêu cầu của chủ dự án ngày 12/12/2026: admin web chỉnh được mọi trạng thái, công tắc, thông số; phân cấp, dễ thao tác. Chưa có issue riêng.
+- **Agent**: claude
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Trang quản trị cài đặt dựng tự động từ registry của service settings (Plan 2 §8.11), cấp hệ thống và cấp trường.
+- **Tiêu chí xong**: Menu phân cấp theo quyền; nhóm lớn → mục → nhóm con; điều khiển đúng kiểu cho mọi khoá; tìm, lọc; lưu nhiều khoá qua bảng khác biệt, lý do cho khoá rủi ro cao; công tắc khẩn cấp; lịch sử và dùng lại phiên bản; xuất/nhập YAML; tình trạng service; cài đặt trường.
+- **Đã xong**: Toàn bộ tiêu chí trên với dữ liệu thử dựng từ registry thật (214 khoá). Theo T16a (2d434b0 trên nhánh backend): nhận `group`/`groupLabel`/`category`, `override: null`, `x-step`, ẩn đơn vị "không đơn vị". Tầng quản lý theo `/community/me/management-scopes`: admin trường, mod, quản lý nhóm, quản lý trang vào được khu quản lý và chỉ thấy phần của mình; trang "Quản lý của tôi"; cài đặt cấp nhóm; đăng bài với tư cách trang (`X-Act-As`, D-058). Web lint, typecheck, test (90), build đạt; `test:arch` đạt; Playwright 390/1440, 0 lỗi JS.
+- **Còn lại**: (1) nghiệm thu với backend thật khi T16a vào main (MFA mới, `p1.reauth_required`); (2) hàng chờ kiểm duyệt cho mod (API moderation đã có, chưa có màn); (3) xoá bảng nhãn nhóm con tạm trong catalog khi T16a vào main.
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `admin@example.test`, mở `/admin/settings`.
+- **Cập nhật**: 2026-12-12 21:40 +07:00
+
 ## claude/project-thread-touma6
 - **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40, #41, #42.
 - **Agent**: claude
@@ -47,7 +58,7 @@
 - **Trạng thái**: chờ review
 - **Mục tiêu**: Kênh email cho notification qua Resend, webhook Resend có kiểm chữ ký lưu bản băm địa chỉ bị dội, List-Unsubscribe một chạm, khoá quyền riêng tư F09 phía backend.
 - **Tiêu chí xong**: Xác minh và chống phát lại webhook, chặn hai luồng thư, tra địa chỉ tại Identity, áp dụng hủy nhận theo loại và quyền nhắc tên.
-- **Đã xong**: T15d chưa commit. Đã cập nhật API, runbook, ma trận gọi nội bộ và D-057. Turbo 32/32, unit 714 ca, tích hợp 174/175 qua PostgreSQL 18.4, NATS 2.12.4 và stub kết nối Valkey cho Settings. Contracts, kiến trúc, stack và kit đạt. Deploy 21/22.
+- **Đã xong**: T15d chưa commit. Đã cập nhật API, runbook, ma trận gọi nội bộ và D-059. Turbo 32/32, unit 714 ca, tích hợp 174/175 qua PostgreSQL 18.4, NATS 2.12.4 và stub kết nối Valkey cho Settings. Contracts, kiến trúc, stack và kit đạt. Deploy 21/22.
 - **Còn lại**: Review trên PR #39. Chạy ca hạn mức Gateway với Valkey 9 và ca ký manifest trên CI Linux. Máy hiện tại thiếu Docker và Windows `ssh-keygen` không ghi được khóa công khai. Cấp secret webhook và áp migration Identity 0017, Notification 0005 trước khi bật. Bảy khóa F09 đã vào registry, phần áp dụng chờ tính năng sở hữu.
 - **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/notification-email.md`, kiểm tra CI của PR #39 sau khi đẩy commit.
 - **Cập nhật**: 2026-12-12 21:05 +07:00
