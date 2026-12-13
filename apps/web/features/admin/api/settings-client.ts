@@ -29,6 +29,9 @@ export type JsonSchema = {
   minItems?: number;
   maxItems?: number;
   properties?: Record<string, JsonSchema>;
+  /** Bản ghi khoá tuỳ ý (z.record): tên khoá và schema của từng giá trị. */
+  propertyNames?: JsonSchema;
+  additionalProperties?: JsonSchema | boolean;
   required?: string[];
   anyOf?: JsonSchema[];
   oneOf?: JsonSchema[];

@@ -1,6 +1,9 @@
-import { configSections, featureSections } from '@ltt/contracts';
+import {
+  adminSettingMetadata,
+  configSections,
+  featureSections,
+} from '@ltt/contracts';
 import type { SettingDefinition } from '@ltt/contracts';
-import { z } from 'zod';
 
 // Bản giả lập API settings cho chế độ dữ liệu thử (NEXT_PUBLIC_LTT_FIXTURES=1).
 // Dùng đúng registry thật trong @ltt/contracts nên mọi khoá, nhãn, khoảng hợp lệ
@@ -39,17 +42,17 @@ const entries = [...configSections, ...featureSections].flatMap((section) =>
   })),
 );
 const byKey = new Map(entries.map((entry) => [entry.key, entry]));
-const schemas = new Map<string, Record<string, unknown>>();
-const jsonSchema = (key: string, setting: SettingDefinition) => {
-  let schema = schemas.get(key);
-  if (!schema) {
-    schema = z.toJSONSchema(setting.schema, {
-      io: 'input',
-      unrepresentable: 'any',
-    }) as Record<string, unknown>;
-    schemas.set(key, schema);
+const metadataCache = new Map<
+  string,
+  ReturnType<typeof adminSettingMetadata>
+>();
+const metadata = (section: string, key: string, setting: SettingDefinition) => {
+  let value = metadataCache.get(key);
+  if (!value) {
+    value = adminSettingMetadata(section, key, setting);
+    metadataCache.set(key, value);
   }
-  return schema;
+  return value;
 };
 
 const load = <T>(key: string, fallback: T): T =>
@@ -96,10 +99,10 @@ function registry(scope: string, kind: Kind) {
         description: setting.description,
         apply: setting.apply,
         risk: setting.risk,
-        unit: setting.unit,
         recommended: setting.recommended,
         offWarning: setting.offWarning,
-        schema: jsonSchema(entry.key, setting),
+        // Nhóm lớn, nhóm con, schema, đơn vị: dùng đúng hàm server dùng (T16a).
+        ...metadata(entry.section, entry.key, setting),
         default: setting.default,
         scopes: setting.scopes,
         readers: setting.readers,
