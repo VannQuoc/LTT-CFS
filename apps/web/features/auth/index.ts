@@ -6,6 +6,13 @@ export { SessionGate } from './components/session-gate';
 export { canOpenAdmin } from './model/route-access';
 export { useSignOut } from './model/use-sign-out';
 export {
+  adminAccess,
+  useActingAccount,
+  useAdminAccess,
+  useManagementScopes,
+} from './model/management';
+export type { AdminAccess } from './model/management';
+export {
   getSession,
   tokenSubject,
   tokenSessionId,

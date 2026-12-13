@@ -3,6 +3,7 @@
 @import './redesign.css';
 @import './app.css';
 @import '../features/appearance/appearance.css';
+@import '../features/admin/admin.css';
 
 /* Ănh xáº¡ token sang tiá»‡n Ă­ch Tailwind. KhĂ´ng thĂªm mĂ u ngoĂ i token (Plan 2 Â§3.1). */
 @theme inline reference {

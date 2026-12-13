@@ -412,7 +412,23 @@
 - **Đừng đảo ngược khi**: Chưa có PMTiles tự host. Khi Campus trả tên hiển thị hoặc có tuyến tra tên, thay nhãn chung bằng tên thật (vẫn không bao giờ cho đánh giá ẩn danh).
 - **Nguồn**: docs/api/campus.md, Plan 2 §5 và §8.7, D-050.
 
-## D-057 · Gửi email thông báo qua Identity và áp dụng tùy chọn nhắc tên
+## D-057 · Trang cài đặt quản trị dựng từ registry, cây nhóm là dữ liệu giao diện
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: `apps/web/features/admin` vẽ mọi khoá config và tính năng từ `GET /api/admin/settings/{platform|school/:id}`: điều khiển chọn theo schema JSON (số có khoảng và đơn vị, công tắc, chọn, danh sách, đối tượng, có thể tắt), lưu nhiều khoá qua bảng khác biệt. Nhóm lớn (6 nhóm) và nhãn nhóm con (đoạn giữa của tên khoá) nằm ở `model/catalog.ts`; khi registry gửi `group`, `groupLabel`, `category` thì dùng giá trị của server. Mục chưa xếp rơi vào nhóm "Khác" thay vì bị ẩn. Menu khai báo điều kiện quyền cho từng mục.
+- **Vì sao**: Chủ dự án yêu cầu admin chỉnh được từng thông số, không set cứng; registry đã có nhãn, mô tả, khoảng hợp lệ nên web không cần biết từng khoá. Registry chưa có nhóm con nên web tạm giữ bảng nhãn.
+- **Đừng đảo ngược khi**: Chưa có `groupLabel`/`category` trên wire (T16a). Khi có, xoá bảng nhãn nhóm con trong catalog; test `settings-model.test.ts` báo khi một khoá mới chưa có nhãn hoặc phải rơi về ô JSON.
+- **Nguồn**: Plan 2 §8.11, Plan 3 §13, docs/api/settings.md.
+
+## D-058 · Đăng thay trang là lựa chọn theo tab, chỉ áp vào bài viết
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: Trang đang "đóng vai" lưu trong `sessionStorage` theo người dùng (`features/auth/model/management.ts`), chỉ có hiệu lực khi trang còn trong `accounts` của phạm vi quản lý. Web chỉ gửi `X-Act-As` khi tạo bài viết không ẩn danh; confession luôn đăng bằng chính mình và ẩn danh. Khu quản lý mở cho ai có ít nhất một trường, nhóm hoặc trang trong phạm vi quản lý; menu và trang dựng theo cờ quyền trả về.
+- **Vì sao**: Gateway chỉ nhận `X-Act-As` ở tạo, sửa bài và xoá bài của trang, từ chối ở tuyến khác; gửi header cho mọi yêu cầu sẽ làm hỏng các tuyến còn lại. Giữ theo tab để không vô tình đăng dưới tên trang ở thiết bị khác.
+- **Đừng đảo ngược khi**: Gateway chưa nhận `X-Act-As` ở tuyến khác (bình luận, cảm xúc). Khi mở rộng, thêm header ở đúng tuyến đó trong client.
+- **Nguồn**: docs/api/admin-settings.md (nhánh backend T16a), F10 R1, Plan 2 §8.11.
+
+## D-059 · Gửi email thông báo qua Identity và áp dụng tùy chọn nhắc tên
 
 - **Ngày**: 2026-12-11
 - **Quyết định**: Notification giữ hàng đợi theo sự kiện, đọc `uprefs` rồi gọi tuyến SERVICE của Identity bằng mã người nhận. Identity tra địa chỉ khi gửi, giữ sổ chặn HMAC và dùng chung hạn mức với thư giao dịch. Thư bảo mật và OTP có dự phòng trong hạn mức ngày và vẫn áp dụng chặn địa chỉ đã dội hoặc báo thư rác.
@@ -420,10 +436,10 @@
 - **Đừng đảo ngược khi**: Xác minh HMAC trên byte gốc và ghi ID webhook trong cùng giao dịch với sổ chặn. Gateway chuyển token hủy nhận cho Identity xác minh, rồi gọi Settings để cập nhật đúng một khóa và đồng bộ `uprefs`. Community kết hợp tùy chọn nhắc tên với quan hệ hiện hành trước khi Content tạo liên kết.
 - **Nguồn**: T15d, F09 §2–4, Plan 3 §5.12, D-044, RFC 8058, tài liệu Resend và Svix. Context7 trả tài liệu Resend hiện hành khi truy vấn bản SDK 6.42.0.
 
-## D-058 · Cây quản trị và cấu hình vận hành
+## D-060 · Cây quản trị và cấu hình vận hành
 
 - **Ngày**: 2026-12-12
 - **Quyết định**: Settings dựng cây từ metadata của cùng bộ mục trả qua registry đang có. Gateway hỗ trợ hậu tố `/registry` cho platform và school. Phạm vi quản lý lấy từ phiên và tính quyền hiện hành tại Community. Giữ ghi lịch sử cùng giao dịch cập nhật.
 - **Vì sao**: Cùng nguồn schema giúp web dựng biểu mẫu và cây theo phạm vi. Giá trị email theo từng người giữ quyền từ chối kể cả khi admin đổi mặc định hệ thống. Identity chụp nội dung thư khi giữ lượt gửi để thử lại ổn định.
 - **Đừng đảo ngược khi**: Hậu tố registry dùng chung quyền và handler. Chỉ đưa tham số sản phẩm vào registry và giữ bí mật ngoài cây. Mở ngoại lệ thư bảo mật qua cấu hình rủi ro cao, mặc định tắt.
-- **Nguồn**: T16a, yêu cầu chủ dự án, Plan 3 §13, D-044, D-057, RFC 8292.
+- **Nguồn**: T16a, yêu cầu chủ dự án, Plan 3 §13, D-044, D-059, RFC 8292.
