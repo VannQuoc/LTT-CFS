@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T15d + F09, email thông báo, chặn địa chỉ dội, huỷ đăng ký một chạm, khoá quyền riêng tư (PR #39).
-- **Agent**: codex
-- **Trạng thái**: chờ review
-- **Mục tiêu**: Kênh email cho notification qua Resend, webhook Resend có kiểm chữ ký lưu bản băm địa chỉ bị dội, List-Unsubscribe một chạm, khoá quyền riêng tư F09 phía backend.
-- **Tiêu chí xong**: Xác minh và chống phát lại webhook, chặn hai luồng thư, tra địa chỉ tại Identity, áp dụng hủy nhận theo loại và quyền nhắc tên.
-- **Đã xong**: T15d chưa commit. Đã cập nhật API, runbook, ma trận gọi nội bộ và D-059. Turbo 32/32, unit 714 ca, tích hợp 174/175 qua PostgreSQL 18.4, NATS 2.12.4 và stub kết nối Valkey cho Settings. Contracts, kiến trúc, stack và kit đạt. Deploy 21/22.
-- **Còn lại**: Review trên PR #39. Chạy ca hạn mức Gateway với Valkey 9 và ca ký manifest trên CI Linux. Máy hiện tại thiếu Docker và Windows `ssh-keygen` không ghi được khóa công khai. Cấp secret webhook và áp migration Identity 0017, Notification 0005 trước khi bật. Bảy khóa F09 đã vào registry, phần áp dụng chờ tính năng sở hữu.
-- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/notification-email.md`, kiểm tra CI của PR #39 sau khi đẩy commit.
-- **Cập nhật**: 2026-12-12 21:05 +07:00
+- **Issue**: Backend đi trước frontend, PR #45 (T13c, F04a, F11, T15d, T13d, T16a–d, T20); tiếp theo T21 realtime.
+- **Agent**: claude điều phối, codex viết
+- **Trạng thái**: tạm dừng
+- **Mục tiêu**: Xong P1 backend còn lại và mở P2: nhắn tin (T20, đã xong) và realtime WebSocket (T21).
+- **Tiêu chí xong**: CI PR #45 xanh; T21 theo Plan 3 §5.6 với test ticket, backpressure, `pts`, presence gộp.
+- **Đã xong**: Đã commit và đẩy tới 76cf0ed: T16b+T16c (b19b9b1), T16d (696abd9), check-nats cho sự kiện cấp trường (09b53e5), T20 messaging (a585386). Luồng web admin sửa test cài đặt (b52da7b). Chủ dự án duyệt D-053, D-054, D-059, D-060 kèm chỉnh sửa (D-062).
+- **Còn lại**: T21 chưa bắt đầu, Codex hết hạn mức tới 06:29 +07:00. Số quyết định tiếp theo D-064 (web hay lấy trước số trên main, kiểm main trước khi đặt số).
+- **Lệnh tiếp tục**: phiên Codex dài `01a263eb-6531-76e0-be23-d98dab6fd0a7`: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7 -` với spec T21 (scratchpad `task-t21.md` của Claude).
+- **Cập nhật**: 2026-12-14 02:30 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
