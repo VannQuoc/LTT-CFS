@@ -7,6 +7,7 @@ import {
   fixtureStorageHost,
   guestPlace,
 } from './campus-fixtures';
+import { fakeMessaging } from './messaging-fixtures';
 import type {
   AdminPost,
   AdminUser,
@@ -529,6 +530,14 @@ export function fakeGateway(
       method,
       typeof init?.body === 'string' ? JSON.parse(init.body) : {},
     );
+  const messaging = fakeMessaging(
+    path,
+    method,
+    query,
+    typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    active.id,
+  );
+  if (messaging) return messaging;
   const notification = fakeNotifications(path, method, query, active.id);
   if (notification) return notification;
   if (path === '/api/v1/auth/sessions') {

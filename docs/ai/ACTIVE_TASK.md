@@ -34,12 +34,12 @@
 - **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40 đến #44.
 - **Agent**: claude
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Trang khách cho link chia sẻ (F11), hộp thông báo trong app, cài đặt email thông báo và quyền riêng tư (F09), ảnh đại diện và ảnh bìa hồ sơ.
+- **Mục tiêu**: Trang khách cho link chia sẻ (F11), hộp thông báo trong app, cài đặt email thông báo và quyền riêng tư (F09), ảnh đại diện và ảnh bìa hồ sơ, giao diện nhắn tin theo T20.
 - **Tiêu chí xong**: Nút chia sẻ tạo link `/s/<token>`, khách mở được không cần đăng nhập, confession không có tác giả; chuông có số chưa đọc, trang `/notifications` đọc từng mục hoặc tất cả; hai trang cài đặt lưu ngay và chịu 409; Sửa hồ sơ tải ảnh qua Media (`avatar`, `cover`) và trang cá nhân hiện ảnh. Trường mới đều tùy chọn để chạy được với server cũ.
-- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử. Web lint, typecheck, test (104) đạt, `next build` đạt, `test:arch` và kit đạt; Playwright 390/1440 sáng/tối.
-- **Còn lại**: Nghiệm thu với backend thật khi PR #45 merge; avatar ở bài viết và thanh điều hướng (DTO bài chưa có ảnh tác giả); Web Push; SSR trang khách.
+- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử, thêm hộp thư `/messages` và khung chat `/messages/[id]`. Web lint, typecheck, test (108) đạt, `next build` đạt, `test:arch` và kit đạt; Playwright 390/1440 sáng/tối.
+- **Còn lại**: Nghiệm thu với backend thật khi PR #45 merge; tên người chat và nút Nhắn tin trên hồ sơ chờ backend (D-060); realtime T21; avatar ở bài viết và thanh điều hướng; Web Push; SSR trang khách.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`.
-- **Cập nhật**: 2026-12-13 02:05 +07:00
+- **Cập nhật**: 2026-12-14 03:40 +07:00
 
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).

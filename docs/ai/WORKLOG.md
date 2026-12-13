@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-14 03:40 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Giao diện nhắn tin theo T20 (PR #45) trong lúc Codex hết hạn mức.
+- **Đã làm**: `messaging-client.ts`, dữ liệu thử `messaging-fixtures.ts`; hộp thư `/messages` (đoạn chat, tin nhắn chờ, lưu trữ); khung chat `/messages/[id]` gửi chữ và ảnh, gửi lại khi lỗi, thu hồi, đã xem, tải tin cũ, hỏi tin mới định kỳ; nhận hoặc từ chối yêu cầu; tắt tiếng, lưu trữ, rời nhóm; nút Nhắn tin trên hồ sơ khi có `userId`.
+- **Kiểm tra**: web lint/typecheck/test (108) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: hộp thư, yêu cầu, chat 1-1, nhóm, gửi, đã xem, thu hồi, tắt tiếng, gửi ảnh: 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: D-060.
+- **Tiếp theo**: Backend thêm tên người chat và `userId` trên hồ sơ; T21 realtime thay hỏi định kỳ.
+- **Rủi ro**: Tin bị thu hồi sau khi đã tải chỉ cập nhật khi mở lại đoạn chat (hỏi định kỳ chỉ lấy tin mới).
+
 ## 2026-12-13 02:05 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Trang khách, hộp thông báo, cài đặt thông báo và quyền riêng tư, ảnh hồ sơ.
 - **Đã làm**: `guest-client.ts` và `/s/[token]`; nút chia sẻ tạo link khách; `notification-client.ts`, chuông có số chưa đọc, `/notifications`; `user-settings-client.ts`, `/settings/notifications`, `/settings/privacy`; `ProfileImages` trong Sửa hồ sơ, ảnh bìa và avatar trên trang cá nhân; dữ liệu thử cho cả bốn phần.
@@ -224,10 +232,3 @@
 - **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 28/28 bằng fixture thay bước khởi động Testcontainers. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
 - **Quyết định**: D-037 ghi registry vai trò và không gian, băm mã mời và quy tắc duyệt thành viên trường. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
 - **Tiếp theo**: Review T12.3 và chạy Testcontainers trên CI. Proxy Gateway thuộc T12.7.
-
-## 2026-12-04 22:06 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.2 tài khoản, hồ sơ và người quản lý trang Community.
-- **Đã làm**: Migration 0001, registry loại tài khoản, giữ handle cũ, quản lý trang, chín tuyến nội bộ, năm khóa cấu hình và tài liệu. Thay đổi chưa commit trên `8ab87ea`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và kiểm tra ma trận nội bộ đạt. PostgreSQL 18.4 cục bộ đạt 18/18 với fixture thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
-- **Quyết định**: D-036 ghi cách tạo tài khoản cá nhân khi dùng lần đầu, giữ handle cũ theo config và giới hạn xác minh UUID người quản lý.
-- **Tiếp theo**: Review T12.2, xác minh Testcontainers trên CI. Proxy Gateway và triển khai ở T12.7.

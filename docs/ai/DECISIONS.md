@@ -418,3 +418,11 @@
 - **Đừng đảo ngược khi**: Chưa có biến môi trường gateway phía server cho web (SSR, F11 R3) hoặc thông báo chưa mang ID bài cha của bình luận. Có thì chuyển trang khách sang server và gắn link cho các loại còn lại.
 - **Nguồn**: docs/api/profiles-and-guest.md, notification.md, notification-email.md (nhánh backend PR #45), docs/api/settings.md.
 
+## D-060 · Nhắn tin hỏi định kỳ khi chưa có realtime, chưa có tên người chat thì dùng nhãn chung
+
+- **Ngày**: 2026-12-13
+- **Quyết định**: `apps/web/features/messages` dựng theo API T20. Khi tab đang hiện, khung chat hỏi `after=<seq cuối>` và biên nhận mỗi 4 giây, hộp thư 20 giây (`model.ts`, `pollMs`); tab ẩn thì dừng. Gửi tin giữ `clientMessageId` khi gửi lại. Chỉ báo đã xem khi đoạn chat đang `active`, nên tin nhắn chờ chưa nhận thì người gửi không thấy đã xem. Hội thoại 1-1 hiện `peer.displayName` nếu server có, không thì "Người dùng LTT CFS"; tin nhóm ghi "Thành viên nhóm". Nút Nhắn tin trên hồ sơ chỉ hiện khi hồ sơ có `userId`.
+- **Vì sao**: WebSocket và đồng bộ `pts` thuộc T21; API T20 chỉ có `peerId`/`senderId` (userId của Identity) và hồ sơ chỉ có account id, nên web chưa hiện được tên và chưa mở chat từ hồ sơ. Đã đề xuất backend thêm `peer` vào hội thoại, tuyến tra tên theo userId và `userId` trên hồ sơ cá nhân.
+- **Đừng đảo ngược khi**: T21 chưa có kênh realtime. Có thì bỏ hỏi định kỳ, giữ lại `after` để bù khi kết nối lại. Nhịp hỏi là tạm, không phải tham số vận hành của server.
+- **Nguồn**: docs/api/messaging.md và packages/contracts/src/messaging-wire.ts (nhánh backend PR #45).
+

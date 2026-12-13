@@ -8,6 +8,7 @@ import { ShareButton } from '@/features/engagement';
 import { PostList } from '@/features/feed';
 import { P1Error } from '@/shared/api/p1-client';
 import { useMediaImage } from '@/features/media';
+import { MessageButton } from '@/features/messages';
 import { Avatar, Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 import { FollowButton } from './follow-button';
 import { SocialLinks } from './social-links';
@@ -149,7 +150,10 @@ export function ProfileView({ handle }: { handle: string }) {
               <Link href="/settings/profile">Sửa hồ sơ</Link>
             </Button>
           ) : (
-            <FollowButton accountId={data.id} />
+            <>
+              <FollowButton accountId={data.id} />
+              {data.userId && <MessageButton userId={data.userId} />}
+            </>
           )}
           <ShareButton
             path={'/u/' + encodeURIComponent(data.handle)}

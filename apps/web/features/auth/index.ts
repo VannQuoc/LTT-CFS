@@ -22,6 +22,7 @@ export {
   authClient,
   campusClient,
   mediaClient,
+  messagingClient,
   notificationClient,
   p1Client,
   sessionSync,
