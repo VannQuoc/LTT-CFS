@@ -469,3 +469,11 @@
 - **Vì sao**: Danh sách công khai có thể hiển thị nhóm cho người chưa tham gia trong khi quyền đọc nội dung tiếp tục do hệ thống phân quyền quyết định. Community sở hữu tư cách thành viên, Identity sở hữu trạng thái xác minh.
 - **Đừng đảo ngược khi**: Cấp durable consumer cùng migration trước khi bật cờ. Giữ kiểm tra thành viên và dấu xoá tại Community khi xử lý sự kiện nhận lại.
 - **Nguồn**: T16d, chủ dự án, D-053, D-054, D-060.
+
+## D-063 · Hội thoại, biên nhận và thông tin riêng tư
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Messaging cấp `seq` cùng giao dịch ghi tin dưới khóa hội thoại. Mã client duy nhất theo người gửi. UUIDv8 dẫn xuất từ người gửi và mã client để giữ cùng một chỗ ảnh qua lần thử lại. Biên nhận gộp trong bộ nhớ từng replica rồi ghi giá trị lớn nhất vào PostgreSQL. Client gửi lại biên nhận khi kết nối lại.
+- **Vì sao**: Trình tự tin ổn định qua nhiều replica. Community sở hữu kiểm tra quan hệ. Messaging chỉ tiết lộ nội dung qua lượt đọc có quyền. Notification tra đối tượng nhận thông báo từ trạng thái mới nhất.
+- **Đừng đảo ngược khi**: Sự kiện và log giữ định danh cùng số thứ tự. Đọc ảnh kiểm quyền hội thoại và trạng thái thu hồi trước khi xin URL. Cấp consumer xóa/xuất và migration trước khi đưa Messaging vào manifest.
+- **Nguồn**: T20, Plan 3 §5.5–5.6, Plan 4 §5–6 và §14.7, D-060.

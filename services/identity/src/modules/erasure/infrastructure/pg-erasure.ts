@@ -106,6 +106,7 @@ export class PgErasure {
 
   private readonly mediaEnabled: boolean;
   private readonly campusEnabled: boolean;
+  private readonly messagingEnabled: boolean;
   private readonly scanMultiplier: () => number;
 
   constructor(
@@ -116,9 +117,11 @@ export class PgErasure {
     campusEnabled = false,
     scanMultiplier = () =>
       settingsRegistry['identity.erasure.scanMultiplier'].default,
+    messagingEnabled = false,
   ) {
     this.mediaEnabled = mediaEnabled;
     this.campusEnabled = campusEnabled;
+    this.messagingEnabled = messagingEnabled;
     this.db = db;
     this.hashKey = hashKey;
     this.clock = clock;
@@ -339,6 +342,7 @@ export class PgErasure {
         erasureParticipants
           .filter((service) => service !== 'media' || this.mediaEnabled)
           .filter((service) => service !== 'campus' || this.campusEnabled)
+          .filter((service) => service !== 'messaging' || this.messagingEnabled)
           .map((service) => sql`(${service}::text)`),
         sql`, `,
       );

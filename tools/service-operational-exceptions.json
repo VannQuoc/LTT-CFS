@@ -720,6 +720,31 @@
       "ExpressionStatement: interval '1 millisecond'": 1
     }
   },
+  "services/messaging/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm schema và hệ số đổi phút sang mili giây.",
+    "literals": {
+      "millisecondsPerMinute: 60000": 1,
+      "ExpressionStatement: limit 0": 1
+    }
+  },
+  "services/messaging/src/http/routes.ts": {
+    "reason": "Cận seq INT32 của cột PostgreSQL.",
+    "literals": {
+      "maxSeq: 2147483647": 1
+    }
+  },
+  "services/messaging/src/infrastructure/store.ts": {
+    "reason": "Vị trí hex cần thiết để tạo UUIDv8 ổn định.",
+    "literals": {
+      "ReturnStatement: 8": 2,
+      "ReturnStatement: 12": 1,
+      "ReturnStatement: 13": 1,
+      "ReturnStatement: 16": 1,
+      "ReturnStatement: 17": 1,
+      "ReturnStatement: 20": 2,
+      "ReturnStatement: 32": 1
+    }
+  },
   "services/moderation/src/app.module.ts": {
     "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
     "literals": {

@@ -104,6 +104,7 @@ describe('hợp đồng tài khoản Community', () => {
       const campusReviewerNames =
         definition === communityRoutes.campusReviewerNames;
       const moderationOnly = definition === communityRoutes.moderationCommand;
+      const messagingOnly = definition === communityRoutes.messagingPeers;
       const notificationRecipient =
         definition === communityRoutes.notificationRecipient;
       expect(
@@ -111,6 +112,7 @@ describe('hợp đồng tài khoản Community', () => {
       ).toBe(notificationRecipient);
       expect(internalRoutes.allows('community', definition, 'gateway')).toBe(
         !moderationOnly &&
+          !messagingOnly &&
           !notificationRecipient &&
           !mentionLookup &&
           !campusReviewerNames &&
@@ -123,6 +125,9 @@ describe('hợp đồng tài khoản Community', () => {
         moderationOnly || definition === communityRoutes.permissionCheck,
       );
       expect(internalRoutes.allows('community', definition, 'web')).toBe(false);
+      expect(internalRoutes.allows('community', definition, 'messaging')).toBe(
+        messagingOnly,
+      );
       const contentAllowed =
         definition === communityRoutes.permissionCheck ||
         definition === communityRoutes.managerPermission ||
@@ -136,6 +141,7 @@ describe('hợp đồng tài khoản Community', () => {
       expect(definition.permission).toBe(
         contentAllowed ||
           moderationOnly ||
+          messagingOnly ||
           campusReviewerNames ||
           definition === communityRoutes.guestProfilePreview
           ? 'SERVICE'

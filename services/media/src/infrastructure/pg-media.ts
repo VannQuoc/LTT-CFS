@@ -257,11 +257,21 @@ export class PgMedia {
     );
   }
 
+  async messageImage(target: string, id: string) {
+    const [asset] = await this.db.execute<Asset>(sql`
+      SELECT * FROM media_assets WHERE target_id = ${target} AND id = ${id}
+        AND purpose = 'message' AND pool_id <> 'public'
+    `);
+    if (!asset) return { url: null };
+    const { variants } = await this.describe(asset, '', false, true);
+    return { url: variants.at(-1)?.url ?? null };
+  }
+
   async reserve(
     owner: string,
     target: string,
     ids: string[],
-    purpose: 'post' | 'campus' = 'post',
+    purpose: 'post' | 'campus' | 'message' = 'post',
   ) {
     if (!ids.length) return true;
     return this.db.transaction(async (tx) => {

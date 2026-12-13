@@ -61,8 +61,9 @@ class SignedManifestTest(unittest.TestCase):
                     validate(incomplete, REGISTRY)
 
     def test_optional_services_match_their_own_schema_inventory(self):
-        for absent in ((), ("campus",), ("media",), ("notification",), ("moderation",), ("community",), ("content",),
-                       ("content", "community", "moderation", "notification", "media", "campus")):
+        for absent in ((), ("messaging",), ("campus",), ("media",), ("notification",), ("moderation",),
+                       ("community",), ("content",),
+                       ("content", "community", "moderation", "notification", "media", "campus", "messaging")):
             with self.subTest(absent=absent):
                 data = manifest("2")
                 for service in absent:
@@ -233,6 +234,7 @@ class DeploymentTest(unittest.TestCase):
                 del data[field]["notification"]
                 del data[field]["media"]
                 del data[field]["campus"]
+                del data[field]["messaging"]
         for field in ("images", "source_schema", "target_schema"):
             del self.old["manifest"][field]["community"]
         self.deploy.save()

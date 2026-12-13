@@ -97,6 +97,18 @@ install_campus_secrets() {
   done
 }
 
+install_messaging_secrets() {
+  local name
+  database_url messaging_database app
+  database_url messaging_migrate migrate
+  for name in messaging_database_url messaging_migrate_url nats_messaging messaging_signing_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
 install_moderation_secrets() {
   local name
   database_url moderation_database app
@@ -177,6 +189,7 @@ install_secrets() {
   install_community_secrets
   install_moderation_secrets
   install_campus_secrets
+  install_messaging_secrets
   install_notification_secrets
   install_erasure_ledger_secrets
   for name in identity_turnstile identity_google_client_secret identity_resend_api_key identity_resend_webhook_secret; do
@@ -271,7 +284,7 @@ verify_database_access() {
     password_file="$secrets/${service}_migrate"
     if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
     psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-    for other in sample settings identity content community moderation notification media campus; do
+    for other in sample settings identity content community moderation notification media campus messaging; do
       [[ $service != "$other" ]] || continue
       if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
         fail "Role ${service}_$role can connect to another database."

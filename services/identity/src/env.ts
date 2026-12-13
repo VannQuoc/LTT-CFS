@@ -129,6 +129,13 @@ export const env = defineEnv({
     secret: false,
     description: 'Campus có mặt trong manifest và tham gia xoá, xuất dữ liệu.',
   },
+  MESSAGING_ENABLED: {
+    schema: z.enum(['0', '1']).transform((value) => value === '1'),
+    required: false,
+    secret: false,
+    description:
+      'Messaging tham gia xoá và xuất dữ liệu theo manifest triển khai.',
+  },
   MEDIA_ERASURE_ENABLED: {
     schema: z.enum(['0', '1']).transform((value) => value === '1'),
     required: false,

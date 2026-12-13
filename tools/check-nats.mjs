@@ -227,6 +227,17 @@ async function verifyErasurePermissions(dial) {
     'evt.campus.place.contribution.rejected.v1',
   ];
   const moderationActivity = ['evt.moderation.appeal.decided.v1'];
+  const messagingDone = 'evt.messaging.user.erasure.completed.v1';
+  const messagingMedia = [
+    'evt.messaging.message.sent.v1',
+    'evt.messaging.message.recalled.v1',
+    'evt.messaging.message.purged.v1',
+  ];
+  const messagingActivity = [
+    ...messagingMedia,
+    'evt.messaging.receipt.changed.v1',
+    'evt.messaging.conversation.changed.v1',
+  ];
   const roles = {
     identity: {
       consumers: {
@@ -236,6 +247,7 @@ async function verifyErasurePermissions(dial) {
           settingsDone,
           moderationDone,
           campusDone,
+          messagingDone,
           notificationDone,
           mediaDone,
         ],
@@ -276,6 +288,10 @@ async function verifyErasurePermissions(dial) {
     consumers: { 'campus-events': [erased, caseClosed] },
     publishes: [campusDone, ...campusActivity, ...campusMedia],
   };
+  roles.messaging = {
+    consumers: { 'messaging-user-erasure': [erased] },
+    publishes: [messagingDone, ...messagingActivity],
+  };
   roles.notification = {
     consumers: {
       'notification-events': [erased, caseClosed],
@@ -298,6 +314,7 @@ async function verifyErasurePermissions(dial) {
         caseOpened,
         caseClosed,
         ...campusMedia,
+        ...messagingMedia,
       ],
     },
     publishes: [mediaDone],
@@ -329,6 +346,7 @@ async function verifyErasurePermissions(dial) {
         moderationDone,
         notificationDone,
         campusDone,
+        messagingDone,
         mediaDone,
         mediaPublished,
         caseOpened,
@@ -336,6 +354,7 @@ async function verifyErasurePermissions(dial) {
         contentExpired,
         exportRequested,
         ...exportCompleted,
+        ...messagingActivity,
         ...contentActivity,
         audienceChanged,
         signupSchool,
@@ -412,6 +431,7 @@ try {
     'notification',
     'media',
     'campus',
+    'messaging',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

@@ -9,6 +9,7 @@ const stacks = [
   'ops/stack/community.yml',
   'ops/stack/moderation.yml',
   'ops/stack/campus.yml',
+  'ops/stack/messaging.yml',
   'ops/stack/notification.yml',
   'ops/stack/media.yml',
 ];
@@ -77,6 +78,8 @@ if (process.argv.includes('--render')) {
     COMMUNITY_IMAGE: 'ltt-community:0.0.0',
     CAMPUS_IMAGE: 'ltt-campus:0.0.0',
     NATS_CAMPUS_PUB: 'example-campus',
+    NATS_MESSAGING_PUB: 'example-messaging',
+    MESSAGING_IMAGE: 'ltt-messaging:0.0.0',
     MODERATION_IMAGE: 'ltt-moderation:0.0.0',
     MEDIA_IMAGE: 'ltt-media:0.0.0',
     R2_ENDPOINT: 'https://example.r2.cloudflarestorage.com',

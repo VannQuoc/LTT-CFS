@@ -44,6 +44,13 @@ export const mediaHoldInput = z.strictObject({
 });
 export const mediaEvidenceInput = z.strictObject({ caseId: z.uuid() });
 export const mediaAccepted = z.strictObject({ accepted: z.boolean() });
+export const mediaMessageImageInput = z.strictObject({
+  targetId: z.uuid(),
+  mediaId: z.uuid(),
+});
+export const mediaMessageImageResult = z.strictObject({
+  url: z.url().nullable(),
+});
 export const mediaPostPublished = 'content.post.media_published.v1';
 export const mediaPostPayload = z.strictObject({
   targetId: z.uuid(),
@@ -112,6 +119,20 @@ export const campusMediaRemoved = 'campus.place.media.removed.v1';
 export const campusMediaTarget = z.strictObject({ targetId: z.uuid() });
 
 export const mediaServiceRoutes = {
+  reserveMessage: {
+    method: 'POST',
+    path: '/internal/v1/media/message-reservations',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['messaging'],
+  },
+  messageImage: {
+    method: 'POST',
+    path: '/internal/v1/media/message-image',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['messaging'],
+  },
   reserveProfile: {
     method: 'POST',
     path: '/internal/v1/media/profile/reserve',

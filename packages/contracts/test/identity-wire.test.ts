@@ -182,6 +182,7 @@ it('kiểm định danh, phiên bản và payload báo hoàn tất xoá', () => 
     'notification.user.erasure.completed.v1',
     'campus.user.erasure.completed.v1',
     'media.user.erasure.completed.v1',
+    'messaging.user.erasure.completed.v1',
   ]);
   expect(erasureCompletedPayload.parse(event.payload)).toEqual({ userId });
   expect(erasureCompletedPayload.safeParse({ userId: 'abc' }).success).toBe(

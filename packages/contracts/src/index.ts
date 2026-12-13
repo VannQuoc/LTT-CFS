@@ -1,4 +1,5 @@
 export * from './settings/index.js';
+export * from './messaging-wire.js';
 export * from './settings-wire.js';
 export * from './settings-api.js';
 export * from './events.js';

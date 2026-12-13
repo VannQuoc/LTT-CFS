@@ -48,6 +48,7 @@ import type {
   identityGatewayRoutes,
   settingsHttpRoutes,
   moderationRoutes,
+  messagingRoutes,
   campusRoutes,
   notificationRoutes,
   mediaRoutes,
@@ -63,6 +64,7 @@ type CommunityUpstream = Exclude<
 >;
 type ModerationUpstream =
   (typeof moderationRoutes)[keyof typeof moderationRoutes];
+type MessagingUpstream = (typeof messagingRoutes)[keyof typeof messagingRoutes];
 type NotificationUpstream =
   (typeof notificationRoutes)[keyof typeof notificationRoutes];
 type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];
@@ -80,6 +82,7 @@ type ProxyDefinition =
         | CommunityUpstream
         | SettingsUpstream
         | ModerationUpstream
+        | MessagingUpstream
         | NotificationUpstream
         | CampusUpstream
         | MediaUpstream
@@ -90,6 +93,7 @@ type ProxyDefinition =
         | CommunityUpstream
         | SettingsUpstream
         | ModerationUpstream
+        | MessagingUpstream
         | NotificationUpstream
         | CampusUpstream
         | MediaUpstream
@@ -102,6 +106,7 @@ type ProxyDefinition =
         | CommunityUpstream
         | SettingsUpstream
         | ModerationUpstream
+        | MessagingUpstream
         | NotificationUpstream
         | CampusUpstream
         | MediaUpstream

@@ -217,6 +217,7 @@ export const erasureParticipants = [
   'notification',
   'campus',
   'media',
+  'messaging',
 ] as const;
 export type ErasureParticipant = (typeof erasureParticipants)[number];
 
@@ -228,6 +229,7 @@ export const erasureCompletionSubjects = {
   notification: 'notification.user.erasure.completed.v1',
   campus: 'campus.user.erasure.completed.v1',
   media: 'media.user.erasure.completed.v1',
+  messaging: 'messaging.user.erasure.completed.v1',
 } as const satisfies Record<ErasureParticipant, string>;
 export const erasureCompletedPayload = z.strictObject({ userId: z.uuid() });
 export const userErasureEnvelope = z

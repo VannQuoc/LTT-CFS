@@ -68,6 +68,12 @@ export const env = defineEnv({
     secret: false,
     required: false,
   },
+  MESSAGING_ORIGIN: {
+    schema: z.url({ protocol: /^https?$/u }),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Messaging.',
+  },
   SETTINGS_ORIGIN: {
     schema: origin(/^https?$/u),
     required: false,

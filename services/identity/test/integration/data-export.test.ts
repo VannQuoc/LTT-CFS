@@ -86,7 +86,7 @@ beforeEach(async () => {
   exports = exportService();
 });
 
-function exportService(campus = false) {
+function exportService(campus = false, messaging = false) {
   return new PgExports(
     db,
     storage,
@@ -102,6 +102,7 @@ function exportService(campus = false) {
     { send },
     undefined,
     campus,
+    messaging,
   );
 }
 
@@ -158,13 +159,16 @@ async function collect(
   return created.id;
 }
 
-it('ghi phần Campus đúng lần xuất đã bật Campus khi tạo', async () => {
-  exports = exportService(true);
-  const id = await collect(await actor(), [...names, 'campus']);
-  const archive = files.get(exportObjectKey(id, 'archive'));
-  expect(archive).toBeDefined();
-  expect(unzipSync(archive!)).toHaveProperty(['campus.json']);
-});
+it.each(['campus', 'messaging'] as const)(
+  'ghi phần %s đúng lần xuất đã bật khi tạo',
+  async (service) => {
+    exports = exportService(service === 'campus', service === 'messaging');
+    const id = await collect(await actor(), [...names, service]);
+    const archive = files.get(exportObjectKey(id, 'archive'));
+    expect(archive).toBeDefined();
+    expect(unzipSync(archive!)).toHaveProperty([service + '.json']);
+  },
+);
 
 it('yêu cầu đồng thời chỉ tạo một bản và giữ giới hạn sau khi dọn', async () => {
   const owner = await actor();
@@ -189,7 +193,12 @@ it('gộp đúng các phần, gửi một thư và kiểm tra chủ sở hữu c
   if (!archive) throw new Error('Không có ZIP.');
   const zip = unzipSync(archive);
   expect(Object.keys(zip).sort()).toEqual(
-    ['identity', ...exportParticipants.filter((name) => name !== 'campus')]
+    [
+      'identity',
+      ...exportParticipants.filter(
+        (name) => name !== 'campus' && name !== 'messaging',
+      ),
+    ]
       .map((name) => name + '.json')
       .sort(),
   );

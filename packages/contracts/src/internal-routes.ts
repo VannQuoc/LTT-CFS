@@ -1,4 +1,8 @@
 import { campusRoutes } from './campus-wire.js';
+import {
+  messagingNotificationRecipients,
+  messagingRoutes,
+} from './messaging-wire.js';
 import { mediaRoutes, mediaServiceRoutes } from './media-wire.js';
 import {
   moderationContentRoutes,
@@ -96,6 +100,8 @@ export const internalRoutes = defineInternalRoutes([
   ...Object.values(p1Routes),
   ...Object.values(communityRoutes),
   ...Object.values(campusRoutes),
+  ...Object.values(messagingRoutes),
+  messagingNotificationRecipients,
   guestPlaceRoute,
   ...Object.values(moderationContentRoutes),
   ...Object.values(campusModerationRoutes),

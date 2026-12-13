@@ -7,6 +7,7 @@ import { internal, postId } from './p1-wire.js';
 import { profileMedia } from './media-wire.js';
 import { permissionFlags, permissionsWire } from './permissions.js';
 import { groupDiscoverySettings } from './search-wire.js';
+import { messagingPeersRoute } from './messaging-wire.js';
 
 export const handle = z
   .string()
@@ -414,6 +415,7 @@ export const mentionLookupResult = z
   .max(mentionLookupBatchSize);
 
 export const communityRoutes = {
+  messagingPeers: messagingPeersRoute,
   searchAccounts: internal(
     'community',
     'GET',

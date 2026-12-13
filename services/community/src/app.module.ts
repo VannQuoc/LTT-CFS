@@ -50,6 +50,7 @@ import type { RelationLimit } from './modules/relations/application/relations.js
 import { registerRelationRoutes } from './modules/relations/http/routes.js';
 import { PgRelations } from './modules/relations/infrastructure/pg-relations.js';
 import { registerMentionLookup } from './modules/relations/http/mention-lookup.js';
+import { registerMessagingPeers } from './modules/relations/http/messaging-peers.js';
 import { registerNotificationRecipientRoute } from './modules/relations/http/notification-recipient.js';
 import { registerAudienceRoutes } from './modules/audience/http/routes.js';
 import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
@@ -265,6 +266,12 @@ export function createCommunityService(
           () => settings.get('community.search.maxCandidates'),
         ),
         () => settings.get('content.search.maxResults'),
+      );
+      registerMessagingPeers(
+        server,
+        database,
+        verifyService,
+        () => settings.get('messaging.conversation.limits').members,
       );
       registerMentionLookup(server, database, verifyService, (userId) => {
         if (!userPreferences) throw new Error('Chưa kết nối uprefs.');

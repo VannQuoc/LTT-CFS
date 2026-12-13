@@ -5,6 +5,8 @@ import {
   mediaEvidenceInput,
   mediaEvidenceResult,
   mediaHoldInput,
+  mediaMessageImageInput,
+  mediaMessageImageResult,
   mediaPostInput,
   mediaProfileInput,
   mediaRoutes,
@@ -116,6 +118,29 @@ export function registerMediaRoutes(
     mediaProfileInput,
     async (_, __, body) =>
       mediaAccepted.parse({ accepted: await media.reserveProfile(body) }),
+  );
+  register(
+    mediaServiceRoutes.reserveMessage,
+    undefined,
+    mediaPostInput,
+    async (_, __, body) =>
+      mediaAccepted.parse({
+        accepted: await media.reserve(
+          body.ownerId,
+          body.targetId,
+          body.assets,
+          'message',
+        ),
+      }),
+  );
+  register(
+    mediaServiceRoutes.messageImage,
+    undefined,
+    mediaMessageImageInput,
+    async (_, __, body) =>
+      mediaMessageImageResult.parse(
+        await media.messageImage(body.targetId, body.mediaId),
+      ),
   );
   register(
     mediaServiceRoutes.reserve,

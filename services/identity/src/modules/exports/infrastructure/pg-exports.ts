@@ -50,6 +50,7 @@ export class PgExports {
   private readonly mail: MailTransport;
   private readonly signal: AbortSignal | undefined;
   private readonly campusEnabled: boolean;
+  private readonly messagingEnabled: boolean;
 
   constructor(
     db: ServiceDatabase,
@@ -58,6 +59,7 @@ export class PgExports {
     mail: MailTransport,
     signal?: AbortSignal,
     campusEnabled = false,
+    messagingEnabled = false,
   ) {
     this.db = db;
     this.store = store;
@@ -65,6 +67,7 @@ export class PgExports {
     this.mail = mail;
     this.signal = signal;
     this.campusEnabled = campusEnabled;
+    this.messagingEnabled = messagingEnabled;
   }
 
   private async actor(tx: DbSession, actor: SessionActor) {
@@ -118,8 +121,8 @@ export class PgExports {
       const id = randomUUID();
       const expires = new Date(now + policy.collectionHours * 3_600_000);
       const [row] = await tx.execute<ExportRow>(sql`
-        INSERT INTO data_exports (id, user_id, status, expires_at, include_campus)
-        VALUES (${id}, ${userId}, 'pending', ${expires}, ${this.campusEnabled}) RETURNING ${fields}
+        INSERT INTO data_exports (id, user_id, status, expires_at, include_campus, include_messaging)
+        VALUES (${id}, ${userId}, 'pending', ${expires}, ${this.campusEnabled}, ${this.messagingEnabled}) RETURNING ${fields}
       `);
       if (!row) throw new Error('Thiếu yêu cầu xuất vừa tạo.');
       await enqueue(tx, {
@@ -132,6 +135,7 @@ export class PgExports {
             userId,
             deadline: expires.toISOString(),
             ...(this.campusEnabled && { campus: true }),
+            ...(this.messagingEnabled && { messaging: true }),
           },
         },
         trace: {},
@@ -175,6 +179,7 @@ export class PgExports {
       UPDATE data_exports SET completed = array_append(completed, ${service})
       WHERE id = ${id} AND status = 'pending' AND expires_at > now() AND NOT (${service} = ANY(completed))
         AND (${service} <> 'campus' OR include_campus)
+        AND (${service} <> 'messaging' OR include_messaging)
       RETURNING status
     `);
     if (row) return;
@@ -203,7 +208,11 @@ export class PgExports {
           SELECT e.id FROM data_exports e JOIN users u ON u.id = e.user_id
           WHERE (e.retry_at IS NULL OR e.retry_at <= now()) AND (
             e.status = 'cancelled' OR e.expires_at <= now() OR u.status <> 'active'
-            OR (e.status = 'pending' AND cardinality(e.completed) = ${exportParticipants.length - 1} + e.include_campus::int)
+            OR (e.status = 'pending' AND cardinality(e.completed) = ${
+              exportParticipants.filter(
+                (service) => service !== 'campus' && service !== 'messaging',
+              ).length
+            } + e.include_campus::int + e.include_messaging::int)
             OR (e.status = 'ready' AND e.notified_at IS NULL)
           )
           ORDER BY e.expires_at, e.id LIMIT 1
@@ -222,8 +231,9 @@ export class PgExports {
             status: string;
             notified: boolean;
             include_campus: boolean;
+            include_messaging: boolean;
           }>(sql`
-          SELECT e.id, u.id AS "userId", e.status, e.include_campus,
+          SELECT e.id, u.id AS "userId", e.status, e.include_campus, e.include_messaging,
             (e.status = 'cancelled' OR e.expires_at <= now() OR u.status <> 'active') AS cleanup,
             e.notified_at IS NOT NULL AS notified
           FROM data_exports e JOIN users u ON u.id = e.user_id
@@ -254,7 +264,9 @@ export class PgExports {
               [
                 'identity',
                 ...exportParticipants.filter(
-                  (service) => service !== 'campus' || candidate.include_campus,
+                  (service) =>
+                    (service !== 'campus' || candidate.include_campus) &&
+                    (service !== 'messaging' || candidate.include_messaging),
                 ),
               ],
               (name) =>

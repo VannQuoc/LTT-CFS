@@ -6,8 +6,15 @@ export const opsConfig = defineConfigSection('ops', 'Vận hành', {
     z.int().min(100).max(60000),
     5000,
     'Hạn HTTP giữa các service',
-    'Thời gian tối đa cho HTTP nội bộ của Content, Campus, Moderation, Notification và Settings.',
-    ['content', 'campus', 'moderation', 'notification', 'settings'],
+    'Thời gian tối đa cho các lượt gọi HTTP nội bộ của service dùng khoá này.',
+    [
+      'content',
+      'campus',
+      'moderation',
+      'notification',
+      'settings',
+      'messaging',
+    ],
     { unit: 'ms' },
   ),
   'ops.settings.reconcileBatchSize': config(

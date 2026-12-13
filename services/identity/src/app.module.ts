@@ -369,6 +369,7 @@ export function createIdentityService(
       mail,
       signal,
       options.CAMPUS_ENABLED,
+      options.MESSAGING_ENABLED,
     );
   const erasure = new PgErasure(
     db,
@@ -377,6 +378,7 @@ export function createIdentityService(
     options.MEDIA_ERASURE_ENABLED,
     options.CAMPUS_ENABLED,
     () => setting('identity.erasure.scanMultiplier'),
+    options.MESSAGING_ENABLED,
   );
   const erasureHandler = createErasureHandler({
     operations: {

@@ -50,6 +50,7 @@ import { registerMediaProxies } from './media-proxy-routes.js';
 import { registerNotificationProxies } from './notification-proxy-routes.js';
 import { registerCampusProxies } from './campus-proxy-routes.js';
 import { registerModerationProxies } from './moderation-proxy-routes.js';
+import { registerMessagingProxies } from './messaging-proxy-routes.js';
 import { registerSettingsProxies } from './settings-proxy-routes.js';
 import { registerCommunityProxies } from './community-proxy-routes.js';
 import type { createInternalHttp } from './internal-http.js';
@@ -641,6 +642,7 @@ export function registerProxyRoutes(
   registerCommunityProxies(expose, call);
   registerSettingsProxies(expose);
   registerModerationProxies(expose);
+  registerMessagingProxies(expose);
   registerCampusProxies(expose);
   registerNotificationProxies(expose);
   registerEmailProxies(server, expose, webhookMaxBodyBytes);
