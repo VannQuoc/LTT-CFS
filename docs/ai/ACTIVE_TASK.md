@@ -54,7 +54,7 @@
 
 ## claude/project-thread-jvl8wf
 - **Issue**: Backend đi trước frontend, PR #45 (T13c, F04a, F11, T15d, T13d, T16a–d, T20); tiếp theo T21 realtime.
-- **Agent**: claude điều phối, codex viết
+- **Agent**: claude
 - **Trạng thái**: tạm dừng
 - **Mục tiêu**: Xong P1 backend còn lại và mở P2: nhắn tin (T20, đã xong) và realtime WebSocket (T21).
 - **Tiêu chí xong**: CI PR #45 xanh; T21 theo Plan 3 §5.6 với test ticket, backpressure, `pts`, presence gộp.
