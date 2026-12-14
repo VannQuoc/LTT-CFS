@@ -31,6 +31,13 @@
 - **Tiếp theo**: Nghiệm thu với backend thật khi PR #45 merge.
 - **Rủi ro**: Ảnh hồ sơ của người khác đọc qua `GET /media/assets/:id`, chỉ được khi Media để ảnh hồ sơ ở kho công khai.
 
+## 2026-12-13 01:55 +07:00 · claude · claude/project-thread-1qmgm0
+- **Task**: Màn hàng đợi kiểm duyệt cho mod (sau PR #44).
+- **Đã làm**: `moderation-client.ts` theo `moderationRoutes` (`/api/v1/moderation/cases`), `moderation/` (chọn hàng đợi, danh sách và hồ sơ hai cột, nhận giữ có đếm ngược, bằng chứng, xử lý, đóng, kháng nghị), tuyến `/admin/moderation[/platform|/school/:id|/group/:id]`, menu "Kiểm duyệt" và nút ở "Quản lý của tôi", `groupModeration` trong `adminAccess`, fixture kiểm duyệt.
+- **Kiểm tra**: web lint, typecheck, test (100), build đạt; `test:arch` đạt; Playwright luồng ẩn tạm, đóng, kháng nghị, mobile 390, 0 lỗi JS.
+- **Tiếp theo**: backend thêm khoá config danh sách quy định cộng đồng cho mod; nghiệm thu với backend thật.
+- **Rủi ro**: chưa thử MFA mới (`p1.reauth_required`) với backend thật ở cấp hệ thống.
+
 ## 2026-12-12 21:55 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Nối API mới của backend T13d vào web.
 - **Đã làm**: `myMemberships` trong client, `features/compose/audience.ts` chọn nơi đăng theo quyền (trường, nhóm, người theo dõi); nút lưu đồng bộ `saved` từ DTO; đánh giá thầy cô dùng `mine`, hiện `reviewerDisplayName` khi công khai, không giữ mã người viết; form chấm quán theo `scoreScale`.
@@ -225,10 +232,3 @@
 - **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 34/34 với fixture chỉ thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM.
 - **Quyết định**: D-038 ghi thứ bậc, phạm vi cấp huy hiệu và giới hạn chi tiết nhật ký. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
 - **Tiếp theo**: Review T12.4 và xác minh Testcontainers trên CI. Proxy Gateway thuộc T12.7. Bàn giao thủ công do hai script bàn giao gặp `spawnSync git EPERM`.
-
-## 2026-12-04 22:25 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.3 nhóm, không gian mặc định, tham gia và lời mời.
-- **Đã làm**: Migration 0002, registry vai trò, mười lăm tuyến nhóm và sáu khoá cấu hình. Thay đổi chưa commit trên `9c725e7`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 28/28 bằng fixture thay bước khởi động Testcontainers. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
-- **Quyết định**: D-037 ghi registry vai trò và không gian, băm mã mời và quy tắc duyệt thành viên trường. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
-- **Tiếp theo**: Review T12.3 và chạy Testcontainers trên CI. Proxy Gateway thuộc T12.7.
