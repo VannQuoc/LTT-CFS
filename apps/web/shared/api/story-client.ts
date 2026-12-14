@@ -90,14 +90,21 @@ export function createStoryClient(
       ),
     create: (input: {
       mediaId: string;
+      /** Ảnh poster tải riêng cho video (D-073 backend); ảnh thì bỏ trống. */
+      posterMediaId?: string;
       audience: StoryAudience;
       overlay?: StoryOverlay;
     }) => read(base, story, json(input)),
-    /** URL ký ngắn hạn; `null` khi Media chưa cấp được. */
+    /** URL ký ngắn hạn; `null` khi Media chưa cấp được. Video có thêm poster. */
     asset: (id: string, signal?: AbortSignal) =>
-      read(one(id) + '/media', z.object({ url: z.string().nullable() }), {
-        signal,
-      }),
+      read(
+        one(id) + '/media',
+        z.object({
+          url: z.string().nullable(),
+          posterUrl: z.string().nullable().optional().catch(undefined),
+        }),
+        { signal },
+      ),
     viewed: (id: string) => read(one(id) + '/views', empty, json({})),
     viewers: (id: string, cursor?: string, signal?: AbortSignal) =>
       read(

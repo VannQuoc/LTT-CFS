@@ -31,6 +31,19 @@ const asset = z.object({
   ),
 });
 
+// Giới hạn video story lấy từ config quản trị (media.upload.*, media.worker.*).
+// Đề xuất cho backend; mọi trường tuỳ chọn, thiếu thì web không cho chọn video.
+const positive = z.number().positive().optional().catch(undefined);
+const storyVideoOptions = z.object({
+  enabled: z.boolean().optional().catch(undefined),
+  maxBytes: positive,
+  maxSeconds: positive,
+  maxLongEdge: positive,
+  maxFps: positive,
+  maxBitrateKbps: positive,
+});
+
+export type StoryVideoOptions = z.output<typeof storyVideoOptions>;
 export type MediaType = z.output<typeof mediaType>;
 export type MediaAsset = z.output<typeof asset>;
 export type MediaPurpose =
@@ -70,6 +83,8 @@ export function createMediaClient(
       }),
     asset: (id: string, signal?: AbortSignal) =>
       read(assetPath(id), asset, { signal }),
+    storyVideoOptions: (signal?: AbortSignal) =>
+      read('/media/story-video-options', storyVideoOptions, { signal }),
   };
 }
 

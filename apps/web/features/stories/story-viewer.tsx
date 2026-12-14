@@ -55,7 +55,10 @@ function StoryMedia({
     retry: false,
     refetchInterval: (query) => (query.state.data?.url === null ? 2000 : false),
   });
-  const [kind, setKind] = useState(story.mediaType ?? 'image');
+  // Có poster thì chắc chắn là video, kể cả khi backend chưa gửi `mediaType`.
+  const [kind, setKind] = useState(
+    story.mediaType ?? (asset.data?.posterUrl ? 'video' : 'image'),
+  );
   const video = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -78,6 +81,7 @@ function StoryMedia({
       key={url}
       className="story-media"
       src={url}
+      poster={asset.data?.posterUrl ?? undefined}
       muted={muted}
       playsInline
       autoPlay={!paused}
