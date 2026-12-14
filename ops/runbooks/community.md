@@ -30,7 +30,7 @@ Merge thay đổi T12.7a vào `main`. Chọn artifact từ workflow `release-ima
      source ops/scripts/swarm-common.sh
      container=$(task_container community)
      test -n "$container"
-     docker exec "$container" node dist/seed-cli.js \
+     docker exec -e NODE_OPTIONS=--max-old-space-size=24 "$container" node dist/seed-cli.js \
        --school-name "THPT Lý Tự Trọng" \
        --school-handle lytutrong --confession-handle lytutrongcfs
    '
