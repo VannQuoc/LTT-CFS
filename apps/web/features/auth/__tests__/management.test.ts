@@ -27,6 +27,23 @@ describe('adminAccess', () => {
     expect(access.schoolSettings).toHaveLength(0);
   });
 
+  it('người duyệt quán hoặc quản lý dữ liệu Campus có mục quán và bản đồ', () => {
+    const access = adminAccess(
+      {},
+      {
+        schools: [
+          school(['MODERATE_PLACES']),
+          { ...school(['MANAGE_CAMPUS_DATA']), id: 's2' },
+          { ...school(['MODERATE_REPORTS']), id: 's3' },
+        ],
+        groups: [],
+        accounts: [],
+      },
+    );
+    expect(access.campus.map(({ id }) => id)).toEqual(['s1', 's2']);
+    expect(access.schoolSettings).toHaveLength(0);
+  });
+
   it('ADMINISTRATOR bao gồm cài đặt trường và nhóm', () => {
     const access = adminAccess(
       {},
@@ -37,6 +54,7 @@ describe('adminAccess', () => {
       },
     );
     expect(access.schoolSettings).toHaveLength(1);
+    expect(access.campus).toHaveLength(1);
     expect(access.groupSettings).toHaveLength(1);
   });
 

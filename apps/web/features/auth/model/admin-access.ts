@@ -5,8 +5,9 @@ import type {
   ManagementScopes,
 } from '../../../shared/api/p1-client';
 
-const has = (group: ManagedGroup, flag: string) =>
+export const hasManagedFlag = (group: ManagedGroup, flag: string) =>
   group.flags.includes(flag) || group.flags.includes('ADMINISTRATOR');
+const has = hasManagedFlag;
 
 export type AdminAccess = {
   system: boolean;
@@ -14,6 +15,8 @@ export type AdminAccess = {
   schoolSettings: ManagedGroup[];
   /** Trường mình kiểm duyệt báo cáo. */
   moderation: ManagedGroup[];
+  /** Trường mình duyệt quán (`MODERATE_PLACES`) hoặc quản lý bản đồ (`MANAGE_CAMPUS_DATA`). */
+  campus: ManagedGroup[];
   /** Nhóm mình kiểm duyệt (quản lý bài hoặc bình luận được báo cáo). */
   groupModeration: ManagedGroup[];
   /** Nhóm mình chỉnh được cài đặt cấp nhóm. */
@@ -38,6 +41,10 @@ export function adminAccess(
       has(school, 'MANAGE_SCHOOL_SETTINGS'),
     ),
     moderation: schools.filter((school) => has(school, 'MODERATE_REPORTS')),
+    campus: schools.filter(
+      (school) =>
+        has(school, 'MODERATE_PLACES') || has(school, 'MANAGE_CAMPUS_DATA'),
+    ),
     groupModeration: groups.filter(
       (group) => has(group, 'MANAGE_POSTS') || has(group, 'MANAGE_COMMENTS'),
     ),

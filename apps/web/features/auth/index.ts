@@ -7,6 +7,7 @@ export { canOpenAdmin } from './model/route-access';
 export { useSignOut } from './model/use-sign-out';
 export {
   adminAccess,
+  hasManagedFlag,
   useActingAccount,
   useAdminAccess,
   useManagementScopes,

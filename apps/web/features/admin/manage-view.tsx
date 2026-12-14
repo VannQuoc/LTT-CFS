@@ -4,6 +4,7 @@ import {
   CheckCircleIcon,
   FlagIcon,
   GraduationCapIcon,
+  MapTrifoldIcon,
   SlidersHorizontalIcon,
   UserCircleIcon,
   UsersThreeIcon,
@@ -213,6 +214,15 @@ export function ManageView() {
                         })}
                       >
                         <FlagIcon size={16} aria-hidden="true" /> Kiểm duyệt
+                      </ProgressLink>
+                    )}
+                    {access.campus.some(({ id }) => id === school.id) && (
+                      <ProgressLink
+                        className="inline-action"
+                        href={'/admin/school/' + school.id + '/places'}
+                      >
+                        <MapTrifoldIcon size={16} aria-hidden="true" /> Quán và
+                        bản đồ
                       </ProgressLink>
                     )}
                     {access.schoolSettings.some(

@@ -59,6 +59,13 @@ const scoreScale = z.object({
   decimals: z.int().min(0).max(3),
   minReviewCount: z.int().positive(),
 });
+// Nền bản đồ tự host (`campus.map.basemap`); thiếu hoặc URL rỗng thì không vẽ bản đồ.
+const basemap = z.object({
+  tilesUrl: z.string(),
+  assetsUrl: z.string(),
+  maxZoom: z.number(),
+  focusZoom: z.number(),
+});
 const map = z.object({
   viewport: z
     .object({
@@ -71,6 +78,7 @@ const map = z.object({
   categories: z.array(category),
   labels: z.array(z.object({ id: z.string(), label: z.string() })),
   scoreScale: scoreScale.optional(),
+  basemap: basemap.optional(),
 });
 const place = z.object({
   id: z.string(),
@@ -92,6 +100,17 @@ const contribution = z.object({
   id: z.string(),
   placeId: z.string().nullable(),
   status: z.enum(['pending', 'approved', 'rejected']),
+});
+const pendingContribution = contribution.extend({
+  draft: z.object({
+    categoryId: z.string(),
+    name: z.string(),
+    location: point,
+    priceMin: z.int().nonnegative(),
+    priceMax: z.int().nonnegative(),
+    hours: z.string(),
+    mediaIds: z.array(z.string()),
+  }),
 });
 const ok = z.object({ ok: z.literal(true) });
 const savedList = z.object({ id: z.string(), name: z.string() });
@@ -118,9 +137,12 @@ export type TeacherReview = z.output<typeof teacherReview>;
 export type TeacherDetail = z.output<typeof teacherDetail>;
 export type MapCategory = z.output<typeof category>;
 export type SchoolMap = z.output<typeof map>;
+export type Basemap = z.output<typeof basemap>;
 export type Place = z.output<typeof place>;
 export type PlaceDetail = z.output<typeof placeDetail>;
 export type Contribution = z.output<typeof contribution>;
+export type PendingContribution = z.output<typeof pendingContribution>;
+export type Viewport = NonNullable<SchoolMap['viewport']>;
 export type GeoPoint = z.output<typeof point>;
 export type SavedList = z.output<typeof savedList>;
 export type SavedItem = z.output<typeof savedItem>;
@@ -265,6 +287,26 @@ export function createCampusClient(
         contribution,
         json(placeId ? { placeId, draft } : { draft }),
       ),
+    // Quyền `MODERATE_PLACES`: đề xuất đang chờ, cũ nhất trước.
+    contributions: (schoolId: string, after?: string, signal?: AbortSignal) =>
+      read(
+        withQuery(base(schoolId) + '/contributions', { after }),
+        z.array(pendingContribution),
+        { signal },
+      ),
+    decideContribution: (
+      schoolId: string,
+      id: string,
+      outcome: 'approved' | 'rejected',
+    ) =>
+      read(
+        base(schoolId) + '/contributions/' + segment(id) + '/decision',
+        contribution,
+        json({ outcome }, 'PUT'),
+      ),
+    // Quyền `MANAGE_CAMPUS_DATA`: vùng nhìn mặc định khi mở bản đồ của trường.
+    setViewport: (schoolId: string, viewport: Viewport) =>
+      read(base(schoolId) + '/map/viewport', ok, json(viewport, 'PUT')),
   };
 }
 

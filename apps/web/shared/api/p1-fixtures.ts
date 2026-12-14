@@ -72,7 +72,13 @@ const managementScopes: Record<string, unknown> = {
         id: schoolId,
         type: 'school',
         name: 'THPT Lý Tự Trọng',
-        flags: ['VIEW_SPACE', 'MODERATE_REPORTS', 'MANAGE_SCHOOL_SETTINGS'],
+        flags: [
+          'VIEW_SPACE',
+          'MODERATE_REPORTS',
+          'MANAGE_SCHOOL_SETTINGS',
+          'MODERATE_PLACES',
+          'MANAGE_CAMPUS_DATA',
+        ],
       },
     ],
     groups: [
@@ -92,7 +98,7 @@ const managementScopes: Record<string, unknown> = {
         id: schoolId,
         type: 'school',
         name: 'THPT Lý Tự Trọng',
-        flags: ['VIEW_SPACE', 'MODERATE_REPORTS'],
+        flags: ['VIEW_SPACE', 'MODERATE_REPORTS', 'MODERATE_PLACES'],
       },
     ],
     groups: [
