@@ -27,6 +27,7 @@ export {
   p1Client,
   realtimeClient,
   sessionSync,
+  storyClient,
   userSettingsClient,
   useSessionKeeper,
 } from './model/session-runtime';

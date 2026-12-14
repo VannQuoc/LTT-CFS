@@ -213,6 +213,13 @@ export function guestPlace(id: string) {
   return { id, name, hours, priceMin, priceMax, rating, reviewCount };
 }
 
+/** Tạo sẵn một ảnh đã xử lý xong (dùng cho dữ liệu thử của tính năng khác). */
+export function seedAsset(hue: number) {
+  const id = nextId();
+  assets.set(id, { state: 'ready', hue });
+  return id;
+}
+
 export const fixtureStorageHost = 'storage.fixtures.invalid';
 
 export function assetStatus(id: string) {
