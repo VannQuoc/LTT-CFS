@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://lttcfs.xyz"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range", "If-Match"],
+    "ExposeHeaders": ["ETag", "Content-Range", "Content-Length"],
+    "MaxAgeSeconds": 86400
+  }
+]

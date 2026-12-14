@@ -14,6 +14,7 @@ import type { GeoPoint } from '@/shared/api/campus-client';
 import { P1Error } from '@/shared/api/p1-client';
 import { Button, Input, Skeleton } from '@/shared/ui';
 import { parseCoordinates } from './format';
+import { basemapReady, CampusMap } from './map';
 import { placesKey } from './place-list';
 import { BackBar, CampusError, SchoolGate } from './use-school';
 
@@ -96,6 +97,7 @@ function SuggestForm({
     handleSubmit,
     reset,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -137,6 +139,13 @@ function SuggestForm({
       />
     );
 
+  const picked = parseCoordinates(watch('location'));
+  const pickPoint = (point: GeoPoint) =>
+    setValue('location', point.lat.toFixed(6) + ', ' + point.lng.toFixed(6), {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+
   function fillMyLocation() {
     if (!('geolocation' in navigator)) {
       toast.error('Trình duyệt này không lấy được vị trí.');
@@ -146,11 +155,7 @@ function SuggestForm({
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
-        setValue(
-          'location',
-          coords.latitude.toFixed(6) + ', ' + coords.longitude.toFixed(6),
-          { shouldValidate: true, shouldDirty: true },
-        );
+        pickPoint({ lat: coords.latitude, lng: coords.longitude });
       },
       () => {
         setLocating(false);
@@ -203,6 +208,9 @@ function SuggestForm({
   });
 
   const categories = map.data.categories;
+  const basemap = map.data.basemap;
+  const hasMap = basemapReady(basemap);
+
   return (
     <form noValidate className="settings-form" onSubmit={onSubmit}>
       <p className="page-hint">
@@ -259,10 +267,29 @@ function SuggestForm({
           {...register('hours')}
         />
       </div>
+      {hasMap && (
+        <div className="field">
+          <span className="field-label">Chọn vị trí trên bản đồ</span>
+          <CampusMap
+            basemap={basemap}
+            viewport={map.data.viewport}
+            label="Bản đồ chọn vị trí quán. Chạm để đặt ghim, kéo ghim để chỉnh."
+            className="is-picker"
+            pick={{ value: picked, onChange: pickPoint }}
+          />
+          <p className="field-note">
+            Chạm vào đúng chỗ quán để đặt ghim, kéo ghim để chỉnh cho chính xác.
+          </p>
+        </div>
+      )}
       <Input
         label="Vị trí"
         placeholder="10.0341, 105.7835"
-        hint="Đứng ở quán rồi bấm “Dùng vị trí hiện tại”, hoặc dán toạ độ hay link Google Maps."
+        hint={
+          hasMap
+            ? 'Toạ độ tự điền khi bạn chạm bản đồ. Cũng có thể dán toạ độ hay link Google Maps.'
+            : 'Đứng ở quán rồi bấm “Dùng vị trí hiện tại”, hoặc dán toạ độ hay link Google Maps.'
+        }
         error={errors.location?.message}
         {...register('location')}
       />
