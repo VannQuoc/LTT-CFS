@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { campusPlaceScorePolicy } from '../campus-wire.js';
+import { campusBasemap, campusPlaceScorePolicy } from '../campus-wire.js';
 import { campusReviewerNamesBatchSize } from '../community-wire.js';
 import {
   config,
@@ -69,6 +69,14 @@ export const campusConfig = defineConfigSection(
       },
       'Cách hiển thị điểm quán',
       'Bước chấm điểm, cách lấy trung bình, làm tròn và số đánh giá tối thiểu.',
+      ['campus'],
+      school,
+    ),
+    'campus.map.basemap': config(
+      campusBasemap,
+      { tilesUrl: '', assetsUrl: '', maxZoom: 19, focusZoom: 17 },
+      'Nền bản đồ',
+      'Nguồn PMTiles và thư mục font, sprite tự host; để trống thì chỉ hiện danh sách.',
       ['campus'],
       school,
     ),

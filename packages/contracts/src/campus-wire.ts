@@ -74,6 +74,20 @@ const label = z.strictObject({
     }),
   ]),
 });
+// Nền bản đồ tự host (Plan 2 §5): URL rỗng nghĩa là chưa có nền, web chỉ hiện danh sách.
+const basemapUrl = z.union([
+  z.literal(''),
+  z.url({ protocol: /^https$/u }).refine((value) => !value.endsWith('/')),
+]);
+export const campusBasemap = z
+  .strictObject({
+    tilesUrl: basemapUrl,
+    assetsUrl: basemapUrl,
+    maxZoom: z.number().min(0).max(22),
+    focusZoom: z.number().min(0).max(22),
+  })
+  .refine((b) => b.focusZoom <= b.maxZoom)
+  .refine((b) => (b.tilesUrl === '') === (b.assetsUrl === ''));
 export const campusPlaceScorePolicy = z.strictObject({
   step: z.int().positive(),
   aggregate: z.literal('arithmetic_mean'),
@@ -90,6 +104,7 @@ const map = z.strictObject({
   categories: z.array(category.extend({ id: uuid })),
   labels: z.array(label.extend({ id: uuid })),
   scoreScale: campusPlaceScoreScale.optional(),
+  basemap: campusBasemap.optional(),
 });
 export const campusPlaceDraft = z
   .strictObject({
