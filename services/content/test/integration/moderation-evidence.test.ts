@@ -83,6 +83,7 @@ it('chỉ chủ thấy danh sách người xem, vòng story phản ánh lượt 
   });
   const asset = vi.fn(async () => ({
     url: 'https://media.example.test/image',
+    posterUrl: 'https://media.example.test/poster',
   }));
   const media = {
     reserveStory: vi.fn(async () => true),
@@ -102,11 +103,26 @@ it('chỉ chủ thấy danh sách người xem, vòng story phản ánh lượt 
   const story = await stories.create(author, {
     audience: 'close_friends',
     mediaId: randomUUID(),
+    posterMediaId: randomUUID(),
     overlay: { text: 'Chào bạn', style: 'handwritten', background: 'pill' },
   });
   await expect(stories.read(outsider, story.id)).rejects.toMatchObject({
     code: 'p1.not_found',
   });
+  await expect(stories.asset(outsider, story.id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  expect(asset).not.toHaveBeenCalled();
+  expect(await stories.asset(friend, story.id)).toHaveProperty(
+    'posterUrl',
+    'https://media.example.test/poster',
+  );
+  expect(asset).toHaveBeenCalledWith(
+    story.id,
+    story.mediaId,
+    story.posterMediaId,
+  );
+  asset.mockClear();
   expect((await stories.rings(friend)).items).toContainEqual(
     expect.objectContaining({ authorId: story.authorId, unseen: true }),
   );

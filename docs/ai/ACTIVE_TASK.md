@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T40b — nhập thời khoá biểu từ XLSX.
+- **Issue**: T30c — bỏ FFmpeg phía server, sửa ngân sách image PR #50.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Bổ sung XLSX, dùng chung mẫu CSV và giữ bản gốc riêng tư.
-- **Tiêu chí xong**: Kiểm mẫu, giới hạn kích thước và dòng, từ chối công thức, liên kết ngoài và ZIP hỏng, chạy đọc trong worker có ngân sách.
-- **Đã xong**: T30b và T40–T42 ở 349b5b3. T40b chưa commit, ghim read-excel-file 9.3.27 và cập nhật D-070. Turbo đạt 13 tác vụ, Campus unit 10 ca, Campus/Media tích hợp cục bộ 14 ca, cây quản trị web 13 ca.
-- **Còn lại**: Hai ca PostGIS dừng ở bước dựng fixture vì PostgreSQL cục bộ thiếu extension. Nâng Media trước khi bật XLSX. Nghiệm thu PMTiles trên R2 và crawler nguồn trường vẫn thuộc T41–T42.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/campus test:integration` sau khi build, với Docker và PostGIS.
-- **Cập nhật**: 2026-12-14 21:35 +07:00
+- **Mục tiêu**: Giữ Media trong ngân sách 200 MB và nhận MP4 đã nén, đã bỏ metadata cùng ảnh poster do client tạo.
+- **Tiêu chí xong**: Kiểm tra MP4 theo luồng với giới hạn registry; giữ kiểm quyền và hạn của cả video lẫn poster.
+- **Đã xong**: T40b ở a9e2420. T30c chưa commit, đã bỏ FFmpeg khỏi Dockerfile và worker, có D-073. Media/Content đạt 30 ca unit và 35 ca tích hợp; web admin đạt 13 ca. Turbo lint/typecheck/build, kiểm tra kiến trúc, bảng tuyến và stack đạt.
+- **Còn lại**: Xác nhận dung lượng image Media trên CI có Docker. Web cần nén MP4, bỏ metadata và gửi poster trước khi bật `release.storyVideo`.
+- **Lệnh tiếp tục**: Chạy lại job đo ngân sách image Media của PR #50 với bản T30c.
+- **Cập nhật**: 2026-12-14 22:29 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

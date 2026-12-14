@@ -50,6 +50,7 @@ type Storage = Pick<
   | 'putObject'
   | 'deleteObject'
   | 'copyObject'
+  | 'readStream'
 > &
   Partial<Pick<ObjectStore, 'getObjectPrefix'>>;
 export type Job = {
@@ -98,13 +99,12 @@ export class PgMedia {
     native(): SettingValue<'media.worker.native'>;
     retryMs(): number;
     scannerEnabled(): boolean;
-    video?: () => {
+    video?: () => SettingValue<'media.worker.videoValidation'> & {
       enabled: boolean;
       bytes: number;
       seconds: number;
       edge: number;
       fps: number;
-      threads: number;
       timeoutMs: number;
     };
   };
@@ -456,22 +456,30 @@ export class PgMedia {
     if (targets.length > (this.settings.storyTypeBatch?.() ?? 0))
       throw new MediaError('p1.invalid_request');
     const items = await this.db.execute(sql`
-      SELECT target_id AS id, CASE WHEN variants @> '[{"extension":"mp4"}]'::jsonb
+      SELECT target_id AS id, CASE WHEN bool_or(variants @> '[{"extension":"mp4"}]'::jsonb)
         THEN 'video' ELSE 'image' END AS "mediaType"
       FROM media_assets WHERE target_id = ANY(${sql.param(targets)}::uuid[])
         AND purpose = 'story' AND status = 'ready' AND expires_at > statement_timestamp()
+      GROUP BY target_id
     `);
     return { items };
   }
 
-  async storyAsset(target: string, id: string) {
-    const [asset] = await this.db.execute<Asset>(sql`
-      SELECT * FROM media_assets WHERE target_id = ${target} AND id = ${id}
+  async storyAsset(target: string, id: string, posterId?: string) {
+    const rows = await this.db.execute<Asset>(sql`
+      SELECT * FROM media_assets WHERE target_id = ${target} AND id IN (${id}, ${posterId ?? id})
         AND purpose = 'story' AND pool_id <> 'public' AND expires_at > statement_timestamp()
     `);
-    if (!asset) return { url: null };
-    const { variants } = await this.describe(asset, '', false, true);
-    return { url: variants.at(-1)?.url ?? null };
+    const read = async (assetId: string) => {
+      const asset = rows.find((row) => row.id === assetId);
+      if (!asset) return null;
+      const { variants } = await this.describe(asset, '', false, true);
+      return variants.at(-1)?.url ?? null;
+    };
+    const url = await read(id);
+    return posterId
+      ? { url, posterUrl: url ? await read(posterId) : null }
+      : { url };
   }
 
   async reserve(
@@ -480,6 +488,7 @@ export class PgMedia {
     ids: string[],
     purpose: 'post' | 'campus' | 'message' | 'story' | 'view_once' = 'post',
     expiresAt?: string,
+    posterId?: string,
   ) {
     if (!ids.length) return true;
     return this.db.transaction(async (tx) => {
@@ -505,6 +514,24 @@ export class PgMedia {
         )
       )
         return false;
+      if (purpose === 'story') {
+        const video = rows.filter(({ variants }) =>
+          variants.some(({ extension }) => extension === 'mp4'),
+        );
+        const poster = rows.find(({ id }) => id === posterId);
+        if (
+          video.length
+            ? video.length !== 1 ||
+              rows.length !== video.length + 1 ||
+              !poster ||
+              poster.id === video[0]!.id ||
+              poster.hidden ||
+              poster.sensitivity !== 'none' ||
+              !['skipped', 'done'].includes(poster.scan_status)
+            : posterId !== undefined
+        )
+          return false;
+      }
       for (const { id } of rows)
         await tx.execute(
           sql`UPDATE media_assets SET target_id = ${target},

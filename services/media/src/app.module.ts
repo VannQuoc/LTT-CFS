@@ -85,7 +85,7 @@ export function createMediaService(
         seconds: settings.get('media.upload.maxVideoSeconds'),
         edge: settings.get('media.worker.maxVideoHeight'),
         fps: settings.get('media.worker.maxVideoFps'),
-        threads: settings.get('media.worker.videoThreads'),
+        ...settings.get('media.worker.videoValidation'),
         timeoutMs: settings.get('media.worker.videoTimeoutSeconds') * 1000,
       }),
     },

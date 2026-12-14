@@ -84,6 +84,8 @@ export class Stories {
     const { hours, text, maximum } = this.limits();
     if (draft.overlay && [...draft.overlay.text].length > text)
       throw new StoryFailure('p1.invalid_request');
+    if (draft.posterMediaId === draft.mediaId)
+      throw new StoryFailure('p1.invalid_request');
     const viewer = await this.viewer(actor);
     return this.db.transaction(async (tx) => {
       await lockMentionRecipient(tx, actor);
@@ -106,12 +108,17 @@ export class Stories {
           row.id,
           draft.mediaId,
           row.expiresAt,
+          draft.posterMediaId,
         ))
       )
         throw new StoryFailure('p1.invalid_request');
       await tx.execute(
         sql`INSERT INTO post_attachments (post_id, position, media_id) VALUES (${row.id}, 0, ${draft.mediaId})`,
       );
+      if (draft.posterMediaId)
+        await tx.execute(
+          sql`INSERT INTO post_attachments (post_id, position, media_id) VALUES (${row.id}, 1, ${draft.posterMediaId})`,
+        );
       await tx.execute(
         sql`UPDATE posts SET media_revision = 1 WHERE id = ${row.id}`,
       );
@@ -258,6 +265,6 @@ export class Stories {
 
   async asset(actor: string, id: string) {
     const { story } = await this.read(actor, id);
-    return this.media.storyAsset(story.id, story.mediaId);
+    return this.media.storyAsset(story.id, story.mediaId, story.posterMediaId);
   }
 }

@@ -1,34 +1,81 @@
+﻿import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { verifyVideo } from '../src/infrastructure/video.js';
+import { settingsRegistry } from '@ltt/contracts';
+import { validateMp4 } from '../src/infrastructure/video.js';
 
-it('từ chối video ngoài giới hạn và tệp không phải MP4', () => {
-  const limits = {
-    bytes: 12_000_000,
-    seconds: 15,
-    edge: 1080,
-    fps: 60,
-    threads: 1,
-    timeoutMs: 90_000,
-  };
-  const streams = [{ width: 720, height: 1080, avg_frame_rate: '30/1' }];
-  const format = { duration: '15.00', format_name: 'mov,mp4,m4a,3gp,3g2,mj2' };
-  expect(verifyVideo({ format, streams }, limits)).toEqual({
-    width: 720,
-    height: 1080,
+const fixture = new URL('./fixtures/story-video.mp4', import.meta.url);
+const defaults = settingsRegistry['media.worker.videoValidation'].default;
+const limits = {
+  ...defaults,
+  bytes: 12_000_000,
+  seconds: 15,
+  edge: 1080,
+  fps: 60,
+};
+async function* stream(data: Buffer) {
+  for (let offset = 0; offset < data.length; offset += 71)
+    yield data.subarray(offset, offset + 71);
+}
+const validate = (data: Buffer, policy = limits) =>
+  validateMp4(stream(data), data.length, policy);
+
+it('đọc MP4 H.264/AAC qua nhiều đoạn và xác minh kích thước SPS', async () => {
+  const source = await readFile(fixture);
+  await expect(validate(source)).resolves.toMatchObject({
+    width: 64,
+    height: 48,
+    hash: expect.stringMatching(/^[a-f0-9]{64}$/u),
   });
-  expect(() =>
-    verifyVideo({ format: { ...format, duration: 15.1 }, streams }, limits),
-  ).toThrow();
-  expect(() =>
-    verifyVideo(
-      { format: { ...format, format_name: 'matroska' }, streams },
-      limits,
-    ),
-  ).toThrow();
-  expect(() =>
-    verifyVideo(
-      { format, streams: [{ ...streams[0], avg_frame_rate: '1/0' }] },
-      limits,
-    ),
-  ).toThrow();
+  const edited = Buffer.from(source);
+  edited.writeUInt16BE(32, edited.lastIndexOf('avc1') + 4 + 24);
+  await expect(validate(edited)).rejects.toThrow();
+});
+
+it('từ chối nhãn QuickTime, codec HEVC và tham chiếu dữ liệu ngoài', async () => {
+  const source = await readFile(fixture);
+  for (const [offset, replacement] of [
+    [8, 'qt  '],
+    [source.lastIndexOf('avc1'), 'hvc1'],
+    [source.indexOf('url ') + 4, '\0\0\0\0'],
+  ] as const) {
+    expect(offset).toBeGreaterThan(0);
+    const edited = Buffer.from(source);
+    edited.write(replacement, offset, 'latin1');
+    await expect(validate(edited)).rejects.toThrow();
+  }
+});
+
+it('từ chối udta, meta, GPS, XMP và kiểu hộp lạ', async () => {
+  const source = await readFile(fixture);
+  for (const type of ['udta', 'meta', '©xyz', 'loci', 'XMP_', 'uuid']) {
+    const extra = Buffer.alloc(8);
+    extra.writeUInt32BE(extra.length);
+    extra.write(type, 4, 'latin1');
+    await expect(validate(Buffer.concat([source, extra]))).rejects.toThrow();
+  }
+  const inside = Buffer.from(source);
+  const label = inside.indexOf('VideoHandler');
+  expect(label).toBeGreaterThan(0);
+  inside.write('GPSLongitude', label);
+  await expect(validate(inside)).rejects.toThrow();
+});
+
+it('từ chối tệp cắt cụt, kích thước giả và giới hạn vượt mức', async () => {
+  const source = await readFile(fixture);
+  await expect(validate(source.subarray(0, -1))).rejects.toThrow();
+  const huge = Buffer.from(source);
+  huge.writeUInt32BE(1);
+  huge.writeBigUInt64BE(2n ** 63n, 8);
+  await expect(validate(huge)).rejects.toThrow();
+  for (const cap of [
+    { bytes: source.length - 1 },
+    { seconds: 0.1 },
+    { edge: 32 },
+    { fps: 5 },
+    { maxBitrateKbps: 1 },
+    { maxBoxes: 5 },
+    { maxDepth: 3 },
+    { maxMetadataKiB: 1 },
+  ])
+    await expect(validate(source, { ...limits, ...cap })).rejects.toThrow();
 });

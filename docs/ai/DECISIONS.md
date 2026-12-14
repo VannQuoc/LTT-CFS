@@ -550,3 +550,11 @@
 - **Vì sao**: Đường dẫn phiên bản hỗ trợ cache CDN và quay lui. Giữ kho tài sản tự host theo D-068.
 - **Đừng đảo ngược khi**: Không dùng URL staging để phục vụ bản đồ, giữ điều kiện ETag khi sao chép.
 - **Nguồn**: T42, D-068, PMTiles v3, docs/api/basemap-admin.md.
+
+## D-073 · Bỏ FFmpeg phía server ở giai đoạn đầu
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Chủ dự án bỏ FFmpeg khỏi image Media giai đoạn đầu. Trình duyệt nén MP4 H.264/AAC, bỏ metadata và tạo poster riêng trước khi tải. Media-worker kiểm tra cấu trúc và giới hạn MP4 bằng JavaScript, còn Sharp xử lý ảnh poster. Từ chối các hộp hoặc khoá GPS, XMP hay metadata người dùng nhận diện được.
+- **Vì sao**: FFmpeg làm image Media vượt ngân sách 200 MB ở PR #50. Giữ hồ sơ máy M nhẹ. Điện thoại yếu có thể nén lâu hơn. Server chỉ phát hiện được các dạng GPS mà bộ kiểm tra nhận diện, nên phía gửi vẫn phải bỏ metadata khi mã hoá.
+- **Đừng đảo ngược khi**: Cân nhắc lại khi tăng quy mô, chuyển hồ sơ L hoặc cần chuyển mã hay quét video phía server. Đưa FFmpeg vào image `media-worker` riêng theo Plan 1, với ngân sách dung lượng riêng do chủ dự án duyệt.
+- **Nguồn**: T30c, quyết định chủ dự án ngày 2026-12-14, Plan 1 mục Media, docs/api/stories.md, [danh mục hộp ISO-BMFF](https://mp4ra.org/registered-types/boxes) và [mã codec](https://mp4ra.org/registered-types/codecs).

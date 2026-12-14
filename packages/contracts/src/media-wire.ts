@@ -39,6 +39,7 @@ export const mediaPostInput = z.strictObject({
   assets: mediaAssetIds,
   expiresAt: z.iso.datetime().optional(),
   purpose: z.enum(['story', 'view_once']).optional(),
+  posterMediaId: z.uuid().optional(),
 });
 export const mediaHoldInput = z.strictObject({
   caseId: z.uuid(),
@@ -53,6 +54,12 @@ export const mediaMessageImageInput = z.strictObject({
 });
 export const mediaMessageImageResult = z.strictObject({
   url: z.url().nullable(),
+});
+export const mediaStoryAssetInput = mediaMessageImageInput.extend({
+  posterMediaId: z.uuid().optional(),
+});
+export const mediaStoryAssetResult = mediaMessageImageResult.extend({
+  posterUrl: z.url().nullable().optional(),
 });
 export const mediaPostPublished = 'content.post.media_published.v1';
 export const mediaPostPayload = z.strictObject({

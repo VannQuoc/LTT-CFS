@@ -4,7 +4,17 @@ Các tuyến story yêu cầu phiên đăng nhập có quyền `OWN_SESSION`. Qu
 
 ## Đăng và xem
 
-Xin phiếu `POST /api/media/tickets` với `{"purpose":"story","bytes":4096,"type":"image/png"}`. Với video dùng `video/mp4` và kích thước thật. Upload lên URL của phiếu, gọi `POST /api/media/tickets/:id/complete` và đợi trạng thái `ready`. Media-worker kiểm tra và chuyển mã video trong hàng đợi; bước hoàn tất upload trả trạng thái `queued`. Video có hạn dung lượng, thời lượng, chiều khung hình và tốc độ khung hình trong registry.
+Xin phiếu `POST /api/media/tickets` với `{"purpose":"story","bytes":4096,"type":"image/png"}`. Upload lên URL của phiếu, gọi `POST /api/media/tickets/:id/complete` và đợi trạng thái `ready` từ `GET /api/media/assets/:id`.
+
+Với video, trình duyệt nén trước khi tải lên. Tạo MP4 thường (một `moov` và một `mdat`), H.264 8-bit 4:2:0 progressive trong `avc1`, AAC-LC trong `mp4a` nếu có âm thanh. Mã hoá lại khung hình để loại metadata; bỏ tên tuỳ chỉnh, GPS, XMP, `udta`, `meta`, `©xyz`, `loci` và dữ liệu người dùng. Media chỉ kiểm tra, lưu nguyên video hợp lệ. Dùng `video/mp4` và số byte thật khi xin phiếu. Mặc định giới hạn là 12 MiB, 15 giây, cạnh dài 1080 px, 60 fps trung bình và 8.000 kbit/s trung bình. Registry có các khoá `media.upload.maxVideoMB`, `media.upload.maxVideoSeconds`, `media.worker.maxVideoHeight`, `media.worker.maxVideoFps` và `media.worker.videoValidation`.
+
+Trình duyệt tạo poster riêng và tải ảnh với `purpose: "story"`. Poster qua Sharp như ảnh story thông thường. Khi cả hai mục `ready`, gửi `POST /api/v1/stories` với ví dụ sau.
+
+```json
+{"mediaId":"03d7a8f5-7003-4d46-be27-2aacdf5ca490","posterMediaId":"f79c5b08-f77a-402b-8d5e-fab30a06ccf9","audience":"close_friends"}
+```
+
+`GET /api/v1/stories/:id/media` trả `{"url":"https://media.example/video","posterUrl":"https://media.example/poster"}` cho video có poster. Hai URL ký theo cùng hạn và quyền đọc story. Mục bị từ chối sau khi kiểm tra có `state: "rejected"`. Phiếu ngoài giới hạn hoặc story thiếu video/poster hợp lệ trả `p1.invalid_request` (400). Giữ nguyên luồng đăng ảnh với một `mediaId`. Bật `release.storyVideo` sau khi client gửi đủ cả video đã nén và poster.
 
 Ví dụ `POST /api/v1/stories`:
 

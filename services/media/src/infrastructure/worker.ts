@@ -2,9 +2,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from '@ltt/db-kit';
 import type { DbSession } from '@ltt/db-kit';
 import { processImage, RejectedImage } from './images.js';
-import { processVideo } from './video.js';
+import { validateMp4 } from './video.js';
 import { filename } from './pg-media.js';
-import { createHash } from 'node:crypto';
 import type { Asset, Job, PgMedia } from './pg-media.js';
 
 async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
@@ -34,24 +33,27 @@ async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
       info.type !== ticket.content_type
     )
       throw new RejectedImage('Object đã thay đổi sau khi hoàn tất phiếu.');
-    const body = await storage.getObject(
-      ticket.object_key,
-      asset.upload_etag,
-      signal,
-    );
-    if (body.byteLength !== ticket.max_bytes)
-      throw new RejectedImage('Dung lượng không khớp.');
     if (ticket.content_type === 'video/mp4') {
       const limits = media.settings.video?.();
       if (
         asset.purpose !== 'story' ||
         !limits?.enabled ||
-        body.length > limits.bytes ||
+        ticket.max_bytes > limits.bytes ||
         media.settings.scannerEnabled()
       )
         throw new RejectedImage('Video hiện không được tiếp nhận.');
-      const video = await processVideo(body, limits);
-      const hash = createHash('sha256').update(body).digest('hex');
+      const budget = AbortSignal.timeout(limits.timeoutMs);
+      const videoSignal = AbortSignal.any([signal, budget]);
+      const video = await validateMp4(
+        storage.readStream(ticket.object_key, videoSignal, asset.upload_etag),
+        ticket.max_bytes,
+        limits,
+        videoSignal,
+      ).catch((error: unknown) => {
+        if (budget.aborted) throw new RejectedImage('Kiểm tra MP4 quá hạn.');
+        throw error;
+      });
+      const { hash } = video;
       const [blocked] = await tx.execute(
         sql`SELECT 1 FROM media_blocklist WHERE content_hash = ${hash}`,
       );
@@ -62,17 +64,25 @@ async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
         height: video.height,
         extension: 'mp4' as const,
       };
-      await storage.putObject(
+      await storage.copyObject(
+        media.buckets.private,
+        ticket.object_key,
         filename(asset.object_key, variant),
-        video.body,
-        { contentType: 'video/mp4' },
         media.signal(),
+        asset.upload_etag,
       );
       await tx.execute(sql`UPDATE media_assets SET status = 'ready', content_hash = ${hash},
         variants = ${JSON.stringify([variant])}::jsonb, scan_status = 'skipped' WHERE id = ${asset.id}`);
       await clearUpload();
       return;
     }
+    const body = await storage.getObject(
+      ticket.object_key,
+      asset.upload_etag,
+      signal,
+    );
+    if (body.byteLength !== ticket.max_bytes)
+      throw new RejectedImage('Dung lượng không khớp.');
     result = await processImage(
       body,
       ticket.content_type,

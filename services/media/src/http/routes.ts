@@ -7,6 +7,8 @@ import {
   mediaHoldInput,
   mediaMessageImageInput,
   mediaMessageImageResult,
+  mediaStoryAssetInput,
+  mediaStoryAssetResult,
   mediaPostInput,
   mediaProfileInput,
   mediaRoutes,
@@ -232,10 +234,10 @@ export function registerMediaRoutes(
   register(
     mediaServiceRoutes.storyAsset,
     undefined,
-    mediaMessageImageInput,
+    mediaStoryAssetInput,
     async (_, __, body) =>
-      mediaMessageImageResult.parse(
-        await media.storyAsset(body.targetId, body.mediaId),
+      mediaStoryAssetResult.parse(
+        await media.storyAsset(body.targetId, body.mediaId, body.posterMediaId),
       ),
   );
   register(
@@ -250,6 +252,7 @@ export function registerMediaRoutes(
           body.assets,
           body.purpose === 'story' ? 'story' : 'post',
           body.expiresAt,
+          body.posterMediaId,
         ),
       }),
   );

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { messagingParticipant } from './messaging-wire.js';
+import { mediaStoryAssetResult } from './media-wire.js';
 
 const id = z.uuid();
 const empty = z.strictObject({});
@@ -12,6 +13,7 @@ export const storyOverlay = z.strictObject({
 });
 export const storyDraft = z.strictObject({
   mediaId: id,
+  posterMediaId: id.optional(),
   audience: storyAudience,
   overlay: storyOverlay.optional(),
 });
@@ -134,7 +136,7 @@ export const storyRoutes = {
     params,
     empty,
     empty,
-    z.strictObject({ url: z.url().nullable() }),
+    mediaStoryAssetResult,
   ),
   interact: route(
     'POST',
