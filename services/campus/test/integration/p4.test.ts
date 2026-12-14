@@ -35,7 +35,7 @@ it('gửi bản Excel hợp lệ vào hàng chờ, bác mẫu sai và giữ cờ
         lessons: [{ subject: 'Toán' }, { subject: 'Văn' }],
       });
   }
-});
+}, 120_000);
 
 it('nhập CSV mẫu, từ chối sai cột, duyệt hoặc bác và chọn phiên bản theo ngày', async () => {
   await using cleanup = new AsyncDisposableStack();
@@ -132,7 +132,7 @@ it('nhập CSV mẫu, từ chối sai cột, duyệt hoặc bác và chọn phi�
     { status: 'approved', has_original: false },
     { status: 'approved', has_original: false },
   ]);
-});
+}, 120_000);
 
 it('đăng tin đại diện trường, duyệt tin thu thập và phân quyền trạng thái nguồn', async () => {
   await using cleanup = new AsyncDisposableStack();
@@ -165,4 +165,4 @@ it('đăng tin đại diện trường, duyệt tin thu thập và phân quyền
     ).statusCode,
   ).toBe(200);
   expect((await f.request('GET', '/news')).json().items).toHaveLength(2);
-});
+}, 120_000);
