@@ -101,7 +101,7 @@ export function useThread(id: string) {
   }, [id]);
 
   // Có realtime thì nghe sự kiện của đoạn chat này; mất kết nối thì hỏi định kỳ
-  // khi tab đang hiện (D-060).
+  // khi tab đang hiện (D-066).
   useEffect(() => {
     if (loaded !== 'ready') return;
     let stopped = false;
