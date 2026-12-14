@@ -418,11 +418,10 @@
 - **Đừng đảo ngược khi**: Chưa có biến môi trường gateway phía server cho web (SSR, F11 R3) hoặc thông báo chưa mang ID bài cha của bình luận. Có thì chuyển trang khách sang server và gắn link cho các loại còn lại.
 - **Nguồn**: docs/api/profiles-and-guest.md, notification.md, notification-email.md (nhánh backend PR #45), docs/api/settings.md.
 
-## D-060 · Nhắn tin hỏi định kỳ khi chưa có realtime, chưa có tên người chat thì dùng nhãn chung
+## D-060 · Nhắn tin dùng realtime khi có, hỏi định kỳ khi mất kết nối
 
-- **Ngày**: 2026-12-13
-- **Quyết định**: `apps/web/features/messages` dựng theo API T20. Khi tab đang hiện, khung chat hỏi `after=<seq cuối>` và biên nhận mỗi 4 giây, hộp thư 20 giây (`model.ts`, `pollMs`); tab ẩn thì dừng. Gửi tin giữ `clientMessageId` khi gửi lại. Chỉ báo đã xem khi đoạn chat đang `active`, nên tin nhắn chờ chưa nhận thì người gửi không thấy đã xem. Hội thoại 1-1 hiện `peer.displayName` nếu server có, không thì "Người dùng LTT CFS"; tin nhóm ghi "Thành viên nhóm". Nút Nhắn tin trên hồ sơ chỉ hiện khi hồ sơ có `userId`.
-- **Vì sao**: WebSocket và đồng bộ `pts` thuộc T21; API T20 chỉ có `peerId`/`senderId` (userId của Identity) và hồ sơ chỉ có account id, nên web chưa hiện được tên và chưa mở chat từ hồ sơ. Đã đề xuất backend thêm `peer` vào hội thoại, tuyến tra tên theo userId và `userId` trên hồ sơ cá nhân.
-- **Đừng đảo ngược khi**: T21 chưa có kênh realtime. Có thì bỏ hỏi định kỳ, giữ lại `after` để bù khi kết nối lại. Nhịp hỏi là tạm, không phải tham số vận hành của server.
-- **Nguồn**: docs/api/messaging.md và packages/contracts/src/messaging-wire.ts (nhánh backend PR #45).
-
+- **Ngày**: 2026-12-14
+- **Quyết định**: `apps/web/features/realtime` giữ một WebSocket mỗi tab (`/ws`): xin vé `POST /api/v1/realtime/tickets`, gửi `auth`, xin vé lại khi `auth.expiring`/`auth.required`, kết nối lại có backoff, dừng khi mã `4403`. Áp dụng frame theo `pts` (bỏ trùng, có khoảng trống thì gọi `/api/v1/realtime/sync`); lần nối đầu chỉ lấy mốc. Frame chỉ báo để màn hình đọc lại qua HTTP. Khi không `live` (mất kết nối hoặc dữ liệu thử), khung chat hỏi `after=<seq cuối>` mỗi 4 giây và hộp thư 20 giây, chỉ khi tab đang hiện. Chỉ báo đã xem khi đoạn chat `active`. Tên, avatar lấy từ `peer` và `participants` (T20b); nút Nhắn tin trên hồ sơ mở chat bằng `accountId`. Đang gõ không nêu ai gõ.
+- **Vì sao**: Frame và trang đồng bộ không mang nội dung (docs/api/realtime.md); giữ đường hỏi định kỳ để chat vẫn chạy khi WebSocket bị chặn hay đang kết nối lại.
+- **Đừng đảo ngược khi**: Server chưa đẩy nội dung qua frame. Nhịp hỏi và nhịp `typing` phía client là tạm, không phải tham số vận hành; server vẫn giới hạn bằng `realtime.typing.intervalSeconds`.
+- **Nguồn**: docs/api/messaging.md, docs/api/realtime.md, packages/contracts messaging-wire.ts, realtime-wire.ts (nhánh backend PR #45, 05d4ea6).

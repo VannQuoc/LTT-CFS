@@ -6,12 +6,12 @@ import { createGatewayRequest, json, segment } from './p1-client';
 // người chat) mà web cũ không hỏng.
 const time = z.iso.datetime({ offset: true });
 const seq = z.int().nonnegative();
-// Thông tin hiển thị của người chat: chưa có trên wire T20, đọc nếu server gửi.
+// Người trong hội thoại (T20b). Server chỉ gửi người xem được phép nhận diện.
 const person = z.object({
-  accountId: z.string().optional(),
-  handle: z.string().optional(),
+  accountId: z.string(),
+  handle: z.string(),
   displayName: z.string(),
-  avatarMediaId: z.string().nullable().optional(),
+  avatarMediaId: z.string().nullable().catch(null),
 });
 const conversation = z.object({
   id: z.string(),
@@ -26,7 +26,10 @@ const conversation = z.object({
   archived: z.boolean(),
   mutedUntil: time.nullable(),
   state: z.enum(['active', 'incoming', 'outgoing', 'left', 'rejected']),
-  peer: person.nullable().optional().catch(undefined),
+  peer: person.optional().catch(undefined),
+  members: z.array(person).optional().catch(undefined),
+  /** Map userId (như `senderId`) sang hồ sơ, để hiện tên người gửi. */
+  participants: z.record(z.string(), person).optional().catch(undefined),
 });
 const message = z.object({
   id: z.string(),
@@ -52,6 +55,7 @@ const receipts = z.object({
 const empty = z.object({});
 
 export type Conversation = z.output<typeof conversation>;
+export type Participant = z.output<typeof person>;
 export type ChatMessage = z.output<typeof message>;
 export type ConversationState = Conversation['state'];
 export type SendInput =
@@ -78,10 +82,13 @@ export function createMessagingClient(
         conversationPage,
         { signal },
       ),
-    startDirect: (userId: string) =>
-      read(base, conversation, json({ type: 'direct', userId })),
-    startGroup: (title: string, userIds: string[]) =>
-      read(base, conversation, json({ type: 'group', title, userIds })),
+    conversation: (id: string, signal?: AbortSignal) =>
+      read(one(id), conversation, { signal }),
+    /** Mở chat 1-1 từ hồ sơ; server trả lại đoạn chat cũ nếu đã có. */
+    startDirect: (accountId: string) =>
+      read(base, conversation, json({ type: 'direct', accountId })),
+    startGroup: (title: string, accountIds: string[]) =>
+      read(base, conversation, json({ type: 'group', title, accountIds })),
     /** Tin cũ hơn `before` (giảm dần) hoặc mới hơn `after` (tăng dần). */
     messages: (
       id: string,

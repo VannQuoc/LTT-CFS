@@ -9,7 +9,7 @@ import { P1Error } from '@/shared/api/p1-client';
 import { Button } from '@/shared/ui';
 
 /** Mở chat 1-1; server trả lại đoạn chat cũ nếu đã có. */
-export function MessageButton({ userId }: { userId: string }) {
+export function MessageButton({ accountId }: { accountId: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   return (
@@ -20,7 +20,7 @@ export function MessageButton({ userId }: { userId: string }) {
       onClick={async () => {
         setPending(true);
         try {
-          const conversation = await messagingClient.startDirect(userId);
+          const conversation = await messagingClient.startDirect(accountId);
           router.push('/messages/' + encodeURIComponent(conversation.id));
         } catch (cause) {
           toast.error(

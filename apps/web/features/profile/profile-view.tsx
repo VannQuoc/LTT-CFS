@@ -152,7 +152,9 @@ export function ProfileView({ handle }: { handle: string }) {
           ) : (
             <>
               <FollowButton accountId={data.id} />
-              {data.userId && <MessageButton userId={data.userId} />}
+              {data.type === 'personal' && (
+                <MessageButton accountId={data.id} />
+              )}
             </>
           )}
           <ShareButton

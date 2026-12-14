@@ -25,6 +25,7 @@ export {
   messagingClient,
   notificationClient,
   p1Client,
+  realtimeClient,
   sessionSync,
   userSettingsClient,
   useSessionKeeper,

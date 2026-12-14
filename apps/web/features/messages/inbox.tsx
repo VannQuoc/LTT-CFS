@@ -12,6 +12,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { messagingClient } from '@/features/auth';
+import { useMediaImage } from '@/features/media';
+import { useRealtimeStatus } from '@/features/realtime';
 import type { Conversation } from '@/shared/api/messaging-client';
 import { P1Error } from '@/shared/api/p1-client';
 import { fullTime, relativeTime } from '@/shared/lib/time';
@@ -41,7 +43,18 @@ export function ConversationAvatar({
         <UsersThreeIcon size={size === 'lg' ? 28 : 22} />
       </span>
     );
-  return <Avatar size={size} name={conversationName(conversation)} />;
+  return <PeerAvatar conversation={conversation} size={size} />;
+}
+
+function PeerAvatar({
+  conversation,
+  size,
+}: {
+  conversation: Conversation;
+  size: 'md' | 'lg';
+}) {
+  const src = useMediaImage(conversation.peer?.avatarMediaId, 320);
+  return <Avatar size={size} name={conversationName(conversation)} src={src} />;
 }
 
 function Row({ item }: { item: Conversation }) {
@@ -100,7 +113,7 @@ const empties: Record<Tab, { title: string; description: string }> = {
   chats: {
     title: 'Chưa có đoạn chat nào',
     description:
-      'Vào trang cá nhân của bạn bè và bấm Nhắn tin để bắt đầu trò chuyện.',
+      'Vào trang cá nhân của một người và bấm Nhắn tin để bắt đầu trò chuyện.',
   },
   requests: {
     title: 'Không có tin nhắn chờ',
@@ -123,6 +136,7 @@ export function Inbox() {
         ? 'archived'
         : 'chats';
   const archived = tab === 'archived';
+  const live = useRealtimeStatus() === 'live';
   const query = useInfiniteQuery({
     queryKey: [...conversationsKey, archived ? 'archived' : 'current'],
     queryFn: ({ pageParam, signal }) =>
@@ -132,7 +146,8 @@ export function Inbox() {
       last.nextCursor && last.nextCursor !== current
         ? last.nextCursor
         : undefined,
-    refetchInterval: pollMs.inbox,
+    // Realtime báo thay đổi thì làm mới; mất kết nối thì hỏi định kỳ.
+    refetchInterval: live ? false : pollMs.inbox,
     refetchOnWindowFocus: 'always',
   });
 

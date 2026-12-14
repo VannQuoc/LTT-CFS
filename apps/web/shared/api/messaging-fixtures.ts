@@ -1,8 +1,7 @@
 import { assetStatus } from './campus-fixtures';
 
-// Nhắn tin trong chế độ dữ liệu thử (docs/api/messaging.md). Giữ trong bộ nhớ của
-// tab; tải lại trang thì về trạng thái đầu. `peer` là trường đề xuất, chưa có
-// trên wire T20.
+// Nhắn tin trong chế độ dữ liệu thử (docs/api/messaging.md, T20b). Giữ trong bộ
+// nhớ của tab; tải lại trang thì về trạng thái đầu.
 
 type State = 'active' | 'incoming' | 'outgoing' | 'left' | 'rejected';
 type Message = {
@@ -16,12 +15,19 @@ type Message = {
   createdAt: string;
   clientMessageId?: string;
 };
+export type FixturePerson = {
+  accountId: string;
+  handle: string;
+  displayName: string;
+  avatarMediaId: string | null;
+};
 type Conversation = {
   id: string;
   type: 'direct' | 'group';
   title: string | null;
   peerId: string | null;
-  peer?: { displayName: string; handle?: string } | null;
+  peer?: FixturePerson;
+  participants?: Record<string, FixturePerson>;
   state: State;
   archived: boolean;
   mutedUntil: string | null;
@@ -56,9 +62,36 @@ function thread(
   }));
 }
 
-function seed(viewer: string): Conversation[] {
+const person = (accountId: string, handle: string, displayName: string) => ({
+  accountId,
+  handle,
+  displayName,
+  avatarMediaId: null,
+});
+const strangers = {
+  'demo-friend': person(
+    '01948800-0000-7000-8000-00000000b003',
+    'thu.ha',
+    'Thu Hà',
+  ),
+  'demo-stranger': person(
+    '01948800-0000-7000-8000-00000000b004',
+    'bao.ngoc',
+    'Bảo Ngọc',
+  ),
+  'demo-old': person(
+    '01948800-0000-7000-8000-00000000b005',
+    'hoang.nam',
+    'Hoàng Nam',
+  ),
+};
+
+function seed(
+  viewer: string,
+  lookup: (userId: string) => FixturePerson | null,
+): Conversation[] {
   const other = viewer === 'demo-admin' ? 'demo-reader' : 'demo-admin';
-  const otherName = viewer === 'demo-admin' ? 'Khánh Linh' : 'Minh Anh';
+  const otherPerson = lookup(other)!;
   const make = (
     fields: Omit<Conversation, 'id' | 'messages' | 'seen'> & {
       messages: Message[];
@@ -82,7 +115,7 @@ function seed(viewer: string): Conversation[] {
       type: 'direct',
       title: null,
       peerId: other,
-      peer: { displayName: otherName },
+      peer: otherPerson,
       state: 'active',
       archived: false,
       mutedUntil: null,
@@ -100,6 +133,11 @@ function seed(viewer: string): Conversation[] {
       type: 'group',
       title: 'Nhóm ôn Toán 11A3',
       peerId: null,
+      participants: {
+        [viewer]: lookup(viewer)!,
+        [other]: otherPerson,
+        'demo-friend': strangers['demo-friend'],
+      },
       state: 'active',
       archived: false,
       mutedUntil: null,
@@ -114,7 +152,7 @@ function seed(viewer: string): Conversation[] {
       type: 'direct',
       title: null,
       peerId: 'demo-stranger',
-      peer: { displayName: 'Bảo Ngọc' },
+      peer: strangers['demo-stranger'],
       state: 'incoming',
       archived: false,
       mutedUntil: null,
@@ -132,7 +170,7 @@ function seed(viewer: string): Conversation[] {
       type: 'direct',
       title: null,
       peerId: 'demo-old',
-      peer: { displayName: 'Hoàng Nam' },
+      peer: strangers['demo-old'],
       state: 'active',
       archived: true,
       mutedUntil: null,
@@ -170,10 +208,14 @@ export function fakeMessaging(
   query: URLSearchParams,
   body: Record<string, unknown>,
   viewer: string,
+  people: {
+    byUser: (userId: string) => FixturePerson | null;
+    byAccount: (accountId: string) => { userId: string } | null;
+  },
 ): Response | null {
   const prefix = '/api/v1/messaging/conversations';
   if (!path.startsWith(prefix)) return null;
-  if (!store.has(viewer)) store.set(viewer, seed(viewer));
+  if (!store.has(viewer)) store.set(viewer, seed(viewer, people.byUser));
   const list = store.get(viewer)!;
   const rest = path.slice(prefix.length).split('/').filter(Boolean);
 
@@ -186,11 +228,37 @@ export function fakeMessaging(
     return Response.json({ items, nextCursor: null });
   }
   if (rest.length === 0 && method === 'POST') {
-    return failure(403, 'p1.forbidden');
+    const target =
+      body.type === 'direct' && typeof body.accountId === 'string'
+        ? people.byAccount(body.accountId)
+        : null;
+    if (!target || target.userId === viewer)
+      return failure(403, 'p1.forbidden');
+    const existing = list.find(
+      (item) => item.type === 'direct' && item.peerId === target.userId,
+    );
+    if (existing) return Response.json(view(existing));
+    const created: Conversation = {
+      id: id(6),
+      type: 'direct',
+      title: null,
+      peerId: target.userId,
+      peer: people.byUser(target.userId)!,
+      state: 'outgoing',
+      archived: false,
+      mutedUntil: null,
+      seen: 0,
+      messages: [],
+      others: [target.userId],
+    };
+    list.push(created);
+    return Response.json(view(created));
   }
   const conversation = list.find((item) => item.id === rest[0]);
   if (!conversation) return failure(404, 'p1.not_found');
   const action = rest.slice(1).join('/');
+  if (action === '' && method === 'GET')
+    return Response.json(view(conversation));
 
   if (action === '' && method === 'PATCH') {
     if (typeof body.archived === 'boolean')

@@ -27,6 +27,7 @@ import {
   dayLabel,
   isMuted,
   receiptText,
+  senderName,
 } from './model';
 import { ThreadOptions } from './thread-options';
 import { useThread } from './use-thread';
@@ -85,7 +86,9 @@ function Bubble({
   return (
     <li className="chat-message" data-mine={mine || undefined}>
       {showSender && !mine && (
-        <span className="chat-sender">Thành viên nhóm</span>
+        <span className="chat-sender">
+          {senderName(conversation, message.senderId)}
+        </span>
       )}
       <div className="chat-bubble-row">
         <div className="chat-bubble" data-kind={message.kind}>
@@ -171,8 +174,10 @@ function PendingBubble({
 function Composer({
   disabled,
   onSend,
+  onTyping,
 }: {
   disabled: boolean;
+  onTyping: (active: boolean) => void;
   onSend: (input: {
     text?: string;
     mediaId?: string;
@@ -206,6 +211,7 @@ function Composer({
     const value = text.trim();
     if (!value || disabled) return;
     setText('');
+    onTyping(false);
     void onSend({ text: value });
   }
 
@@ -243,7 +249,11 @@ function Composer({
         disabled={disabled}
         placeholder={item ? 'Đang tải ảnh…' : 'Nhắn tin'}
         aria-label="Nội dung tin nhắn"
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          onTyping(event.target.value.trim().length > 0);
+        }}
+        onBlur={() => onTyping(false)}
         onKeyDown={(event) => {
           if (
             event.key === 'Enter' &&
@@ -380,8 +390,14 @@ export function ChatThread({ id }: { id: string }) {
             <ConversationAvatar conversation={conversation} />
             <span className="chat-header-text">
               <h1 className="chat-title">{name}</h1>
-              {isMuted(conversation) && (
-                <span className="chat-subtitle">Đã tắt tiếng</span>
+              {(thread.typing || thread.online || isMuted(conversation)) && (
+                <span className="chat-subtitle" aria-live="polite">
+                  {thread.typing
+                    ? 'Đang soạn tin…'
+                    : thread.online
+                      ? 'Đang hoạt động'
+                      : 'Đã tắt tiếng'}
+                </span>
               )}
             </span>
             <button
@@ -526,6 +542,7 @@ export function ChatThread({ id }: { id: string }) {
             )}
             <Composer
               disabled={!conversation || conversation.state !== 'active'}
+              onTyping={thread.notifyTyping}
               onSend={async ({ text, mediaId, preview }) => {
                 const clientMessageId = crypto.randomUUID();
                 const result = await thread.send(

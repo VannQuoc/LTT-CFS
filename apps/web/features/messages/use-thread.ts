@@ -9,6 +9,7 @@ import type {
   SendInput,
 } from '@/shared/api/messaging-client';
 import { P1Error } from '@/shared/api/p1-client';
+import { useRealtime, useRealtimeStatus } from '@/features/realtime';
 import { mergeMessages, pollMs } from './model';
 
 export type Pending = {
@@ -17,24 +18,6 @@ export type Pending = {
   preview?: string;
   failed: boolean;
 };
-
-/** Tìm hội thoại qua danh sách (API chưa có tuyến đọc một hội thoại). */
-async function findConversation(id: string, signal?: AbortSignal) {
-  for (const archived of [false, true]) {
-    let cursor: string | undefined;
-    for (let page = 0; page < 20; page += 1) {
-      const result = await messagingClient.conversations(
-        { archived, cursor },
-        signal,
-      );
-      const found = result.items.find((item) => item.id === id);
-      if (found) return found;
-      if (!result.nextCursor || result.nextCursor === cursor) break;
-      cursor = result.nextCursor;
-    }
-  }
-  throw new P1Error(404, 'p1.not_found');
-}
 
 export const conversationKey = (id: string) =>
   ['messaging', 'conversation', id] as const;
@@ -52,7 +35,7 @@ export function useThread(id: string) {
   const self = session ? tokenSubject(session.accessToken) : undefined;
   const conversation = useQuery({
     queryKey: conversationKey(id),
-    queryFn: ({ signal }) => findConversation(id, signal),
+    queryFn: ({ signal }) => messagingClient.conversation(id, signal),
     retry: (count, error) =>
       !(error instanceof P1Error && error.status === 404) && count < 2,
   });
@@ -68,6 +51,8 @@ export function useThread(id: string) {
   >([]);
   const reported = useRef(0);
   const state = conversation.data?.state;
+  const realtime = useRealtime();
+  const live = useRealtimeStatus() === 'live';
   const lastSeq = messages.at(-1)?.seq ?? 0;
 
   const loadLatest = useCallback(async () => {
@@ -99,37 +84,128 @@ export function useThread(id: string) {
     }
   }
 
-  // Hỏi tin mới và đã xem theo nhịp; chỉ khi tab đang hiện.
+  // Lấy tin mới hơn `seq` cuối (nhiều trang) và số đã xem của người khác.
+  const lastRef = useRef(0);
+  lastRef.current = lastSeq;
+  const catchUp = useCallback(async () => {
+    let after = lastRef.current;
+    for (let page = 0; page < 10; page += 1) {
+      const result = await messagingClient.messages(id, { after });
+      if (result.items.length === 0) break;
+      setMessages((list) => mergeMessages(list, result.items));
+      if (result.nextSeq === null) break;
+      after = result.nextSeq;
+    }
+    const read = await messagingClient.receipts(id);
+    setReceipts(read.items);
+  }, [id]);
+
+  // Có realtime thì nghe sự kiện của đoạn chat này; mất kết nối thì hỏi định kỳ
+  // khi tab đang hiện (D-060).
   useEffect(() => {
     if (loaded !== 'ready') return;
     let stopped = false;
-    async function tick() {
-      if (!visible()) return;
-      try {
-        let after = lastSeq;
-        for (let page = 0; page < 10 && !stopped; page += 1) {
-          const result = await messagingClient.messages(id, { after });
-          if (stopped || result.items.length === 0) break;
-          setMessages((list) => mergeMessages(list, result.items));
-          if (result.nextSeq === null) break;
-          after = result.nextSeq;
+    const tick = () => {
+      if (!stopped && visible()) catchUp().catch(() => undefined);
+    };
+    tick();
+    if (live && realtime) {
+      const offUpdate = realtime.on('update', (update) => {
+        if (update.conversationId !== id) return;
+        if (update.type === 'msg.new') tick();
+        if (update.type === 'msg.recalled' && update.seq)
+          void messagingClient
+            .messages(id, { before: update.seq + 1 })
+            .then((page) =>
+              setMessages((list) =>
+                mergeMessages(
+                  list,
+                  page.items.filter((item) => item.seq === update.seq),
+                ),
+              ),
+            )
+            .catch(() => undefined);
+        if (update.type === 'receipt' && update.userId) {
+          const { userId, delivered = 0, seen = 0 } = update;
+          setReceipts((list) => {
+            const others = list.filter((item) => item.userId !== userId);
+            const current = list.find((item) => item.userId === userId);
+            return [
+              ...others,
+              {
+                userId,
+                delivered: Math.max(delivered, current?.delivered ?? 0),
+                seen: Math.max(seen, current?.seen ?? 0),
+              },
+            ];
+          });
         }
-        const read = await messagingClient.receipts(id);
-        if (!stopped) setReceipts(read.items);
-      } catch {
-        // Lần sau hỏi lại; lỗi mạng ngắn không cần báo.
-      }
+      });
+      const offResync = realtime.on('resync', tick);
+      return () => {
+        stopped = true;
+        offUpdate();
+        offResync();
+      };
     }
-    void tick();
-    const timer = setInterval(() => void tick(), pollMs.thread);
-    const onVisible = () => visible() && void tick();
-    document.addEventListener('visibilitychange', onVisible);
+    const timer = setInterval(tick, pollMs.thread);
+    document.addEventListener('visibilitychange', tick);
     return () => {
       stopped = true;
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', tick);
     };
-  }, [id, loaded, lastSeq]);
+  }, [catchUp, id, live, loaded, realtime]);
+
+  // Đang gõ: chỉ biết có người gõ, frame không mang danh tính.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (!realtime) return;
+    realtime.watch(id);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = realtime.on('typing', (event) => {
+      if (event.conversationId !== id) return;
+      clearTimeout(timer);
+      setTyping(event.active);
+      if (event.active && event.ttlMs > 0)
+        timer = setTimeout(() => setTyping(false), event.ttlMs);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+      realtime.watch(null);
+    };
+  }, [id, realtime]);
+  useEffect(() => {
+    if (lastSeq) setTyping(false);
+  }, [lastSeq]);
+
+  // Đang hoạt động của người chat 1-1 (server lọc theo quyền riêng tư).
+  const peerId =
+    conversation.data?.type === 'direct' ? conversation.data.peerId : null;
+  const [online, setOnline] = useState<boolean>();
+  useEffect(() => {
+    if (!realtime || !peerId) return;
+    realtime.subscribePresence([peerId]);
+    const off = realtime.on('presence', (items) => {
+      const item = items.find((entry) => entry.userId === peerId);
+      if (item) setOnline(item.online);
+    });
+    return () => {
+      off();
+      realtime.subscribePresence([]);
+    };
+  }, [peerId, realtime]);
+
+  const typedAt = useRef(0);
+  /** Báo đang gõ, tối đa một lần mỗi nhịp; server còn tự giới hạn. */
+  function notifyTyping(active: boolean) {
+    if (!realtime || !live) return;
+    const now = Date.now();
+    if (active && now - typedAt.current < pollMs.typing) return;
+    typedAt.current = active ? now : 0;
+    realtime.typing(id, active);
+  }
 
   // Báo đã nhận và đã xem khi đang mở đoạn chat; tin chờ chưa nhận thì không báo.
   useEffect(() => {
@@ -222,5 +298,8 @@ export function useThread(id: string) {
     recall,
     receipts,
     patchConversation,
+    typing,
+    online,
+    notifyTyping,
   };
 }

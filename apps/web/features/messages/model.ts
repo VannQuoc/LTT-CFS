@@ -1,14 +1,15 @@
 import type { ChatMessage, Conversation } from '@/shared/api/messaging-client';
 
 /**
- * Nhịp hỏi tin mới khi chưa có realtime (T21). Chỉ dùng khi tab đang mở; tạm
- * thời, thay bằng WebSocket khi có, không phải tham số vận hành của server.
+ * Nhịp phía client: hỏi tin mới khi realtime mất kết nối (hoặc dữ liệu thử) và
+ * khoảng tối thiểu giữa hai frame `typing`. Server vẫn tự giới hạn theo
+ * `realtime.typing.intervalSeconds`; đây không phải tham số vận hành.
  */
-export const pollMs = { thread: 4_000, inbox: 20_000 } as const;
+export const pollMs = { thread: 4_000, inbox: 20_000, typing: 3_000 } as const;
 
 export const unknownPeer = 'Người dùng LTT CFS';
 
-/** Tên hiển thị của hội thoại: tên nhóm, tên người chat nếu server có gửi. */
+/** Tên hiển thị của hội thoại: tên nhóm, hoặc tên người chat (T20b). */
 export function conversationName(conversation: Conversation) {
   if (conversation.type === 'group')
     return conversation.title?.trim() || 'Nhóm chưa đặt tên';
@@ -19,6 +20,17 @@ export function isMuted(conversation: Conversation, now = Date.now()) {
   return (
     conversation.mutedUntil !== null &&
     Date.parse(conversation.mutedUntil) > now
+  );
+}
+
+/** Tên người gửi trong nhóm, theo `participants` (map userId sang hồ sơ). */
+export function senderName(
+  conversation: Conversation,
+  senderId: string | null,
+) {
+  if (!senderId) return 'Thành viên nhóm';
+  return (
+    conversation.participants?.[senderId]?.displayName ?? 'Thành viên nhóm'
   );
 }
 

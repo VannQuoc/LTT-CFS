@@ -542,6 +542,23 @@ export function fakeGateway(
     query,
     typeof init?.body === 'string' ? JSON.parse(init.body) : {},
     active.id,
+    {
+      byUser: (userId) => {
+        const profile = profiles.get(userId);
+        return profile
+          ? {
+              accountId: profile.id,
+              handle: profile.handle,
+              displayName: profile.displayName,
+              avatarMediaId: null,
+            }
+          : null;
+      },
+      byAccount: (accountId) => {
+        const entry = [...profiles].find(([, item]) => item.id === accountId);
+        return entry ? { userId: entry[0] } : null;
+      },
+    },
   );
   if (messaging) return messaging;
   const notification = fakeNotifications(path, method, query, active.id);

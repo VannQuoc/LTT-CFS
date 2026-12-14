@@ -35,9 +35,17 @@ const message = (seq: number, kind: 'text' | 'recalled' = 'text') => ({
 describe('messages model', () => {
   it('không có tên người chat thì dùng nhãn chung, không hiện mã', () => {
     expect(conversationName(base)).toBe(unknownPeer);
-    expect(conversationName({ ...base, peer: { displayName: 'Lan' } })).toBe(
-      'Lan',
-    );
+    expect(
+      conversationName({
+        ...base,
+        peer: {
+          accountId: 'a2',
+          handle: 'lan',
+          displayName: 'Lan',
+          avatarMediaId: null,
+        },
+      }),
+    ).toBe('Lan');
     expect(conversationName({ ...base, type: 'group', title: '  ' })).toBe(
       'Nhóm chưa đặt tên',
     );

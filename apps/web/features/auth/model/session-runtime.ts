@@ -7,6 +7,7 @@ import { createMediaClient } from '@/shared/api/media-client';
 import { createMessagingClient } from '@/shared/api/messaging-client';
 import { createNotificationClient } from '@/shared/api/notification-client';
 import { createP1Client } from '@/shared/api/p1-client';
+import { createRealtimeClient } from '@/shared/api/realtime-client';
 import { createUserSettingsClient } from '@/shared/api/user-settings-client';
 import { createAuthClient } from '../api/auth-client';
 import { getSession, useSession } from './session';
@@ -35,6 +36,10 @@ export const notificationClient = createNotificationClient(
   () => getSession()?.accessToken,
 );
 export const messagingClient = createMessagingClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const realtimeClient = createRealtimeClient(
   gatewayFetch,
   () => getSession()?.accessToken,
 );

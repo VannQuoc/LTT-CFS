@@ -106,8 +106,6 @@ const profile = z.object({
   // Ảnh hồ sơ (PR #45). Thiếu khi server cũ hơn.
   avatarMediaId: z.string().nullable().optional(),
   bannerMediaId: z.string().nullable().optional(),
-  // userId của tài khoản cá nhân để mở chat (đề xuất cho backend, chưa có).
-  userId: z.string().optional(),
 });
 const myProfile = profile.extend({
   handleChangedAt: z.iso.datetime({ offset: true }).nullable(),
