@@ -510,3 +510,11 @@
 - **Đừng đảo ngược khi**: Backend chưa thêm các trường trên (đã đề xuất cho T30). Nhịp 5 giây, ngưỡng giữ và vuốt của trình xem là nhịp phía client, không phải tham số vận hành. Nhãn mức tự xoá là mặc định của `content.post.expiryHours`; thay bằng số giờ của server khi có tuyến công khai.
 - **Nguồn**: docs/api/stories.md, packages/contracts story-wire.ts, messaging-wire.ts, p1-wire.ts (nhánh backend, fa00727), Plan 2 §8.6.
 
+
+## D-068 · Nền bản đồ quán ăn tự host bằng PMTiles, duyệt quán và vùng nhìn ở trang quản trị
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Bản đồ quán dùng MapLibre GL 6 đọc file PMTiles (cắt từ bản dựng OpenStreetMap hằng ngày của Protomaps) qua giao thức `pmtiles://`, style dựng phía client bằng `@protomaps/basemaps` (tiếng Việt, ẩn lớp `pois`), font và sprite từ `protomaps/basemaps-assets`. Tất cả nằm trên bucket công khai; URL đặt ở config `campus.map.basemap` (cấp nền tảng và trường) và Campus trả kèm `GET /map`. URL rỗng thì web giữ danh sách như trước. Vùng giới hạn kéo đọc từ header PMTiles; vùng nhìn mặc định vẫn là `school_maps.viewport`. MapLibre chỉ tải khi màn hình hiện bản đồ (`next/dynamic`, `setWorkerUrl` trỏ file worker do bundler phát hành). `/food` có nút Danh sách/Bản đồ, trang quán có bản đồ nhỏ, `/food/suggest` chạm hoặc kéo ghim để điền toạ độ (ô toạ độ giữ lại làm đường thay thế). Trang `/admin/school/[schoolId]/places` cho người có `MODERATE_PLACES` duyệt đề xuất và người có `MANAGE_CAMPUS_DATA` đặt vùng nhìn. `tools/basemap/build.mjs` tạo bộ nền theo vùng; runbook `ops/runbooks/basemap.md`.
+- **Vì sao**: Plan 2 §5 chọn MapLibre + PMTiles trên R2; gọi tile server bên thứ ba sẽ lộ vùng người dùng đang xem. `@protomaps/basemaps` là style chính thức cho schema tiles của Protomaps, tự viết style dài hàng nghìn dòng dễ lệch schema. Đề xuất quán trước đây chưa có giao diện duyệt nên không đi hết vòng.
+- **Đừng đảo ngược khi**: Chưa có nguồn tiles tự host khác. Không thêm Google Maps hay tile server công khai vào style. Nếu số D trùng với nhánh backend khi gộp thì đổi số, giữ nội dung.
+- **Nguồn**: Plan 2 §5, Plan 5 P4 (bản đồ ≤ 3 s trên 4G), docs/api/campus.md, ops/runbooks/basemap.md, maplibre-gl 6.22.0, pmtiles 4.5.0, @protomaps/basemaps 5.7.2, go-pmtiles 1.31.2.
