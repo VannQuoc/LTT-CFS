@@ -18,6 +18,7 @@ import type { PlaceDetail as Detail } from '@/shared/api/campus-client';
 import { P1Error } from '@/shared/api/p1-client';
 import { Button, EmptyState, Skeleton } from '@/shared/ui';
 import { directionLinks, formatScore, openNow, priceRange } from './format';
+import { basemapReady, CampusMap } from './map';
 import { OpenBadge, placesKey } from './place-list';
 import { PlacePhotos } from './place-photos';
 import { SaveToList } from './save-to-list';
@@ -103,6 +104,17 @@ function Place({ schoolId, id }: { schoolId: string; id: string }) {
             </li>
           )}
         </ul>
+        {map.data && basemapReady(map.data.basemap) && (
+          <CampusMap
+            basemap={map.data.basemap}
+            viewport={map.data.viewport}
+            label={'Vị trí ' + place.name + ' trên bản đồ'}
+            className="is-compact"
+            places={[place]}
+            selectedId={place.id}
+            focus={place.location}
+          />
+        )}
         <div className="detail-actions">
           <Button asChild variant="secondary" size="sm">
             <a href={links.google} target="_blank" rel="noopener noreferrer">

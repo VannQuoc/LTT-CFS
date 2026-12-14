@@ -8,6 +8,7 @@ import { createMessagingClient } from '@/shared/api/messaging-client';
 import { createNotificationClient } from '@/shared/api/notification-client';
 import { createP1Client } from '@/shared/api/p1-client';
 import { createRealtimeClient } from '@/shared/api/realtime-client';
+import { createStoryClient } from '@/shared/api/story-client';
 import { createUserSettingsClient } from '@/shared/api/user-settings-client';
 import { createAuthClient } from '../api/auth-client';
 import { getSession, useSession } from './session';
@@ -40,6 +41,10 @@ export const messagingClient = createMessagingClient(
   () => getSession()?.accessToken,
 );
 export const realtimeClient = createRealtimeClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const storyClient = createStoryClient(
   gatewayFetch,
   () => getSession()?.accessToken,
 );

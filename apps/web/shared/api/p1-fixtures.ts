@@ -8,7 +8,9 @@ import {
   fixtureStorageHost,
   guestPlace,
 } from './campus-fixtures';
-import { fakeMessaging } from './messaging-fixtures';
+import { fakeMessaging, strangers } from './messaging-fixtures';
+import type { FixturePerson } from './messaging-fixtures';
+import { fakeStories } from './story-fixtures';
 import type {
   AdminPost,
   AdminUser,
@@ -70,7 +72,13 @@ const managementScopes: Record<string, unknown> = {
         id: schoolId,
         type: 'school',
         name: 'THPT Lý Tự Trọng',
-        flags: ['VIEW_SPACE', 'MODERATE_REPORTS', 'MANAGE_SCHOOL_SETTINGS'],
+        flags: [
+          'VIEW_SPACE',
+          'MODERATE_REPORTS',
+          'MANAGE_SCHOOL_SETTINGS',
+          'MODERATE_PLACES',
+          'MANAGE_CAMPUS_DATA',
+        ],
       },
     ],
     groups: [
@@ -90,7 +98,7 @@ const managementScopes: Record<string, unknown> = {
         id: schoolId,
         type: 'school',
         name: 'THPT Lý Tự Trọng',
-        flags: ['VIEW_SPACE', 'MODERATE_REPORTS'],
+        flags: ['VIEW_SPACE', 'MODERATE_REPORTS', 'MODERATE_PLACES'],
       },
     ],
     groups: [
@@ -483,6 +491,29 @@ function fakeUserSettings(viewer: string, method: string, body: unknown) {
   return reply();
 }
 
+// Tra người theo mã Identity hoặc mã tài khoản cho nhắn tin và story.
+const people = {
+  byUser: (userId: string): FixturePerson | null => {
+    const profile = profiles.get(userId);
+    if (profile)
+      return {
+        accountId: profile.id,
+        handle: profile.handle,
+        displayName: profile.displayName,
+        avatarMediaId: null,
+      };
+    return strangers[userId as keyof typeof strangers] ?? null;
+  },
+  byAccount: (accountId: string) => {
+    const entry = [...profiles].find(([, item]) => item.id === accountId);
+    if (entry) return { userId: entry[0] };
+    const stranger = Object.entries(strangers).find(
+      ([, person]) => person.accountId === accountId,
+    );
+    return stranger ? { userId: stranger[0] } : null;
+  },
+};
+
 export function fakeGateway(
   input: Parameters<typeof fetch>[0],
   init?: RequestInit,
@@ -536,31 +567,32 @@ export function fakeGateway(
       method,
       typeof init?.body === 'string' ? JSON.parse(init.body) : {},
     );
+  const fixtureBody =
+    typeof init?.body === 'string' ? JSON.parse(init.body) : {};
   const messaging = fakeMessaging(
     path,
     method,
     query,
-    typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+    fixtureBody,
     active.id,
-    {
-      byUser: (userId) => {
-        const profile = profiles.get(userId);
-        return profile
-          ? {
-              accountId: profile.id,
-              handle: profile.handle,
-              displayName: profile.displayName,
-              avatarMediaId: null,
-            }
-          : null;
-      },
-      byAccount: (accountId) => {
-        const entry = [...profiles].find(([, item]) => item.id === accountId);
-        return entry ? { userId: entry[0] } : null;
-      },
-    },
+    people,
   );
   if (messaging) return messaging;
+  const story = fakeStories(path, method, fixtureBody, active.id, people);
+  if (story) return story;
+  if (path === '/api/community/me/friends' && method === 'GET') {
+    const items = [...profiles]
+      .filter(([userId]) => userId !== active.id)
+      .map(([, { id, handle, displayName }]) => ({ id, handle, displayName }))
+      .concat(
+        Object.values(strangers).map(({ accountId, handle, displayName }) => ({
+          id: accountId,
+          handle,
+          displayName,
+        })),
+      );
+    return Response.json({ items, nextCursor: null });
+  }
   const notification = fakeNotifications(path, method, query, active.id);
   if (notification) return notification;
   if (path === '/api/v1/auth/sessions') {
@@ -632,9 +664,11 @@ export function fakeGateway(
   if (path === '/api/community/me/management-scopes')
     return Response.json(managementScopes[active.id]);
   if (path === '/api/content/posts' && method === 'POST') {
-    const { body, anonymous, audience } = JSON.parse(
+    const { body, anonymous, audience, expiry } = JSON.parse(
       String(init?.body),
     ) as CreatePost;
+    // Mặc định của `content.post.expiryHours` (T30).
+    const expiryHours = { hour: 1, day: 24, three_days: 72, week: 168 };
     if (!body.trim() || body.trim().length > 2000)
       return failure(400, 'invalid_body');
     const actAs = headers.get('x-act-as');
@@ -651,6 +685,11 @@ export function fakeGateway(
       status: 'visible',
       commentCount: 0,
       ...(audience && { audience }),
+      ...(expiry && {
+        expiresAt: new Date(
+          Date.now() + expiryHours[expiry] * 3_600_000,
+        ).toISOString(),
+      }),
       ...entities(body),
     } as const;
     const item: AdminPost = anonymous

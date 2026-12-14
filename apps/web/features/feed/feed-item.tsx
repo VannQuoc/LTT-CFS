@@ -4,6 +4,7 @@ import {
   DotsThreeIcon,
   GlobeHemisphereEastIcon,
   GraduationCapIcon,
+  HourglassMediumIcon,
   TrashIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react';
@@ -12,7 +13,7 @@ import { ConfessionNote } from '@/features/confession';
 import { PostActions } from '@/features/engagement';
 import { PostCard } from '@/features/post';
 import type { PostAudience, PostItem } from '@/shared/api/p1-client';
-import { fullTime, relativeTime } from '@/shared/lib/time';
+import { fullTime, relativeTime, timeLeft } from '@/shared/lib/time';
 
 const audienceLabels: Record<PostAudience['kind'], string> = {
   public: 'Mọi người',
@@ -39,6 +40,15 @@ function Meta({ item }: { item: PostItem }) {
         <span className="meta-audience">
           <AudienceIcon kind={item.audience.kind} />
           {audienceLabels[item.audience.kind]}
+        </span>
+      )}
+      {item.expiresAt && (
+        <span
+          className="meta-expiry"
+          title={'Tự xoá lúc ' + fullTime(item.expiresAt)}
+        >
+          <HourglassMediumIcon size={14} aria-hidden="true" />
+          Tự xoá, {timeLeft(item.expiresAt)}
         </span>
       )}
     </>

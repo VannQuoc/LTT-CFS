@@ -11,6 +11,7 @@ import {
   IdentificationBadgeIcon,
   ListBulletsIcon,
   ListIcon,
+  MapTrifoldIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   UsersIcon,
@@ -114,6 +115,15 @@ function buildNavigation(access: AdminAccess): NavGroup[] {
       match: '/admin/school',
     });
   if (schools.length) groups.push({ label: 'Cài đặt trường', links: schools });
+  if (access.campus.length)
+    groups.push({
+      label: 'Quán và bản đồ',
+      links: access.campus.map((school) => ({
+        href: '/admin/school/' + school.id + '/places',
+        label: school.name,
+        Icon: MapTrifoldIcon,
+      })),
+    });
   if (access.groupSettings.length)
     groups.push({
       label: 'Cài đặt nhóm',

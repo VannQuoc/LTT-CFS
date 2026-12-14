@@ -8,6 +8,8 @@ const mediaType = z.enum([
   'image/png',
   'image/webp',
   'image/gif',
+  // Video story (T30), chỉ khi bật `release.storyVideo`.
+  'video/mp4',
 ]);
 const ticket = z.object({
   id: z.string(),

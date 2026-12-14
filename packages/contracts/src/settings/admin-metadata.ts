@@ -17,6 +17,7 @@ const labels: Readonly<Record<string, string>> = {
   hash: 'Băm mật khẩu',
   jobs: 'Tác vụ nền',
   login: 'Đăng nhập',
+  map: 'Bản đồ',
   member: 'Thành viên',
   message: 'Tin nhắn',
   mfa: 'Xác thực nhiều yếu tố',

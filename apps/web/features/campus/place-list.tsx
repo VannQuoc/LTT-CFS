@@ -20,6 +20,7 @@ import {
   openNow,
   priceRange,
 } from './format';
+import { basemapReady, CampusMap } from './map';
 import { BackBar, CampusError, SchoolGate } from './use-school';
 
 export const placesKey = (schoolId: string) =>
@@ -33,8 +34,9 @@ const budgets = [
 ];
 
 /**
- * Quán quanh trường dạng danh sách có lọc (Plan 2 §8.7). Bản đồ MapLibre thêm khi
- * có nguồn bản đồ PMTiles; danh sách vẫn là đường chính trên điện thoại.
+ * Quán quanh trường dạng danh sách có lọc (Plan 2 §8.7). Khi admin đã cấu hình nền
+ * bản đồ tự host (`campus.map.basemap`) thì có thêm chế độ bản đồ dùng chung bộ lọc;
+ * danh sách vẫn là đường chính trên điện thoại.
  */
 export function PlaceList() {
   return (
@@ -64,6 +66,8 @@ function Places({ schoolId }: { schoolId: string }) {
   const [here, setHere] = useState<GeoPoint | null>(null);
   const [locating, setLocating] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -110,6 +114,10 @@ function Places({ schoolId }: { schoolId: string }) {
         ? a.distance - b.distance
         : (b.place.rating ?? 0) - (a.place.rating ?? 0),
     );
+  const basemap = map.data?.basemap;
+  const hasMap = basemapReady(basemap);
+  const showMap = hasMap && view === 'map';
+  const selected = rows.find((row) => row.place.id === selectedId);
 
   function toggleNear() {
     if (here) {
@@ -138,6 +146,21 @@ function Places({ schoolId }: { schoolId: string }) {
 
   return (
     <>
+      {hasMap && (
+        <div className="segmented" role="radiogroup" aria-label="Cách xem quán">
+          {(['list', 'map'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={view === option}
+              onClick={() => setView(option)}
+            >
+              {option === 'list' ? 'Danh sách' : 'Bản đồ'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="filter-row" role="group" aria-label="Lọc quán">
         <button
           type="button"
@@ -201,7 +224,32 @@ function Places({ schoolId }: { schoolId: string }) {
         </p>
       )}
 
-      {places.isPending ? (
+      {showMap && (
+        <>
+          <CampusMap
+            basemap={basemap}
+            viewport={map.data?.viewport ?? null}
+            label="Bản đồ quán quanh trường"
+            places={rows.map(({ place }) => place)}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            here={here}
+          />
+          {selected ? (
+            <PlaceRow
+              place={selected.place}
+              category={categories.get(selected.place.categoryId)?.name}
+              open={selected.open}
+              distance={selected.distance}
+            />
+          ) : (
+            <p className="page-hint">
+              Chạm vào một chấm để xem quán. Thiếu quán nào thì bấm “Thêm quán”.
+            </p>
+          )}
+        </>
+      )}
+      {showMap ? null : places.isPending ? (
         <div className="row-list" aria-busy="true">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-20 w-full" />

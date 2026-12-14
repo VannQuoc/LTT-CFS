@@ -5,3 +5,4 @@ export { PlaceDetail } from './place-detail';
 export { SuggestPlace } from './suggest-place-form';
 export { SavedLists } from './saved-lists';
 export { SavedListDetail } from './saved-list-detail';
+export { CampusPlacesAdmin } from './places-admin';

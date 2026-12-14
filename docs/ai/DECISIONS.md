@@ -501,7 +501,25 @@
 - **Vì sao**: Frame và trang đồng bộ không mang nội dung (docs/api/realtime.md); giữ đường hỏi định kỳ để chat vẫn chạy khi WebSocket bị chặn hay đang kết nối lại.
 - **Đừng đảo ngược khi**: Server chưa đẩy nội dung qua frame. Nhịp hỏi và nhịp `typing` phía client là tạm, không phải tham số vận hành; server vẫn giới hạn bằng `realtime.typing.intervalSeconds`.
 - **Nguồn**: docs/api/messaging.md, docs/api/realtime.md, packages/contracts messaging-wire.ts, realtime-wire.ts (nhánh backend PR #45, 05d4ea6).
-## D-068 · Story, ảnh xem một lần và thời hạn đọc nội dung
+
+## D-067 · Story, ảnh xem một lần và bài tự xoá ở web
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Dải story trên đầu bảng tin và mục Story trong sheet Tạo chỉ hiện khi `GET /api/v1/stories` trả được; 404 nghĩa là `release.stories` đang tắt nên ẩn cả hai. Trình xem `/stories/[accountId]` toàn màn hình (chạm trái/phải, giữ để dừng, vuốt xuống, phím mũi tên, Esc), ảnh hiện 5 giây, video chạy theo độ dài tệp, xem hết thì sang người kế tiếp còn story chưa xem. `/stories/new` tải ảnh (nén WebP trên máy) hoặc MP4 nguyên tệp với purpose `story`, chữ phủ 4 kiểu và 3 nền, người xem Mọi người hoặc Bạn thân. Bạn thân chọn từ `/api/community/me/friends` và lưu bằng `accountIds`. Ảnh xem một lần chỉ có ở hội thoại trực tiếp đang hoạt động: bật nút số 1 rồi chọn ảnh, tải với purpose `view_once`; người nhận bấm mới gọi `open-once`, ảnh hiện trong hộp thoại toàn màn hình, đóng là không mở lại. Bài viết và confession có lựa chọn Tự xoá (`expiry`), thẻ bài hiện thời gian còn lại.
+- **Vì sao**: API T30 (docs/api/stories.md) không có tuyến đọc cờ tính năng cho người dùng nên dùng phản hồi 404 để ẩn lối vào. Story, người xem, bạn thân chỉ trả mã nên web đọc thêm các trường `author`, `profile`, `accounts`, `mediaType`, `viewOnceState` dạng tùy chọn, thiếu thì hiện tên chung hoặc đoán loại tệp. Bạn thân gửi `accountIds` vì danh sách bạn bè chỉ có mã tài khoản.
+- **Đừng đảo ngược khi**: Backend chưa thêm các trường trên (đã đề xuất cho T30). Nhịp 5 giây, ngưỡng giữ và vuốt của trình xem là nhịp phía client, không phải tham số vận hành. Nhãn mức tự xoá là mặc định của `content.post.expiryHours`; thay bằng số giờ của server khi có tuyến công khai.
+- **Nguồn**: docs/api/stories.md, packages/contracts story-wire.ts, messaging-wire.ts, p1-wire.ts (nhánh backend, fa00727), Plan 2 §8.6.
+
+
+## D-068 · Nền bản đồ quán ăn tự host bằng PMTiles, duyệt quán và vùng nhìn ở trang quản trị
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Bản đồ quán dùng MapLibre GL 6 đọc file PMTiles (cắt từ bản dựng OpenStreetMap hằng ngày của Protomaps) qua giao thức `pmtiles://`, style dựng phía client bằng `@protomaps/basemaps` (tiếng Việt, ẩn lớp `pois`), font và sprite từ `protomaps/basemaps-assets`. Tất cả nằm trên bucket công khai; URL đặt ở config `campus.map.basemap` (cấp nền tảng và trường) và Campus trả kèm `GET /map`. URL rỗng thì web giữ danh sách như trước. Vùng giới hạn kéo đọc từ header PMTiles; vùng nhìn mặc định vẫn là `school_maps.viewport`. MapLibre chỉ tải khi màn hình hiện bản đồ (`next/dynamic`, `setWorkerUrl` trỏ file worker do bundler phát hành). `/food` có nút Danh sách/Bản đồ, trang quán có bản đồ nhỏ, `/food/suggest` chạm hoặc kéo ghim để điền toạ độ (ô toạ độ giữ lại làm đường thay thế). Trang `/admin/school/[schoolId]/places` cho người có `MODERATE_PLACES` duyệt đề xuất và người có `MANAGE_CAMPUS_DATA` đặt vùng nhìn. `tools/basemap/build.mjs` tạo bộ nền theo vùng; runbook `ops/runbooks/basemap.md`.
+- **Vì sao**: Plan 2 §5 chọn MapLibre + PMTiles trên R2; gọi tile server bên thứ ba sẽ lộ vùng người dùng đang xem. `@protomaps/basemaps` là style chính thức cho schema tiles của Protomaps, tự viết style dài hàng nghìn dòng dễ lệch schema. Đề xuất quán trước đây chưa có giao diện duyệt nên không đi hết vòng.
+- **Đừng đảo ngược khi**: Chưa có nguồn tiles tự host khác. Không thêm Google Maps hay tile server công khai vào style. Nếu số D trùng với nhánh backend khi gộp thì đổi số, giữ nội dung.
+- **Nguồn**: Plan 2 §5, Plan 5 P4 (bản đồ ≤ 3 s trên 4G), docs/api/campus.md, ops/runbooks/basemap.md, maplibre-gl 6.22.0, pmtiles 4.5.0, @protomaps/basemaps 5.7.2, go-pmtiles 1.31.2.
+
+## D-069 · Story, ảnh xem một lần và thời hạn đọc nội dung
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: Story dùng bản ghi có hạn của Content, dải riêng và quyền người xem riêng. Media-worker chuyển mã MP4 bất đồng bộ. Ảnh xem một lần chỉ mở trong hội thoại trực tiếp đã chấp nhận và ghi nhận phiên mở đầu tiên. Moderation giữ bản chụp media độc lập giữa lúc xem và lúc dọn.

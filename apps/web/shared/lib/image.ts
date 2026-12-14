@@ -40,3 +40,14 @@ export async function prepareImage(
     bitmap.close();
   }
 }
+
+/**
+ * URL xem trước cho tệp người dùng vừa chọn. Chỉ nhận URL `blob:` do trình duyệt
+ * cấp, để `src` không bao giờ nhận lược đồ khác (ví dụ `javascript:`).
+ */
+export function localPreview(file: Blob): string | undefined {
+  const url = URL.createObjectURL(file);
+  if (url.startsWith('blob:')) return url;
+  URL.revokeObjectURL(url);
+  return undefined;
+}

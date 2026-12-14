@@ -295,6 +295,7 @@ export function registerCampusRoutes(
   register(campusRoutes.map, placeFlag, async (c) => ({
     ...(await map.get(c.school, c.limits.page)),
     scoreScale: placeScale(c.school),
+    basemap: settings.get('campus.map.basemap', { school: c.school }),
   }));
   register(campusRoutes.viewport, placeFlag, async (c, _p, _q, b) => {
     await map.viewport(c.school, b);

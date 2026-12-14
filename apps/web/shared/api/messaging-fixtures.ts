@@ -1,4 +1,4 @@
-import { assetStatus } from './campus-fixtures';
+import { assetStatus, seedAsset } from './campus-fixtures';
 
 // Nhắn tin trong chế độ dữ liệu thử (docs/api/messaging.md, T20b). Giữ trong bộ
 // nhớ của tab; tải lại trang thì về trạng thái đầu.
@@ -14,6 +14,8 @@ type Message = {
   mediaId: string | null;
   createdAt: string;
   clientMessageId?: string;
+  viewOnce?: true;
+  viewOnceState?: 'unopened' | 'opened' | 'expired';
 };
 export type FixturePerson = {
   accountId: string;
@@ -68,7 +70,7 @@ const person = (accountId: string, handle: string, displayName: string) => ({
   displayName,
   avatarMediaId: null,
 });
-const strangers = {
+export const strangers = {
   'demo-friend': person(
     '01948800-0000-7000-8000-00000000b003',
     'thu.ha',
@@ -121,13 +123,27 @@ function seed(
       mutedUntil: null,
       others: [other],
       seen: 3,
-      messages: thread(viewer, other, [
-        [false, 'Ê mai ôn Toán ở thư viện không?', 50],
-        [true, 'Có nè, sau tiết 5 nha', 48],
-        [false, 'Ok, nhớ mang đề thử hôm trước', 47],
-        [false, 'Mình mua trà tắc cho cả nhóm luôn 😆', 5],
-        [false, 'Bạn uống ít đá hay nhiều đá?', 4],
-      ]),
+      messages: [
+        ...thread(viewer, other, [
+          [false, 'Ê mai ôn Toán ở thư viện không?', 50],
+          [true, 'Có nè, sau tiết 5 nha', 48],
+          [false, 'Ok, nhớ mang đề thử hôm trước', 47],
+          [false, 'Mình mua trà tắc cho cả nhóm luôn 😆', 5],
+          [false, 'Bạn uống ít đá hay nhiều đá?', 4],
+        ]),
+        {
+          id: id(7),
+          conversationId: '',
+          seq: 6,
+          senderId: other,
+          kind: 'image',
+          text: null,
+          mediaId: seedAsset(28),
+          createdAt: ago(3),
+          viewOnce: true,
+          viewOnceState: 'unopened',
+        },
+      ],
     }),
     make({
       type: 'group',
@@ -195,12 +211,62 @@ function view(conversation: Conversation) {
   };
 }
 
+// Ảnh xem một lần không bao giờ lộ mã ảnh trong danh sách tin.
 const publicMessage = (message: Message) => ({
   ...message,
+  mediaId: message.viewOnce ? null : message.mediaId,
   clientMessageId: undefined,
 });
 const failure = (status: number, code: string) =>
   Response.json({ code }, { status });
+
+type People = {
+  byUser: (userId: string) => FixturePerson | null;
+  byAccount: (accountId: string) => { userId: string } | null;
+};
+
+/** Trả lời hoặc thả cảm xúc story thành tin nhắn trực tiếp (stories.md). */
+export function fixtureStoryMessage(
+  viewer: string,
+  peer: string,
+  people: People,
+  text: string,
+) {
+  if (!store.has(viewer)) store.set(viewer, seed(viewer, people.byUser));
+  const list = store.get(viewer)!;
+  let conversation = list.find(
+    (item) => item.type === 'direct' && item.peerId === peer,
+  );
+  if (!conversation) {
+    conversation = {
+      id: id(6),
+      type: 'direct',
+      title: null,
+      peerId: peer,
+      peer: people.byUser(peer) ?? undefined,
+      state: 'active',
+      archived: false,
+      mutedUntil: null,
+      seen: 0,
+      messages: [],
+      others: [peer],
+    };
+    list.push(conversation);
+  }
+  const message: Message = {
+    id: id(8),
+    conversationId: conversation.id,
+    seq: (conversation.messages.at(-1)?.seq ?? 0) + 1,
+    senderId: viewer,
+    kind: 'text',
+    text,
+    mediaId: null,
+    createdAt: new Date().toISOString(),
+  };
+  conversation.messages.push(message);
+  conversation.seen = message.seq;
+  return { conversationId: conversation.id, messageId: message.id };
+}
 
 export function fakeMessaging(
   path: string,
@@ -208,10 +274,7 @@ export function fakeMessaging(
   query: URLSearchParams,
   body: Record<string, unknown>,
   viewer: string,
-  people: {
-    byUser: (userId: string) => FixturePerson | null;
-    byAccount: (accountId: string) => { userId: string } | null;
-  },
+  people: People,
 ): Response | null {
   const prefix = '/api/v1/messaging/conversations';
   if (!path.startsWith(prefix)) return null;
@@ -342,6 +405,9 @@ export function fakeMessaging(
       mediaId: body.kind === 'image' ? String(body.mediaId) : null,
       createdAt: new Date().toISOString(),
       clientMessageId: String(body.clientMessageId),
+      ...(body.kind === 'image' && body.viewOnce === true
+        ? { viewOnce: true as const, viewOnceState: 'unopened' as const }
+        : {}),
     };
     conversation.messages.push(message);
     conversation.seen = message.seq;
@@ -357,9 +423,24 @@ export function fakeMessaging(
     Object.assign(message, { kind: 'recalled', text: null, mediaId: null });
     return Response.json(publicMessage(message));
   }
+  const once = /^messages\/([^/]+)\/open-once$/u.exec(action);
+  if (once && method === 'POST') {
+    const message = conversation.messages.find((item) => item.id === once[1]);
+    if (
+      !message?.viewOnce ||
+      message.senderId === viewer ||
+      message.viewOnceState !== 'unopened' ||
+      conversation.type !== 'direct'
+    )
+      return failure(404, 'p1.not_found');
+    message.viewOnceState = 'opened';
+    const url = assetStatus(message.mediaId!)?.variants[0]?.url;
+    return url ? Response.json({ url }) : failure(404, 'p1.not_found');
+  }
   const image = /^messages\/([^/]+)\/image$/u.exec(action);
   if (image && method === 'GET') {
     const message = conversation.messages.find((item) => item.id === image[1]);
+    if (message?.viewOnce) return failure(404, 'p1.not_found');
     const url = message?.mediaId
       ? assetStatus(message.mediaId)?.variants[0]?.url
       : undefined;

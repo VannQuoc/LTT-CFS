@@ -1,6 +1,8 @@
 // Dữ liệu dev cho các tuyến campus (chỉ chạy khi NEXT_PUBLIC_LTT_FIXTURES=1).
 // Hình dạng bám docs/api/campus.md để màn hình chạy y như với gateway thật.
 
+import { fixtureBasemapBase } from '@/shared/config/env';
+
 type Review = {
   id: string;
   version: number;
@@ -213,6 +215,13 @@ export function guestPlace(id: string) {
   return { id, name, hours, priceMin, priceMax, rating, reviewCount };
 }
 
+/** Tạo sẵn một ảnh đã xử lý xong (dùng cho dữ liệu thử của tính năng khác). */
+export function seedAsset(hue: number) {
+  const id = nextId();
+  assets.set(id, { state: 'ready', hue });
+  return id;
+}
+
 export const fixtureStorageHost = 'storage.fixtures.invalid';
 
 export function assetStatus(id: string) {
@@ -259,6 +268,44 @@ export function fakeMedia(path: string, method: string): Response | null {
     ? Response.json(status)
     : Response.json({ code: 'not_found' }, { status: 404 });
 }
+
+type PendingDraft = {
+  categoryId: string;
+  name: string;
+  location: { lat: number; lng: number };
+  priceMin: number;
+  priceMax: number;
+  hours: string;
+  mediaIds: string[];
+};
+let viewport = {
+  west: school.lng - 0.01,
+  south: school.lat - 0.008,
+  east: school.lng + 0.01,
+  north: school.lat + 0.008,
+};
+// Một đề xuất mẫu để màn duyệt quán có dữ liệu ngay khi mở.
+const pending: {
+  id: string;
+  placeId: string | null;
+  status: 'pending';
+  draft: PendingDraft;
+}[] = [
+  {
+    id: uuid(799),
+    placeId: null,
+    status: 'pending',
+    draft: {
+      categoryId: categories[2]!.id,
+      name: 'Xôi gà cô Tư',
+      location: { lat: school.lat + 0.0021, lng: school.lng - 0.0034 },
+      priceMin: 15_000,
+      priceMax: 30_000,
+      hours: '6:00–9:00',
+      mediaIds: [],
+    },
+  },
+];
 
 /** Trả Response nếu đường dẫn thuộc campus, ngược lại trả null. */
 export function fakeCampus(
@@ -328,15 +375,20 @@ export function fakeCampus(
   }
   if (route === '/map')
     return Response.json({
-      viewport: {
-        west: school.lng - 0.01,
-        south: school.lat - 0.008,
-        east: school.lng + 0.01,
-        north: school.lat + 0.008,
-      },
+      viewport,
       categories,
       labels: [],
       scoreScale,
+      ...(fixtureBasemapBase
+        ? {
+            basemap: {
+              tilesUrl: fixtureBasemapBase + '/tiles.pmtiles',
+              assetsUrl: fixtureBasemapBase,
+              maxZoom: 19,
+              focusZoom: 17,
+            },
+          }
+        : {}),
     });
   if (route === '/places/search' && method === 'POST') {
     const filter = body as {
@@ -464,11 +516,33 @@ export function fakeCampus(
       return Response.json({ ok: true });
     }
   }
-  if (route === '/contributions' && method === 'POST')
-    return Response.json({
+  if (route === '/contributions' && method === 'POST') {
+    const input = body as { placeId?: string; draft: PendingDraft };
+    const row = {
       id: uuid(800 + Math.floor(Math.random() * 1000)),
-      placeId: (body as { placeId?: string }).placeId ?? null,
-      status: 'pending',
+      placeId: input.placeId ?? null,
+      status: 'pending' as const,
+    };
+    pending.push({ ...row, draft: input.draft });
+    return Response.json(row);
+  }
+  if (route === '/contributions' && method === 'GET')
+    return Response.json(pending);
+  const decision = /^\/contributions\/([^/]+)\/decision$/u.exec(route);
+  if (decision && method === 'PUT') {
+    const index = pending.findIndex(({ id }) => id === decision[1]);
+    if (index < 0) return notFound();
+    const [row] = pending.splice(index, 1);
+    const outcome = (body as { outcome: 'approved' | 'rejected' }).outcome;
+    return Response.json({
+      id: row!.id,
+      placeId: row!.placeId,
+      status: outcome,
     });
+  }
+  if (route === '/map/viewport' && method === 'PUT') {
+    viewport = body as typeof viewport;
+    return Response.json({ ok: true });
+  }
   return notFound();
 }

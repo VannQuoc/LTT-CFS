@@ -7,6 +7,7 @@ export { canOpenAdmin } from './model/route-access';
 export { useSignOut } from './model/use-sign-out';
 export {
   adminAccess,
+  hasManagedFlag,
   useActingAccount,
   useAdminAccess,
   useManagementScopes,
@@ -27,6 +28,7 @@ export {
   p1Client,
   realtimeClient,
   sessionSync,
+  storyClient,
   userSettingsClient,
   useSessionKeeper,
 } from './model/session-runtime';

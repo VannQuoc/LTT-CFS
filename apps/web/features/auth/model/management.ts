@@ -8,7 +8,7 @@ import { useAccount } from '../components/account-provider';
 import { p1Client } from './session-runtime';
 import { tokenSubject, useSession } from './session';
 
-export { adminAccess } from './admin-access';
+export { adminAccess, hasManagedFlag } from './admin-access';
 export type { AdminAccess } from './admin-access';
 
 /**

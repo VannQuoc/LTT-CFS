@@ -44,6 +44,13 @@ nội dung phiên bản báo cáo, không gồm tác giả.
  "scores":{"clarity":4},"body":"Giải thích dễ hiểu","publishedAt":"2026-12-12T12:00:00.000Z","mine":false}
 ```
 
+`GET /map` trả thêm `basemap` lấy từ config `campus.map.basemap` (theo trường): `tilesUrl` là URL HTTPS tới file PMTiles của vùng quanh trường, `assetsUrl` là thư mục chứa `fonts/{fontstack}/{range}.pbf` và `sprites/v4/{light,dark}`, `maxZoom` là mức phóng tối đa và `focusZoom` là mức zoom khi mở bản đồ vào một điểm. Hai URL rỗng nghĩa là chưa có nền bản đồ, web chỉ hiện danh sách và ô nhập toạ độ. Vùng giới hạn kéo bản đồ đọc từ header của file PMTiles. Cách tạo và tải nền bản đồ ở [runbook](../../ops/runbooks/basemap.md).
+
+```json
+{"basemap":{"tilesUrl":"https://media.example/basemap/ltt-20261214/tiles.pmtiles",
+ "assetsUrl":"https://media.example/basemap/ltt-20261214","maxZoom":19,"focusZoom":17}}
+```
+
 `GET /map` và `GET /places/:id` thêm `scoreScale`. `min` và `max` lấy từ `campus.review.scale`, các trường còn lại lấy từ `campus.places.ratingPolicy`. Điểm gửi là số nguyên cách `min` một bội của `step`. Điểm tổng là tổng điểm chia số đánh giá, làm tròn nửa lên tới `decimals` chữ số thập phân. Khi ít hơn `minReviewCount`, `rating` là `null` và quán không khớp bộ lọc `minRating`. Quy tắc này áp dụng cho chi tiết, tìm kiếm và xem trước. Ví dụ phần điểm trong phản hồi chi tiết.
 
 ```json

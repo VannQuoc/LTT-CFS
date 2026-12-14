@@ -15,6 +15,22 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-14 12:20 +07:00 · claude · claude/project-thread-16cqwa
+- **Task**: Bản đồ tự host cho quán ăn và chọn vị trí bằng chạm.
+- **Đã làm**: config `campus.map.basemap` + `basemap` trong `GET /map`; `features/campus/map` (MapLibre + PMTiles, style tự host); bản đồ ở `/food`, trang quán, `/food/suggest`; trang quản trị duyệt đề xuất quán và đặt vùng nhìn; `tools/basemap/build.mjs` + test; runbook `ops/runbooks/basemap.md`, CORS `ops/r2/public-cors.json`.
+- **Kiểm tra**: turbo lint/typecheck/test/build cho contracts, campus, settings, web đạt; `test:arch`, `agent-kit/check` đạt; `node --test tools/basemap/build.test.mjs` 6/6; chạy thử script với PMTiles tự sinh và go-pmtiles 1.31.2; Playwright 390/1280 với tiles giả: bản đồ, chọn quán, chạm điền toạ độ, duyệt đề xuất, lưu vùng nhìn, 0 lỗi JS.
+- **Quyết định**: D-068.
+- **Tiếp theo**: Chủ dự án chạy script cho vùng quanh trường, tải lên bucket, đặt config (runbook). Đo thời gian mở bản đồ trên 4G sau khi có file thật.
+- **Rủi ro**: Chưa thử với bản dựng Protomaps thật và font thật (máy làm việc không tới được build.protomaps.com); lockfile thêm gói bằng tay quanh mục uWebSockets.js vì không tải được tarball GitHub đó.
+
+## 2026-12-14 11:40 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Giao diện T30: story, ảnh xem một lần, bài tự xoá.
+- **Đã làm**: `story-client.ts` và dữ liệu thử; `features/stories` (dải story, trình xem `/stories/[id]`, tạo `/stories/new`, người đã xem, bạn thân, trả lời và cảm xúc); mục Story trong sheet Tạo; ảnh xem một lần trong khung chat (gửi, mở một lần); chọn mức tự xoá khi đăng bài và nhãn thời gian còn lại trên thẻ; tách `uploadMedia` dùng chung cho ảnh và video.
+- **Kiểm tra**: web lint/typecheck/test (133) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: bảng tin, trình xem, trả lời, tạo story, bạn thân, người đã xem, bài tự xoá, ảnh xem một lần: 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: D-067.
+- **Tiếp theo**: Nghiệm thu khi T30 merge; đọc các trường backend bổ sung.
+- **Rủi ro**: Nhánh backend đang dùng số D-065 cho T30, trùng số với web trên main; cần đổi số khi gộp.
+
 ## 2026-12-14 08:30 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Nối nhắn tin với T20b (tên, avatar, mở chat theo accountId) và realtime T21.
 - **Đã làm**: `realtime-client.ts`, `features/realtime` (kết nối, thứ tự pts, đồng bộ, xác thực lại, kết nối lại, provider trong layout app); khung chat nghe `msg.new`, `msg.recalled`, `receipt`, đang gõ, đang hoạt động; hộp thư tắt hỏi định kỳ khi `live`; tên và avatar người chat, tên người gửi trong nhóm; nút Nhắn tin trên hồ sơ; dữ liệu thử theo T20b.
@@ -220,17 +236,3 @@
 - **Đã làm**: Bảng proxy cho 76 tuyến phiên người dùng và quản trị, kiểm hợp đồng hai chiều, origin Community và log lỗi theo tên sự kiện. Bổ sung tài liệu đường dẫn và giữ thay đổi chưa commit trên `80ed080`.
 - **Kiểm tra**: Turbo 20/20, Gateway 54/54, Contracts 76/76, `test:arch`, `contracts:check`, ma trận nội bộ, stack tĩnh và định dạng bộ nhớ đạt. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM. Context7 trả tài liệu Fastify 5.12.7 gần nhất, đã kiểm tra trên bản 5.12.8 cài trong repo.
 - **Tiếp theo**: Review T12.7b. `X-Act-As` thuộc task đăng bài với tư cách trang ở Content. Consumer cache quyền và khoá người xem thuộc task Gateway. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ thủ công.
-
-## 2026-12-05 03:16 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.7a triển khai Community và seed trường đầu tiên.
-- **Đã làm**: Stack, secret, PostgreSQL, ACL JetStream, migration, rollout và quay lui, staging và CLI seed. Thay đổi chưa commit trên `5133d9a`.
-- **Kiểm tra**: Turbo 20/20 với pnpm 10.32.1 từ cache, kiến trúc, stack tĩnh và kit đạt. PostgreSQL 18.4 trên localhost đạt 53/53 với fixture thay phần khởi động Testcontainers. CLI đã build chạy đúng hai lần dưới role `community_app`. Python deploy đạt 17/17 test không ghi Git. Docker gặp EPERM. Git Bash gặp Win32 error 5 và thiếu ShellCheck.
-- **Quyết định**: D-041 ghi cách provision theo digest đã ký, seed lặp lại và quay lui về 0 replica.
-- **Tiếp theo**: Review, CI xác minh Docker, fixture ký tag và ShellCheck. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ lệnh trực tiếp.
-
-## 2026-12-05 02:54 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.6 sự kiện quyền và khoá người xem, truy vấn cho service.
-- **Đã làm**: Migration 0005, hai subject và publisher outbox, tuyến tính quyền và khoá người xem, test và tài liệu. Thay đổi chưa commit trên `5c84683`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 50/50 bằng fixture chỉ thay bước khởi động Testcontainers. Xác minh trigger giao `NOTIFY` khi commit. `check-nats.mjs` gặp `spawnSync docker EPERM`. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM.
-- **Quyết định**: D-040 ghi trigger, bộ đếm, tuyến `SERVICE` và phần cache hoãn cho consumer. Đã tra Context7 về trigger PostgreSQL 18.
-- **Tiếp theo**: Claude review. CI xác minh Docker. T12.7 cấp quyền publish và cấu hình consumer trên stream `EVENTS`. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ kết quả lệnh trực tiếp.

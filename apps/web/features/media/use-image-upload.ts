@@ -1,11 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mediaClient } from '@/features/auth';
 import type { MediaPurpose } from '@/shared/api/media-client';
 import { P1Error } from '@/shared/api/p1-client';
-import { prepareImage } from '@/shared/lib/image';
-import { waitUntilReady } from './wait';
+import { uploadMedia } from './upload';
 
 export type UploadStatus =
   'preparing' | 'uploading' | 'processing' | 'ready' | 'failed';
@@ -52,18 +50,8 @@ export function useImageUpload(purpose: MediaPurpose, max: number) {
   const run = useCallback(
     async (key: string, file: File) => {
       try {
-        const prepared = await prepareImage(file);
-        patch(key, { status: 'uploading' });
-        const ticket = await mediaClient.ticket(purpose, {
-          size: prepared.blob.size,
-          type: prepared.type,
-        });
-        patch(key, { id: ticket.id });
-        await mediaClient.put(ticket, prepared.blob);
-        patch(key, { status: 'processing' });
-        const done = await waitUntilReady(
-          (id) => mediaClient.asset(id),
-          await mediaClient.complete(ticket.id),
+        const done = await uploadMedia(purpose, file, (stage, id) =>
+          patch(key, { status: stage, ...(id ? { id } : {}) }),
         );
         patch(
           key,

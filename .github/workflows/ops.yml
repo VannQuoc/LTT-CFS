@@ -14,6 +14,7 @@ on:
       - 'services/**'
       - 'tools/check-stack.mjs'
       - 'tools/check-nats.mjs'
+      - 'tools/basemap/**'
       - '*.json'
       - 'pnpm*.yaml'
   push:
@@ -29,6 +30,7 @@ on:
       - 'services/**'
       - 'tools/check-stack.mjs'
       - 'tools/check-nats.mjs'
+      - 'tools/basemap/**'
       - '*.json'
       - 'pnpm*.yaml'
 
@@ -48,6 +50,7 @@ jobs:
           node-version: '26'
           package-manager-cache: false
       - run: node tools/check-stack.mjs --render
+      - run: node --test tools/basemap/build.test.mjs
       - name: Bash syntax and ShellCheck
         run: |
           files=(ops/hosts/linux/*.sh ops/scripts/*.sh ops/scripts/bootstrap-production ops/scripts/settings-cli ops/scripts/grant-platform-admin ops/scripts/provision-content ops/scripts/provision-community ops/scripts/provision-moderation ops/scripts/provision-notification ops/scripts/provision-media ops/scripts/provision-campus ops/scripts/provision-messaging ops/scripts/provision-realtime ops/scripts/provision-erasure-ledger ops/scripts/apply-nats ops/scripts/restore-drill ops/nats/apply.sh ops/deploy/*.sh ops/backup/*.sh ops/images/ltt-pgbackrest ops/images/ltt-restore)
