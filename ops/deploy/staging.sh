@@ -334,7 +334,7 @@ if [[ -n ${candidate_community:-$COMMUNITY_IMAGE} ]]; then
   }
   # seed-cli chạy chung cgroup với Community: giới hạn heap để không đẩy service chạm trần RAM.
   community_seed() {
-    docker exec -e NODE_OPTIONS=--max-old-space-size=24 "$(task_container community)" node dist/seed-cli.js \
+    docker exec -e NODE_OPTIONS=--max-old-space-size=48 "$(task_container community)" node dist/seed-cli.js \
       --school-name 'Trường staging' --school-handle staging_school --confession-handle staging_cfs
   }
   community_memory 'before seed'

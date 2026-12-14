@@ -367,7 +367,7 @@ seed_community() (
     local container
     container=$(task_container community)
     [[ -n $container ]] || fail 'Không tìm thấy task Community đang hoạt động.'
-    docker exec -e NODE_OPTIONS=--max-old-space-size=24 "$container" node dist/seed-cli.js --school-name "THPT Lý Tự Trọng" \
+    docker exec -e NODE_OPTIONS=--max-old-space-size=48 "$container" node dist/seed-cli.js --school-name "THPT Lý Tự Trọng" \
       --school-handle lytutrong --confession-handle lytutrongcfs
   fi
 )
