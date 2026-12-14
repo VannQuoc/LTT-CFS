@@ -103,6 +103,9 @@ const profile = z.object({
   bio: z.string(),
   schoolId: z.string().nullable(),
   socialLinks: z.array(socialLink).optional(),
+  // Ảnh hồ sơ (PR #45). Thiếu khi server cũ hơn.
+  avatarMediaId: z.string().nullable().optional(),
+  bannerMediaId: z.string().nullable().optional(),
 });
 const myProfile = profile.extend({
   handleChangedAt: z.iso.datetime({ offset: true }).nullable(),
@@ -204,6 +207,10 @@ export type Membership = z.output<typeof membership>;
 export type TrendingHashtag = z.output<typeof trending>[number];
 export type SearchPost = z.output<typeof searchPost>;
 export type GuestShare = z.output<typeof guestShare>;
+export type ShareTarget =
+  | { kind: 'profile' | 'post'; id: string }
+  | { kind: 'place'; id: string; schoolId: string };
+export { profile as profileSchema };
 export type CreatePost = {
   body: string;
   anonymous: boolean;
@@ -397,7 +404,12 @@ export function createP1Client(
     myProfile: (signal?: AbortSignal) =>
       read('/community/me/account', myProfile, { signal }),
     updateMyProfile: (
-      body: Partial<Pick<Profile, 'handle' | 'displayName' | 'bio'>>,
+      body: Partial<
+        Pick<
+          Profile,
+          'handle' | 'displayName' | 'bio' | 'avatarMediaId' | 'bannerMediaId'
+        >
+      >,
     ) => read('/community/me/account', myProfile, json(body, 'PUT')),
     profile: (handle: string, signal?: AbortSignal) =>
       read('/community/accounts/by-handle/' + segment(handle), profile, {
@@ -427,7 +439,8 @@ export function createP1Client(
         z.array(accountHit),
         { signal },
       ),
-    shareLink: (target: { kind: 'profile' | 'post'; id: string }) =>
+    /** Link khách xem không cần đăng nhập (F11); 404 khi nội dung không công khai. */
+    shareLink: (target: ShareTarget) =>
       read('/community/guest-shares', guestShare, json(target)),
 
     /** Đọc hết các trang của phạm vi quản lý rồi gộp lại. */

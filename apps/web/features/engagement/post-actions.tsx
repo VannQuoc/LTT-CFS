@@ -37,7 +37,11 @@ export function PostActions({
           {commentCount ? <span>{commentCount}</span> : null}
         </Link>
       )}
-      <ShareButton path={path} title={shareTitle} />
+      <ShareButton
+        path={path}
+        title={shareTitle}
+        target={{ kind: 'post', id: postId }}
+      />
       <span className="actions-end">
         {extra}
         <SaveButton postId={postId} initial={saved} />

@@ -12,6 +12,7 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAccount } from '@/features/auth';
+import { NotificationBell } from '@/features/notifications';
 import { useLocalFixtures } from '@/shared/config/env';
 import { Avatar } from '@/shared/ui';
 import { BrandLink } from '@/shared/ui/brand';
@@ -78,6 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const name =
     (account.status === 'ready' && account.account.displayName) || 'Tôi';
   const meActive = isActive(pathname, meMatch);
+  const notificationsActive = isActive(pathname, ['/notifications']);
 
   return (
     <div className="app-shell">
@@ -86,13 +88,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <header className="app-topbar">
         <BrandLink href="/feed" />
-        <ProgressLink
-          href="/search"
-          className="icon-control"
-          aria-label="Tìm kiếm"
-        >
-          <MagnifyingGlassIcon size={24} aria-hidden="true" />
-        </ProgressLink>
+        <div className="app-topbar-actions">
+          <ProgressLink
+            href="/search"
+            className="icon-control"
+            aria-label="Tìm kiếm"
+          >
+            <MagnifyingGlassIcon size={24} aria-hidden="true" />
+          </ProgressLink>
+          <NotificationBell
+            className="icon-control"
+            active={notificationsActive}
+          />
+        </div>
       </header>
 
       <nav className="app-nav" aria-label="Điều hướng chính">
@@ -129,6 +137,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MagnifyingGlassIcon size={24} aria-hidden="true" />
           <span className="nav-label">Tìm kiếm</span>
         </ProgressLink>
+        <NotificationBell
+          className="nav-link nav-search nav-notifications"
+          label
+          active={notificationsActive}
+        />
       </nav>
 
       <div className="app-main" id="main-content" tabIndex={-1}>

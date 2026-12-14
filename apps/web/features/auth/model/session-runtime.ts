@@ -4,7 +4,11 @@ import { useEffect, useState } from 'react';
 import { gatewayFetch } from '@/shared/api/gateway-fetch';
 import { createCampusClient } from '@/shared/api/campus-client';
 import { createMediaClient } from '@/shared/api/media-client';
+import { createMessagingClient } from '@/shared/api/messaging-client';
+import { createNotificationClient } from '@/shared/api/notification-client';
 import { createP1Client } from '@/shared/api/p1-client';
+import { createRealtimeClient } from '@/shared/api/realtime-client';
+import { createUserSettingsClient } from '@/shared/api/user-settings-client';
 import { createAuthClient } from '../api/auth-client';
 import { getSession, useSession } from './session';
 import {
@@ -24,6 +28,22 @@ export const campusClient = createCampusClient(
   () => getSession()?.accessToken,
 );
 export const mediaClient = createMediaClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const notificationClient = createNotificationClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const messagingClient = createMessagingClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const realtimeClient = createRealtimeClient(
+  gatewayFetch,
+  () => getSession()?.accessToken,
+);
+export const userSettingsClient = createUserSettingsClient(
   gatewayFetch,
   () => getSession()?.accessToken,
 );

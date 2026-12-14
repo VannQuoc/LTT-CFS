@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { p1Client } from '@/features/auth';
 import { P1Error } from '@/shared/api/p1-client';
 import { Button, ErrorState, Input, Skeleton } from '@/shared/ui';
+import { ProfileImages } from './profile-images';
 import { myProfileKey, useMyProfile } from './use-my-profile';
 
 /** Cùng quy tắc với Community (docs/api/community.md); server vẫn là nơi kiểm thật. */
@@ -113,44 +114,47 @@ export function ProfileForm() {
 
   const bio = watch('bio') ?? '';
   return (
-    <form noValidate className="settings-form" onSubmit={onSubmit}>
-      <Input
-        label="Tên hiển thị"
-        autoComplete="nickname"
-        error={errors.displayName?.message}
-        {...register('displayName')}
-      />
-      <Input
-        label="Tên người dùng"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        hint="Đường dẫn trang của bạn là /u/tên-người-dùng. Tên cũ được giữ cho bạn 30 ngày sau khi đổi."
-        error={errors.handle?.message}
-        {...register('handle')}
-      />
-      <div className="field">
-        <label htmlFor={bioId} className="field-label">
-          Giới thiệu
-        </label>
-        <textarea
-          id={bioId}
-          rows={4}
-          className="field-textarea"
-          aria-invalid={errors.bio ? true : undefined}
-          aria-describedby={bioId + '-note'}
-          {...register('bio')}
+    <>
+      <ProfileImages profile={profile.data} />
+      <form noValidate className="settings-form" onSubmit={onSubmit}>
+        <Input
+          label="Tên hiển thị"
+          autoComplete="nickname"
+          error={errors.displayName?.message}
+          {...register('displayName')}
         />
-        <p
-          id={bioId + '-note'}
-          className={errors.bio ? 'field-note is-error' : 'field-note'}
-        >
-          {errors.bio?.message ?? bio.length + '/1000'}
-        </p>
-      </div>
-      <Button type="submit" pending={isSubmitting} disabled={!isDirty}>
-        Lưu hồ sơ
-      </Button>
-    </form>
+        <Input
+          label="Tên người dùng"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          hint="Đường dẫn trang của bạn là /u/tên-người-dùng. Tên cũ được giữ cho bạn 30 ngày sau khi đổi."
+          error={errors.handle?.message}
+          {...register('handle')}
+        />
+        <div className="field">
+          <label htmlFor={bioId} className="field-label">
+            Giới thiệu
+          </label>
+          <textarea
+            id={bioId}
+            rows={4}
+            className="field-textarea"
+            aria-invalid={errors.bio ? true : undefined}
+            aria-describedby={bioId + '-note'}
+            {...register('bio')}
+          />
+          <p
+            id={bioId + '-note'}
+            className={errors.bio ? 'field-note is-error' : 'field-note'}
+          >
+            {errors.bio?.message ?? bio.length + '/1000'}
+          </p>
+        </div>
+        <Button type="submit" pending={isSubmitting} disabled={!isDirty}>
+          Lưu hồ sơ
+        </Button>
+      </form>
+    </>
   );
 }
