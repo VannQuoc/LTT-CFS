@@ -30,6 +30,11 @@ import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { z } from 'zod';
 import { ReceiptBuffer } from './application/receipt-buffer.js';
 import { registerMessagingRoutes } from './http/routes.js';
+import { registerMessagingEvidence } from './infrastructure/evidence.js';
+import {
+  moderationCaseClosed,
+  moderationCaseClosedPayload,
+} from '@ltt/contracts';
 import {
   eraseMessagingUser,
   messagingErasureConsumer,
@@ -123,6 +128,13 @@ export function createMessagingService(
         recallMinutes: settings.get('messaging.message.recallMinutes'),
         receiptMs: settings.get('messaging.receipt.flush').coalesceMs,
         receiptCapacity: settings.get('messaging.receipt.flush').capacity,
+        once: {
+          enabled: settings.get('release.viewOnce'),
+          days: settings.get('messaging.viewOnce.unopenedDays'),
+          reportHours: settings.get('messaging.viewOnce.reportHours'),
+          retrySeconds: settings.get('messaging.viewOnce.retrySeconds'),
+          graceMinutes: settings.get('messaging.viewOnce.expiryGraceMinutes'),
+        },
       }),
       async (actorId, userIds) =>
         (
@@ -143,19 +155,21 @@ export function createMessagingService(
           return false;
         }
       },
-      async (ownerId, targetId, mediaId) =>
+      async (ownerId, targetId, mediaId, expiresAt) =>
         (
           await call(mediaServiceRoutes.reserveMessage, mediaAccepted, {
             ownerId,
             targetId,
             assets: [mediaId],
+            ...(expiresAt && { expiresAt, purpose: 'view_once' }),
           })
         ).accepted,
-      async (targetId, mediaId) =>
+      async (targetId, mediaId, viewOnceUntil) =>
         (
           await call(mediaServiceRoutes.messageImage, mediaMessageImageResult, {
             targetId,
             mediaId,
+            ...(viewOnceUntil && { viewOnceUntil }),
           })
         ).url ?? undefined,
       receiptBuffer,
@@ -189,10 +203,16 @@ export function createMessagingService(
   const maintenance = store(globalThis.crypto.randomUUID());
   return {
     routes(server) {
+      const verifyService = createServiceTokenVerifier(serviceName, signingKey);
+      registerMessagingEvidence(server, db, verifyService, {
+        origin: origins.media,
+        key: options.SERVICE_SIGNING_KEY,
+        timeout: () => settings.get('ops.serviceHttp.timeoutMs'),
+      });
       registerMessagingRoutes(
         server,
         store,
-        createServiceTokenVerifier(serviceName, signingKey),
+        verifyService,
         createAccessTokenVerifier({
           keyFor: signingKey,
           issuer: 'identity',
@@ -243,6 +263,21 @@ export function createMessagingService(
           },
         }),
       );
+      track(
+        runDurableConsumer(connection, {
+          ...consumer,
+          name: 'messaging-moderation',
+          handle: async (event, subject) => {
+            if (subject === `evt.${moderationCaseClosed}`) {
+              const closed = moderationCaseClosedPayload.parse(event.payload);
+              if (closed.targetType === 'message')
+                await db.execute(
+                  sql`DELETE FROM message_evidence_holds WHERE case_id = ${closed.caseId}`,
+                );
+            }
+          },
+        }),
+      );
       if (options.EXPORT_STORE)
         track(
           runExportParticipant(
@@ -288,6 +323,20 @@ export function createMessagingService(
             await delay(
               settings.get('messaging.retention.pollMinutes') *
                 millisecondsPerMinute,
+              undefined,
+              { signal },
+            );
+          }
+        })(),
+      );
+      track(
+        (async () => {
+          while (!signal.aborted) {
+            await maintenance
+              .purgeOnce(settings.get('messaging.receipt.flush').batchSize)
+              .catch(failed);
+            await delay(
+              settings.get('messaging.viewOnce.pollSeconds') * 1_000,
               undefined,
               { signal },
             );

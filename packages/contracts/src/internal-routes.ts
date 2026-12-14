@@ -1,4 +1,5 @@
 import { campusRoutes } from './campus-wire.js';
+import { storyDirectMessageRoute, storyRoutes } from './story-wire.js';
 import {
   realtimeEventAudienceRoute,
   realtimeRoutes,
@@ -11,6 +12,7 @@ import {
 import { mediaRoutes, mediaServiceRoutes } from './media-wire.js';
 import {
   moderationContentRoutes,
+  messagingModerationRoutes,
   campusModerationRoutes,
   moderationRoutes,
 } from './moderation-wire.js';
@@ -106,6 +108,9 @@ export const internalRoutes = defineInternalRoutes([
   ...Object.values(communityRoutes),
   ...Object.values(campusRoutes),
   ...Object.values(messagingRoutes),
+  ...Object.values(storyRoutes),
+  ...Object.values(messagingModerationRoutes),
+  storyDirectMessageRoute,
   ...Object.values(realtimeRoutes),
   realtimeEventAudienceRoute,
   realtimeTypingAudienceRoute,

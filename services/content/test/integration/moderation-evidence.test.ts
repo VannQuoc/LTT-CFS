@@ -3,11 +3,13 @@ import { readdir, readFile } from 'node:fs/promises';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { eraseUser } from '../../src/modules/erasure/infrastructure/pg-erasure.js';
 import { PgEvidence } from '../../src/modules/moderation/infrastructure/pg-evidence.js';
 import { PgPosts } from '../../src/modules/posts/infrastructure/pg-posts.js';
 import { PgComments } from '../../src/modules/comments/infrastructure/pg-comments.js';
+import { Stories } from '../../src/modules/stories/store.js';
+import { publicViewer } from '../../src/modules/posts/infrastructure/audience.js';
 
 let db: ServiceDatabase;
 let evidence: PgEvidence;
@@ -61,6 +63,138 @@ function close(
     payload: { targetId, caseId, targetType: 'post', outcome, closedAt },
   };
 }
+
+it('chỉ chủ thấy danh sách người xem, vòng story phản ánh lượt xem và báo cáo giữ file qua hạn', async () => {
+  const author = randomUUID(),
+    friend = randomUUID(),
+    outsider = randomUUID();
+  const accounts = new Map<string, string>(
+    [author, friend, outsider].map((id) => [id, randomUUID()]),
+  );
+  const blocked = new Set<string>();
+  const viewer = async (actor: string) => ({
+    ...publicViewer,
+    accountId: accounts.get(actor) ?? null,
+    blockedUserIds: actor === friend && blocked.has(author) ? [author] : [],
+  });
+  const asset = vi.fn(async () => ({
+    url: 'https://media.example.test/image',
+  }));
+  const media = {
+    reserveStory: vi.fn(async () => true),
+    storyAsset: asset,
+    reserve: vi.fn(async () => true),
+    hold: vi.fn(async () => true),
+    evidence: vi.fn(async () => []),
+  };
+  const stories = new Stories(db, viewer, media, () => ({
+    hours: 24,
+    page: 10,
+    maximum: 10,
+    friends: 10,
+    text: 100,
+  }));
+  await stories.setFriends(author, [friend]);
+  const story = await stories.create(author, {
+    audience: 'close_friends',
+    mediaId: randomUUID(),
+    overlay: { text: 'Chào bạn', style: 'handwritten', background: 'pill' },
+  });
+  await expect(stories.read(outsider, story.id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  expect((await stories.rings(friend)).items).toContainEqual(
+    expect.objectContaining({ authorId: story.authorId, unseen: true }),
+  );
+  await stories.markViewed(friend, story.id);
+  await stories.markViewed(friend, story.id);
+  expect((await stories.rings(friend)).items).toContainEqual(
+    expect.objectContaining({ authorId: story.authorId, unseen: false }),
+  );
+  expect((await stories.viewers(author, story.id)).items).toHaveLength(1);
+  await expect(stories.viewers(friend, story.id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  blocked.add(author);
+  await expect(stories.read(friend, story.id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  blocked.clear();
+  expect(
+    (await posts.list(friend, undefined, 20)).some(
+      ({ post }) => post.id === story.id,
+    ),
+  ).toBe(false);
+  const hold = new PgEvidence(db, media, viewer);
+  const target = { targetType: 'post', targetId: story.id } as const;
+  const caseId = randomUUID();
+  await db.execute(
+    sql`UPDATE posts SET expires_at = now() - interval '1 minute' WHERE id = ${story.id}`,
+  );
+  await expect(stories.asset(friend, story.id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  expect(asset).not.toHaveBeenCalled();
+  expect(
+    (await stories.rings(friend)).items.some(
+      ({ authorId }) => authorId === story.authorId,
+    ),
+  ).toBe(false);
+  expect(
+    await hold.hold({ ...target, caseId, reporterId: friend, version: 1 }),
+  ).toMatchObject({ available: true });
+  await db.execute(
+    sql`UPDATE posts SET expires_at = now() - interval '90 minutes' WHERE id = ${story.id}`,
+  );
+  await hold.purge(limits);
+  expect(
+    await db.execute(sql`SELECT 1 FROM posts WHERE id = ${story.id}`),
+  ).toHaveLength(1);
+  await hold.release(close(story.id, caseId, 'no_violation'), 180);
+  await hold.purge(limits);
+  expect(
+    await db.execute(sql`SELECT 1 FROM posts WHERE id = ${story.id}`),
+  ).toEqual([]);
+});
+
+it('bài tự xoá biến mất khi vừa đến hạn và bị xoá cứng trong giờ thứ hai', async () => {
+  const writer = randomUUID();
+  const expiring = new PgPosts(
+    db,
+    () => 60,
+    undefined,
+    undefined,
+    undefined,
+    () => 0,
+    () => 1,
+  );
+  const post = await expiring.create(
+    writer,
+    { body: 'T30-expires', anonymous: false, expiry: 'hour' },
+    'Chủ bài',
+  );
+  expect(post.expiresAt).toBeDefined();
+  await db.execute(
+    sql`UPDATE posts SET expires_at = now() WHERE id = ${post.id}`,
+  );
+  expect(await expiring.read(writer, post.id)).toBeUndefined();
+  expect(await expiring.search(writer, 'T30-expires', 10)).toEqual([]);
+  await evidence.purge(limits);
+  expect(
+    await db.execute(sql`SELECT 1 FROM posts WHERE id = ${post.id}`),
+  ).toHaveLength(1);
+  await db.execute(
+    sql`UPDATE posts SET expires_at = now() - interval '90 minutes' WHERE id = ${post.id}`,
+  );
+  await evidence.purge(limits);
+  expect(
+    await db.execute(sql`SELECT 1 FROM posts WHERE id = ${post.id}`),
+  ).toEqual([]);
+  expect(
+    await db.execute(sql`SELECT 1 FROM outbox WHERE subject = 'content.item.expired.v1'
+    AND envelope->>'entity_id' = ${post.id}`),
+  ).toHaveLength(1);
+});
 
 it('ghim đúng phiên bản, giữ qua hết hạn và xoá bài, không chứa liên kết tác giả ẩn danh', async () => {
   const post = await posts.create(

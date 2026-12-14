@@ -41,6 +41,7 @@ const labels: Readonly<Record<string, string>> = {
   serviceHttp: 'HTTP nội bộ',
   settings: 'Cấu hình',
   staging: 'Môi trường thử',
+  story: 'Story',
   sync: 'Đồng bộ',
   throttle: 'Giới hạn tần suất',
   typing: 'Đang gõ',

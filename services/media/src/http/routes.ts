@@ -129,7 +129,8 @@ export function registerMediaRoutes(
           body.ownerId,
           body.targetId,
           body.assets,
-          'message',
+          body.purpose === 'view_once' ? 'view_once' : 'message',
+          body.expiresAt,
         ),
       }),
   );
@@ -139,7 +140,20 @@ export function registerMediaRoutes(
     mediaMessageImageInput,
     async (_, __, body) =>
       mediaMessageImageResult.parse(
-        await media.messageImage(body.targetId, body.mediaId),
+        await media.messageImage(
+          body.targetId,
+          body.mediaId,
+          body.viewOnceUntil,
+        ),
+      ),
+  );
+  register(
+    mediaServiceRoutes.storyAsset,
+    undefined,
+    mediaMessageImageInput,
+    async (_, __, body) =>
+      mediaMessageImageResult.parse(
+        await media.storyAsset(body.targetId, body.mediaId),
       ),
   );
   register(
@@ -148,7 +162,13 @@ export function registerMediaRoutes(
     mediaPostInput,
     async (_, __, body) =>
       mediaAccepted.parse({
-        accepted: await media.reserve(body.ownerId, body.targetId, body.assets),
+        accepted: await media.reserve(
+          body.ownerId,
+          body.targetId,
+          body.assets,
+          body.purpose === 'story' ? 'story' : 'post',
+          body.expiresAt,
+        ),
       }),
   );
   register(

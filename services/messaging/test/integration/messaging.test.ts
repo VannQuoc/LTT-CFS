@@ -51,6 +51,17 @@ beforeAll(async () => {
         ),
       ),
     );
+    await db.execute(
+      sql.raw(
+        await readFile(
+          new URL(
+            '../../src/db/migrations/0002_view_once.sql',
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ),
+    );
     return () => cleanup.disposeAsync();
   } catch (error) {
     await cleanup.disposeAsync();
@@ -74,6 +85,13 @@ function fixture(profiles?: ConstructorParameters<typeof MessagingStore>[7]) {
       recallMinutes: 15,
       receiptMs: 1500,
       receiptCapacity: 100,
+      once: {
+        enabled: true,
+        days: 7,
+        reportHours: 24,
+        retrySeconds: 60,
+        graceMinutes: 60,
+      },
     }),
     async (_, users) =>
       users.map((userId) => ({
@@ -146,6 +164,64 @@ it('mở chat từ accountId và chỉ gắn hồ sơ vào đúng hội thoại'
   await expect(
     store.create(alice, { type: 'direct', accountId: randomUUID() }),
   ).rejects.toMatchObject({ code: 'p1.forbidden' });
+});
+
+it('ảnh xem một lần chỉ mở trên phiên đầu tiên và giữ bản đang làm bằng chứng', async () => {
+  const { store, alice, bob, direct, mode } = fixture();
+  const { id } = await direct();
+  const image = await store.send(alice, id, {
+    kind: 'image',
+    mediaId: randomUUID(),
+    viewOnce: true,
+    clientMessageId: randomUUID(),
+  });
+  expect(image).toMatchObject({ viewOnce: true, mediaId: null });
+  const session = randomUUID();
+  await expect(store.image(bob, id, image.id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  await expect(
+    store.openOnce(alice, session, id, image.id),
+  ).rejects.toMatchObject({ code: 'p1.not_found' });
+  mode.blocked = true;
+  await expect(
+    store.openOnce(bob, session, id, image.id),
+  ).rejects.toMatchObject({ code: 'p1.forbidden' });
+  mode.blocked = false;
+  const results = await Promise.allSettled([
+    store.openOnce(bob, session, id, image.id),
+    store.openOnce(bob, randomUUID(), id, image.id),
+  ]);
+  expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(
+    1,
+  );
+  const [lease] = await db.execute<{ session: string }>(
+    sql`SELECT view_once_session_id AS session FROM messages WHERE id = ${image.id}`,
+  );
+  expect(
+    await store.openOnce(bob, lease!.session, id, image.id),
+  ).toHaveProperty('url');
+  await db.execute(sql`UPDATE messages SET view_once_expires_at = now() - interval '90 minutes',
+    view_once_delete_at = now() - interval '30 minutes' WHERE id = ${image.id}`);
+  await expect(
+    store.openOnce(bob, lease!.session, id, image.id),
+  ).rejects.toMatchObject({ code: 'p1.not_found' });
+  expect((await store.messages(bob, id, 10)).items).toEqual([]);
+  const caseId = randomUUID();
+  await db.execute(
+    sql`INSERT INTO message_evidence_holds VALUES (${caseId}, ${image.id})`,
+  );
+  await store.purgeOnce(10);
+  expect(
+    await db.execute(sql`SELECT 1 FROM messages WHERE id = ${image.id}`),
+  ).toHaveLength(1);
+  await db.execute(
+    sql`DELETE FROM message_evidence_holds WHERE case_id = ${caseId}`,
+  );
+  await store.purgeOnce(10);
+  expect(
+    await db.execute(sql`SELECT 1 FROM messages WHERE id = ${image.id}`),
+  ).toEqual([]);
 });
 
 it('cấp seq liên tục khi gửi đồng thời và trả cùng bản ghi khi gửi lại', async () => {

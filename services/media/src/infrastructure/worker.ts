@@ -2,6 +2,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from '@ltt/db-kit';
 import type { DbSession } from '@ltt/db-kit';
 import { processImage, RejectedImage } from './images.js';
+import { processVideo } from './video.js';
+import { filename } from './pg-media.js';
+import { createHash } from 'node:crypto';
 import type { Asset, Job, PgMedia } from './pg-media.js';
 
 async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
@@ -38,6 +41,38 @@ async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
     );
     if (body.byteLength !== ticket.max_bytes)
       throw new RejectedImage('Dung lượng không khớp.');
+    if (ticket.content_type === 'video/mp4') {
+      const limits = media.settings.video?.();
+      if (
+        asset.purpose !== 'story' ||
+        !limits?.enabled ||
+        body.length > limits.bytes ||
+        media.settings.scannerEnabled()
+      )
+        throw new RejectedImage('Video hiện không được tiếp nhận.');
+      const video = await processVideo(body, limits);
+      const hash = createHash('sha256').update(body).digest('hex');
+      const [blocked] = await tx.execute(
+        sql`SELECT 1 FROM media_blocklist WHERE content_hash = ${hash}`,
+      );
+      if (blocked) throw new RejectedImage('Video thuộc danh sách chặn.');
+      const variant = {
+        suffix: video.width,
+        width: video.width,
+        height: video.height,
+        extension: 'mp4' as const,
+      };
+      await storage.putObject(
+        filename(asset.object_key, variant),
+        video.body,
+        { contentType: 'video/mp4' },
+        media.signal(),
+      );
+      await tx.execute(sql`UPDATE media_assets SET status = 'ready', content_hash = ${hash},
+        variants = ${JSON.stringify([variant])}::jsonb, scan_status = 'skipped' WHERE id = ${asset.id}`);
+      await clearUpload();
+      return;
+    }
     result = await processImage(
       body,
       ticket.content_type,
@@ -89,7 +124,7 @@ async function removeObjects(media: PgMedia, job: Job) {
   const { object_key, pool_id, variants, upload } = job.payload;
   const signal = media.signal();
   if (upload) await media.stores.private.deleteObject(upload, signal);
-  const keys = variants.map(({ suffix }) => `${object_key}/${suffix}.webp`);
+  const keys = variants.map((variant) => filename(object_key, variant));
   for (const key of keys) await media.stores[pool_id].deleteObject(key, signal);
   if (pool_id === 'public' && keys.length)
     await media.cdn.purge(
@@ -105,7 +140,7 @@ export async function runMediaJob(media: PgMedia, failed: () => void) {
     if (!lock?.acquired) return false;
     const [job] =
       await tx.execute<Job>(sql`SELECT * FROM media_jobs WHERE available_at <= now()
-      ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`);
+      ORDER BY (kind = 'process'), available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`);
     if (!job) {
       await media.confirmErasures(tx);
       return false;

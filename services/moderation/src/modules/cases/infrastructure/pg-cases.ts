@@ -25,7 +25,7 @@ type RuleList = (schoolId: string | null) => readonly ModerationRule[];
 type Tx = Pick<ServiceDatabase, 'execute'>;
 export type CaseRow = {
   id: string;
-  target_type: 'post' | 'comment' | 'teacher_review';
+  target_type: 'post' | 'comment' | 'teacher_review' | 'message';
   target_id: string;
   target_version: number;
   tier: Scope['tier'];
@@ -48,6 +48,7 @@ const visibilityFlags = {
   post: 'MANAGE_POSTS',
   comment: 'MANAGE_COMMENTS',
   teacher_review: 'MODERATE_REPORTS',
+  message: 'MODERATE_REPORTS',
 } as const;
 const visibilityPermission = (row: CaseRow) => visibilityFlags[row.target_type];
 

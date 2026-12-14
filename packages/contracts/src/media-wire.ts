@@ -27,7 +27,7 @@ export const mediaTicketInput = z.strictObject({
     'campus',
   ]),
   bytes: z.int().positive(),
-  type: mediaType,
+  type: z.union([mediaType, z.literal('video/mp4')]),
 });
 export const mediaAssetIds = z
   .array(z.uuid())
@@ -37,6 +37,8 @@ export const mediaPostInput = z.strictObject({
   targetId: z.uuid(),
   ownerId: z.uuid(),
   assets: mediaAssetIds,
+  expiresAt: z.iso.datetime().optional(),
+  purpose: z.enum(['story', 'view_once']).optional(),
 });
 export const mediaHoldInput = z.strictObject({
   caseId: z.uuid(),
@@ -47,6 +49,7 @@ export const mediaAccepted = z.strictObject({ accepted: z.boolean() });
 export const mediaMessageImageInput = z.strictObject({
   targetId: z.uuid(),
   mediaId: z.uuid(),
+  viewOnceUntil: z.iso.datetime().optional(),
 });
 export const mediaMessageImageResult = z.strictObject({
   url: z.url().nullable(),
@@ -119,6 +122,13 @@ export const campusMediaRemoved = 'campus.place.media.removed.v1';
 export const campusMediaTarget = z.strictObject({ targetId: z.uuid() });
 
 export const mediaServiceRoutes = {
+  storyAsset: {
+    method: 'POST',
+    path: '/internal/v1/media/story-asset',
+    target: 'media',
+    permission: 'SERVICE',
+    callers: ['content'],
+  },
   reserveMessage: {
     method: 'POST',
     path: '/internal/v1/media/message-reservations',
@@ -166,14 +176,14 @@ export const mediaServiceRoutes = {
     path: '/internal/v1/media/holds',
     permission: 'SERVICE',
     target: 'media',
-    callers: ['content'],
+    callers: ['content', 'messaging'],
   },
   evidence: {
     method: 'POST',
     path: '/internal/v1/media/evidence',
     permission: 'SERVICE',
     target: 'media',
-    callers: ['content'],
+    callers: ['content', 'messaging'],
   },
 } as const;
 export const mediaEvidenceResult = z.array(status);

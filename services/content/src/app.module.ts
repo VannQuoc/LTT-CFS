@@ -40,6 +40,11 @@ import { registerPostDiscovery } from './modules/posts/http/discovery-routes.js'
 import { registerGuestPostPreview } from './modules/posts/http/guest-preview.js';
 import { contentRoute } from './internal-route.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
+import {
+  createStoryMessagingClient,
+  registerStoryRoutes,
+} from './modules/stories/routes.js';
+import { Stories } from './modules/stories/store.js';
 import { createManagerLookup } from './modules/posts/infrastructure/community.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
 import {
@@ -91,7 +96,9 @@ export function createContentService(
       )
     : undefined;
   const audience = createPostAudienceClient(options, timeoutMs);
-  const evidence = new PgEvidence(database, media, audience.lookup);
+  const evidence = new PgEvidence(database, media, audience.lookup, () =>
+    settings.get('content.cleanup.expiryGraceHours'),
+  );
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
@@ -107,6 +114,23 @@ export function createContentService(
         issuer: 'identity',
         audience: 'ltt',
       });
+      if (media)
+        registerStoryRoutes(
+          contentRoute(server, { verifyService, verifyAccess }),
+          new Stories(database, audience.lookup, media, () => ({
+            hours: settings.get('retention.storyHours'),
+            page: settings.get('content.story.pageSize'),
+            maximum: settings.get('content.story.maxPerAuthor'),
+            friends: settings.get('content.story.closeFriendsLimit'),
+            text: settings.get('content.story.overlayLength'),
+          })),
+          () => settings.get('release.stories'),
+          createStoryMessagingClient(
+            options.MESSAGING_ORIGIN ?? 'http://messaging:3000',
+            options.SERVICE_SIGNING_KEY,
+            timeoutMs,
+          ),
+        );
       registerContentNotificationRoute(
         server,
         database,
@@ -134,6 +158,7 @@ export function createContentService(
         mentions,
         audience.lookup,
         () => settings.get('content.hashtag.maxPerPost'),
+        (choice) => settings.get('content.post.expiryHours')[choice],
       );
       registerPostDiscovery(
         contentRoute(server, { verifyService, verifyAccess }),

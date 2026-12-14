@@ -227,11 +227,29 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/messages` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/messages/:messageId/recall` | `OWN_SESSION` | `gateway` |
 | `messaging` | `GET /internal/v1/messaging/conversations/:conversationId/messages/:messageId/image` | `OWN_SESSION` | `gateway` |
+| `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/messages/:messageId/open-once` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/receipts` | `OWN_SESSION` | `gateway` |
 | `messaging` | `GET /internal/v1/messaging/conversations/:conversationId/receipts` | `OWN_SESSION` | `gateway` |
 | `messaging` | `PATCH /internal/v1/messaging/conversations/:conversationId` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/request` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/leave` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/stories` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/stories` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/stories/authors/:id` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/stories/:id` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/stories/:id/views` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/stories/:id/viewers` | `OWN_SESSION` | `gateway` |
+| `content` | `PUT /internal/v1/stories/close-friends` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/stories/close-friends` | `OWN_SESSION` | `gateway` |
+| `content` | `GET /internal/v1/stories/:id/media` | `OWN_SESSION` | `gateway` |
+| `content` | `POST /internal/v1/stories/:id/interactions` | `OWN_SESSION` | `gateway` |
+| `messaging` | `POST /internal/v1/messaging/moderation/version` | `SERVICE` | `moderation` |
+| `messaging` | `POST /internal/v1/messaging/moderation/hold` | `SERVICE` | `moderation` |
+| `messaging` | `POST /internal/v1/messaging/moderation/evidence` | `SERVICE` | `moderation` |
+| `messaging` | `POST /internal/v1/messaging/moderation/subject` | `SERVICE` | `moderation` |
+| `messaging` | `POST /internal/v1/messaging/moderation/sanction-subject` | `SERVICE` | `moderation` |
+| `messaging` | `POST /internal/v1/messaging/moderation/visibility` | `SERVICE` | `moderation` |
+| `messaging` | `POST /internal/v1/messaging/story-interaction` | `SERVICE` | `content` |
 | `realtime` | `POST /internal/v1/realtime/tickets` | `OWN_SESSION` | `gateway` |
 | `messaging` | `GET /internal/v1/messaging/realtime/sync` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/realtime/event` | `SERVICE` | `realtime` |
@@ -263,14 +281,15 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `media` | `POST /internal/v1/media/tickets` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/tickets/:id/complete` | `OWN_SESSION` | `gateway` |
 | `media` | `GET /internal/v1/media/assets/:id` | `OWN_SESSION` | `gateway` |
+| `media` | `POST /internal/v1/media/story-asset` | `SERVICE` | `content` |
 | `media` | `POST /internal/v1/media/message-reservations` | `SERVICE` | `messaging` |
 | `media` | `POST /internal/v1/media/message-image` | `SERVICE` | `messaging` |
 | `media` | `POST /internal/v1/media/profile/reserve` | `SERVICE` | `gateway` |
 | `media` | `POST /internal/v1/media/campus/reservations` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/campus/photos` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/post-reservations` | `SERVICE` | `content` |
-| `media` | `POST /internal/v1/media/holds` | `SERVICE` | `content` |
-| `media` | `POST /internal/v1/media/evidence` | `SERVICE` | `content` |
+| `media` | `POST /internal/v1/media/holds` | `SERVICE` | `content`, `messaging` |
+| `media` | `POST /internal/v1/media/evidence` | `SERVICE` | `content`, `messaging` |
 | `moderation` | `GET /internal/v1/moderation/rules` | `OWN_SESSION` | `gateway` |
 | `moderation` | `GET /internal/v1/moderation/version` | `OWN_SESSION` | `gateway` |
 | `moderation` | `POST /internal/v1/moderation/reports` | `OWN_SESSION` | `gateway` |

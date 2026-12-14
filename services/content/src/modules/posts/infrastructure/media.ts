@@ -2,6 +2,7 @@ import {
   internalRoutes,
   mediaAccepted,
   mediaEvidenceResult,
+  mediaMessageImageResult,
   mediaServiceRoutes,
 } from '@ltt/contracts';
 import type { z } from 'zod';
@@ -37,13 +38,37 @@ export function createMediaClient(
     return schema.parse(await response.json());
   }
   return {
-    evidence: (caseId: string) =>
-      call(mediaServiceRoutes.evidence, { caseId }, mediaEvidenceResult),
-    reserve: async (ownerId: string, targetId: string, assets: string[]) =>
+    storyAsset: (targetId: string, mediaId: string) =>
+      call(
+        mediaServiceRoutes.storyAsset,
+        { targetId, mediaId },
+        mediaMessageImageResult,
+      ),
+    reserveStory: async (
+      ownerId: string,
+      targetId: string,
+      asset: string,
+      expiresAt: string,
+    ) =>
       (
         await call(
           mediaServiceRoutes.reserve,
-          { ownerId, targetId, assets },
+          { ownerId, targetId, assets: [asset], expiresAt, purpose: 'story' },
+          mediaAccepted,
+        )
+      ).accepted,
+    evidence: (caseId: string) =>
+      call(mediaServiceRoutes.evidence, { caseId }, mediaEvidenceResult),
+    reserve: async (
+      ownerId: string,
+      targetId: string,
+      assets: string[],
+      expiresAt?: string,
+    ) =>
+      (
+        await call(
+          mediaServiceRoutes.reserve,
+          { ownerId, targetId, assets, ...(expiresAt && { expiresAt }) },
           mediaAccepted,
         )
       ).accepted,

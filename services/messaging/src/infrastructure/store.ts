@@ -35,6 +35,13 @@ type Policy = SettingValue<'messaging.conversation.limits'> & {
   recallMinutes: number;
   receiptMs: number;
   receiptCapacity: number;
+  once?: {
+    enabled: boolean;
+    days: number;
+    reportHours: number;
+    retrySeconds: number;
+    graceMinutes: number;
+  };
 };
 type Access = {
   state: 'incoming' | 'outgoing' | 'active' | 'left' | 'rejected';
@@ -56,7 +63,8 @@ function requireValue<T>(value: T, code: P1ProblemCode): asserts value {
 const commonMessage = sql`id, conversation_id AS "conversationId", seq, sender_id AS "senderId",
   CASE WHEN recalled_at IS NOT NULL THEN 'recalled' ELSE kind END AS kind,
   CASE WHEN recalled_at IS NULL THEN body END AS text,
-  CASE WHEN recalled_at IS NULL THEN media_id END AS "mediaId",
+  CASE WHEN recalled_at IS NULL AND view_once_expires_at IS NULL THEN media_id END AS "mediaId",
+  CASE WHEN view_once_expires_at IS NOT NULL THEN true END AS "viewOnce",
   to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"`;
 const activityTime = sql`coalesce(m.left_at, CASE WHEN m.state = 'incoming' AND c.type = 'group'
     THEN m.joined_at ELSE c.updated_at END)`;
@@ -71,6 +79,8 @@ const commonConversation = sql`c.id, c.type, c.title,
   m.archived, m.state, to_char(m.muted_until AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "mutedUntil",
   (SELECT count(*)::int FROM messages x WHERE x.conversation_id = c.id
     AND x.sender_id IS DISTINCT FROM m.user_id AND x.recalled_at IS NULL
+    AND NOT x.view_once_hidden
+    AND (x.view_once_expires_at IS NULL OR x.view_once_expires_at > statement_timestamp())
     AND x.seq > m.read_seq
     AND x.seq <= ${visibleSequence}) AS unread`;
 
@@ -120,10 +130,12 @@ export class MessagingStore {
     actor: string,
     message: string,
     media: string,
+    expiresAt?: string,
   ) => Promise<boolean>;
   private readonly readImage: (
     message: string,
     media: string,
+    viewOnceUntil?: string,
   ) => Promise<string | undefined>;
 
   constructor(
@@ -392,6 +404,7 @@ export class MessagingStore {
       return { items: [], nextSeq: null };
     const rows = await this.db.execute(sql`SELECT ${commonMessage} FROM messages
       WHERE conversation_id = ${id} AND seq <= ${leftSeq ?? lastSeq}
+      AND (view_once_expires_at IS NULL OR (view_once_expires_at > statement_timestamp() AND NOT view_once_hidden))
       ${before !== undefined ? sql`AND seq < ${before}` : sql``}
       ${after !== undefined ? sql`AND seq > ${after}` : sql``}
       ORDER BY seq ${after === undefined ? sql`DESC` : sql`ASC`} LIMIT ${limit + 1}`);
@@ -420,6 +433,15 @@ export class MessagingStore {
         'p1.forbidden',
       );
       const limits = this.policy();
+      const viewOnce = input.kind === 'image' && input.viewOnce === true;
+      const once = limits.once;
+      if (viewOnce)
+        requireValue(
+          once?.enabled &&
+            access.type === 'direct' &&
+            access.state === 'active',
+          'p1.forbidden',
+        );
       requireValue(
         access.state !== 'outgoing' || access.lastSeq < limits.requestMessages,
         'p1.forbidden',
@@ -438,16 +460,31 @@ export class MessagingStore {
         );
       }
       const messageId = stableMessageId(actor, clientId);
+      const [times] = viewOnce
+        ? await tx.execute<{ expiresAt: string }>(sql`
+        SELECT to_char((statement_timestamp() + make_interval(days => ${once!.days})) AT TIME ZONE 'UTC',
+          'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "expiresAt"
+      `)
+        : [];
       if (input.kind === 'image') {
         requireValue(
-          await this.reserve(actor, messageId, input.mediaId),
+          times
+            ? await this.reserve(
+                actor,
+                messageId,
+                input.mediaId,
+                times.expiresAt,
+              )
+            : await this.reserve(actor, messageId, input.mediaId),
           'p1.conflict',
         );
       }
       const [row] = await tx.execute(sql`
-        INSERT INTO messages (id, conversation_id, seq, sender_id, client_message_id, kind, body, media_id)
+        INSERT INTO messages (id, conversation_id, seq, sender_id, client_message_id, kind, body, media_id, view_once_expires_at, view_once_delete_at)
         VALUES (${messageId}, ${id}, ${access.lastSeq + 1}, ${actor}, ${clientId}, ${input.kind},
-          ${input.kind === 'text' ? input.text : null}, ${input.kind === 'image' ? input.mediaId : null})
+          ${input.kind === 'text' ? input.text : null}, ${input.kind === 'image' ? input.mediaId : null},
+          ${times?.expiresAt ?? null}::timestamptz,
+          ${times?.expiresAt ?? null}::timestamptz + make_interval(mins => ${once?.graceMinutes ?? 0}))
         RETURNING ${commonMessage}
       `);
       const item = messagingItem.parse(row);
@@ -457,7 +494,8 @@ export class MessagingStore {
       await emitMessaging(tx, conversationId, messagingSubjects.sent, {
         messageId,
         seq: item.seq,
-        ...(item.mediaId && { mediaId: item.mediaId }),
+        ...(input.kind === 'image' && { mediaId: input.mediaId }),
+        ...(times && { expiresAt: times.expiresAt }),
       });
       return item;
     });
@@ -467,10 +505,12 @@ export class MessagingStore {
     return this.db.transaction(async (tx) => {
       await this.lock(tx, actor, id);
       const [previous] = await tx.execute(sql`
-        SELECT ${commonMessage} FROM messages WHERE id = ${messageId} AND conversation_id = ${id} AND sender_id = ${actor}
+        SELECT ${commonMessage}, media_id AS "storedMedia" FROM messages WHERE id = ${messageId} AND conversation_id = ${id} AND sender_id = ${actor}
+          AND (view_once_expires_at IS NULL OR view_once_expires_at > statement_timestamp())
       `);
       requireValue(previous, 'p1.not_found');
-      const item = messagingItem.parse(previous);
+      const { storedMedia, ...visible } = previous;
+      const item = messagingItem.parse(visible);
       if (item.kind === 'recalled') return item;
       const [changed] = await tx.execute(sql`
         UPDATE messages SET recalled_at = clock_timestamp() WHERE id = ${messageId}
@@ -481,7 +521,7 @@ export class MessagingStore {
       await emitMessaging(tx, id, messagingSubjects.recalled, {
         messageId,
         seq: item.seq,
-        ...(item.mediaId && { mediaId: item.mediaId }),
+        ...(typeof storedMedia === 'string' && { mediaId: storedMedia }),
       });
       return messagingItem.parse(changed);
     });
@@ -496,11 +536,78 @@ export class MessagingStore {
     const [row] = await this.db.execute<{ media_id: string }>(sql`
       SELECT media_id FROM messages WHERE id = ${messageId} AND conversation_id = ${id}
         AND seq <= ${access.leftSeq ?? access.lastSeq} AND recalled_at IS NULL AND media_id IS NOT NULL
+        AND view_once_expires_at IS NULL
     `);
     requireValue(row, 'p1.not_found');
     const url = await this.readImage(messageId, row.media_id);
     requireValue(url, 'p1.not_found');
     return { url };
+  }
+
+  async openOnce(
+    actor: string,
+    sessionId: string,
+    id: string,
+    messageId: string,
+  ) {
+    const policy = this.policy().once;
+    if (!policy?.enabled) throw new MessagingFailure('p1.not_found');
+    return this.db.transaction(async (tx) => {
+      const access = await this.lock(tx, actor, id);
+      requireValue(
+        access.type === 'direct' && access.state === 'active',
+        'p1.not_found',
+      );
+      const recipients = await this.participants(tx, actor, id);
+      await this.peers(actor, recipients);
+      const [row] = await tx.execute<{ mediaId: string; until: string }>(sql`
+        UPDATE messages SET
+          view_once_opened_at = coalesce(view_once_opened_at, statement_timestamp()),
+          view_once_session_id = coalesce(view_once_session_id, ${sessionId}::uuid),
+          view_once_delete_at = CASE WHEN view_once_opened_at IS NULL THEN least(view_once_delete_at,
+            statement_timestamp() + greatest(make_interval(hours => ${policy.reportHours}),
+              make_interval(secs => ${policy.retrySeconds}))) ELSE view_once_delete_at END
+        WHERE id = ${messageId} AND conversation_id = ${id} AND sender_id IS NOT NULL AND sender_id <> ${actor}
+          AND view_once_expires_at > statement_timestamp() AND recalled_at IS NULL AND media_id IS NOT NULL
+          AND NOT view_once_hidden
+          AND (view_once_opened_at IS NULL OR (view_once_session_id = ${sessionId}
+            AND view_once_opened_at + make_interval(secs => ${policy.retrySeconds}) > statement_timestamp()))
+        RETURNING media_id AS "mediaId",
+          to_char(least(view_once_expires_at, view_once_opened_at + make_interval(secs => ${policy.retrySeconds}))
+            AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS until
+      `);
+      requireValue(row, 'p1.not_found');
+      const url = await this.readImage(messageId, row.mediaId, row.until);
+      requireValue(url, 'p1.not_found');
+      return { url };
+    });
+  }
+
+  async purgeOnce(batch: number) {
+    const rows = await this.db.execute<{
+      id: string;
+      conversation_id: string;
+    }>(sql`
+      SELECT id, conversation_id FROM messages WHERE view_once_delete_at <= statement_timestamp()
+        AND NOT EXISTS (SELECT 1 FROM message_evidence_holds h WHERE h.message_id = messages.id)
+      ORDER BY view_once_delete_at LIMIT ${batch}
+    `);
+    for (const { id, conversation_id: conversationId } of rows)
+      await this.db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT 1 FROM conversations WHERE id = ${conversationId} FOR UPDATE`,
+        );
+        const [row] = await tx.execute<{ media_id: string | null }>(sql`
+        DELETE FROM messages WHERE id = ${id} AND view_once_delete_at <= statement_timestamp()
+          AND NOT EXISTS (SELECT 1 FROM message_evidence_holds h WHERE h.message_id = messages.id)
+        RETURNING media_id
+      `);
+        if (row?.media_id)
+          await emitMessaging(tx, conversationId, messagingSubjects.purged, {
+            messageId: id,
+            mediaId: row.media_id,
+          });
+      });
   }
 
   async receipt(actor: string, id: string, input: Receipt) {
@@ -583,6 +690,7 @@ export class MessagingStore {
       conversation_id: string;
     }>(sql`
       SELECT id, conversation_id FROM messages WHERE recalled_at < clock_timestamp() - make_interval(days => ${days})
+        AND view_once_expires_at IS NULL
         AND (body IS NOT NULL OR media_id IS NOT NULL) ORDER BY recalled_at LIMIT ${batch}
     `);
     for (const { id, conversation_id: conversationId } of rows) {
@@ -662,6 +770,8 @@ export class MessagingStore {
       SELECT m.user_id, x.sender_id FROM messages x JOIN conversation_members m
         ON m.conversation_id = x.conversation_id
       WHERE x.id = ${messageId} AND x.recalled_at IS NULL AND x.sender_id IS NOT NULL
+        AND NOT x.view_once_hidden
+        AND (x.view_once_expires_at IS NULL OR x.view_once_expires_at > statement_timestamp())
         AND m.user_id <> x.sender_id AND m.state = 'active'
         AND (m.muted_until IS NULL OR m.muted_until <= clock_timestamp())
         AND m.delivered_seq < x.seq

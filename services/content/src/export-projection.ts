@@ -1,10 +1,11 @@
 import { sql } from '@ltt/db-kit';
+import { unexpiredPost } from './modules/moderation/infrastructure/visibility.js';
 
 export const exportProjection = (user: string) => ({
   savedPosts: sql`
     SELECT COALESCE(p.public_id, p.id) AS post_id, s.saved_at
     FROM saved_posts s JOIN posts p ON p.id = s.post_id
-    WHERE s.user_id = ${user}
+    WHERE s.user_id = ${user} AND ${unexpiredPost}
     ORDER BY s.saved_at DESC, s.post_id DESC
   `,
   posts: sql`
@@ -18,7 +19,7 @@ export const exportProjection = (user: string) => ({
     )
     SELECT COALESCE(p.public_id, p.id) AS id, p.body, p.anonymous, p.status, p.created_at
     FROM own_posts own JOIN posts p ON p.id = own.id
-    WHERE p.erased_at IS NULL
+    WHERE p.erased_at IS NULL AND ${unexpiredPost}
   `,
   comments: sql`
     WITH own_comments AS (
@@ -31,6 +32,7 @@ export const exportProjection = (user: string) => ({
       c.body, c.anonymous, c.status, c.created_at
     FROM own_comments own JOIN comments c ON c.id = own.id
     JOIN posts p ON p.id = c.post_id
+    WHERE ${unexpiredPost}
   `,
   reactions: sql`
     SELECT r.target_type, COALESCE(p.public_id, p.id, c.public_id, c.id) AS target_id,
@@ -38,6 +40,8 @@ export const exportProjection = (user: string) => ({
     FROM reactions r
     LEFT JOIN posts p ON r.target_type = 'post' AND r.target_id = p.id
     LEFT JOIN comments c ON r.target_type = 'comment' AND r.target_id = c.id
-    WHERE r.user_id = ${user}
+    LEFT JOIN posts parent ON c.post_id = parent.id
+    WHERE r.user_id = ${user} AND ${unexpiredPost}
+      AND (parent.expires_at IS NULL OR parent.expires_at > statement_timestamp())
   `,
 });

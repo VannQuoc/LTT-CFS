@@ -42,6 +42,7 @@ export function publicPost(post: Post) {
     id: post.id,
     body: post.body,
     createdAt: post.createdAt,
+    ...(!post.anonymous && post.expiresAt && { expiresAt: post.expiresAt }),
     anonymous: post.anonymous,
     author: post.anonymous ? null : post.author,
     mine: post.mine,

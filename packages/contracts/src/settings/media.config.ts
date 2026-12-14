@@ -46,6 +46,14 @@ const mediaSection = defineConfigSection('media', 'Ảnh và media', {
     ['media'],
     { unit: 'px' },
   ),
+  'media.upload.maxVideoMB': config(
+    z.int().min(1).max(24),
+    12,
+    'Dung lượng video story',
+    'Dung lượng tối đa cho video trước và sau khi chuyển mã.',
+    ['media'],
+    { unit: 'MiB' },
+  ),
   'media.upload.maxVideoSeconds': config(
     z.int().min(1).max(15),
     15,
@@ -78,6 +86,14 @@ const mediaSection = defineConfigSection('media', 'Ảnh và media', {
     ['media'],
     { unit: 'phút', risk: 'high' },
   ),
+  'media.viewOnce.signedSeconds': config(
+    z.int().min(1).max(30),
+    30,
+    'Hạn URL ảnh xem một lần',
+    'Thời gian sống tối đa của URL sau khi người nhận mở ảnh.',
+    ['media'],
+    { unit: 'giây', risk: 'high' },
+  ),
   'media.upload.orphanHours': config(
     z.int().min(1).max(24),
     24,
@@ -94,7 +110,7 @@ const mediaSection = defineConfigSection('media', 'Ảnh và media', {
     ['media'],
   ),
   'media.worker.expiredGraceMinutes': config(
-    z.int().min(0).max(10080),
+    z.int().min(60).max(90),
     60,
     'Thời gian đệm ảnh hết hạn',
     'Chờ sau hạn của tài sản trước khi dọn.',
@@ -159,6 +175,13 @@ const mediaSection = defineConfigSection('media', 'Ảnh và media', {
     'Giới hạn số pixel trước khi giải mã ảnh.',
     ['media'],
     { unit: 'MP' },
+  ),
+  'media.worker.videoThreads': config(
+    z.int().min(1).max(2),
+    1,
+    'Số luồng chuyển mã',
+    'Giới hạn số luồng giải mã và mã hoá video trong mỗi tác vụ.',
+    ['media'],
   ),
   'media.worker.maxVideoHeight': config(
     z.int().min(1).max(1080),

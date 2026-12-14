@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: Backend đi trước frontend, PR #45 (T13c, F04a, F11, T15d, T13d, T16a–d, T20); tiếp theo T21 realtime.
-- **Agent**: claude
-- **Trạng thái**: tạm dừng
-- **Mục tiêu**: Xong P1 backend còn lại và mở P2: nhắn tin (T20, đã xong) và realtime WebSocket (T21).
-- **Tiêu chí xong**: CI PR #45 xanh; T21 theo Plan 3 §5.6 với test ticket, backpressure, `pts`, presence gộp.
-- **Đã xong**: Đã commit và đẩy tới 76cf0ed: T16b+T16c (b19b9b1), T16d (696abd9), check-nats cho sự kiện cấp trường (09b53e5), T20 messaging (a585386). Luồng web admin sửa test cài đặt (b52da7b). Chủ dự án duyệt D-053, D-054, D-059, D-060 kèm chỉnh sửa (D-062).
-- **Còn lại**: T21 chưa bắt đầu, Codex hết hạn mức tới 06:29 +07:00. Số quyết định tiếp theo D-064 (web hay lấy trước số trên main, kiểm main trước khi đặt số).
-- **Lệnh tiếp tục**: phiên Codex dài `01a263eb-6531-76e0-be23-d98dab6fd0a7`: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7 -` với spec T21 (scratchpad `task-t21.md` của Claude).
-- **Cập nhật**: 2026-12-14 02:30 +07:00
+- **Issue**: Backend T30 (P3), tiếp nối PR #45.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Story, ảnh xem một lần, chặn đọc đúng hạn và giữ bằng chứng trước khi xoá cứng.
+- **Tiêu chí xong**: Các ca hết hạn, quyền người xem và giữ bằng chứng qua kiểm thử; cấu hình xuất hiện trong cây quản trị.
+- **Đã xong**: T20b và T21 ở `05d4ea6`. T30 chưa commit, có migration, DTO, Gateway, consumer kiểm duyệt Messaging, tài liệu API và D-065. Qua unit test 9 gói, 49 tích hợp, 13 bài kiểm thử cài đặt web, kiểm tra kiến trúc, stack tĩnh và ACL NATS 2.12.4 cục bộ.
+- **Còn lại**: Xác minh toàn luồng media-worker MP4 và p95 dưới tải trên Linux. Lệnh FFmpeg/FFprobe đã qua với MP4 mẫu; Node trên Windows trả `spawn EPERM` khi khởi chạy tiến trình con.
+- **Lệnh tiếp tục**: `git diff --stat` và `git status --short` trong worktree `p1-backend`. Xem `docs/api/stories.md` cho các tuyến T30.
+- **Cập nhật**: 2026-12-14 08:44 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

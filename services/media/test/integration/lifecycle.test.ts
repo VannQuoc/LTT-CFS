@@ -251,6 +251,37 @@ it('xử lý tuần tự và chỉ giữ bản WebP', async () => {
   });
 });
 
+it('ảnh bài tạm luôn riêng tư, không cấp URL vượt hạn và giữ bản bằng chứng riêng', async () => {
+  const { media, owner, stores, upload, buckets, run } = fixture();
+  const { id } = await upload();
+  const target = randomUUID(),
+    caseId = randomUUID();
+  const expiresAt = new Date(Date.now() + 120_000).toISOString();
+  expect(await media.reserve(owner, target, [id], 'post', expiresAt)).toBe(
+    true,
+  );
+  const sign = vi.spyOn(stores.private, 'presignGet');
+  await media.publish(randomUUID(), target, 'public', expiresAt, 1);
+  expect((await media.asset(owner, id)).variants).toHaveLength(3);
+  expect(
+    sign.mock.calls.every(([, seconds]) => seconds > 0 && seconds <= 120),
+  ).toBe(true);
+  expect(buckets.public.size).toBe(0);
+  await media.hold(caseId, target);
+  await database.execute(
+    sql`UPDATE media_assets SET expires_at = statement_timestamp() WHERE id = ${id}`,
+  );
+  await expect(media.asset(owner, id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  await media.removeTarget(randomUUID(), target);
+  await run();
+  expect((await media.evidence(caseId))[0]?.variants).toHaveLength(3);
+  await media.close(randomUUID(), caseId, false, new Date().toISOString());
+  await run();
+  expect(await media.evidence(caseId)).toEqual([]);
+});
+
 it('đếm tham chiếu, giữ bằng chứng khi xoá và xoá cache CDN', async () => {
   const { media, owner, buckets, upload, purge, run } = fixture();
   const { id, key } = await upload();

@@ -5,6 +5,7 @@ export const moderationTargetType = z.enum([
   'post',
   'comment',
   'teacher_review',
+  'message',
 ]);
 export const moderationTarget = z.strictObject({
   targetType: moderationTargetType,
@@ -51,6 +52,23 @@ export const moderationOutcome = z.enum(['no_violation', 'violation']);
 export const contentItemExpired = 'content.item.expired.v1';
 export const moderationCaseOpened = 'moderation.case.opened.v1';
 export const moderationCaseClosed = 'moderation.case.closed.v1';
+function messageEvidenceRoute(method: 'GET' | 'POST', action: string) {
+  return {
+    method,
+    path: `/internal/v1/messaging/moderation/${action}` as const,
+    target: 'messaging',
+    permission: 'SERVICE',
+    callers: ['moderation'],
+  } as const;
+}
+export const messagingModerationRoutes = {
+  version: messageEvidenceRoute('POST', 'version'),
+  hold: messageEvidenceRoute('POST', 'hold'),
+  evidence: messageEvidenceRoute('POST', 'evidence'),
+  subject: messageEvidenceRoute('POST', 'subject'),
+  sanctionSubject: messageEvidenceRoute('POST', 'sanction-subject'),
+  visibility: messageEvidenceRoute('POST', 'visibility'),
+};
 export const moderationCaseOpenedPayload = moderationTarget.extend({
   caseId: z.uuid(),
   version: z.int().positive(),
@@ -128,6 +146,7 @@ export const moderationContentVersion = z.strictObject({
       version: z.int().positive(),
       scope: moderationScope,
       visible: z.boolean(),
+      reportable: z.literal(true).optional(),
       canonicalId: z.uuid(),
       audienceChecked: z.literal(true).optional(),
     })

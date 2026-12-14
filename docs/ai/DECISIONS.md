@@ -485,3 +485,11 @@
 - **Vì sao**: Client có thể đồng bộ sau khi đổi replica ngay cả khi tín hiệu trực tiếp bị mất. Presence đọc lease theo lô cho danh sách màn hình cục bộ. Notification dùng cùng cơ chế lựa chọn kênh, giới hạn và giờ yên lặng cho push.
 - **Đừng đảo ngược khi**: Truyền vé trong frame, kiểm tra quyền trước khi cấp audience và giữ nội dung tin trong tuyến HTTP của Messaging. Dùng mốc tải lại nếu quyền đọc hoặc lịch sử đồng bộ thay đổi.
 - **Nguồn**: T21, Plan 1, Plan 3 §5.6, Plan 4 §6, ADR-0002 và D-060.
+
+## D-065 · Story, ảnh xem một lần và thời hạn đọc nội dung
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Story dùng bản ghi có hạn của Content, dải riêng và quyền người xem riêng. Media-worker chuyển mã MP4 bất đồng bộ. Ảnh xem một lần chỉ mở trong hội thoại trực tiếp đã chấp nhận và ghi nhận phiên mở đầu tiên. Moderation giữ bản chụp media độc lập giữa lúc xem và lúc dọn.
+- **Vì sao**: Story dùng lại khoá và giao dịch giữ bằng chứng của bài viết. Dải story đọc tập lượt xem PostgreSQL theo lô. Ảnh tạm luôn dùng kho riêng và hạn URL ký bị chặn theo hạn nội dung.
+- **Đừng đảo ngược khi**: Tách điều kiện đọc đúng hạn khỏi tác vụ xoá. Gửi DM tương tác qua quyền Messaging hiện có. Mốc giờ trên bài ẩn danh giữ cùng quy tắc không tiết lộ giờ đăng chính xác.
+- **Nguồn**: T30, Plan 2 §8.6, Plan 3 §5.4, §5.11, §5.17 và D-060.

@@ -289,7 +289,10 @@ async function verifyErasurePermissions(dial) {
     publishes: [campusDone, ...campusActivity, ...campusMedia],
   };
   roles.messaging = {
-    consumers: { 'messaging-user-erasure': [erased] },
+    consumers: {
+      'messaging-user-erasure': [erased],
+      'messaging-moderation': [caseClosed],
+    },
     publishes: [messagingDone, ...messagingActivity],
   };
   const offlineMessage = 'evt.realtime.message.offline.v1';

@@ -5,6 +5,7 @@ import {
   moderationContentSubjectResult,
   moderationContentRoutes,
   campusModerationRoutes,
+  messagingModerationRoutes,
   moderationEvidence,
   moderationHoldResult,
   moderationReason,
@@ -49,6 +50,7 @@ const targetRoutes = {
   post: moderationContentRoutes,
   comment: moderationContentRoutes,
   teacher_review: campusModerationRoutes,
+  message: messagingModerationRoutes,
 } as const;
 
 function targeting(actor: Actor) {
@@ -335,7 +337,7 @@ export function registerModerationRoutes(
     if ('caseId' in query) return cases().caseRules(actor, query.caseId);
     if ('targetType' in query) {
       const current = await inspect(actor, query);
-      requireCase(current?.visible, 'p1.not_found');
+      requireCase(current?.visible || current?.reportable, 'p1.not_found');
       return { items: rulesForSchool(await schoolFor(actor, current.scope)) };
     }
     if (query.tier === 'group') {
@@ -351,7 +353,7 @@ export function registerModerationRoutes(
 
   register(moderationRoutes.version, async (actor, _params, target) => {
     const current = await inspect(actor, target);
-    requireCase(current?.visible, 'p1.not_found');
+    requireCase(current?.visible || current?.reportable, 'p1.not_found');
     return { version: current.version };
   });
   register(moderationRoutes.report, async (actor, _params, _query, input) => {
@@ -360,7 +362,10 @@ export function registerModerationRoutes(
       targetId: input.targetId.toLowerCase(),
     };
     const current = await inspect(actor, target);
-    if (target.targetType === 'teacher_review')
+    if (
+      target.targetType === 'teacher_review' ||
+      target.targetType === 'message'
+    )
       requireCase(current, 'p1.not_found');
     if (current) {
       requireCase(
@@ -371,7 +376,7 @@ export function registerModerationRoutes(
     }
     const schoolId = await schoolFor(actor, current?.scope);
     if (input.ruleId !== undefined) {
-      requireCase(current?.visible, 'p1.not_found');
+      requireCase(current?.visible || current?.reportable, 'p1.not_found');
       requireCase(
         rulesForSchool(schoolId).some(({ id }) => id === input.ruleId),
         'p1.invalid_request',

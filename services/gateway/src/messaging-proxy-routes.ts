@@ -1,10 +1,11 @@
-import { messagingRoutes, realtimeRoutes } from '@ltt/contracts';
+import { messagingRoutes, realtimeRoutes, storyRoutes } from '@ltt/contracts';
 import type { ExposeRoute } from './p1-proxy-routes.js';
 
 export function registerMessagingProxies(expose: ExposeRoute) {
   for (const route of [
     ...Object.values(messagingRoutes),
     ...Object.values(realtimeRoutes),
+    ...Object.values(storyRoutes),
   ]) {
     expose(
       {

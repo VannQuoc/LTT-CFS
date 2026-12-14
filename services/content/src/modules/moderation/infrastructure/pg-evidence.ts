@@ -41,6 +41,7 @@ type Row = {
   anonymous: boolean;
   visible: boolean;
   allowed: boolean;
+  reportable: boolean;
   reach: number;
 };
 
@@ -52,7 +53,8 @@ function scope(row: Pick<Row, 'scope_type' | 'scope_id'>): Scope {
   );
 }
 
-import { activePost, activeComment } from './visibility.js';
+import { activePost, activeContent, activeComment } from './visibility.js';
+import { storyAccess } from '../../stories/store.js';
 
 export const evidenceConsumer = 'content-moderation-closed';
 
@@ -61,8 +63,11 @@ async function target(
   input: Target,
   lock: boolean,
   viewer?: typeof publicViewer,
+  actor?: string,
+  graceHours?: number,
 ) {
-  if (input.targetType === 'teacher_review') return;
+  if (input.targetType === 'teacher_review' || input.targetType === 'message')
+    return;
   const post = input.targetType === 'post';
   const match = post
     ? matchPostId(input.targetId)
@@ -76,7 +81,9 @@ async function target(
     ? sql`posts p`
     : sql`posts p JOIN comments c ON c.post_id = p.id`;
   const allowed = viewer
-    ? sql`(${postAudienceCondition(viewer)}) ${post ? sql`` : sql`AND (${commentBlockCondition(viewer)})`}`
+    ? sql`CASE WHEN p.audience_key LIKE 'story:%'
+        THEN ${post && actor ? storyAccess(actor, viewer.blockedUserIds) : sql`false`}
+        ELSE (${postAudienceCondition(viewer)}) ${post ? sql`` : sql`AND (${commentBlockCondition(viewer)})`} END`
     : sql`true`;
   // Giữ khoá bài trước bình luận để tuần tự hoá với xoá và cascade.
   if (lock) {
@@ -90,7 +97,10 @@ async function target(
       coalesce(${alias}.public_id, ${alias}.id) AS canonical_id,
       ${alias}.body, ${alias}.revision, ${alias}.anonymous,
       (${allowed}) AS allowed,
-      (p.status = 'visible' AND (${activePost}) ${commentVisible}) AS visible,
+      (p.status = 'visible' AND (${activeContent}) ${commentVisible}) AS visible,
+      coalesce(p.expires_at <= statement_timestamp()
+        AND p.expires_at + make_interval(hours => ${graceHours ?? 0}) > statement_timestamp()
+        AND p.erased_at IS NULL AND p.withdrawn_at IS NULL, false) AS reportable,
       (SELECT count(*)::integer FROM reactions
         WHERE target_type = ${input.targetType} AND target_id = ${alias}.id) AS reach
     FROM ${from} WHERE ${match} ${lock && !post ? sql`FOR UPDATE OF c` : sql``}
@@ -103,30 +113,42 @@ import type { createMediaClient } from '../../posts/infrastructure/media.js';
 export class PgEvidence {
   private readonly db: ServiceDatabase;
   private readonly audience: AudienceLookup | undefined;
+  private readonly expiryGrace: (() => number) | undefined;
 
-  private readonly media: ReturnType<typeof createMediaClient> | undefined;
+  private readonly media:
+    Pick<ReturnType<typeof createMediaClient>, 'hold' | 'evidence'> | undefined;
 
   constructor(
     db: ServiceDatabase,
-    media?: ReturnType<typeof createMediaClient>,
+    media?: Pick<ReturnType<typeof createMediaClient>, 'hold' | 'evidence'>,
     audience?: AudienceLookup,
+    expiryGrace?: () => number,
   ) {
     this.db = db;
     this.media = media;
     this.audience = audience;
+    this.expiryGrace = expiryGrace;
   }
 
   async version(input: Target & { reporterId?: string }) {
     const viewer = input.reporterId
       ? await this.audience?.(input.reporterId)
       : undefined;
-    const row = await target(this.db, input, false, viewer);
+    const row = await target(
+      this.db,
+      input,
+      false,
+      viewer,
+      input.reporterId,
+      this.expiryGrace?.(),
+    );
     if (row && !row.allowed) return 'not_found' as const;
     return row
       ? {
           version: row.revision,
           scope: scope(row),
           visible: row.visible,
+          ...(row.reportable && { reportable: true as const }),
           canonicalId: row.canonical_id,
           ...(viewer && { audienceChecked: true as const }),
         }
@@ -142,7 +164,7 @@ export class PgEvidence {
       const [previous] = await tx.execute<Row>(sql`
         SELECT scope_type, scope_id, reach FROM content_holds WHERE case_id = ${input.caseId}
       `);
-      const row = await target(tx, input, true, viewer);
+      const row = await target(tx, input, true, viewer, input.reporterId);
       if (row && !row.allowed) return 'not_found' as const;
       if (previous)
         return {
@@ -381,6 +403,9 @@ export class PgEvidence {
           AND NOT EXISTS (SELECT 1 FROM content_holds h WHERE h.post_id = p.id)
         ORDER BY p.id LIMIT ${limits.batch} FOR UPDATE SKIP LOCKED`);
       for (const { id } of rows) {
+        await tx.execute(sql`DELETE FROM anonymous_authorship
+          WHERE (content_type = 'post' AND content_id = ${id})
+            OR (content_type = 'comment' AND content_id IN (SELECT id FROM comments WHERE post_id = ${id}))`);
         const [deleted] = await tx.execute<{
           public_id: string;
           expired: boolean;

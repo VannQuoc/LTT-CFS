@@ -6,6 +6,47 @@ export const contentConfig = defineConfigSection(
   'content',
   'Bài viết và confession',
   {
+    'content.story.overlayLength': config(
+      z.int().min(1).max(1000),
+      250,
+      'Độ dài chữ trên story',
+      'Số ký tự tối đa cho lớp chữ của story.',
+      ['content'],
+    ),
+    'content.story.pageSize': config(
+      z.int().min(1).max(100),
+      30,
+      'Cỡ trang story',
+      'Số mục mỗi trang danh sách vòng story và người xem.',
+      ['content'],
+    ),
+    'content.story.maxPerAuthor': config(
+      z.int().min(1).max(100),
+      20,
+      'Số story còn hạn mỗi người',
+      'Giới hạn số story đồng thời hiển thị của một người.',
+      ['content'],
+    ),
+    'content.story.closeFriendsLimit': config(
+      z.int().min(1).max(500),
+      100,
+      'Số bạn thân tối đa',
+      'Số người được thêm vào danh sách người xem story riêng.',
+      ['content'],
+    ),
+    'content.post.expiryHours': config(
+      z.strictObject({
+        hour: z.int().min(1).max(24),
+        day: z.int().min(1).max(24),
+        three_days: z.int().min(1).max(72),
+        week: z.int().min(1).max(168),
+      }),
+      { hour: 1, day: 24, three_days: 72, week: 168 },
+      'Các thời hạn tự xoá bài viết',
+      'Số giờ ứng với mỗi lựa chọn khi tạo bài.',
+      ['content'],
+      { unit: 'giờ' },
+    ),
     'content.hashtag.maxPerPost': config(
       z.int().min(0).max(50),
       10,
@@ -50,7 +91,7 @@ export const contentConfig = defineConfigSection(
       ['content'],
     ),
     'content.cleanup.intervalSeconds': config(
-      z.int().min(1),
+      z.int().min(1).max(60),
       60,
       'Chu kỳ dọn nội dung',
       'Khoảng thời gian giữa hai lần dọn nội dung.',

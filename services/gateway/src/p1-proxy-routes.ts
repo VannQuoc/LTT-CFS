@@ -50,6 +50,7 @@ import type {
   moderationRoutes,
   messagingRoutes,
   realtimeRoutes,
+  storyRoutes,
   campusRoutes,
   notificationRoutes,
   mediaRoutes,
@@ -67,7 +68,8 @@ type ModerationUpstream =
   (typeof moderationRoutes)[keyof typeof moderationRoutes];
 type MessagingUpstream =
   | (typeof messagingRoutes)[keyof typeof messagingRoutes]
-  | (typeof realtimeRoutes)[keyof typeof realtimeRoutes];
+  | (typeof realtimeRoutes)[keyof typeof realtimeRoutes]
+  | (typeof storyRoutes)[keyof typeof storyRoutes];
 type NotificationUpstream =
   (typeof notificationRoutes)[keyof typeof notificationRoutes];
 type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];

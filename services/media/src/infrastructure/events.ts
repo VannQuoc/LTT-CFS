@@ -30,15 +30,15 @@ export function consumeMedia(media: PgMedia) {
     const data = envelope.parse(event);
     switch (subject.slice('evt.'.length)) {
       case messagingSubjects.sent: {
-        const { messageId, mediaId } = messagingEventPayload.parse(
+        const { messageId, mediaId, expiresAt } = messagingEventPayload.parse(
           data.payload,
         );
         if (messageId && mediaId && data.version)
           await media.publish(
             data.event_id,
             messageId,
-            'private',
-            null,
+            expiresAt ? 'ephemeral' : 'private',
+            expiresAt ?? null,
             data.version,
           );
         return;

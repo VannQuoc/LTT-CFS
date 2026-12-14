@@ -1,6 +1,7 @@
 export * from './settings/index.js';
 export * from './messaging-wire.js';
 export * from './realtime-wire.js';
+export * from './story-wire.js';
 export * from './settings-wire.js';
 export * from './settings-api.js';
 export * from './events.js';

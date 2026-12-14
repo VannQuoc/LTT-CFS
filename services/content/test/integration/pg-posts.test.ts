@@ -547,6 +547,7 @@ it('phân trang qua cùng timestamp, ẩn/hiện giao dịch và chỉ xoá theo
     '0008_act_as.sql',
     '0010_post_audiences.sql',
     '0011_post_discovery.sql',
+    '0013_stories.sql',
   ]) {
     await migrate(db, file);
   }

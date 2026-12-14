@@ -64,6 +64,7 @@ export function createMediaService(
       imageTypes: () => settings.get('media.upload.imageTypes'),
       maxBytes: () => settings.get('media.upload.maxImageMB') * 1024 * 1024,
       signedSeconds: () => settings.get('media.signedUrlMinutes') * 60,
+      viewOnceSeconds: () => settings.get('media.viewOnce.signedSeconds'),
       orphanHours: () => settings.get('media.upload.orphanHours'),
       sweepBatchSize: () => settings.get('media.worker.sweepBatchSize'),
       expiredGraceMinutes: () =>
@@ -77,6 +78,15 @@ export function createMediaService(
       native: () => settings.get('media.worker.native'),
       retryMs: () => settings.get('media.worker.retryMs'),
       scannerEnabled: () => settings.get('safety.scanner.enabled'),
+      video: () => ({
+        enabled: settings.get('release.storyVideo'),
+        bytes: settings.get('media.upload.maxVideoMB') * 1024 * 1024,
+        seconds: settings.get('media.upload.maxVideoSeconds'),
+        edge: settings.get('media.worker.maxVideoHeight'),
+        fps: settings.get('media.worker.maxVideoFps'),
+        threads: settings.get('media.worker.videoThreads'),
+        timeoutMs: settings.get('media.worker.videoTimeoutSeconds') * 1000,
+      }),
     },
   );
   let exportWorker: Promise<void> | undefined;

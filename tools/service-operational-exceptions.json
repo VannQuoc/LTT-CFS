@@ -688,6 +688,8 @@
       "maxBytes: 1024": 2,
       "signedSeconds: 60": 1,
       "pixels: 1000000": 1,
+      "bytes: 1024": 2,
+      "timeoutMs: 1000": 1,
       "ExpressionStatement: limit 0": 1,
       "ExpressionStatement: 1000": 1
     }
@@ -709,7 +711,8 @@
       "mediaKey: 16": 1,
       "expiresAt: 1000": 1,
       "seconds: 1000": 1,
-      "ReturnStatement: 1000": 1
+      "ReturnStatement: 1000": 1,
+      "cap: 1000": 1
     }
   },
   "services/media/src/infrastructure/worker.ts": {
@@ -724,7 +727,8 @@
     "reason": "LIMIT 0 kiểm schema và hệ số đổi phút sang mili giây.",
     "literals": {
       "millisecondsPerMinute: 60000": 1,
-      "ExpressionStatement: limit 0": 1
+      "ExpressionStatement: limit 0": 1,
+      "ExpressionStatement: 1000": 1
     }
   },
   "services/messaging/src/http/routes.ts": {
@@ -956,6 +960,12 @@
       "ThrowStatement: 409": 4,
       "IfStatement: 2147483647": 1,
       "ThrowStatement: 404": 1
+    }
+  },
+  "services/media/src/infrastructure/video.ts": {
+    "reason": "Cờ Windows ẩn cửa sổ tiến trình chuyển mã của worker.",
+    "literals": {
+      "windowsHide: true": 1
     }
   }
 }

@@ -11,6 +11,8 @@ import {
   realtimeTypingAudienceRoute,
   realtimeTypingAudienceInput,
   realtimeUsers,
+  storyDirectMessageInput,
+  storyDirectMessageRoute,
 } from '@ltt/contracts';
 import type {
   createAccessTokenVerifier,
@@ -52,6 +54,7 @@ export function registerMessagingRoutes(
       params: P,
       query: Q,
       body: B,
+      sessionId: string,
     ) => Promise<unknown>,
   ) {
     server.route({
@@ -90,6 +93,7 @@ export function registerMessagingRoutes(
                 params.data,
                 query.data,
                 body.data,
+                actor.sessionId,
               ),
             ),
           );
@@ -155,6 +159,11 @@ export function registerMessagingRoutes(
     messagingRoutes.image,
     (store, actor, { conversationId, messageId }) =>
       store.image(actor, conversationId, messageId),
+  );
+  register(
+    messagingRoutes.openOnce,
+    (store, actor, { conversationId, messageId }, _query, _body, sessionId) =>
+      store.openOnce(actor, sessionId, conversationId, messageId),
   );
   register(
     messagingRoutes.receipt,
@@ -228,6 +237,61 @@ export function registerMessagingRoutes(
       },
     });
   }
+  server.post(
+    storyDirectMessageRoute.path,
+    {
+      config: {
+        permission: storyDirectMessageRoute.permission,
+        logFailureContext: false,
+      },
+    },
+    async (request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      try {
+        const token = request.headers['x-service-token'];
+        if (
+          typeof token !== 'string' ||
+          (await verifyService(token, storyDirectMessageRoute)) !== 'content'
+        )
+          throw new MessagingFailure('p1.invalid_session');
+        if (!enabled()) throw new MessagingFailure('p1.not_found');
+        const parsed = storyDirectMessageInput.safeParse(request.body);
+        if (!parsed.success) throw new MessagingFailure('p1.invalid_request');
+        const { actorId, recipientId, storyId, interaction } = parsed.data;
+        const store = createStore(request.id);
+        const conversation = await store.create(actorId, {
+          type: 'direct',
+          userId: recipientId,
+        });
+        const reactions = {
+          like: '👍',
+          love: '❤️',
+          haha: '😂',
+          wow: '😮',
+          sad: '😢',
+          angry: '😠',
+        };
+        const content =
+          interaction.kind === 'reply'
+            ? interaction.text
+            : reactions[interaction.reaction];
+        const message = await store.send(actorId, conversation.id, {
+          kind: 'text',
+          clientMessageId: interaction.clientMessageId,
+          text: `${content}\n/story/${storyId}`,
+        });
+        return { conversationId: conversation.id, messageId: message.id };
+      } catch (error) {
+        const body = p1Failure(
+          error instanceof MessagingFailure ? error.code : 'p1.unavailable',
+        );
+        return reply
+          .code(body.status)
+          .type('application/problem+json')
+          .send(body);
+      }
+    },
+  );
   server.route({
     method: messagingNotificationRecipients.method,
     url: messagingNotificationRecipients.path,

@@ -46,6 +46,14 @@ export const env = defineEnv({
     secret: false,
     description: 'Origin HTTP nội bộ của Content.',
   },
+  MESSAGING_ORIGIN: {
+    schema: z
+      .url({ protocol: /^https?$/u })
+      .refine((value) => new URL(value).origin === value),
+    required: false,
+    secret: false,
+    description: 'Origin HTTP nội bộ của Messaging.',
+  },
   HTTP_HOST: common.HTTP_HOST,
   HTTP_PORT: common.HTTP_PORT,
   LOG_LEVEL: common.LOG_LEVEL,
