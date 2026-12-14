@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { permissionBit } from '@ltt/contracts';
+import { communityRoutes, permissionBit } from '@ltt/contracts';
+import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
@@ -8,6 +9,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { effectivePermissions } from '../../src/modules/permissions/application/permissions.js';
 import { PgPermissionSnapshots } from '../../src/modules/permissions/infrastructure/pg-permissions.js';
 import type { GroupSnapshot } from '../../src/modules/permissions/domain/permissions.js';
+import { registerMembershipRoutes } from '../../src/modules/groups/http/memberships.js';
 
 const {
   VIEW_SPACE,
@@ -42,6 +44,11 @@ beforeAll(async () => {
     );
     await db.transaction(async (tx) => {
       await tx.execute(sql.raw(migration));
+      const accounts = new URL(
+        '../../src/db/migrations/0001_accounts.sql',
+        import.meta.url,
+      );
+      await tx.execute(sql.raw(await readFile(accounts, 'utf8')));
     });
     snapshots = new PgPermissionSnapshots(db);
     return () => cleanup.disposeAsync();
@@ -97,6 +104,144 @@ function assign(groupId: string, userId: string, roleId: string) {
     INSERT INTO member_roles (group_id, user_id, role_id) VALUES (${groupId}, ${userId}, ${roleId})
   `);
 }
+
+it('liệt kê đúng thành viên theo phiên, dùng quyền hiện hành và lọc nhóm bị cấm', async () => {
+  const school = await createGroup('school');
+  const club = await createGroup('club', school.id, school.id);
+  const banned = await createGroup('club', school.id, school.id);
+  const actor = await join(school.id);
+  const stranger = randomUUID();
+  await createRole(school.id, 0, VIEW_SPACE | POST);
+  await createRole(club.id, 0, VIEW_SPACE | POST);
+  const role = await createRole(club.id, 1, permissionBit.POST_ANONYMOUS);
+  await db.execute(sql`INSERT INTO memberships (group_id, user_id, status)
+    VALUES (${club.id}, ${actor}, 'active'), (${banned.id}, ${actor}, 'banned')`);
+  await assign(club.id, actor, role);
+  const app = await createServiceApp(
+    {
+      routes(server) {
+        registerMembershipRoutes(
+          server,
+          db,
+          {
+            verifyService: async (token) =>
+              token === 'gateway' ? 'gateway' : undefined,
+            verifyAccess: async (token) =>
+              token === actor || token === stranger
+                ? { userId: token }
+                : undefined,
+          },
+          () => 1,
+        );
+      },
+      initialize: async () => {},
+      isReady: async () => true,
+      stop: async () => {},
+      close: async () => {},
+    },
+    createLogger('silent'),
+  );
+  try {
+    const get = (token: string, query = '') =>
+      app.server.inject({
+        method: 'GET',
+        url: communityRoutes.myMemberships.path + query,
+        headers: {
+          'x-service-token': 'gateway',
+          ...(token && { authorization: 'Bearer ' + token }),
+        },
+      });
+    expect((await get('')).statusCode).toBe(401);
+    expect((await get(stranger, '?userId=' + actor)).statusCode).toBe(400);
+    expect((await get(stranger)).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    const first = (await get(actor)).json();
+    expect(first).toMatchObject({
+      items: [
+        {
+          id: school.id,
+          type: 'school',
+          roleNames: [],
+          canPost: true,
+          canPostAnonymously: false,
+        },
+      ],
+      nextCursor: school.id,
+    });
+    const next = '?after=' + school.id;
+    expect((await get(actor, next)).json()).toMatchObject({
+      items: [
+        {
+          id: club.id,
+          type: 'club',
+          roleNames: ['Vai trò'],
+          canPost: true,
+          canPostAnonymously: true,
+        },
+      ],
+      nextCursor: null,
+    });
+    await db.execute(sql`UPDATE memberships SET timeout_until = now() + interval '1 hour'
+      WHERE user_id = ${actor} AND group_id = ${club.id}`);
+    expect((await get(actor, next)).json().items[0]).toMatchObject({
+      canPost: false,
+      canPostAnonymously: false,
+    });
+    await db.execute(sql`UPDATE roles SET permissions = permissions | ${permissionBit.MANAGE_SCHOOL_SETTINGS.toString()}::bigint
+      WHERE group_id = ${school.id} AND is_everyone`);
+    await db.execute(sql`UPDATE roles SET permissions = permissions | ${permissionBit.MANAGE_GROUP.toString()}::bigint
+      WHERE id = ${role}`);
+    const page = randomUUID();
+    await db.execute(sql`INSERT INTO accounts (id, type, handle, display_name, group_id)
+      VALUES (${page}, 'group_page', ${'page_' + page.slice(0, 8)}, 'Trang thử', ${club.id})`);
+    await db.execute(sql`INSERT INTO account_managers (account_id, user_id, role)
+      VALUES (${page}, ${actor}, 'owner')`);
+    const getManagement = (token: string, query = '') =>
+      app.server.inject({
+        method: 'GET',
+        url: communityRoutes.myManagementScopes.path + query,
+        headers: {
+          'x-service-token': 'gateway',
+          authorization: 'Bearer ' + token,
+        },
+      });
+    expect((await getManagement(stranger, '?userId=' + actor)).statusCode).toBe(
+      400,
+    );
+    expect((await getManagement(stranger)).json()).toEqual({
+      accounts: [],
+      schools: [],
+      groups: [],
+      nextCursor: null,
+    });
+    const own = (await getManagement(actor)).json();
+    expect(own.accounts).toMatchObject([{ id: page, role: 'owner' }]);
+    const second = (
+      await getManagement(actor, '?after=' + own.nextCursor)
+    ).json();
+    expect(second.schools).toMatchObject([
+      {
+        id: school.id,
+        flags: expect.arrayContaining(['MANAGE_SCHOOL_SETTINGS']),
+      },
+    ]);
+    const third = (
+      await getManagement(actor, '?after=' + second.nextCursor)
+    ).json();
+    expect(third.groups).toMatchObject([
+      {
+        id: club.id,
+        flags: expect.arrayContaining(['MANAGE_GROUP']),
+      },
+    ]);
+    await db.execute(sql`DELETE FROM memberships WHERE user_id = ${actor}`);
+    expect((await get(actor)).json()).toEqual({ items: [], nextCursor: null });
+  } finally {
+    await app.close();
+  }
+});
 
 function overwrite(
   spaceId: string,

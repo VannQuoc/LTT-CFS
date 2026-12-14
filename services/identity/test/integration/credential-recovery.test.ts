@@ -53,6 +53,7 @@ beforeAll(async () => {
     '0002_sessions',
     '0003_refresh_rotation',
     '0004_email_verification',
+    '0019_signup_school_grants',
   ]) {
     const path = new URL(
       `../../src/db/migrations/${name}.sql`,
@@ -80,7 +81,8 @@ afterAll(() => cleanup.disposeAsync());
 beforeEach(async () => {
   await db.execute(sql`
     TRUNCATE users, sessions, session_reuse_alerts, outbox, email_otps,
-      password_resets, password_reset_requests, password_changed_alerts, credential_request_limits
+      password_resets, password_reset_requests, password_changed_alerts, credential_request_limits,
+      pending_signup_school_grants
   `);
   await db.execute(sql`
     INSERT INTO users (id, email, password_hash)

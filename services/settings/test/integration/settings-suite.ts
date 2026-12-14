@@ -18,6 +18,7 @@ import { Kvm } from '@nats-io/kv';
 import { connect } from '@nats-io/transport-node';
 import { expect, it, vi } from 'vitest';
 import { createSettingsService } from '../../src/app.module.js';
+import { emailRoutes } from '@ltt/contracts';
 
 const pem = (pair: { privateKey: KeyObject }) =>
   pair.privateKey.export({ format: 'pem', type: 'pkcs8' }).toString();
@@ -221,6 +222,10 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
     });
     const banner = 'ops.maintenance.banner';
     expect(
+      (await change(admin, 'platform', 'community.role.maxPerGroup', 0, set(1)))
+        .statusCode,
+    ).toBe(400);
+    expect(
       (await change(member, 'platform', banner, 0, set('a'))).statusCode,
     ).toBe(403);
     expect(
@@ -247,7 +252,9 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
       settingsRoutes.platform.history.path + '?limit=1&key=' + banner,
     );
     expect(history.json()).toMatchObject({
-      items: [{ version: 2, oldValue: 'a' }],
+      items: [
+        { version: 2, actorId: admin, oldValue: 'a', override: { value: 'b' } },
+      ],
       nextCursor: expect.any(String),
     });
     expect(
@@ -371,6 +378,27 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
       settingsRoutes.group.registry.path.replace(':scopeId', group),
     );
     expect(registry.statusCode).toBe(200);
+    const registryBody = registry.json();
+    for (const category of registryBody.tree)
+      for (const subgroup of category.groups)
+        for (const key of subgroup.keys)
+          expect(registryBody.items).toContainEqual(
+            expect.objectContaining({
+              key,
+              category: category.category,
+              group: subgroup.group,
+              groupLabel: subgroup.groupLabel,
+            }),
+          );
+    expect(
+      registryBody.tree
+        .flatMap((category: { groups: { keys: string[] }[] }) =>
+          category.groups.flatMap(({ keys }) => keys),
+        )
+        .sort(),
+    ).toEqual(
+      registryBody.items.map((item: { key: string }) => item.key).sort(),
+    );
     expect(registry.json().items).toContainEqual(
       expect.objectContaining({
         key: anonymous,
@@ -438,6 +466,67 @@ export function settingsIntegration(openDatabase: DatabaseFactory) {
       instances: [{ instance: 'one', providers: { email: true } }],
     });
     const prefs = settingsRoutes.putPreferences.path;
+    const mentionEmail = 'notification.email.mention';
+    const commentEmail = 'notification.email.comment';
+    expect((await request(admin, prefs)).json().effective[mentionEmail]).toBe(
+      false,
+    );
+    expect(
+      (
+        await request(admin, prefs, {
+          version: 0,
+          values: { 'privacy.allowMentions': 'strangers' },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await request(admin, prefs, {
+          version: 0,
+          values: {
+            [mentionEmail]: true,
+            [commentEmail]: true,
+            'privacy.allowMentions': 'friends',
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+    const unsubscribe = {
+      method: 'POST',
+      url: emailRoutes.unsubscribe.path,
+      headers: { 'x-service-token': signGateway('settings') },
+      payload: { recipient: admin, type: 'mention' },
+    } as const;
+    expect(
+      (await app.server.inject({ ...unsubscribe, headers: {} })).statusCode,
+    ).toBe(401);
+    expect((await app.server.inject(unsubscribe)).statusCode).toBe(204);
+    expect((await app.server.inject(unsubscribe)).statusCode).toBe(204);
+    expect((await uprefs.get(admin))?.json()).toMatchObject({
+      version: 2,
+      values: {
+        [mentionEmail]: false,
+        [commentEmail]: true,
+        'privacy.allowMentions': 'friends',
+      },
+    });
+    expect(
+      (await change(admin, 'platform', mentionEmail, 0, set(true))).statusCode,
+    ).toBe(200);
+    expect(
+      (await request(groupAdmin, prefs)).json().effective[mentionEmail],
+    ).toBe(true);
+    expect(
+      (
+        await app.server.inject({
+          ...unsubscribe,
+          payload: { recipient: groupAdmin, type: 'mention' },
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (await request(groupAdmin, prefs)).json().effective[mentionEmail],
+    ).toBe(false);
     const warn = 'safety.sensitive.warn';
     const scopedPrefs = prefs + '?schoolId=' + school;
     expect(

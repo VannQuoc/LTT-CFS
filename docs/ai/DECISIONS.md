@@ -378,6 +378,28 @@
 - **Đừng đảo ngược khi**: Chưa có cơ chế không tạo kênh suy luận. Tính năng "Ẩn confession từ người này" của Plan 4 dòng 424 làm sau, chỉ áp cho confession đăng **sau** thời điểm chặn và cần chủ dự án duyệt thiết kế.
 - **Nguồn**: Review T13b của Claude; Plan 4 §14 dòng 424.
 
+## D-053 · Hashtag, bài đã lưu và tìm kiếm theo quyền hiện hành
+
+- **Chủ dự án duyệt**: 2026-12-14. Sửa mục 2 theo D-062. Nhóm bật khám phá xuất hiện trong tìm kiếm cho người dùng đã đăng nhập, với trường dữ liệu công khai. Danh sách khám phá của trường dùng tư cách thành viên trường hiện hành.
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: Lập chỉ mục hashtag trong giao dịch tạo/sửa bài và tính thịnh hành theo trường đã ghi nhận cùng quyền đọc của người xem. Dùng con trỏ feed cho hashtag, gắn con trỏ mục lưu với chủ tài khoản. Bản xuất mục lưu chỉ mang ID công khai và thời điểm lưu.
+- **Vì sao**: Dùng lại điều kiện quyền đọc T13b cho mọi đường đọc bài. Bản đầu chỉ hiện nhóm cho thành viên có quyền xem. D-062 bổ sung kết quả công khai cho nhóm bật khám phá. Mỗi service tìm trên DB riêng với `unaccent`, full-text và `pg_trgm`; Gateway cung cấp các tuyến theo loại để giao diện tải song song.
+- **Đừng đảo ngược khi**: Luôn áp dụng D-052 và bỏ dấu hiệu sở hữu khỏi kết quả tìm bài. Giữ từ điển bỏ dấu cố định khi dùng chỉ mục biểu thức hoặc xây lại chỉ mục khi đổi từ điển.
+- **Nguồn**: T13c, F02, Plan 2 §8.2, Plan 3 §5.14, Plan 4 §10, D-051, D-052.
+
+## D-054 · Hồ sơ, liên kết xem trước và mã mời đăng ký
+
+- **Chủ dự án duyệt**: 2026-12-14. Sửa mục 2 theo D-062. Cờ mặc định tắt. Khi bật theo trường của mã, xác minh email khởi động luồng cấp tư cách thành viên trường.
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: Community kiểm hồ sơ theo cài đặt từng người, tư cách thành viên và chặn hai chiều. Content áp dụng quyền đọc bài cùng điều kiện có tên trước khi phân trang. Gateway giữ ảnh đúng mục đích tại Media trước khi Community ghi ID.
+- **Quyết định về chia sẻ**: Community giữ bản băm token theo tài khoản tạo liên kết, gắn với ID ổn định của tài nguyên. Gateway đọc lại bản xem trước từ service sở hữu mỗi lượt. Khách có hạn theo IP và nhận `noindex`. Confession dùng ID công khai và cần cờ trường.
+- **Quyết định về đăng ký**: Gateway kiểm tư cách thành viên của người mời, Identity giới hạn số mã theo người và trường. Mã được tiêu thụ trong giao dịch tạo tài khoản và giữ luồng OTP. Cấp tư cách thành viên trường qua mã cần bật cờ D-062.
+- **Vì sao**: Đọc lại dữ liệu từ service sở hữu giúp áp dụng quyền hiện hành và thu hồi ngay. Giữ việc tiêu thụ mã cùng giao dịch tạo tài khoản tránh mất mã khi yêu cầu đăng ký thất bại.
+- **Đừng đảo ngược khi**: Không đưa bài ẩn danh vào phép lọc theo chủ hồ sơ. Chỉ xuất dữ liệu khách từ DTO riêng. Tách quyền gia nhập trường khỏi việc xác minh mã ở Identity.
+- **Nguồn**: F04a, F11, Plan 2 §6, Plan 4 §3 và §14.1, D-036, D-051, D-052.
+
 ## D-055 · Web đọc API bằng schema nới lỏng và tự chọn màu giấy confession
 
 - **Ngày**: 2026-12-11
@@ -410,7 +432,61 @@
 - **Đừng đảo ngược khi**: Gateway chưa nhận `X-Act-As` ở tuyến khác (bình luận, cảm xúc). Khi mở rộng, thêm header ở đúng tuyến đó trong client.
 - **Nguồn**: docs/api/admin-settings.md (nhánh backend T16a), F10 R1, Plan 2 §8.11.
 
-## D-059 · Trang khách dựng phía client, thông báo không đoán đích, cài đặt cá nhân chỉ hiện khoá server có
+## D-059 · Gửi email thông báo qua Identity và áp dụng tùy chọn nhắc tên
+
+- **Chủ dự án duyệt**: 2026-12-14.
+
+- **Ngày**: 2026-12-11
+- **Quyết định**: Notification giữ hàng đợi theo sự kiện, đọc `uprefs` rồi gọi tuyến SERVICE của Identity bằng mã người nhận. Identity tra địa chỉ khi gửi, giữ sổ chặn HMAC và dùng chung hạn mức với thư giao dịch. Thư bảo mật và OTP có dự phòng trong hạn mức ngày và vẫn áp dụng chặn địa chỉ đã dội hoặc báo thư rác.
+- **Vì sao**: Identity đã sở hữu địa chỉ, khoá gửi và đường thư giao dịch. Giữ xử lý chặn tại Identity cho phép kiểm tra chung ngay cả khi Notification chưa được bật trong manifest. Queue, log dịch vụ và nội dung thư thông báo không chứa thông tin tác giả hay nội dung bài.
+- **Đừng đảo ngược khi**: Xác minh HMAC trên byte gốc và ghi ID webhook trong cùng giao dịch với sổ chặn. Gateway chuyển token hủy nhận cho Identity xác minh, rồi gọi Settings để cập nhật đúng một khóa và đồng bộ `uprefs`. Community kết hợp tùy chọn nhắc tên với quan hệ hiện hành trước khi Content tạo liên kết.
+- **Nguồn**: T15d, F09 §2–4, Plan 3 §5.12, D-044, RFC 8058, tài liệu Resend và Svix. Context7 trả tài liệu Resend hiện hành khi truy vấn bản SDK 6.42.0.
+
+## D-060 · Cây quản trị và cấu hình vận hành
+
+- **Chủ dự án duyệt**: 2026-12-14. Quyền kiểm duyệt chỉ cấp quyền nghiệp vụ kiểm duyệt. Quyền cây và registry phải kiểm tra riêng ở đúng cấp. Quản trị trường cần quyền hệ thống riêng để mở cài đặt cấp hệ thống.
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: Settings dựng cây từ metadata của cùng bộ mục trả qua registry đang có. Gateway hỗ trợ hậu tố `/registry` cho platform và school. Phạm vi quản lý lấy từ phiên và tính quyền hiện hành tại Community. Giữ ghi lịch sử cùng giao dịch cập nhật.
+- **Vì sao**: Cùng nguồn schema giúp web dựng biểu mẫu và cây theo phạm vi. Giá trị email theo từng người giữ quyền từ chối kể cả khi admin đổi mặc định hệ thống. Identity chụp nội dung thư khi giữ lượt gửi để thử lại ổn định.
+- **Đừng đảo ngược khi**: Hậu tố registry dùng chung quyền và handler. Chỉ đưa tham số sản phẩm vào registry và giữ bí mật ngoài cây. Mở ngoại lệ thư bảo mật qua cấu hình rủi ro cao, mặc định tắt.
+- **Bổ sung (T16b)**: Cây quản trị dùng cùng metadata cho các tham số vận hành bổ sung. Kiểm tra kiến trúc quét mọi service và chỉ chấp nhận literal đã ghi giá trị, số lần xuất hiện và lý do trong danh mục ngoại lệ. Xem [rà soát toàn backend](../api/admin-settings.md#rà-toàn-bộ-backend-t16b).
+- **Nguồn**: T16a, T16b, yêu cầu chủ dự án, Plan 3 §13, D-044, D-059, RFC 8292.
+
+## D-061 · Danh sách quy tắc của kiểm duyệt
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Settings quản lý `moderation.rules` ở cấp hệ thống và trường. Giá trị trường thay toàn bộ mặc định, nhóm thuộc trường kế thừa danh sách trường. Moderation xác định phạm vi từ nội dung hoặc hồ sơ và kiểm tra mã đang bật tại lúc ghi.
+- **Vì sao**: Cùng một danh sách phục vụ người báo cáo và người xử lý, có lịch sử sửa đổi qua Settings. Hồ sơ giữ mã quy tắc cùng tiêu đề tại thời điểm quyết định.
+- **Đừng đảo ngược khi**: Quyền theo đích và phạm vi của trường tiếp tục được kiểm tra. Giữ dạng yêu cầu cũ trong thời gian hai phiên bản triển khai song song.
+- **Nguồn**: T16c, Plan 3 §5.17 và §13, D-060.
+
+## D-062 · Khám phá nhóm và mã mời cấp tư cách thành viên trường
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Community lưu `discoverability` và `joinPolicy` của nhóm. Nhóm mới lấy mặc định hệ thống từ registry. Nhóm cũ mặc định ẩn và giữ luồng tham gia trước đây tới khi chỉnh chính sách. Người có `MANAGE_GROUP` được sửa. Người có `APPROVE_JOIN_REQUESTS` được duyệt đơn trong phạm vi.
+- **Quyết định về mã mời**: Identity lấy cờ cấp trường khi tiêu thụ mã và ghi ý định cùng giao dịch đăng ký. Xác minh email đưa sự kiện vào outbox. Community kiểm trường và người mời còn đủ điều kiện trước khi cấp thành viên, xử lý lặp an toàn và giữ trạng thái cấm, xoá.
+- **Vì sao**: Danh sách công khai có thể hiển thị nhóm cho người chưa tham gia trong khi quyền đọc nội dung tiếp tục do hệ thống phân quyền quyết định. Community sở hữu tư cách thành viên, Identity sở hữu trạng thái xác minh.
+- **Đừng đảo ngược khi**: Cấp durable consumer cùng migration trước khi bật cờ. Giữ kiểm tra thành viên và dấu xoá tại Community khi xử lý sự kiện nhận lại.
+- **Nguồn**: T16d, chủ dự án, D-053, D-054, D-060.
+
+## D-063 · Hội thoại, biên nhận và thông tin riêng tư
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Messaging cấp `seq` cùng giao dịch ghi tin dưới khóa hội thoại. Mã client duy nhất theo người gửi. UUIDv8 dẫn xuất từ người gửi và mã client để giữ cùng một chỗ ảnh qua lần thử lại. Biên nhận gộp trong bộ nhớ từng replica rồi ghi giá trị lớn nhất vào PostgreSQL. Client gửi lại biên nhận khi kết nối lại.
+- **Vì sao**: Trình tự tin ổn định qua nhiều replica. Community sở hữu kiểm tra quan hệ. Messaging chỉ tiết lộ nội dung qua lượt đọc có quyền. Notification tra đối tượng nhận thông báo từ trạng thái mới nhất.
+- **Đừng đảo ngược khi**: Sự kiện và log giữ định danh cùng số thứ tự. Đọc ảnh kiểm quyền hội thoại và trạng thái thu hồi trước khi xin URL. Cấp consumer xóa/xuất và migration trước khi đưa Messaging vào manifest.
+- **Nguồn**: T20, Plan 3 §5.5–5.6, Plan 4 §5–6 và §14.7, D-060.
+
+## D-064 · Vé một lần, đồng bộ pts và tín hiệu ngoại tuyến
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Realtime dùng uWebSockets.js 20.72.0. Gateway xác thực người xin vé, Realtime xác thực phiên và đổi vé một lần trong Valkey. Messaging ghi `pts` theo từng người cùng giao dịch outbox. JetStream chuyển tín hiệu định danh đến các replica có người nhận và xử lý riêng yêu cầu push ngoại tuyến.
+- **Vì sao**: Client có thể đồng bộ sau khi đổi replica ngay cả khi tín hiệu trực tiếp bị mất. Presence đọc lease theo lô cho danh sách màn hình cục bộ. Notification dùng cùng cơ chế lựa chọn kênh, giới hạn và giờ yên lặng cho push.
+- **Đừng đảo ngược khi**: Truyền vé trong frame, kiểm tra quyền trước khi cấp audience và giữ nội dung tin trong tuyến HTTP của Messaging. Dùng mốc tải lại nếu quyền đọc hoặc lịch sử đồng bộ thay đổi.
+- **Nguồn**: T21, Plan 1, Plan 3 §5.6, Plan 4 §6, ADR-0002 và D-060.
+
+## D-065 · Trang khách dựng phía client, thông báo không đoán đích, cài đặt cá nhân chỉ hiện khoá server có
 
 - **Ngày**: 2026-12-12
 - **Quyết định**: (1) `/s/[token]` đọc `GET /api/community/guest-shares/:token` từ trình duyệt, không gửi token hay cookie, có `noindex` và `no-referrer`; confession luôn bỏ tác giả ngay khi parse. Nút chia sẻ thử tạo link khách trước, lỗi thì chép link trong app và nói rõ người nhận phải đăng nhập. (2) Thông báo dựng câu chữ theo registry loại (`features/notifications/kinds.ts`), không bao giờ nêu tên người thực hiện; chỉ gắn link khi `objectId` chắc chắn là bài (`comment`) hay trang của mình (`follow`); loại lạ hiện câu chung. Số chưa đọc tải lại khi mở trang hoặc quay lại tab, không hỏi định kỳ. (3) `/settings/notifications` và `/settings/privacy` chỉ hiện khoá có trong `effective` của `GET /api/settings/me/preferences`; đổi là lưu ngay, 409 thì đọc lại rồi gửi lại đúng một lần. Mặc định nằm ở registry, web chỉ giữ nhãn.
@@ -418,7 +494,7 @@
 - **Đừng đảo ngược khi**: Chưa có biến môi trường gateway phía server cho web (SSR, F11 R3) hoặc thông báo chưa mang ID bài cha của bình luận. Có thì chuyển trang khách sang server và gắn link cho các loại còn lại.
 - **Nguồn**: docs/api/profiles-and-guest.md, notification.md, notification-email.md (nhánh backend PR #45), docs/api/settings.md.
 
-## D-060 · Nhắn tin dùng realtime khi có, hỏi định kỳ khi mất kết nối
+## D-066 · Nhắn tin dùng realtime khi có, hỏi định kỳ khi mất kết nối
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: `apps/web/features/realtime` giữ một WebSocket mỗi tab (`/ws`): xin vé `POST /api/v1/realtime/tickets`, gửi `auth`, xin vé lại khi `auth.expiring`/`auth.required`, kết nối lại có backoff, dừng khi mã `4403`. Áp dụng frame theo `pts` (bỏ trùng, có khoảng trống thì gọi `/api/v1/realtime/sync`); lần nối đầu chỉ lấy mốc. Frame chỉ báo để màn hình đọc lại qua HTTP. Khi không `live` (mất kết nối hoặc dữ liệu thử), khung chat hỏi `after=<seq cuối>` mỗi 4 giây và hộp thư 20 giây, chỉ khi tab đang hiện. Chỉ báo đã xem khi đoạn chat `active`. Tên, avatar lấy từ `peer` và `participants` (T20b); nút Nhắn tin trên hồ sơ mở chat bằng `accountId`. Đang gõ không nêu ai gõ.

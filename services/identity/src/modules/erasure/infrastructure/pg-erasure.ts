@@ -6,6 +6,7 @@ import {
   identityUserErased,
   identityUserErasedPayload,
   maxAccessTokenTtlSeconds,
+  settingsRegistry,
 } from '@ltt/contracts';
 import type { ErasureLedgerEntry, ErasureParticipant } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
@@ -105,6 +106,8 @@ export class PgErasure {
 
   private readonly mediaEnabled: boolean;
   private readonly campusEnabled: boolean;
+  private readonly messagingEnabled: boolean;
+  private readonly scanMultiplier: () => number;
 
   constructor(
     db: ServiceDatabase,
@@ -112,12 +115,17 @@ export class PgErasure {
     clock = () => new Date(),
     mediaEnabled = false,
     campusEnabled = false,
+    scanMultiplier = () =>
+      settingsRegistry['identity.erasure.scanMultiplier'].default,
+    messagingEnabled = false,
   ) {
     this.mediaEnabled = mediaEnabled;
     this.campusEnabled = campusEnabled;
+    this.messagingEnabled = messagingEnabled;
     this.db = db;
     this.hashKey = hashKey;
     this.clock = clock;
+    this.scanMultiplier = scanMultiplier;
   }
 
   private async withActor(
@@ -239,6 +247,8 @@ export class PgErasure {
       sql`DELETE FROM session_reuse_alerts WHERE user_id = ${userId}`,
     );
     await tx.execute(sql`DELETE FROM email_otps WHERE user_id = ${userId}`);
+    await tx.execute(sql`DELETE FROM pending_signup_school_grants
+      WHERE user_id = ${userId} OR issuer_id = ${userId}`);
     await tx.execute(
       sql`DELETE FROM password_resets WHERE user_id = ${userId}`,
     );
@@ -249,6 +259,9 @@ export class PgErasure {
       sql`DELETE FROM password_changed_alerts WHERE user_id = ${userId}`,
     );
     await new PgAuthThrottle(tx, this.hashKey).clearAccount(email);
+    await tx.execute(
+      sql`DELETE FROM signup_invites WHERE issuer_id = ${userId}`,
+    );
     await new PgCredentialRequestLimits(tx, this.hashKey).clearAccount(
       userId,
       email,
@@ -267,10 +280,11 @@ export class PgErasure {
   }
 
   async eraseDue(now: Date, batchSize: number) {
+    const maxAttempts = batchSize * this.scanMultiplier();
     let count = 0;
     for (
       let attempt = 0;
-      attempt < batchSize * 2 && count < batchSize;
+      attempt < maxAttempts && count < batchSize;
       attempt++
     ) {
       const result = await this.db.transaction(async (tx) => {
@@ -328,6 +342,7 @@ export class PgErasure {
         erasureParticipants
           .filter((service) => service !== 'media' || this.mediaEnabled)
           .filter((service) => service !== 'campus' || this.campusEnabled)
+          .filter((service) => service !== 'messaging' || this.messagingEnabled)
           .map((service) => sql`(${service}::text)`),
         sql`, `,
       );

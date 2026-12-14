@@ -28,6 +28,8 @@ export type Post = Draft & {
   status: PostStatus;
   author: { id: string; displayName: string } | null;
   mine: boolean;
+  saved?: boolean;
+  hashtags?: { key: string; display: string }[] | undefined;
   commentCount?: number | undefined;
   confessionNumber?: number | undefined;
   mentions?:

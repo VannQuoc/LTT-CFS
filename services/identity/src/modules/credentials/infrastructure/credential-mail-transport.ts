@@ -3,6 +3,7 @@ import type { MailTransport } from '../application/credential-mail.js';
 export function selectMailTransport(options: {
   selected: () => 'log' | 'resend';
   maySend: (email: string) => boolean;
+  allowDelivery?: (email: string, security: boolean) => Promise<boolean>;
   log: MailTransport;
   resend: MailTransport | undefined;
   onFailure: () => void;
@@ -13,6 +14,14 @@ export function selectMailTransport(options: {
       try {
         if (!options.resend || !options.maySend(message.email))
           throw new Error('Kênh gửi email chưa sẵn sàng.');
+        if (
+          options.allowDelivery &&
+          !(await options.allowDelivery(
+            message.email,
+            message.kind !== 'export_ready',
+          ))
+        )
+          return;
         await options.resend.send(message);
       } catch {
         options.onFailure();

@@ -1,7 +1,7 @@
 export type Notice = {
   recipientId: string;
   objectId: string;
-  outcome: 'no_violation' | 'violation';
+  outcome: 'no_violation' | 'violation' | null;
   occurredAt: string;
 };
 
@@ -14,7 +14,7 @@ export type ResolveReports = (
 
 export interface NotificationType {
   readonly subject: string;
-  readonly type: 'case_outcome';
+  readonly type: 'case_outcome' | 'message';
   readonly template: string;
   readonly channels: readonly ('in_app' | 'push')[];
   readonly pushPreference: string;

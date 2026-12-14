@@ -2,6 +2,7 @@ import { recordInbox, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { ActivityNotice } from './activity.js';
 import { lockRecipient } from './pg-notifications.js';
+import { queueEmail } from './pg-email.js';
 
 export const activityConsumerName = 'notification-activity';
 
@@ -36,6 +37,7 @@ export class PgActivity {
         );
         if (deleted) return;
       }
+      await queueEmail(tx, recipientId, type, postId);
       if (window > 0) {
         const [grouped] = await tx.execute(sql`
           UPDATE activity_notifications SET count = count + 1,
@@ -70,6 +72,9 @@ export class PgActivity {
       `);
       await tx.execute(
         sql`DELETE FROM activity_notifications WHERE post_id = ${postId}`,
+      );
+      await tx.execute(
+        sql`DELETE FROM notification_email_queue WHERE post_id = ${postId}`,
       );
     });
   }

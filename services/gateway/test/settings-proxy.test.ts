@@ -57,6 +57,10 @@ it('mở đúng một lần mỗi tuyến Settings công khai theo danh mục h�
       ? [`${route.method} ${route.path.replace('/internal/v1/', '/api/')}`]
       : [],
   );
+  expected.push(
+    `GET ${settingsRoutes.platform.registry.publicPath}/registry`,
+    `GET ${settingsRoutes.school.registry.publicPath}/registry`,
+  );
   expect(expected).not.toHaveLength(0);
   expect(
     registered

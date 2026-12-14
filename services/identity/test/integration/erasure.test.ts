@@ -133,6 +133,7 @@ function passwordReset() {
       ttlMinutes: () => 20,
       requestLimit: () => ({ maxRequests: 5, windowSeconds: 60 }),
       resendSeconds: () => 60,
+      accountMaxRequests: () => 1,
       turnstileEnabled: () => false,
       password: () => policy,
     },

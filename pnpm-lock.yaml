@@ -326,6 +326,25 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  services/messaging:
+    dependencies:
+      '@ltt/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ltt/db-kit':
+        specifier: workspace:*
+        version: link:../../packages/db-kit
+      '@ltt/service-kit':
+        specifier: workspace:*
+        version: link:../../packages/service-kit
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@ltt/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
   services/moderation:
     dependencies:
       '@ltt/contracts':
@@ -363,6 +382,21 @@ importers:
       '@ltt/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+
+  services/realtime:
+    dependencies:
+      '@ltt/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ltt/service-kit':
+        specifier: workspace:*
+        version: link:../../packages/service-kit
+      uWebSockets.js:
+        specifier: https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.72.0.tar.gz
+        version: https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.72.0.tar.gz
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   services/sample:
     dependencies:
@@ -3667,6 +3701,10 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
+  uWebSockets.js@https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.72.0.tar.gz:
+    resolution: {tarball: https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.72.0.tar.gz}
+    version: 20.72.0
+
   uid@2.0.2:
     resolution: {integrity: sha512-u3xV3X7uzvi5b1MncmZo3i2Aw222Zk1keqLA1YkHldREkAhAqi65wuPfe7lHx8H/Wzy+8CE7S7uS3jekIM5s8g==}
     engines: {node: '>=8'}
@@ -6791,6 +6829,8 @@ snapshots:
       - supports-color
 
   typescript@6.0.3: {}
+
+  uWebSockets.js@https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.72.0.tar.gz: {}
 
   uid@2.0.2:
     dependencies:

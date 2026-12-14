@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+# shellcheck source=ops/scripts/bootstrap-functions.sh
+source "$here/bootstrap-functions.sh"
+# shellcheck source=ops/scripts/stack-deploy.sh
+source "$here/stack-deploy.sh"
+require_root
+require_tailnet_ssh
+
+tag=${1:-}
+profile=${2:-}
+[[ $# -eq 2 && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $profile =~ ^[ml]$ ]] ||
+  fail 'Dùng: provision-realtime vX.Y.Z m|l'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+manifest=$(runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag")
+REALTIME_IMAGE=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["images"].get("realtime", ""))' <<< "$manifest")
+[[ -n $REALTIME_IMAGE ]] || fail 'Manifest đã ký thiếu image Realtime.'
+export REALTIME_IMAGE
+secrets=/etc/ltt/bootstrap-secrets
+key=$(python3 -B "$here/bootstrap-keys.py" "$secrets" /etc/ltt/public-keys.json --realtime-only)
+nats_env=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' ltt_nats)
+grep -Fxq "NATS_REALTIME_PUB=$key" <<< "$nats_env" || fail "Chạy apply-nats $tag trước khi cài Realtime."
+install_realtime_secrets
+
+acl_file=$(mktemp "$secrets/.realtime-acl.XXXXXX")
+trap 'rm -f -- "$acl_file"' EXIT
+valkey_acl > "$acl_file"
+acl_hash=$(sha256sum "$acl_file")
+acl="valkey_acl_${acl_hash:0:12}"
+current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Secrets}}{{if eq .File.Name "valkey_acl"}}{{.SecretName}}{{end}}{{end}}' ltt_valkey)
+if [[ $current != "$acl" ]]; then
+  [[ -n $current ]] || fail 'Không tìm thấy ACL Valkey hiện tại.'
+  secret_exists "$acl" || docker secret create "$acl" "$acl_file" >/dev/null
+  docker service update --detach=false --secret-rm "$current" \
+    --secret-add "source=$acl,target=valkey_acl" ltt_valkey >/dev/null
+fi
+wait_healthy valkey
+
+proxy_hash=$(sha256sum "$ops/caddy/caddyfile")
+proxy="ltt_caddy_${proxy_hash:0:12}"
+current=$(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Configs}}{{if eq .File.Name "/etc/caddy/Caddyfile"}}{{.ConfigName}}{{end}}{{end}}' ltt_caddy)
+if [[ $current != "$proxy" ]]; then
+  [[ -n $current ]] || fail 'Không tìm thấy cấu hình Caddy hiện tại.'
+  docker config inspect "$proxy" >/dev/null 2>&1 || docker config create "$proxy" "$ops/caddy/caddyfile" >/dev/null
+  docker service update --detach=false --config-rm "$current" \
+    --config-add "source=$proxy,target=/etc/caddy/Caddyfile" ltt_caddy >/dev/null
+fi
+wait_healthy caddy
+
+if docker service inspect ltt_realtime >/dev/null 2>&1; then exit 0; fi
+set -a
+# shellcheck source=ops/env/production.env
+source "$ops/env/production.env"
+# shellcheck source=/dev/null
+source "$ops/env/profile-$profile.env"
+set +a
+REALTIME_REPLICAS=0 deploy_stack_file "$ops/stack/realtime.yml"

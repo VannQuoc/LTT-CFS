@@ -2,6 +2,7 @@ import {
   communityRoutes,
   createdInvite,
   groupItem,
+  groupDiscoverySettings,
   groupParams,
   inviteCodeParams,
   inviteList,
@@ -42,6 +43,11 @@ export function registerGroupRoutes(
     const { id } = routeInput(groupParams, request.params);
     const result = groupItem.parse(await groups.group(actor, id));
     return result;
+  });
+  route(communityRoutes.groupDiscovery, async (actor, request) => {
+    const { id } = routeInput(groupParams, request.params);
+    const body = routeInput(groupDiscoverySettings, request.body);
+    return groupItem.parse(await groups.changeDiscovery(actor, id, body));
   });
   route(communityRoutes.groupSpaces, async (actor, request) => {
     const { id } = routeInput(groupParams, request.params);

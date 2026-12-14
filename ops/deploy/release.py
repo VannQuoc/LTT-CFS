@@ -13,12 +13,13 @@ import sys
 import time
 
 LEGACY_APPS = ("sample", "settings", "identity")
-PREINSTALLED_APPS = ("community", "moderation", "notification", "media", "campus")
+PREINSTALLED_APPS = ("community", "moderation", "notification", "media", "campus", "messaging")
 OPTIONAL_APPS = ("content", *PREINSTALLED_APPS)
 APPS = (*LEGACY_APPS, *OPTIONAL_APPS)
-ROLLOUT_SERVICES = (*APPS, "gateway", "web")
+OPTIONAL_STATELESS = ("realtime",)
+ROLLOUT_SERVICES = (*APPS, *OPTIONAL_STATELESS, "gateway", "web")
 IMAGES = (*ROLLOUT_SERVICES, "postgres")
-REQUIRED_IMAGES = set(IMAGES) - set(OPTIONAL_APPS)
+REQUIRED_IMAGES = set(IMAGES) - set((*OPTIONAL_APPS, *OPTIONAL_STATELESS))
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 DIGEST = r"[0-9a-f]{64}"
 OID = r"[0-9a-f]{40}"
@@ -150,6 +151,7 @@ class Repository:
 class Swarm:
     media_enabled = None
     campus_enabled = None
+    messaging_enabled = None
 
     def __init__(self, reserve_percent, wait_seconds):
         self.reserve_percent = reserve_percent
@@ -296,15 +298,18 @@ class Swarm:
         if service == "media":
             self.update("media-worker", image)
         participant_flags = []
-        if service == "identity" and (self.media_enabled is not None or self.campus_enabled is not None):
+        if service == "identity" and any(flag is not None for flag in (
+            self.media_enabled, self.campus_enabled, self.messaging_enabled,
+        )):
             env = self.inspect(service)["Spec"]["TaskTemplate"]["ContainerSpec"]["Env"]
             for key, enabled in (("MEDIA_ERASURE_ENABLED", self.media_enabled),
-                                 ("CAMPUS_ENABLED", self.campus_enabled)):
+                                 ("CAMPUS_ENABLED", self.campus_enabled),
+                                 ("MESSAGING_ENABLED", self.messaging_enabled)):
                 desired = key + ("=1" if enabled else "=0")
                 if enabled is not None and desired not in env and (enabled or key + "=1" in env):
                     participant_flags.extend(["--env-add", desired])
         changed = self.image(service) != image or bool(participant_flags)
-        activate = service in (*OPTIONAL_APPS, "media-worker") and self.replicas(service) == 0
+        activate = service in (*OPTIONAL_APPS, *OPTIONAL_STATELESS, "media-worker") and self.replicas(service) == 0
         if changed or activate:
             if service != "media-worker":
                 self.check_capacity(service)
@@ -345,6 +350,16 @@ class Swarm:
     def stop_campus(self):
         if self.replicas("campus"):
             run("docker", "service", "scale", "--detach=false", "ltt_campus=0",
+                capture=False, timeout=self.wait_seconds)
+
+    def stop_realtime(self):
+        if self.replicas("realtime"):
+            run("docker", "service", "scale", "--detach=false", "ltt_realtime=0",
+                capture=False, timeout=self.wait_seconds)
+
+    def stop_messaging(self):
+        if self.replicas("messaging"):
+            run("docker", "service", "scale", "--detach=false", "ltt_messaging=0",
                 capture=False, timeout=self.wait_seconds)
 
     def stop_moderation(self):
@@ -477,7 +492,7 @@ class Deployment:
         active_images = self.state["active"]["manifest"]["images"]
         postgres = active_images["postgres"]
         images = data["images"]
-        for service in OPTIONAL_APPS:
+        for service in (*OPTIONAL_APPS, *OPTIONAL_STATELESS):
             if service in active_images and service not in images:
                 raise Refused(f"A forward release cannot remove {service.title()}")
         rollout = [service for service in ROLLOUT_SERVICES if service in images]
@@ -541,6 +556,7 @@ class Deployment:
         self.require_schema(data["target_schema"])
         self.swarm.media_enabled = "media" in images
         self.swarm.campus_enabled = "campus" in images
+        self.swarm.messaging_enabled = "messaging" in images
         try:
             for service in rollout:
                 self.swarm.update(service, data["images"][service])
@@ -583,6 +599,7 @@ class Deployment:
             raise Refused("PostgreSQL digest differs from the rollback manifest")
         self.swarm.media_enabled = "media" in images
         self.swarm.campus_enabled = "campus" in images
+        self.swarm.messaging_enabled = "messaging" in images
         for service in reversed(ROLLOUT_SERVICES):
             if service not in images:
                 if service in pending["release"]["manifest"]["images"]:
@@ -590,6 +607,10 @@ class Deployment:
                         self.swarm.stop_media()
                     elif service == "campus":
                         self.swarm.stop_campus()
+                    elif service == "realtime":
+                        self.swarm.stop_realtime()
+                    elif service == "messaging":
+                        self.swarm.stop_messaging()
                     elif service == "notification":
                         self.swarm.stop_notification()
                     elif service == "moderation":
@@ -614,7 +635,7 @@ class Deployment:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "provision-moderation-schema", "provision-notification-schema", "provision-media-schema", "provision-campus-schema", "seed", "deploy", "rollback", "status"))
+    parser.add_argument("action", choices=("poll", "verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "provision-moderation-schema", "provision-notification-schema", "provision-media-schema", "provision-campus-schema", "provision-messaging-schema", "seed", "deploy", "rollback", "status"))
     parser.add_argument("tag", nargs="?")
     parser.add_argument("--print-oid", action="store_true")
     parser.add_argument("--repo", type=Path, default=Path("/var/lib/ltt/release/repo.git"))
@@ -628,9 +649,10 @@ def main():
     parser.add_argument("--notification-profile", choices=("m", "l"))
     parser.add_argument("--media-profile", choices=("m", "l"))
     parser.add_argument("--campus-profile", choices=("m", "l"))
+    parser.add_argument("--messaging-profile", choices=("m", "l"))
     args = parser.parse_args()
     if (args.action in ("verify", "verify-schema", "bootstrap-schema", "provision-community-schema", "provision-moderation-schema", "provision-notification-schema", "provision-media-schema", "provision-campus-schema",
-                        "seed", "deploy")) != bool(args.tag):
+                        "provision-messaging-schema", "seed", "deploy")) != bool(args.tag):
         parser.error(f"Unexpected number of release tags for {args.action}")
     if args.print_oid and args.action != "verify":
         parser.error("--print-oid requires verify")
@@ -640,6 +662,8 @@ def main():
         parser.error("provision-moderation-schema requires --moderation-profile m|l")
     if (args.action == "provision-campus-schema") != bool(args.campus_profile):
         parser.error("provision-campus-schema requires --campus-profile m|l")
+    if (args.action == "provision-messaging-schema") != bool(args.messaging_profile):
+        parser.error("provision-messaging-schema requires --messaging-profile m|l")
     if (args.action == "provision-media-schema") != bool(args.media_profile):
         parser.error("provision-media-schema requires --media-profile m|l")
     if (args.action == "provision-notification-schema") != bool(args.notification_profile):
@@ -697,6 +721,9 @@ def main():
             return
         if args.action == "provision-campus-schema":
             deployment.provision_optional_schema("campus", release, args.campus_profile)
+            return
+        if args.action == "provision-messaging-schema":
+            deployment.provision_optional_schema("messaging", release, args.messaging_profile)
             return
         if args.action == "provision-media-schema":
             deployment.provision_optional_schema("media", release, args.media_profile)

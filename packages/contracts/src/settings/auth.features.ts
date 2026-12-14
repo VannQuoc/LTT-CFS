@@ -4,6 +4,14 @@ export const authFeatures = defineFeatureSection(
   'auth',
   'Tài khoản và đăng nhập',
   {
+    'auth.signupInvites.grantSchoolMembership': toggle(
+      false,
+      'Mã mời cấp tư cách thành viên trường',
+      'Mã hợp lệ cấp tư cách thành viên sau xác minh email nếu người mời vẫn thuộc trường.',
+      ['platform', 'school'],
+      ['identity'],
+      { risk: 'high', failClosedValue: false },
+    ),
     'auth.google': toggle(
       false,
       'Đăng nhập Google',

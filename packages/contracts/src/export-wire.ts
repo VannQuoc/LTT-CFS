@@ -16,6 +16,7 @@ export const exportRequested = eventEnvelope.extend({
     userId: z.uuid(),
     deadline: z.iso.datetime(),
     campus: z.literal(true).optional(),
+    messaging: z.literal(true).optional(),
   }),
 });
 

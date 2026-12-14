@@ -7,7 +7,7 @@ Gateway công bố các tuyến dưới `/api/v1/moderation`. Mọi tuyến cầ
 | Tuyến | Đầu vào và phản hồi |
 |---|---|
 | `GET /version?targetType=post&targetId=…` | Trả `version` cho nội dung đang hiển thị. Lấy phiên bản khi hiển thị nội dung để gửi lại lúc báo cáo. |
-| `POST /reports` | Nhận `targetType` (`post` hoặc `comment`), UUID công khai `targetId`, `version`, `reason` và `note` tùy chọn. Trả biên nhận `{ id }`. |
+| `POST /reports` | Nhận `targetType`, UUID công khai `targetId`, `version`, `ruleId` và `note` tùy chọn. Trả biên nhận `{ id }`. Client cũ tiếp tục gửi `reason`. |
 
 Content khoá hàng và ghim bản được báo cáo trước khi Moderation nhận báo cáo đầu tiên. Các báo cáo sau gộp theo đích chuẩn hoá. Cặp người báo cáo và hồ sơ chỉ tính một lần. Lỗi liên service trả lỗi tạm thời, lần gửi lại dùng cùng hồ sơ chờ. Báo cáo nội dung đã bị dọn vẫn nhận với trạng thái thiếu bằng chứng. Phiên bản không hợp lệ trả `moderation.unknown_version`, vượt hạn mức trả `moderation.report_rate_limited`.
 
@@ -21,12 +21,45 @@ T13b lấy phạm vi từ bài viết, kể cả khi báo cáo bình luận. Bà
 | `POST /cases/:caseId/claim` | Giữ hồ sơ 10 phút theo khóa cấu hình. Người khác nhận sau khi hết hạn. |
 | `GET /cases/:caseId/evidence` | Người đang giữ hồ sơ đọc bản đã ghim, nhãn trạng thái và ngữ cảnh. Mỗi lần trả bằng chứng ghi nhật ký trong cùng giao dịch. |
 | `GET /cases/:caseId/history` | Người đang xử lý đọc quyết định và tình trạng kháng nghị. |
-| `POST /cases/:caseId/actions` | Nhận `operationId`, `kind`, `rule`, `reason`. `timeout` yêu cầu `durationMinutes`. |
-| `POST /cases/:caseId/close` | Nhận lý do và kết luận `no_violation` hoặc `violation`. Phát sự kiện đóng qua outbox. |
+| `POST /cases/:caseId/actions` | Nhận `operationId`, `kind`, `ruleId` và `note` tùy chọn. `timeout` yêu cầu `durationMinutes`. |
+| `POST /cases/:caseId/close` | Nhận `ruleId`, `note` tùy chọn và kết luận `no_violation` hoặc `violation`. Phát sự kiện đóng qua outbox. |
 
 Cấp nhóm dùng `MANAGE_POSTS` hoặc `MANAGE_COMMENTS` theo loại nội dung. Cấp trường dùng `MODERATE_REPORTS`. Quyền theo phạm vi lấy qua Community và xác nhận MFA qua Identity. Cấp hệ thống cần `SYSTEM_ADMIN` và MFA còn mới. Hồ sơ quá hạn xuất hiện trong hàng đợi cấp trên. Lệnh giới hạn hoặc cấm thành viên dùng quyền Community và kiểm lại thứ bậc ở Community.
 
 Các hành động gồm ẩn tạm, gỡ, khôi phục, cảnh cáo, timeout và cấm. Timeout và cấm áp dụng cho tác giả công khai có phạm vi Community. Hồ sơ ẩn danh hoặc chưa có phạm vi vẫn hỗ trợ xử lý nội dung và cảnh cáo. Khi xử phạt thành viên, Community khử trùng theo mã thao tác trong cùng giao dịch áp dụng hình phạt.
+
+## Quy tắc cộng đồng
+
+Biểu mẫu báo cáo đọc theo nội dung đang hiển thị. Hàng đợi đọc bằng `GET /rules?tier=platform` hoặc `GET /rules?tier=school&scopeId=<uuid>` hoặc `tier=group` với quyền cùng hàng đợi. Khi thao tác trên một hồ sơ, dùng `GET /rules?caseId=<uuid>` để lấy đúng danh sách của hồ sơ kể cả khi đã chuyển cấp.
+
+```http
+GET /api/v1/moderation/rules?targetType=post&targetId=018f0000-0000-7000-8000-000000000001
+Authorization: Bearer <access-token>
+```
+
+```json
+{"items":[{"id":"spam","title":"Tin rác","description":"Không đăng lặp lại nội dung hoặc quảng cáo gây phiền.","order":0,"active":true}]}
+```
+
+```http
+POST /api/v1/moderation/reports
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"targetType":"post","targetId":"018f0000-0000-7000-8000-000000000001","version":3,"ruleId":"spam"}
+```
+
+```http
+POST /api/v1/moderation/cases/018f0000-0000-7000-8000-000000000002/actions
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"operationId":"018f0000-0000-7000-8000-000000000003","kind":"warn","ruleId":"spam","note":"Đã gửi cảnh cáo cho bài đăng lặp."}
+```
+
+Hai yêu cầu ghi trên trả `200` với `{"id":"<uuid>"}`. Mỗi lượt đọc trả mục đang bật, sắp theo `order` rồi `id`. Trường ghi đè toàn bộ danh sách hệ thống. Nhóm thuộc trường dùng danh sách trường, nội dung cấp hệ thống dùng mặc định hệ thống.
+
+Mã không có trong danh sách hiện hành hoặc đã tắt trả `400 p1.invalid_request`. Khi chọn mã mặc định trùng nhóm phân loại, báo cáo giữ mức ưu tiên sẵn có của nhóm đó. Lịch sử hành động mới trả thêm `ruleId` và giữ nguyên tiêu đề lúc xử lý. Client cũ gửi `rule` và `reason` cho lệnh xử lý, đóng và xét kháng nghị. Quản trị dùng [khóa moderation.rules](admin-settings.md#danh-sách-quy-tắc-cộng-đồng).
 
 ## Kháng nghị và dữ liệu
 

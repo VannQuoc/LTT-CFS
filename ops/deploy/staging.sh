@@ -36,8 +36,8 @@ source "$ops/env/staging.env"
 source "$ops/env/profile-m.env"
 export OPERATOR_ID=01900000-0000-7000-8000-000000000001
 keys=$(python3 -B "$ops/scripts/bootstrap-keys.py" "$secrets" "$work/public-keys.json")
-read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB NATS_CAMPUS_PUB <<< "${keys//$'\n'/ }"
-export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB NATS_CAMPUS_PUB
+read -r NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB NATS_CAMPUS_PUB NATS_MESSAGING_PUB NATS_REALTIME_PUB <<< "${keys//$'\n'/ }"
+export NATS_ADMIN_PUB NATS_SAMPLE_PUB NATS_SETTINGS_PUB NATS_GATEWAY_PUB NATS_IDENTITY_PUB NATS_CONTENT_PUB NATS_COMMUNITY_PUB NATS_MODERATION_PUB NATS_NOTIFICATION_PUB NATS_MEDIA_PUB NATS_CAMPUS_PUB NATS_MESSAGING_PUB NATS_REALTIME_PUB
 export R2_ENDPOINT=https://r2.example.invalid
 export MEDIA_PUBLIC_ORIGIN=https://media.example.invalid
 export MEDIA_PUBLIC_BUCKET=media-public
@@ -62,10 +62,10 @@ expect_refusal() {
 expect_refusal 'tag signature is missing or untrusted' deploy v0.0.3
 expect_refusal 'Unapproved image repository or digest' verify v0.0.4
 agent verify v0.0.1 > "$work/baseline.json"
-read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE CAMPUS_IMAGE < <(python3 -c '
+read -r POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE CAMPUS_IMAGE MESSAGING_IMAGE REALTIME_IMAGE < <(python3 -c '
 import json, sys
 data = json.load(open(sys.argv[1]))["images"]
-print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community", "moderation", "notification", "media", "campus")))
+print(*(data.get(name, "-") for name in ("postgres", "sample", "settings", "identity", "gateway", "web", "content", "community", "moderation", "notification", "media", "campus", "messaging", "realtime")))
 ' "$work/baseline.json")
 CONTENT_IMAGE=${CONTENT_IMAGE#-}
 COMMUNITY_IMAGE=${COMMUNITY_IMAGE#-}
@@ -73,9 +73,12 @@ MODERATION_IMAGE=${MODERATION_IMAGE#-}
 NOTIFICATION_IMAGE=${NOTIFICATION_IMAGE#-}
 MEDIA_IMAGE=${MEDIA_IMAGE#-}
 CAMPUS_IMAGE=${CAMPUS_IMAGE#-}
+MESSAGING_IMAGE=${MESSAGING_IMAGE#-}
+REALTIME_IMAGE=${REALTIME_IMAGE#-}
+if [[ -n $MESSAGING_IMAGE ]]; then export MESSAGING_ENABLED=1; fi
 if [[ -n $CAMPUS_IMAGE ]]; then export CAMPUS_ENABLED=1; fi
 if [[ -n $MEDIA_IMAGE ]]; then export MEDIA_ERASURE_ENABLED=1; fi
-export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE CAMPUS_IMAGE
+export POSTGRES_IMAGE SAMPLE_IMAGE SETTINGS_IMAGE IDENTITY_IMAGE GATEWAY_IMAGE WEB_IMAGE CONTENT_IMAGE COMMUNITY_IMAGE MODERATION_IMAGE NOTIFICATION_IMAGE MEDIA_IMAGE CAMPUS_IMAGE MESSAGING_IMAGE REALTIME_IMAGE
 
 install -d -m 0755 /var/lib/ltt/observability
 docker swarm init >/dev/null
@@ -113,6 +116,21 @@ stage_campus() {
 if [[ -n $CAMPUS_IMAGE ]]; then
   stage_campus
   CAMPUS_REPLICAS=0 deploy_stack_file "$ops/stack/campus.yml"
+fi
+stage_messaging() {
+  if ! secret_exists messaging_export_store; then
+    printf '%s' '{"endpoint":"https://export.example.invalid","region":"test","bucket":"test","accessKeyId":"test-only","secretAccessKey":"test-only"}' |
+      docker secret create messaging_export_store - >/dev/null
+  fi
+  provision_database messaging
+  verify_database_access messaging
+}
+if [[ -n $REALTIME_IMAGE ]]; then
+  REALTIME_REPLICAS=0 deploy_stack_file "$ops/stack/realtime.yml"
+fi
+if [[ -n $MESSAGING_IMAGE ]]; then
+  stage_messaging
+  MESSAGING_REPLICAS=0 deploy_stack_file "$ops/stack/messaging.yml"
 fi
 agent bootstrap-schema v0.0.1
 deploy_stack_file "$ops/stack/docker-stack.yml"
@@ -154,6 +172,15 @@ fi
 if [[ -n $CAMPUS_IMAGE ]]; then
   deploy_stack_file "$ops/stack/campus.yml"
   wait_healthy campus
+fi
+agent seed v0.0.1
+if [[ -n $REALTIME_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/realtime.yml"
+  wait_healthy realtime
+fi
+if [[ -n $MESSAGING_IMAGE ]]; then
+  deploy_stack_file "$ops/stack/messaging.yml"
+  wait_healthy messaging
 fi
 agent seed v0.0.1
 if [[ -z $CAMPUS_IMAGE ]]; then

@@ -9,20 +9,32 @@ type User = z.infer<typeof adminUserPage>['items'][number];
 
 export class PgDirectory {
   readonly #db: ServiceDatabase;
+  private readonly suppressed:
+    ((email: string) => Promise<boolean>) | undefined;
 
-  constructor(db: ServiceDatabase) {
+  constructor(
+    db: ServiceDatabase,
+    suppressed?: (email: string) => Promise<boolean>,
+  ) {
     this.#db = db;
+    this.suppressed = suppressed;
   }
 
   async me(actor: SessionActor) {
-    const [user] = await this.#db.execute<z.infer<typeof identityMe>>(sql`
-      SELECT users.id, display_name AS "displayName", platform_admin AS "systemAdmin"
+    const [user] = await this.#db.execute<
+      z.infer<typeof identityMe> & { email: string }
+    >(sql`
+      SELECT users.id, display_name AS "displayName", platform_admin AS "systemAdmin", email
       FROM users JOIN sessions ON sessions.user_id = users.id
       WHERE users.id = ${actor.userId} AND users.status IN ('active', 'pending_erasure')
         AND sessions.id = ${actor.sessionId} AND sessions.revoked_at IS NULL
         AND sessions.expires_at > statement_timestamp()
     `);
-    return user;
+    if (!user) return;
+    const { email, ...profile } = user;
+    return (await this.suppressed?.(email))
+      ? { ...profile, emailDeliveryIssue: true as const }
+      : profile;
   }
 
   async list(cursor: string | undefined, q: string | undefined, limit: number) {

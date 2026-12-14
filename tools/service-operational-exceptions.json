@@ -1,0 +1,961 @@
+{
+  "services/campus/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "literals": {
+      "ExpressionStatement: limit 0": 1,
+      "ExpressionStatement: 1000": 1
+    }
+  },
+  "services/campus/src/domain/privacy.ts": {
+    "reason": "Hệ số phút sang mili giây dùng để tính thời điểm công bố.",
+    "literals": {
+      "window: 60000": 1,
+      "ReturnStatement: 60000": 1
+    }
+  },
+  "services/campus/src/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 304": 1
+    }
+  },
+  "services/campus/src/import-teachers.ts": {
+    "reason": "Vị trí đối số CLI và một kết nối dành cho lệnh triển khai một tiến trình.",
+    "literals": {
+      "ExpressionStatement: 2": 1,
+      "ExpressionStatement: 3": 1
+    }
+  },
+  "services/campus/src/infrastructure/map.ts": {
+    "reason": "LIMIT 1 kiểm tra tồn tại bản ghi hạn mức.",
+    "literals": {
+      "[used]: limit 1": 1
+    }
+  },
+  "services/campus/src/infrastructure/upstream.ts": {
+    "reason": "Mã HTTP kiểm tra danh tính và tài nguyên upstream.",
+    "literals": {
+      "ExpressionStatement: 404": 1,
+      "ExpressionStatement: 401": 1
+    }
+  },
+  "services/community/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "literals": {
+      "ExpressionStatement: limit 0": 1
+    }
+  },
+  "services/community/src/modules/accounts/application/accounts.ts": {
+    "reason": "Chỉ số vòng lặp đếm số lần thử từ 0.",
+    "literals": {
+      "ForStatement: 0": 1
+    }
+  },
+  "services/community/src/modules/accounts/domain/handles.ts": {
+    "reason": "Độ dài và mặt nạ của định dạng handle tự sinh.",
+    "literals": {
+      "ReturnStatement: 10": 1,
+      "ReturnStatement: 31": 1
+    }
+  },
+  "services/community/src/modules/accounts/http/guest-shares.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 201": 1,
+      "ReturnStatement: 204": 1
+    }
+  },
+  "services/community/src/modules/accounts/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 204": 4,
+      "ReturnStatement: 201": 1
+    }
+  },
+  "services/community/src/modules/accounts/infrastructure/pg-accounts.ts": {
+    "reason": "Truy vấn tồn tại hoặc tìm đúng một bản ghi theo khóa nghiệp vụ.",
+    "literals": {
+      "[conflict]: limit 1": 1
+    }
+  },
+  "services/community/src/modules/accounts/infrastructure/pg-guest-shares.ts": {
+    "reason": "Độ dài ngẫu nhiên của token chia sẻ bí mật.",
+    "literals": {
+      "token: 32": 1
+    }
+  },
+  "services/community/src/modules/audience/infrastructure/pg-audience.ts": {
+    "reason": "Mặt nạ bigint 0 là tập quyền rỗng theo hợp đồng.",
+    "literals": {
+      "view: 0n": 1
+    }
+  },
+  "services/community/src/modules/erasure/infrastructure/pg-erasure.ts": {
+    "reason": "Truy vấn tồn tại hoặc tìm đúng một bản ghi theo khóa nghiệp vụ.",
+    "literals": {
+      "[admin]: limit 1": 1,
+      "ExpressionStatement: limit 1": 1
+    }
+  },
+  "services/community/src/modules/groups/application/groups.ts": {
+    "reason": "Hệ số đổi đơn vị ngày và mặt nạ quyền rỗng.",
+    "literals": {
+      "millisecondsPerDay: 24": 1,
+      "millisecondsPerDay: 60": 2,
+      "millisecondsPerDay: 1000": 1,
+      "permissions: 0n": 1
+    }
+  },
+  "services/community/src/modules/groups/domain/default-roles.ts": {
+    "reason": "Mặt nạ bigint 0 là tập quyền rỗng theo hợp đồng.",
+    "literals": {
+      "permissions: 0n": 1
+    }
+  },
+  "services/community/src/modules/groups/domain/invite-code.ts": {
+    "reason": "Độ dài định dạng mã nhóm và biên lấy mẫu đều từ byte.",
+    "literals": {
+      "length: 12": 1,
+      "cutoff: 255": 2
+    }
+  },
+  "services/community/src/modules/groups/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 201": 3,
+      "ReturnStatement: 204": 6
+    }
+  },
+  "services/community/src/modules/groups/infrastructure/pg-groups.ts": {
+    "reason": "Mặt nạ bigint 0 là tập quyền rỗng theo hợp đồng.",
+    "literals": {
+      "announcementPosting: 0n": 1,
+      "ReturnStatement: 0n": 1
+    }
+  },
+  "services/community/src/modules/groups/infrastructure/seed-school.ts": {
+    "reason": "LIMIT 2 phân biệt một bản ghi hợp lệ với dữ liệu trùng khi seed.",
+    "literals": {
+      "schools: limit 2": 1
+    }
+  },
+  "services/community/src/modules/management/application/management.ts": {
+    "reason": "Mặt nạ bigint 0 là tập quyền rỗng theo hợp đồng.",
+    "literals": {
+      "permissions: 0n": 1,
+      "ExpressionStatement: 0n": 1
+    }
+  },
+  "services/community/src/modules/management/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 201": 3,
+      "ReturnStatement: 204": 19
+    }
+  },
+  "services/community/src/modules/permissions/domain/permissions.ts": {
+    "reason": "Vị trí bit quyền và mặt nạ quyền rỗng dùng chung với hợp đồng.",
+    "literals": {
+      "VIEW_SPACE: 1n": 1,
+      "VIEW_SPACE: 0n": 1,
+      "MANAGE_ROLES: 1n": 1,
+      "MANAGE_ROLES: 16n": 1,
+      "ADMINISTRATOR: 1n": 1,
+      "ADMINISTRATOR: 29n": 1,
+      "MODERATE_PLACES: 1n": 1,
+      "MODERATE_PLACES: 30n": 1,
+      "ALL: 1n": 2,
+      "ALL: 31n": 1,
+      "INTERACTION: 1n": 2,
+      "INTERACTION: 8n": 1,
+      "SCHOOL_ONLY: 1n": 2,
+      "SCHOOL_ONLY: 8n": 1,
+      "SCHOOL_ONLY: 21n": 1,
+      "INHERITABLE: 7n": 2,
+      "INHERITABLE: 8n": 1,
+      "INHERITABLE: 13n": 1,
+      "ReturnStatement: 0n": 5,
+      "IfStatement: 0n": 2,
+      "allow: 0n": 1,
+      "deny: 0n": 1,
+      "inherited: 0n": 1,
+      "admin: 0n": 1
+    }
+  },
+  "services/community/src/modules/relations/domain/cursor.ts": {
+    "reason": "Số trường và độ dài UUID, thời gian trong con trỏ phân trang.",
+    "literals": {
+      "IfStatement: 2": 1,
+      "IfStatement: 27": 1,
+      "IfStatement: 36": 1,
+      "ReturnStatement: 19": 2
+    }
+  },
+  "services/community/src/modules/relations/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 204": 2
+    }
+  },
+  "services/community/src/modules/relations/infrastructure/pg-relations.ts": {
+    "reason": "Truy vấn tồn tại hoặc tìm đúng một bản ghi theo khóa nghiệp vụ.",
+    "literals": {
+      "[row]: limit 1": 1
+    }
+  },
+  "services/community/src/modules/search/infrastructure/pg-search.ts": {
+    "reason": "Vị trí nhóm bắt trong biểu thức tách token tìm kiếm.",
+    "literals": {
+      "ReturnStatement: 2": 1
+    }
+  },
+  "services/community/src/seed-cli.ts": {
+    "reason": "Vị trí đối số CLI và một kết nối dành cho lệnh triển khai một tiến trình.",
+    "literals": {
+      "ExpressionStatement: 2": 1,
+      "maxConnections: 1": 1
+    }
+  },
+  "services/content/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "literals": {
+      "ExpressionStatement: limit 0": 1,
+      "ExpressionStatement: 1000": 1
+    }
+  },
+  "services/content/src/env.ts": {
+    "reason": "Định dạng khóa mật mã và mặc định nhịp/cỡ lô outbox ở lớp triển khai.",
+    "literals": {
+      "key: 32": 1,
+      "OUTBOX_BATCH_SIZE: 50": 1,
+      "OUTBOX_POLL_MS: 1000": 1
+    }
+  },
+  "services/content/src/modules/comments/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 201": 1,
+      "ReturnStatement: 204": 2
+    }
+  },
+  "services/content/src/modules/moderation/infrastructure/pg-evidence.ts": {
+    "reason": "Truy vấn tồn tại hoặc tìm đúng một bản ghi theo khóa nghiệp vụ.",
+    "literals": {
+      "[attachment]: limit 1": 2
+    }
+  },
+  "services/content/src/modules/posts/http/cursor.ts": {
+    "reason": "Kích thước khóa, nonce, tag, timestamp và UUID trong con trỏ đã phát.",
+    "literals": {
+      "nonceLength: 12": 1,
+      "tagLength: 16": 1,
+      "timestampLength: 8": 1,
+      "positionLength: 16": 1,
+      "ReturnStatement: 8": 2,
+      "ReturnStatement: 12": 2,
+      "ReturnStatement: 16": 2,
+      "ReturnStatement: 20": 2,
+      "IfStatement: 32": 1
+    }
+  },
+  "services/content/src/modules/posts/http/discovery-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 204": 1
+    }
+  },
+  "services/content/src/modules/posts/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 201": 1,
+      "ReturnStatement: 204": 4
+    }
+  },
+  "services/content/src/modules/posts/infrastructure/audience.ts": {
+    "reason": "Độ dài tiền tố bucket trường và mã lỗi HTTP.",
+    "literals": {
+      "schoolId: 7": 1,
+      "IfStatement: 404": 2
+    }
+  },
+  "services/gateway/src/auth-runtime.ts": {
+    "reason": "Hệ số đổi giây, tỉ lệ an toàn heartbeat và tắt retry Redis trong một request.",
+    "literals": {
+      "maxLagMs: 1000": 1,
+      "heartbeatMs: 2": 1,
+      "heartbeatMs: 4": 1,
+      "maxRetriesPerRequest: 0": 1
+    }
+  },
+  "services/gateway/src/authentication.ts": {
+    "reason": "Cache thu hồi chưa tải dữ liệu, đóng quyền khi chưa sẵn sàng.",
+    "literals": {
+      "hydrated: false": 1
+    }
+  },
+  "services/gateway/src/campus-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "IfStatement: 304": 1,
+      "ReturnStatement: 304": 1
+    }
+  },
+  "services/gateway/src/community-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ProxyRoute: 201": 1,
+      "ProxyRoute: 204": 1,
+      "status: 204": 38,
+      "status: 201": 7,
+      "ReturnStatement: 400": 1,
+      "IfStatement: 204": 2,
+      "IfStatement: 200": 1
+    }
+  },
+  "services/gateway/src/email-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 204": 1
+    }
+  },
+  "services/gateway/src/guest-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 404": 1,
+      "IfStatement: 404": 2,
+      "ReturnStatement: 201": 1,
+      "ExpressionStatement: 204": 1
+    }
+  },
+  "services/gateway/src/media-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "IfStatement: 200": 1
+    }
+  },
+  "services/gateway/src/moderation-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "IfStatement: 200": 1
+    }
+  },
+  "services/gateway/src/notification-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "IfStatement: 200": 1
+    }
+  },
+  "services/gateway/src/p1-proxy-routes.ts": {
+    "reason": "Mã HTTP, vị trí kiểu và biểu diễn octet IPv4 ghép từ IPv6.",
+    "literals": {
+      "CallOptions: 2": 1,
+      "ReturnStatement: 400": 1,
+      "IfStatement: 204": 2,
+      "ReturnStatement: 204": 4,
+      "ReturnStatement: 302": 1,
+      "IfStatement: 200": 1,
+      "IfStatement: 201": 2,
+      "ReturnStatement: 201": 2
+    }
+  },
+  "services/gateway/src/permission-cache.ts": {
+    "reason": "Chỉ số bắt đầu đếm lần thử và mã HTTP tài nguyên không tồn tại.",
+    "literals": {
+      "ForStatement: 0": 1,
+      "IfStatement: 404": 1
+    }
+  },
+  "services/gateway/src/proxy-routes.ts": {
+    "reason": "Mã HTTP, vị trí kiểu và biểu diễn octet IPv4 ghép từ IPv6.",
+    "literals": {
+      "ReturnStatement: 400": 3,
+      "ReturnStatement: 401": 1,
+      "ReturnStatement: 429": 1,
+      "IfStatement: 4": 1,
+      "IfStatement: 6": 2,
+      "high: 16": 1,
+      "low: 16": 1,
+      "ReturnStatement: 8": 2,
+      "ReturnStatement: 255": 2,
+      "type: 6": 1,
+      "IfStatement: 400": 1,
+      "invalidInput: 400": 1,
+      "IfStatement: 401": 1,
+      "ReturnStatement: 403": 3,
+      "IfStatement: 304": 1,
+      "ReturnStatement: 503": 2,
+      "IfStatement: 202": 1,
+      "ReturnStatement: 202": 2,
+      "IfStatement: 201": 1,
+      "ReturnStatement: 201": 1,
+      "recoveryRoutes: 202": 2,
+      "recoveryRoutes: 204": 2,
+      "IfStatement: 204": 3,
+      "ReturnStatement: 204": 3
+    }
+  },
+  "services/gateway/src/rate-limit.ts": {
+    "reason": "Hệ số giây, phút và micro giây của bộ tính hạn mức.",
+    "literals": {
+      "secondUs: 1000000": 1,
+      "createGatewayRateLimit: 1000": 1,
+      "ReturnStatement: 60": 2
+    }
+  },
+  "services/gateway/src/settings-proxy-routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "IfStatement: 200": 1
+    }
+  },
+  "services/identity/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "literals": {
+      "ExpressionStatement: 1000": 1,
+      "ExpressionStatement: limit 0": 2,
+      "ExpressionStatement: 60": 1
+    }
+  },
+  "services/identity/src/env.ts": {
+    "reason": "Định dạng khóa mật mã và mặc định nhịp/cỡ lô outbox ở lớp triển khai.",
+    "literals": {
+      "key: 32": 1,
+      "schema: 6": 1,
+      "schema: 16": 1
+    }
+  },
+  "services/identity/src/erasure-reconcile-cli.ts": {
+    "reason": "Vị trí đối số CLI và một kết nối dành cho lệnh triển khai một tiến trình.",
+    "literals": {
+      "[path, ...rest]: 2": 1,
+      "maxConnections: 1": 1
+    }
+  },
+  "services/identity/src/modules/credentials/domain/credentials.ts": {
+    "reason": "Độ dài địa chỉ và phần local theo định dạng email.",
+    "literals": {
+      "IfStatement: 254": 1,
+      "IfStatement: 64": 1
+    }
+  },
+  "services/identity/src/modules/credentials/domain/reset-token.ts": {
+    "reason": "Vị trí và số trường định dạng token đặt lại đã phát.",
+    "literals": {
+      "IfStatement: 2": 1,
+      "secret: 2": 1
+    }
+  },
+  "services/identity/src/modules/credentials/domain/trusted-source.ts": {
+    "reason": "Vị trí và mặt nạ octet IPv4 ghép từ IPv6.",
+    "literals": {
+      "[highWord, lowWord]: 7": 1,
+      "high: 16": 1,
+      "low: 16": 1,
+      "ReturnStatement: 8": 2,
+      "ReturnStatement: 255": 2
+    }
+  },
+  "services/identity/src/modules/credentials/http/email.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "raw: 1000": 1,
+      "recipient: 1000": 1
+    }
+  },
+  "services/identity/src/modules/credentials/http/signup-invites.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "signupInviteHandler: 2": 1,
+      "status: 201": 1
+    }
+  },
+  "services/identity/src/modules/credentials/infrastructure/credential-mail-resend.ts": {
+    "reason": "Chỉ số thử lại và mã HTTP từ Resend xác định lỗi tạm thời.",
+    "literals": {
+      "ForStatement: 0": 1,
+      "retryable: 429": 1,
+      "retryable: 500": 1
+    }
+  },
+  "services/identity/src/modules/credentials/infrastructure/email-delivery.ts": {
+    "reason": "Hệ số đổi mili giây và ngày sang giây để ký thời hạn token.",
+    "literals": {
+      "expires: 1000": 1,
+      "expires: 86400": 1
+    }
+  },
+  "services/identity/src/modules/credentials/infrastructure/pg-email-otps.ts": {
+    "reason": "Không gian mã OTP sáu chữ số và hệ số đổi đơn vị thời gian.",
+    "literals": {
+      "ExpressionStatement: 1000000": 1,
+      "ExpressionStatement: 6": 1,
+      "ExpressionStatement: interval '1 minute'": 1,
+      "ExpressionStatement: interval '1 second'": 1,
+      "ExpressionStatement: interval '24 hours'": 1
+    }
+  },
+  "services/identity/src/modules/credentials/infrastructure/pg-password-resets.ts": {
+    "reason": "Độ dài bí mật, truy vấn từng bản ghi và hệ số đổi đơn vị thời gian.",
+    "literals": {
+      "ExpressionStatement: interval '1 minute'": 2,
+      "[job]: limit 1": 1,
+      "secret: 32": 1,
+      "ExpressionStatement: interval '24 hours'": 1,
+      "[alert]: limit 1": 1,
+      "ExpressionStatement: interval '1 second'": 1
+    }
+  },
+  "services/identity/src/modules/credentials/infrastructure/pg-signup-invites.ts": {
+    "reason": "Độ dài bí mật ngẫu nhiên của định dạng token.",
+    "literals": {
+      "code: 32": 1
+    }
+  },
+  "services/identity/src/modules/credentials/infrastructure/throttle-cleanup.ts": {
+    "reason": "Hệ số giây sang mili giây cho chu kỳ từ registry.",
+    "literals": {
+      "ExpressionStatement: 1000": 1
+    }
+  },
+  "services/identity/src/modules/credentials/infrastructure/turnstile.ts": {
+    "reason": "Giới hạn độ dài token xác thực Turnstile.",
+    "literals": {
+      "IfStatement: 2048": 1
+    }
+  },
+  "services/identity/src/modules/erasure/application/erasure.ts": {
+    "reason": "Hệ số phút sang mili giây.",
+    "literals": {
+      "ReturnStatement: 60000": 1
+    }
+  },
+  "services/identity/src/modules/erasure/infrastructure/object-ledger.ts": {
+    "reason": "Hệ số thời gian và độ rộng phiên bản để sắp thứ tự khóa ledger đã lưu.",
+    "literals": {
+      "dayMs: 24": 1,
+      "dayMs: 60": 2,
+      "dayMs: 1000": 1,
+      "ReturnStatement: 12": 1
+    }
+  },
+  "services/identity/src/modules/erasure/infrastructure/pg-erasure.ts": {
+    "reason": "Đổi đơn vị ngày/giây, chỉ số vòng lặp và truy vấn từng bản ghi khóa.",
+    "literals": {
+      "dueAt: 86400000": 1,
+      "ExpressionStatement: interval '1 second'": 2,
+      "ForStatement: 0": 1,
+      "[user]: limit 1": 1,
+      "[newer]: limit 1": 1
+    }
+  },
+  "services/identity/src/modules/exports/infrastructure/pg-exports.ts": {
+    "reason": "Hệ số thời gian và chọn một công việc xuất dữ liệu trong một giao dịch.",
+    "literals": {
+      "day: 86400000": 1,
+      "expires: 3600000": 1,
+      "[due]: limit 1": 1,
+      "timeout: 1000": 1,
+      "ExpressionStatement: interval '1 second'": 1
+    }
+  },
+  "services/identity/src/modules/exports/infrastructure/zip.ts": {
+    "reason": "Kích thước ban đầu và giới hạn offset 32 bit của định dạng ZIP.",
+    "literals": {
+      "size: 0": 1,
+      "IfStatement: 0xffffffff": 1
+    }
+  },
+  "services/identity/src/modules/google/infrastructure/google-oidc.ts": {
+    "reason": "Mã HTTP của nhà cung cấp, trần độ dài định danh và hệ số thời điểm JWT.",
+    "literals": {
+      "IfStatement: 500": 1,
+      "IfStatement: 429": 1,
+      "IfStatement: 255": 1,
+      "timestamp: 1000": 1
+    }
+  },
+  "services/identity/src/modules/google/infrastructure/pg-google.ts": {
+    "reason": "Truy vấn tồn tại hoặc tìm đúng một bản ghi theo khóa nghiệp vụ.",
+    "literals": {
+      "[account]: limit 1": 1
+    }
+  },
+  "services/identity/src/modules/mfa/application/mfa.ts": {
+    "reason": "Hệ số thời gian và giá trị đánh dấu khi chưa có bộ đếm TOTP.",
+    "literals": {
+      "enrollmentExpiresAt: 1000": 1,
+      "lastCounter: 1n": 1
+    }
+  },
+  "services/identity/src/modules/mfa/domain/fresh.ts": {
+    "reason": "Hệ số phút sang mili giây trong kiểm tra xác thực gần đây.",
+    "literals": {
+      "ReturnStatement: 60000": 1
+    }
+  },
+  "services/identity/src/modules/mfa/infrastructure/mfa.ts": {
+    "reason": "Độ dài khóa TOTP và mã dự phòng dùng trong định dạng xác thực.",
+    "literals": {
+      "secret: 20": 1,
+      "newCode: 16": 1
+    }
+  },
+  "services/identity/src/modules/mfa/infrastructure/totp.ts": {
+    "reason": "Cỡ byte, mặt nạ và cơ số thuật toán TOTP và mã hóa Base32.",
+    "literals": {
+      "ExpressionStatement: 8": 2,
+      "WhileStatement: 5": 1,
+      "ExpressionStatement: 5": 2,
+      "ExpressionStatement: 31": 2,
+      "input: 8": 1,
+      "offset: 0x0f": 1,
+      "value: 0x7fffffff": 1,
+      "value: 10": 1,
+      "current: 1000": 1,
+      "IfStatement: 0n": 1
+    }
+  },
+  "services/identity/src/modules/sessions/application/sessions.ts": {
+    "reason": "Hệ số mili giây trên giây cho thời hạn token và phiên.",
+    "literals": {
+      "graceUntil: 1000": 1,
+      "ReturnStatement: 1000": 2
+    }
+  },
+  "services/identity/src/modules/sessions/http/internal-auth.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "status: 204": 1
+    }
+  },
+  "services/identity/src/modules/sessions/http/refresh-cookie.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "title: 401": 1,
+      "status: 405": 1
+    }
+  },
+  "services/identity/src/modules/sessions/http/session-revocations.ts": {
+    "reason": "Số trường con trỏ dòng sự kiện thu hồi.",
+    "literals": {
+      "[revokedAt, sessionId, extra]: 3": 1
+    }
+  },
+  "services/identity/src/modules/sessions/infrastructure/access-token.ts": {
+    "reason": "Hệ số mili giây trên giây cho thời hạn token và phiên.",
+    "literals": {
+      "iat: 1000": 1
+    }
+  },
+  "services/identity/src/modules/sessions/infrastructure/pg-session-revocations.ts": {
+    "reason": "Đổi đơn vị thời gian và lấy từng thư cảnh báo để xử lý.",
+    "literals": {
+      "ReturnStatement: interval '1 second'": 1
+    }
+  },
+  "services/identity/src/modules/sessions/infrastructure/pg-sessions.ts": {
+    "reason": "Đổi đơn vị thời gian và lấy từng thư cảnh báo để xử lý.",
+    "literals": {
+      "[session]: interval '24 hours'": 1,
+      "[alert]: limit 1": 1,
+      "ExpressionStatement: interval '1 second'": 1
+    }
+  },
+  "services/identity/src/modules/sessions/infrastructure/refresh-cipher.ts": {
+    "reason": "Độ dài khóa, nonce và tag AES-GCM trong định dạng trao đổi.",
+    "literals": {
+      "nonceBytes: 12": 1,
+      "tagBytes: 16": 1,
+      "IfStatement: 32": 1
+    }
+  },
+  "services/identity/src/modules/sessions/infrastructure/refresh-tokens.ts": {
+    "reason": "Độ dài bí mật ngẫu nhiên của định dạng token.",
+    "literals": {
+      "create: 32": 1
+    }
+  },
+  "services/identity/src/system-admin-cli.ts": {
+    "reason": "Vị trí đối số CLI và một kết nối dành cho lệnh triển khai một tiến trình.",
+    "literals": {
+      "[command, id, ...rest]: 2": 1,
+      "maxConnections: 1": 1
+    }
+  },
+  "services/media/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "literals": {
+      "maxBytes: 1024": 2,
+      "signedSeconds: 60": 1,
+      "pixels: 1000000": 1,
+      "ExpressionStatement: limit 0": 1,
+      "ExpressionStatement: 1000": 1
+    }
+  },
+  "services/media/src/infrastructure/images.ts": {
+    "reason": "Tham số thuật toán pHash đã lưu và hệ số đổi đơn vị thời gian.",
+    "literals": {
+      "hashSide: 32": 1,
+      "frequencies: 8": 1,
+      "cosine: 2": 2,
+      "middle: 2": 1,
+      "ReturnStatement: 16": 2,
+      "seconds: 1000": 1
+    }
+  },
+  "services/media/src/infrastructure/pg-media.ts": {
+    "reason": "Vị trí cấu trúc ID đối tượng và hệ số đổi đơn vị thời gian.",
+    "literals": {
+      "mediaKey: 16": 1,
+      "expiresAt: 1000": 1,
+      "seconds: 1000": 1,
+      "ReturnStatement: 1000": 1
+    }
+  },
+  "services/media/src/infrastructure/worker.ts": {
+    "reason": "Hệ số thời gian và khóa từng công việc ảnh trong giao dịch.",
+    "literals": {
+      "deadline: 1000": 1,
+      "[job]: limit 1": 1,
+      "ExpressionStatement: interval '1 millisecond'": 1
+    }
+  },
+  "services/messaging/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm schema và hệ số đổi phút sang mili giây.",
+    "literals": {
+      "millisecondsPerMinute: 60000": 1,
+      "ExpressionStatement: limit 0": 1
+    }
+  },
+  "services/messaging/src/http/routes.ts": {
+    "reason": "Cận seq INT32 của cột PostgreSQL.",
+    "literals": {
+      "maxSeq: 2147483647": 1
+    }
+  },
+  "services/messaging/src/infrastructure/store.ts": {
+    "reason": "Vị trí hex cần thiết để tạo UUIDv8 ổn định.",
+    "literals": {
+      "ReturnStatement: 8": 2,
+      "ReturnStatement: 12": 1,
+      "ReturnStatement: 13": 1,
+      "ReturnStatement: 16": 1,
+      "ReturnStatement: 17": 1,
+      "ReturnStatement: 20": 2,
+      "ReturnStatement: 32": 1
+    }
+  },
+  "services/moderation/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "literals": {
+      "ExpressionStatement: limit 0": 1,
+      "ExpressionStatement: 3600000": 1
+    }
+  },
+  "services/moderation/src/modules/cases/infrastructure/pg-cases.ts": {
+    "reason": "Phiên bản v2 của hướng dẫn và truy vấn bản ghi riêng cho quyết định.",
+    "literals": {
+      "CaseRow: 2": 1,
+      "guidance: 2": 1,
+      "[participated]: limit 1": 1,
+      "[last]: limit 1": 1,
+      "[sanction]: limit 1": 1,
+      "version: 2": 1,
+      "[eligible]: limit 1": 1
+    }
+  },
+  "services/moderation/src/modules/cases/infrastructure/pg-reports.ts": {
+    "reason": "Thứ tự xếp hàng của mức ưu tiên theo hợp đồng.",
+    "literals": {
+      "urgent: 2": 1
+    }
+  },
+  "services/notification/src/app.module.ts": {
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "literals": {
+      "ExpressionStatement: limit 0": 1,
+      "ExpressionStatement: 60000": 1,
+      "enabled: true": 1
+    }
+  },
+  "services/notification/src/application/email-policy.ts": {
+    "reason": "Kết quả cho phép hoặc từ chối sau khi đánh giá tuỳ chọn.",
+    "literals": {
+      "enabled: false": 1,
+      "enabled: true": 1
+    }
+  },
+  "services/notification/src/application/push-policy.ts": {
+    "reason": "Hệ số đổi đơn vị phút, ngày và UTC.",
+    "literals": {
+      "minutesPerHour: 60": 1,
+      "minutesPerDay: 24": 1,
+      "millisecondsPerMinute: 60000": 1
+    }
+  },
+  "services/notification/src/infrastructure/pg-activity.ts": {
+    "reason": "Truy vấn tồn tại hoặc tìm đúng một bản ghi theo khóa nghiệp vụ.",
+    "literals": {
+      "[grouped]: limit 1": 1
+    }
+  },
+  "services/notification/src/infrastructure/pg-notifications.ts": {
+    "reason": "Truy vấn tồn tại hoặc tìm đúng một bản ghi theo khóa nghiệp vụ.",
+    "literals": {
+      "[previous]: limit 1": 1
+    }
+  },
+  "services/notification/src/infrastructure/pg-push.ts": {
+    "reason": "Mã HTTP từ endpoint Web Push.",
+    "literals": {
+      "IfStatement: 404": 1,
+      "IfStatement: 410": 1,
+      "IfStatement: 200": 1,
+      "IfStatement: 300": 1
+    }
+  },
+  "services/notification/src/infrastructure/web-push.ts": {
+    "reason": "Byte đầu khóa P-256 không nén và đổi đơn vị thời hạn chữ ký.",
+    "literals": {
+      "publicKey: 4": 1,
+      "exp: 1000": 1
+    }
+  },
+  "services/realtime/src/env.ts": {
+    "reason": "C?n s? c?ng TCP c?a giao th?c.",
+    "literals": {
+      "schema: 65535": 1
+    }
+  },
+  "services/realtime/src/runtime.ts": {
+    "reason": "H? s? gi?y v? KiB, v? tr? c?c ph?n UUIDv8 ?? kh? tr?ng th?ng b?o.",
+    "literals": {
+      "second: 1000": 1,
+      "kib: 1024": 1,
+      "ReturnStatement: 8": 2,
+      "ReturnStatement: 12": 1,
+      "ReturnStatement: 13": 1,
+      "ReturnStatement: 16": 1,
+      "ReturnStatement: 17": 1,
+      "ReturnStatement: 20": 2,
+      "ReturnStatement: 32": 1
+    }
+  },
+  "services/realtime/src/session-hub.ts": {
+    "reason": "H? s? gi?y, m? ??ng WebSocket v? m? dropped c?a uWebSockets.js.",
+    "literals": {
+      "secondMs: 1000": 1,
+      "authentication: 4401": 1,
+      "forbidden: 4403": 1,
+      "slow: 1013": 1,
+      "protocol: 1008": 1,
+      "IfStatement: 2": 1
+    }
+  },
+  "services/realtime/src/tickets.ts": {
+    "reason": "Entropy 256 bit c?a v? ?? ??nh d?ng tr?n wire.",
+    "literals": {
+      "ticket: 32": 1
+    }
+  },
+  "services/realtime/src/ws.ts": {
+    "reason": "M? 0 t?t idle timeout n?i b? ?? v?ng qu?t d?ng nh?p registry.",
+    "literals": {
+      "idleTimeout: 0": 1
+    }
+  },
+  "services/sample/src/app.module.ts": {
+    "reason": "LIMIT 1 kiểm tra sẵn sàng của service mẫu.",
+    "literals": {
+      "ExpressionStatement: limit 1": 1
+    }
+  },
+  "services/sample/src/modules/records/domain/record.ts": {
+    "reason": "Độ dài bản ghi mẫu khớp bất biến biểu diễn và schema.",
+    "literals": {
+      "IfStatement: 120": 1
+    }
+  },
+  "services/sample/src/modules/records/http/routes.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ReturnStatement: 401": 1,
+      "ReturnStatement: 400": 1
+    }
+  },
+  "services/settings/src/modules/settings/application/change-setting.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ThrowStatement: 400": 2,
+      "ThrowStatement: 404": 1,
+      "ThrowStatement: 409": 1
+    }
+  },
+  "services/settings/src/modules/settings/domain/state.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "status: 400": 1,
+      "status: 403": 1,
+      "status: 404": 1,
+      "status: 409": 1,
+      "status: 412": 1,
+      "status: 428": 1,
+      "ExpressionStatement: 412": 1
+    }
+  },
+  "services/settings/src/modules/settings/http/import-yaml.ts": {
+    "reason": "Mã HTTP và cấm mở rộng alias YAML trong tài liệu nhập.",
+    "literals": {
+      "ThrowStatement: 400": 4,
+      "maxAliasCount: 0": 1
+    }
+  },
+  "services/settings/src/modules/settings/http/registry.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ThrowStatement: 400": 3,
+      "ThrowStatement: 404": 1
+    }
+  },
+  "services/settings/src/modules/settings/http/routes.ts": {
+    "reason": "Mã HTTP và cận parser trước khi áp hạn nhập từ registry.",
+    "literals": {
+      "SwitchStatement: 400": 1,
+      "SwitchStatement: 403": 1,
+      "SwitchStatement: 404": 1,
+      "SwitchStatement: 409": 1,
+      "SwitchStatement: 412": 1,
+      "body: 400": 1,
+      "body: 413": 1,
+      "ThrowStatement: 400": 1,
+      "ReturnStatement: 401": 1,
+      "ReturnStatement: 2147483648": 1,
+      "ReturnStatement: 404": 1,
+      "ReturnStatement: 204": 2,
+      "IfStatement: 403": 1
+    }
+  },
+  "services/settings/src/modules/settings/infrastructure/authorization.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "IfStatement: 401": 1,
+      "IfStatement: 404": 1
+    }
+  },
+  "services/settings/src/modules/settings/infrastructure/pg-preferences.ts": {
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "literals": {
+      "ThrowStatement: 403": 1
+    }
+  },
+  "services/settings/src/modules/settings/infrastructure/pg-settings.ts": {
+    "reason": "Mã HTTP, truy vấn tồn tại khóa và cận phiên bản INT32.",
+    "literals": {
+      "ThrowStatement: 400": 1,
+      "locked: limit 1": 1,
+      "ThrowStatement: 409": 4,
+      "IfStatement: 2147483647": 1,
+      "ThrowStatement: 404": 1
+    }
+  }
+}

@@ -48,6 +48,7 @@ beforeAll(async () => {
       '0007_media.sql',
       '0008_act_as.sql',
       '0010_post_audiences.sql',
+      '0011_post_discovery.sql',
     ]) {
       const migration = await readFile(
         new URL(`../../src/db/migrations/${file}`, import.meta.url),

@@ -33,10 +33,12 @@ database_url() {
 valkey_acl() {
   local service hash
   printf 'user default off\n'
-  for service in sample settings gateway; do
+  for service in sample settings gateway realtime; do
     hash=$(printf '%s' "$(<"$secrets/valkey_$service")" | sha256sum)
     if [[ $service == gateway ]]; then
       printf 'user gateway on #%s ~gateway:ratelimit:* -@all +ping +hello +client|setname +client|setinfo +info +eval +time +get +set\n' "${hash%% *}"
+    elif [[ $service == realtime ]]; then
+      printf 'user realtime on #%s ~realtime:* -@all +ping +hello +info +client|setname +client|setinfo +getdel +set +multi +exec +zadd +zcount +zremrangebyscore +pexpire\n' "${hash%% *}"
     else
       printf 'user %s on #%s ~%s:* -@all +ping +hello +client|setname +client|setinfo\n' "$service" "${hash%% *}" "$service"
     fi
@@ -90,6 +92,26 @@ install_campus_secrets() {
   database_url campus_database app
   database_url campus_migrate migrate
   for name in campus_database_url campus_migrate_url nats_campus campus_signing_key; do
+    secret_file "$name"
+    if ! secret_exists "$name"; then
+      docker secret create "$name" - < "$secrets/$name" >/dev/null
+    fi
+  done
+}
+
+install_realtime_secrets() {
+  local name
+  for name in nats_realtime realtime_signing_key valkey_realtime; do
+    secret_file "$name"
+    secret_exists "$name" || docker secret create "$name" "$secrets/$name" >/dev/null
+  done
+}
+
+install_messaging_secrets() {
+  local name
+  database_url messaging_database app
+  database_url messaging_migrate migrate
+  for name in messaging_database_url messaging_migrate_url nats_messaging messaging_signing_key; do
     secret_file "$name"
     if ! secret_exists "$name"; then
       docker secret create "$name" - < "$secrets/$name" >/dev/null
@@ -166,7 +188,7 @@ install_erasure_ledger_secrets() {
 install_secrets() {
   local name service
   hex_password pg_admin
-  for service in sample settings gateway; do
+  for service in sample settings gateway realtime; do
     hex_password "valkey_$service"
   done
   for service in sample settings identity; do
@@ -177,9 +199,11 @@ install_secrets() {
   install_community_secrets
   install_moderation_secrets
   install_campus_secrets
+  install_messaging_secrets
+  install_realtime_secrets
   install_notification_secrets
   install_erasure_ledger_secrets
-  for name in identity_turnstile identity_google_client_secret identity_resend_api_key; do
+  for name in identity_turnstile identity_google_client_secret identity_resend_api_key identity_resend_webhook_secret; do
     if [[ ! -e $secrets/$name && ! -L $secrets/$name ]]; then
       printf '%s\n' disabled > "$secrets/$name"
       chmod 0600 "$secrets/$name"
@@ -271,7 +295,7 @@ verify_database_access() {
     password_file="$secrets/${service}_migrate"
     if [[ $role == app ]]; then password_file="$secrets/${service}_database"; fi
     psql_login "$container" "$service" "${service}_$role" "$password_file" || fail "PostgreSQL login failed for ${service}_$role."
-    for other in sample settings identity content community moderation notification media campus; do
+    for other in sample settings identity content community moderation notification media campus messaging; do
       [[ $service != "$other" ]] || continue
       if psql_login "$container" "$other" "${service}_$role" "$password_file"; then
         fail "Role ${service}_$role can connect to another database."

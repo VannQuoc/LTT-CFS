@@ -4,6 +4,7 @@ import {
   communityRoutes,
   p1Failure,
   p1Routes,
+  identityGatewayRoutes,
 } from '@ltt/contracts';
 import {
   createLogger,
@@ -67,6 +68,8 @@ async function fixture() {
       origins: new Map([
         ['community', communityOrigin],
         ['identity', identityOrigin],
+        ['content', 'http://content.example'],
+        ['media', 'http://media.example'],
       ]),
       sign: createServiceTokenSigner(
         'gateway',
@@ -119,6 +122,56 @@ describe('Gateway chuyển tiếp Community', () => {
     await context.app.close();
   });
 
+  it('mở bản xem trước không phiên, giữ noindex và không chuyển token phiên', async () => {
+    const token = 'a'.repeat(43);
+    context.fetcher
+      .mockResolvedValueOnce(Response.json({ kind: 'post', id }))
+      .mockResolvedValueOnce(
+        Response.json({ id, body: 'Bài công khai', author: null }),
+      );
+    const response = await context.app.server.inject({
+      method: 'GET',
+      url: communityPaths.resolveGuestShare.replace(':token', token),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['x-robots-tag']).toBe('noindex');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.json()).toEqual({
+      kind: 'post',
+      item: { id, body: 'Bài công khai', author: null },
+    });
+    expect(context.registered).toContainEqual({
+      method: 'GET',
+      path: '/api/content/profiles/:handle/posts',
+      permission: 'OWN_SESSION',
+    });
+    expect(context.registered).toContainEqual({
+      method: 'POST',
+      path: identityGatewayRoutes.signupInvites.path,
+      permission: 'OWN_SESSION',
+    });
+  });
+
+  it('từ chối mã mời đăng ký ngoài trường đang là thành viên', async () => {
+    context.fetcher.mockResolvedValueOnce(
+      Response.json({
+        keys: ['public'],
+        revision: 0,
+        blockedUserIds: [],
+        spaces: [],
+        accountId: null,
+      }),
+    );
+    const response = await context.app.server.inject({
+      method: 'POST',
+      url: identityGatewayRoutes.signupInvites.path,
+      headers,
+      payload: { schoolId: id },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(context.fetcher).toHaveBeenCalledOnce();
+  });
+
   it('đăng ký đúng một lần mỗi tuyến phiên và quản trị, giữ tuyến SERVICE nội bộ', () => {
     const expected = [];
     for (const [key, route] of Object.entries(communityRoutes)) {
@@ -165,6 +218,34 @@ describe('Gateway chuyển tiếp Community', () => {
     status?: number;
   }[] = [
     { key: 'myAccount', path: '/api/community/me/account', sent: profile },
+    {
+      key: 'discoverGroups',
+      path: '/api/community/groups/discover',
+      query: '?schoolId=' + id,
+      normalized: '?schoolId=' + id,
+      sent: [
+        { id, name: 'Nhóm thử', schoolId: id, joinPolicy: 'request_approval' },
+      ],
+    },
+    {
+      key: 'groupDiscovery',
+      path: `/api/community/groups/${id}/discovery`,
+      payload: { discoverability: 'discoverable', joinPolicy: 'invite_only' },
+      forwarded: { discoverability: 'discoverable', joinPolicy: 'invite_only' },
+      sent: {
+        id,
+        schoolId: id,
+        name: 'Nhóm thử',
+        type: 'club',
+        academicYear: null,
+        parentId: null,
+        status: 'active',
+        membership: null,
+        permissions: '0',
+        discoverability: 'discoverable',
+        joinPolicy: 'invite_only',
+      },
+    },
     {
       key: 'updateMyAccount',
       path: '/api/community/me/account',

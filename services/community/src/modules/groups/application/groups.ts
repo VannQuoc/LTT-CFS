@@ -2,6 +2,7 @@ import { isInviteCode } from '../domain/invite-code.js';
 import { GroupFailure } from './group-failure.js';
 import type {
   Group,
+  GroupDiscovery,
   GroupReader,
   GroupPermission,
   GroupStore,
@@ -68,11 +69,13 @@ async function requirePermission(
 async function view(
   reader: GroupReader,
   actor: string,
-  { ownerUserId: _owner, ...group }: Group,
+  { ownerUserId: _owner, discoverability, joinPolicy, ...group }: Group,
 ) {
   const membership = await reader.membership(group.id, actor);
   return {
     ...group,
+    ...(discoverability && { discoverability }),
+    ...(joinPolicy && { joinPolicy }),
     membership,
     permissions: (membership
       ? await permissions(reader, actor, group.id)
@@ -177,6 +180,16 @@ export class Groups {
     );
   }
 
+  async changeDiscovery(actor: string, id: string, value: GroupDiscovery) {
+    return this.store.transaction(async (tx) => {
+      const group = found(await tx.lockGroup(id));
+      if (group.type === 'school') throw new GroupFailure('p1.not_found');
+      await requirePermission(tx, actor, id, 'MANAGE_GROUP');
+      active(group);
+      return view(tx, actor, await tx.setDiscovery(id, value));
+    });
+  }
+
   async spaces(actor: string, id: string) {
     return this.store.read(async (reader) => {
       found(await reader.findGroup(id));
@@ -202,7 +215,10 @@ export class Groups {
       if (membership?.status === 'banned')
         throw new GroupFailure('p1.forbidden');
       if (membership) return member;
-      if (await tx.pending(id, actor)) return pending;
+      if (group.joinPolicy === 'invite_only')
+        throw new GroupFailure('p1.forbidden');
+      const requested = await tx.pending(id, actor);
+      if (requested && group.joinPolicy !== 'open') return pending;
       if (!(await this.schoolAllows(tx, actor, group)))
         throw new GroupFailure('p1.forbidden');
       const limit = this.settings.get('community.join.rejectionLimit');
@@ -212,13 +228,16 @@ export class Groups {
       );
       if ((await tx.rejectedSince(id, actor, since, limit)) >= limit)
         throw new GroupFailure('p1.conflict');
-      const approval = this.feature('group.join.requireApproval', group);
+      const approval = group.joinPolicy
+        ? group.joinPolicy === 'request_approval'
+        : this.feature('group.join.requireApproval', group);
       if (group.type === 'school' || approval) {
         await tx.addRequest(id, actor);
         return pending;
       }
       if (!(await tx.addMember(id, actor)))
         throw new GroupFailure('p1.forbidden');
+      if (requested) await tx.cancelRequest(id, actor);
       return member;
     });
   }
@@ -274,6 +293,8 @@ export class Groups {
       active(group);
       const request = found(await tx.lockRequest(requestId));
       if (request.status !== 'pending') throw new GroupFailure('p1.conflict');
+      if (status === 'approved' && group.joinPolicy === 'invite_only')
+        throw new GroupFailure('p1.conflict');
       if (status === 'approved' && !(await tx.addMember(id, request.userId)))
         throw new GroupFailure('p1.conflict');
       await tx.decideRequest(requestId, status, actor);

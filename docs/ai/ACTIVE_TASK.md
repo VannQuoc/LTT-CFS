@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: P1 backend, campus C1 và T13b trên PR #37.
-- **Agent**: codex
-- **Trạng thái**: chờ review
-- **Mục tiêu**: Gom P1 backend còn lại và campus bản ra mắt sớm (đánh giá giáo viên, bản đồ tuỳ biến, mục đã lưu) vào PR #37.
-- **Tiêu chí xong**: Review và CI cho T13b, duyệt D-051 và các quyết định đang chờ của PR #37, cấp consumer NATS và triển khai theo thứ tự trong API.
-- **Đã xong**: T13b để lại diff chưa commit tại 5437b0f. Có phạm vi bài, lọc quyền đọc và chặn hai chiều, số #CFS, UUID công khai v4, `commentCount` và phân tuyến moderation. Turbo 44/44 tác vụ ở 10 package, 620 unit test. Tích hợp PostgreSQL 18 đạt 89/89, smoke NATS 2.12.4 nhận 3 sự kiện và ghi 1 bản chiếu. Kiểm tra kiến trúc, contracts, ma trận nội bộ, stack và kit đạt. C1 campus trước đó qua CI tại 8ea93a7.
-- **Còn lại**: Review, commit và CI. `check-nats.mjs` bị chặn tại Docker `network create` (EPERM). Giao diện campus, webhook thư dội Resend, F02 và T14b vẫn chờ theo phạm vi riêng.
-- **Lệnh tiếp tục**: `git diff --check`, xem `docs/api/content-audiences.md` và `gh pr checks 37` sau khi đẩy commit.
-- **Cập nhật**: 2026-12-08 18:08 +07:00
+- **Issue**: Backend đi trước frontend, PR #45 (T13c, F04a, F11, T15d, T13d, T16a–d, T20); tiếp theo T21 realtime.
+- **Agent**: claude
+- **Trạng thái**: tạm dừng
+- **Mục tiêu**: Xong P1 backend còn lại và mở P2: nhắn tin (T20, đã xong) và realtime WebSocket (T21).
+- **Tiêu chí xong**: CI PR #45 xanh; T21 theo Plan 3 §5.6 với test ticket, backpressure, `pts`, presence gộp.
+- **Đã xong**: Đã commit và đẩy tới 76cf0ed: T16b+T16c (b19b9b1), T16d (696abd9), check-nats cho sự kiện cấp trường (09b53e5), T20 messaging (a585386). Luồng web admin sửa test cài đặt (b52da7b). Chủ dự án duyệt D-053, D-054, D-059, D-060 kèm chỉnh sửa (D-062).
+- **Còn lại**: T21 chưa bắt đầu, Codex hết hạn mức tới 06:29 +07:00. Số quyết định tiếp theo D-064 (web hay lấy trước số trên main, kiểm main trước khi đặt số).
+- **Lệnh tiếp tục**: phiên Codex dài `01a263eb-6531-76e0-be23-d98dab6fd0a7`: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7 -` với spec T21 (scratchpad `task-t21.md` của Claude).
+- **Cập nhật**: 2026-12-14 02:30 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

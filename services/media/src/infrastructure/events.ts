@@ -8,6 +8,8 @@ import {
   identityUserErased,
   mediaPostPayload,
   mediaPostPublished,
+  messagingEventPayload,
+  messagingSubjects,
   moderationCaseClosed,
   moderationCaseClosedPayload,
   moderationCaseOpened,
@@ -19,6 +21,7 @@ import type { PgMedia } from './pg-media.js';
 const envelope = z.object({
   event_id: z.uuid(),
   entity_id: z.uuid(),
+  version: z.int().positive().optional(),
   payload: z.unknown(),
 });
 
@@ -26,6 +29,42 @@ export function consumeMedia(media: PgMedia) {
   return async (event: unknown, subject: string) => {
     const data = envelope.parse(event);
     switch (subject.slice('evt.'.length)) {
+      case messagingSubjects.sent: {
+        const { messageId, mediaId } = messagingEventPayload.parse(
+          data.payload,
+        );
+        if (messageId && mediaId && data.version)
+          await media.publish(
+            data.event_id,
+            messageId,
+            'private',
+            null,
+            data.version,
+          );
+        return;
+      }
+      case messagingSubjects.recalled: {
+        const { messageId, mediaId } = messagingEventPayload.parse(
+          data.payload,
+        );
+        if (messageId && mediaId && data.version)
+          await media.publish(
+            data.event_id,
+            messageId,
+            'hidden',
+            null,
+            data.version,
+          );
+        return;
+      }
+      case messagingSubjects.purged: {
+        const { messageId, mediaId } = messagingEventPayload.parse(
+          data.payload,
+        );
+        if (messageId && mediaId)
+          await media.removeTarget(data.event_id, messageId);
+        return;
+      }
       case campusMediaPublished: {
         const { targetId } = campusMediaTarget.parse(data.payload);
         await media.publish(data.event_id, targetId, 'private', null, 1);

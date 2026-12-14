@@ -170,6 +170,44 @@ async function effective(scope: Scope, key: string) {
     .items.find((item) => item.key === key);
 }
 
+it('cập nhật danh sách quy tắc theo trường và ghi người sửa trong lịch sử', async () => {
+  const key = 'moderation.rules';
+  const platform = [
+    {
+      id: 'platform',
+      title: 'Tôn trọng',
+      description: 'Ứng xử lịch sự.',
+      order: 1,
+      active: true,
+    },
+  ];
+  const local = [{ ...platform[0]!, id: 'local', title: 'Giữ riêng tư' }];
+  expect((await write('platform', key, 0, set(platform))).statusCode).toBe(200);
+  expect(await effective('school', key)).toMatchObject({
+    effective: platform,
+    source: 'platform',
+  });
+  const change = path(settingsRoutes.school.change, 'school', key);
+  expect(
+    (await request(change, { version: 0, mutation: set(local) }, 'member'))
+      .statusCode,
+  ).toBe(403);
+  expect(
+    (await write('school', key, 0, set([...local, ...local]))).statusCode,
+  ).toBe(400);
+  expect((await write('school', key, 0, set(local))).statusCode).toBe(200);
+  expect(await effective('school', key)).toMatchObject({
+    effective: local,
+    source: 'school',
+  });
+  const history = await request(
+    path(settingsRoutes.school.history, 'school') + '?key=' + key,
+  );
+  expect(history.json()).toMatchObject({
+    items: [{ actorId: actor, override: { value: local } }],
+  });
+});
+
 it.each([
   ['config', 'config_values', banner, 'ban đầu', 'ghi đè'],
   ['feature', 'feature_values', google, true, false],
@@ -716,6 +754,22 @@ it('kiểm tra kích thước UTF-8 theo giới hạn hệ thống hiện hành'
     (await write('platform', limit, 1, set(Buffer.byteLength(yaml))))
       .statusCode,
   ).toBe(200);
+  expect((await preview(yaml)).statusCode).toBe(200);
+});
+
+it('áp dụng giới hạn độ sâu YAML sau mỗi lần cập nhật registry', async () => {
+  const yaml = importFile({
+    'media.worker.blurhash': {
+      previewEdge: 32,
+      componentsX: 4,
+      componentsY: 3,
+    },
+  });
+  const key = 'ops.settings.importMaxDepth';
+  expect((await write('platform', key, 0, set(4))).statusCode).toBe(200);
+  expect((await preview(yaml)).statusCode).toBe(400);
+  expect(await db.execute(sql`SELECT 1 FROM import_jobs`)).toEqual([]);
+  expect((await write('platform', key, 1, set(32))).statusCode).toBe(200);
   expect((await preview(yaml)).statusCode).toBe(200);
 });
 

@@ -37,6 +37,22 @@ cho người viết thấy bài của họ, kể cả khi chờ công bố. Gử
 với `targetType: "teacher_review"`, ID công khai và `version`. Bằng chứng ghim
 nội dung phiên bản báo cáo, không gồm tác giả.
 
+`PUT /teachers/:id/my-review` mặc định `anonymous: true` khi bỏ trường này. Chọn rõ `anonymous: false` để công khai tên. Mỗi đánh giá trả `mine` theo phiên và chỉ có `reviewerDisplayName` khi đánh giá đã chọn công khai và Community còn tên hiển thị của thành viên đang hoạt động trong trường. Khi tên công khai không có sẵn, giao diện dùng nhãn chung. Trường `mine` có thể thiếu khi cập nhật cuốn chiếu. Ví dụ một đánh giá trả về từ `GET /teachers/:id`.
+
+```json
+{"id":"77bbcf47-a747-47f9-89af-f628c324346a","version":1,"anonymous":true,
+ "scores":{"clarity":4},"body":"Giải thích dễ hiểu","publishedAt":"2026-12-12T12:00:00.000Z","mine":false}
+```
+
+`GET /map` và `GET /places/:id` thêm `scoreScale`. `min` và `max` lấy từ `campus.review.scale`, các trường còn lại lấy từ `campus.places.ratingPolicy`. Điểm gửi là số nguyên cách `min` một bội của `step`. Điểm tổng là tổng điểm chia số đánh giá, làm tròn nửa lên tới `decimals` chữ số thập phân. Khi ít hơn `minReviewCount`, `rating` là `null` và quán không khớp bộ lọc `minRating`. Quy tắc này áp dụng cho chi tiết, tìm kiếm và xem trước. Ví dụ phần điểm trong phản hồi chi tiết.
+
+```json
+{"rating":4.33,"reviewCount":3,"scoreScale":{"min":1,"max":5,"step":1,
+ "aggregate":"arithmetic_mean","rounding":"half_up","decimals":2,"minReviewCount":1}}
+```
+
+Triển khai Gateway trước Content và Campus để bộ đọc DTO chấp nhận các trường mới. Triển khai Community trước Campus để tên đã chọn công khai có thể phân giải.
+
 Tệp nhập giáo viên là mảng JSON UTF-8
 `[{"externalKey":"math-001","name":"Nguyễn Văn An","subject":"Toán"}]`.
 Lệnh và quyền vận hành xem [Campus](../../ops/runbooks/campus.md).

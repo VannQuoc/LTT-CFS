@@ -61,6 +61,20 @@ it('chuẩn hóa email, chỉ lưu bản băm Argon2id và xác minh mật khẩ
   });
 });
 
+it('dùng chi phí Argon2 hiện hành để băm và đọc lại bản băm cũ', async () => {
+  let timeCost = 3;
+  const argon = new Argon2Passwords(
+    { maxConcurrent: 1, maxQueued: 1, retryAfterSeconds: 2 },
+    () => ({ memoryKiB: 65536, timeCost, parallelism: 4 }),
+  );
+  const old = await argon.hash(credentials.password);
+  timeCost = 4;
+  await expect(argon.hash(credentials.password)).resolves.toContain(
+    'm=65536,t=4,p=4',
+  );
+  await expect(argon.verify(old, credentials.password)).resolves.toBe(true);
+});
+
 it('xác minh email lạ và mật khẩu sai qua cùng hàng đợi và cùng mã lỗi', async () => {
   const { accounts, argon, gate } = fixture();
   const verify = vi.spyOn(argon, 'verify');

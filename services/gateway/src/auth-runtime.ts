@@ -44,8 +44,10 @@ export function createAuthRuntime(
   const rateLimit = createGatewayRateLimit({
     rates: () => readGatewayRates(settings),
     maxLocalKeys: () => maxLocalKeys,
-    distributed: (keys, rates) =>
-      valkey ? takeValkeyQuota(valkey, keys, rates) : Promise.resolve(0),
+    distributed: (keys, rates, periods) =>
+      valkey
+        ? takeValkeyQuota(valkey, keys, rates, periods)
+        : Promise.resolve(0),
   });
   const call = createInternalHttp({
     origins: new Map([
@@ -57,6 +59,8 @@ export function createAuthRuntime(
       ['media', options.MEDIA_ORIGIN ?? 'http://media:3000'],
       ['campus', options.CAMPUS_ORIGIN ?? 'http://campus:3000'],
       ['moderation', options.MODERATION_ORIGIN ?? 'http://moderation:3000'],
+      ['messaging', options.MESSAGING_ORIGIN ?? 'http://messaging:3000'],
+      ['realtime', options.REALTIME_ORIGIN ?? 'http://realtime:3000'],
       ['settings', options.SETTINGS_ORIGIN ?? 'http://settings:3000'],
       ['content', options.CONTENT_ORIGIN ?? 'http://content:3000'],
       ['community', options.COMMUNITY_ORIGIN ?? 'http://community:3000'],
@@ -68,6 +72,8 @@ export function createAuthRuntime(
     call,
     ttlMs: () => settings.get('community.permissions.gatewayTtlMs'),
     maxEntries: () => settings.get('community.permissions.gatewayMaxEntries'),
+    refreshAttempts: () =>
+      settings.get('community.permissions.gatewayRefreshAttempts'),
   });
   const maxLagMs = () =>
     settings.get('auth.session.revocationMaxLagSeconds') * 1000;
@@ -128,7 +134,13 @@ export function createAuthRuntime(
         }
         await source.run({
           signal,
-          heartbeatMs: Math.max(500, Math.floor(maxLagMs() / 4)),
+          heartbeatMs: Math.min(
+            Math.floor(maxLagMs() / 2),
+            Math.max(
+              settings.get('auth.session.revocationHeartbeatFloorMs'),
+              Math.floor(maxLagMs() / 4),
+            ),
+          ),
           handle: auth.handle,
           caughtUp: auth.caughtUp,
           stale: auth.stale,
@@ -141,7 +153,10 @@ export function createAuthRuntime(
         source = undefined;
       }
       if (!signal.aborted)
-        await waitBetweenRuns(options.STARTUP_TIMEOUT_MS, signal);
+        await waitBetweenRuns(
+          settings.get('auth.session.revocationReconnectMs'),
+          signal,
+        );
     }
   }
 
@@ -149,6 +164,7 @@ export function createAuthRuntime(
     call,
     authenticate: auth.authenticate,
     rateLimit,
+    webhookMaxBodyBytes: () => settings.get('email.webhook.maxBodyBytes'),
     permissions,
     async initialize() {
       await settings.start();

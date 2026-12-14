@@ -11,6 +11,9 @@ import {
   managerPermissionResult,
   managerParams,
   myAccount,
+  profileItem,
+  profilePostTarget,
+  profilePostTargetQuery,
   newPageAccount,
   transferOwnership,
   updateMyAccount,
@@ -24,6 +27,7 @@ import {
 import type { CommunityRouteAuth } from '../../../internal-route.js';
 import type { AccountLimits, Accounts } from '../application/accounts.js';
 import { normaliseHandle } from '../domain/handles.js';
+import type { PgProfiles } from '../infrastructure/pg-profiles.js';
 
 export function registerManagerPermissionRoute(
   server: Parameters<ServiceDefinition['routes']>[0],
@@ -50,11 +54,28 @@ export function registerAccountRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
   options: CommunityRouteAuth & {
     accounts: Accounts;
+    profiles?: Pick<PgProfiles, 'read' | 'postTarget'>;
     limits(): AccountLimits;
   },
 ) {
   const { accounts, limits } = options;
   const route = communityRoute(server, options);
+  const { profiles } = options;
+  if (profiles) {
+    communityServiceRoute(
+      server,
+      communityRoutes.profilePostTarget,
+      options.verifyService,
+      async (request) => {
+        const params = input(profilePostTargetQuery, request.query);
+        return profilePostTarget.parse(
+          'id' in params
+            ? await profiles.postTarget(params.id, null, true)
+            : await profiles.postTarget(params.handle, params.viewerId),
+        );
+      },
+    );
+  }
 
   route(communityRoutes.myAccount, async (actor) =>
     myAccount.parse(await accounts.getOrCreateMine(actor, limits().reserved)),
@@ -66,7 +87,9 @@ export function registerAccountRoutes(
   route(communityRoutes.accountByHandle, async (actor, request) => {
     const params = input(handleParams, request.params);
     const normalised = input(handle, normaliseHandle(params.handle));
-    return accountItem.parse(await accounts.byHandle(normalised, actor));
+    return options.profiles
+      ? profileItem.parse(await options.profiles.read(normalised, actor))
+      : accountItem.parse(await accounts.byHandle(normalised, actor));
   });
   route(communityRoutes.managers, async (actor, request) => {
     const { id } = input(accountParams, request.params);

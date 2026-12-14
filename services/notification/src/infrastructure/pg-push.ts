@@ -1,4 +1,5 @@
 import { sql } from '@ltt/db-kit';
+import { settingsRegistry } from '@ltt/contracts';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import { lockRecipient } from './pg-notifications.js';
 
@@ -43,7 +44,12 @@ export class PgPush {
   async dispatch(
     userId: string,
     id: string,
-    policy: { enabled: boolean; maxPerHour: number; ttlSeconds: number },
+    policy: {
+      enabled: boolean;
+      maxPerHour: number;
+      ttlSeconds: number;
+      windowSeconds?: number;
+    },
     deliver: (endpoint: string) => Promise<number>,
     failed: () => void,
   ) {
@@ -55,9 +61,12 @@ export class PgPush {
         RETURNING updated_at > now() - make_interval(secs => ${policy.ttlSeconds}) AS fresh
       `);
       if (!candidate?.fresh || !policy.enabled) return;
+      const windowSeconds =
+        policy.windowSeconds ??
+        settingsRegistry['notification.push.rateWindowSeconds'].default;
       const [usage] = await tx.execute<{ count: number }>(sql`
         SELECT count(*)::int AS count FROM push_dispatch WHERE user_id = ${userId}
-          AND sent_at > now() - interval '1 hour'
+          AND sent_at > now() - make_interval(secs => ${windowSeconds})
       `);
       if (!usage || usage.count >= policy.maxPerHour) return;
       const devices = await tx.execute<{ endpoint: string }>(sql`
@@ -91,14 +100,23 @@ export class PgPush {
     });
   }
 
-  async purge(days: number, batch: number) {
+  async purge(
+    days: number,
+    batch: number,
+    windowSeconds = settingsRegistry['notification.push.rateWindowSeconds']
+      .default,
+  ) {
     await this.#db.execute(sql`
       DELETE FROM notifications
       WHERE id IN (SELECT id FROM notifications
         WHERE updated_at < now() - make_interval(days => ${days}) ORDER BY updated_at LIMIT ${batch})
     `);
     await this.#db.execute(
-      sql`DELETE FROM push_dispatch WHERE sent_at <= now() - interval '1 hour'`,
+      sql`DELETE FROM push_dispatch WHERE ctid IN (
+        SELECT ctid FROM push_dispatch
+        WHERE sent_at <= now() - make_interval(secs => ${windowSeconds})
+        ORDER BY sent_at LIMIT ${batch}
+      )`,
     );
   }
 }

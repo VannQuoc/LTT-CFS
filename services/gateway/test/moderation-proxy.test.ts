@@ -79,6 +79,31 @@ it('mở mỗi tuyến Moderation đúng một lần, bỏ tuyến bằng chứn
     expect(malformed.statusCode).toBe(503);
     expect(malformed.body).not.toContain(authorId);
     expect(output.join('')).not.toContain(authorId);
+    const rules = moderationRoutes.rules;
+    const items = [
+      {
+        id: 'spam',
+        title: 'Tin rác',
+        description: 'Không đăng lặp.',
+        order: 0,
+        active: true,
+      },
+    ];
+    call.mockResolvedValueOnce(Response.json({ items }));
+    const query = '?caseId=' + randomUUID();
+    const response = await app.server.inject({
+      url: rules.publicPath + query,
+      headers: request.headers,
+    });
+    expect(response.json()).toEqual({ items });
+    expect(
+      (
+        await app.server.inject({
+          url: rules.publicPath + query + '&tier=platform',
+          headers: request.headers,
+        })
+      ).statusCode,
+    ).toBe(400);
   } finally {
     await app.close();
   }

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { campusPlaceScorePolicy } from '../campus-wire.js';
+import { campusReviewerNamesBatchSize } from '../community-wire.js';
 import {
   config,
   defineConfigSection,
@@ -19,6 +21,13 @@ export const campusConfig = defineConfigSection(
       'Khoảng cách giữa hai lần đọc tin trường.',
       ['campus'],
       { unit: 'phút' },
+    ),
+    'campus.review.nameBatchSize': config(
+      z.int().min(1).max(campusReviewerNamesBatchSize),
+      campusReviewerNamesBatchSize,
+      'Cỡ lô tra tên đánh giá',
+      'Số tác giả công khai tối đa mỗi lượt tra tại Community.',
+      ['campus'],
     ),
     'campus.review.criteria': config(
       z
@@ -48,6 +57,27 @@ export const campusConfig = defineConfigSection(
       'Mức làm tròn và khoảng trì hoãn tối đa khi bật trì hoãn.',
       ['campus'],
       school,
+    ),
+    'campus.places.ratingPolicy': config(
+      campusPlaceScorePolicy,
+      {
+        step: 1,
+        aggregate: 'arithmetic_mean',
+        rounding: 'half_up',
+        decimals: 2,
+        minReviewCount: 1,
+      },
+      'Cách hiển thị điểm quán',
+      'Bước chấm điểm, cách lấy trung bình, làm tròn và số đánh giá tối thiểu.',
+      ['campus'],
+      school,
+    ),
+    'campus.jobs.batchSize': config(
+      z.int().min(1).max(1000),
+      50,
+      'Cỡ lô tác vụ Campus',
+      'Số dòng công bố hoặc dọn bằng chứng mỗi lượt.',
+      ['campus'],
     ),
     'campus.jobs.intervalSeconds': config(
       positive,

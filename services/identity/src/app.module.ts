@@ -3,6 +3,7 @@ import {
   identityErasureLogged,
   identityExportRequested,
   identitySessionRevoked,
+  identitySignupSchoolGranted,
   identityUserErased,
   p1Routes,
 } from '@ltt/contracts';
@@ -25,6 +26,8 @@ import {
 } from '@ltt/service-kit';
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { readAuthEnv, readErasureLedgerEnv } from './env.js';
+import { signupInviteHandler } from './modules/credentials/http/signup-invites.js';
+import { PgSignupInvites } from './modules/credentials/infrastructure/pg-signup-invites.js';
 import type { env } from './env.js';
 import {
   completionConsumer,
@@ -53,7 +56,12 @@ import { createPasswordAuthHandlers } from './modules/credentials/http/password-
 import { createCredentialRecoveryHandlers } from './modules/credentials/http/credential-recovery.js';
 import { Argon2Passwords } from './modules/credentials/infrastructure/argon2-passwords.js';
 import { createCredentialMailLog } from './modules/credentials/infrastructure/credential-mail-log.js';
-import { createCredentialMailResend } from './modules/credentials/infrastructure/credential-mail-resend.js';
+import {
+  createResendSender,
+  credentialResendTransport,
+} from './modules/credentials/infrastructure/credential-mail-resend.js';
+import { EmailDelivery } from './modules/credentials/infrastructure/email-delivery.js';
+import { createEmailHandlers } from './modules/credentials/http/email.js';
 import { selectMailTransport } from './modules/credentials/infrastructure/credential-mail-transport.js';
 import { createCredentialRecovery } from './modules/credentials/infrastructure/credential-recovery.js';
 import { PgAuthThrottle } from './modules/credentials/infrastructure/pg-auth-throttle.js';
@@ -167,37 +175,84 @@ export function createIdentityService(
     turnstileEnabled: setting('auth.turnstile'),
   }));
   const { RESEND_API_KEY: resendKey, RESEND_FROM_EMAIL: resendFrom } = options;
+  const senderAddress = () =>
+    setting('email.senderAddress') ?? resendFrom ?? null;
+  const maySend = (email: string) =>
+    Boolean(senderAddress()) &&
+    options.APP_ENV !== 'drill' &&
+    (setting('ops.outboundEmail') ||
+      (options.APP_ENV === 'staging' &&
+        setting('email.stagingAllowlist').includes(email)));
+  const emailDelivery = new EmailDelivery(db, options.AUTH_HASH_KEY, () => ({
+    cap: setting('email.dailyCap'),
+    reserve: setting('email.securityReserve'),
+    hourly: setting('email.notification.maxPerHour'),
+    ttlDays: setting('email.unsubscribe.ttlDays'),
+    bypassSuppression: setting('email.security.bypassSuppression'),
+    copy: setting('email.notification.copy'),
+    sender: senderAddress(),
+    windowSeconds: setting('email.notification.rateWindowSeconds'),
+    webhookMaxRecipients: setting('email.webhook.maxRecipients'),
+  }));
+  const resend = resendKey
+    ? createResendSender({
+        apiKey: resendKey,
+        from: senderAddress,
+        policy: () => ({
+          timeoutMs: setting('email.sendTimeoutMs'),
+          retries: setting('email.sendRetries'),
+          retryDelayMs: setting('email.sendRetryDelayMs'),
+        }),
+      })
+    : undefined;
+  const emailHandlers = createEmailHandlers({
+    verifyService,
+    key: options.AUTH_HASH_KEY,
+    store: emailDelivery,
+    toleranceSeconds: () => setting('email.webhook.toleranceSeconds'),
+    ...(options.RESEND_WEBHOOK_SECRET && {
+      secret: options.RESEND_WEBHOOK_SECRET,
+    }),
+    async deliver(input) {
+      if (
+        !resend ||
+        !options.RESEND_WEBHOOK_SECRET ||
+        setting('email.transport') !== 'resend'
+      )
+        return 'skipped';
+      return emailDelivery.deliver(input, {
+        origin: options.PUBLIC_ORIGIN,
+        maySend,
+        send: resend,
+      });
+    },
+  });
   const mail = selectMailTransport({
     selected: () => setting('email.transport'),
-    maySend: (email) =>
-      options.APP_ENV !== 'drill' &&
-      (setting('ops.outboundEmail') ||
-        (options.APP_ENV === 'staging' &&
-          setting('email.stagingAllowlist').includes(email))),
+    maySend,
+    allowDelivery: (email, security) =>
+      emailDelivery.allowCredential(email, security),
     onFailure: () => logger.log('warn', 'identity.mail.deliveryFailed'),
     log: createCredentialMailLog((event) => logger.log('info', event)),
-    resend:
-      resendKey && resendFrom
-        ? createCredentialMailResend({
-            apiKey: resendKey,
-            from: resendFrom,
-            origin: options.PUBLIC_ORIGIN,
-            hashKey: options.AUTH_HASH_KEY,
-            policy: () => ({
-              timeoutMs: setting('email.sendTimeoutMs'),
-              retries: setting('email.sendRetries'),
-              retryDelayMs: setting('email.sendRetryDelayMs'),
-            }),
-          })
-        : undefined,
+    resend: resend
+      ? credentialResendTransport(resend, {
+          origin: options.PUBLIC_ORIGIN,
+          hashKey: options.AUTH_HASH_KEY,
+        })
+      : undefined,
   });
-  const passwordHasher = new Argon2Passwords(() => ({
-    maxConcurrent: setting('auth.hash.maxConcurrent'),
-    maxQueued: setting('auth.hash.maxQueued'),
-    retryAfterSeconds: setting('auth.hash.retryAfterSeconds'),
-  }));
+  const passwordHasher = new Argon2Passwords(
+    () => ({
+      maxConcurrent: setting('auth.hash.maxConcurrent'),
+      maxQueued: setting('auth.hash.maxQueued'),
+      retryAfterSeconds: setting('auth.hash.retryAfterSeconds'),
+    }),
+    () => setting('auth.hash.argon2Cost'),
+  );
   const accounts = new PasswordAccounts(
-    new PgCredentials(db),
+    new PgCredentials(db, (school) =>
+      settings.get('auth.signupInvites.grantSchoolMembership', { school }),
+    ),
     passwordHasher,
     gate,
   );
@@ -279,7 +334,7 @@ export function createIdentityService(
     },
   });
   const directoryRoutes = createDirectoryHandlers({
-    directory: new PgDirectory(db),
+    directory: new PgDirectory(db, (email) => emailDelivery.suppressed(email)),
     mfa,
     verifyAccess,
     verifyService,
@@ -314,6 +369,7 @@ export function createIdentityService(
       mail,
       signal,
       options.CAMPUS_ENABLED,
+      options.MESSAGING_ENABLED,
     );
   const erasure = new PgErasure(
     db,
@@ -321,6 +377,8 @@ export function createIdentityService(
     undefined,
     options.MEDIA_ERASURE_ENABLED,
     options.CAMPUS_ENABLED,
+    () => setting('identity.erasure.scanMultiplier'),
+    options.MESSAGING_ENABLED,
   );
   const erasureHandler = createErasureHandler({
     operations: {
@@ -341,6 +399,7 @@ export function createIdentityService(
     identityExportRequested,
     identityUserErased,
     identityErasureLogged,
+    identitySignupSchoolGranted,
   ]);
 
   async function repeat(interval: () => number, work: () => Promise<void>) {
@@ -357,11 +416,22 @@ export function createIdentityService(
   return {
     routes(server) {
       registerIdentityRoutes(server, {
+        ...emailHandlers,
         ...directoryRoutes,
         ...exportHandlers(exports, verifyService, verifyAccess),
         [p1Routes.erasure.path]: erasureHandler,
         [p1Routes.preferences.path]: preferences,
         '/internal/v1/auth/register': passwords.register,
+        '/internal/v1/auth/signup-invites': signupInviteHandler(
+          new PgSignupInvites(db),
+          verifyService,
+          verifyAccess,
+          () => ({
+            ttlHours: setting('auth.signupInvites.ttlHours'),
+            userQuota: setting('auth.signupInvites.userQuota'),
+            schoolQuota: setting('auth.signupInvites.schoolQuota'),
+          }),
+        ),
         '/internal/v1/auth/login': passwords.login,
         '/internal/v1/auth/refresh': passwords.refresh,
         '/internal/v1/auth/email/verify': credentialRoutes.verifyEmail,
@@ -396,7 +466,9 @@ export function createIdentityService(
     },
     async initialize() {
       // The release migrator applies the manifest schema before starting app tasks.
-      await db.execute(sql`SELECT id FROM erasure_log LIMIT 0`);
+      await db.execute(
+        sql`SELECT email_log.notification_copy FROM erasure_log, email_suppressions, email_webhook_receipts, email_log LIMIT 0`,
+      );
       if (exports) await db.execute(sql`SELECT id FROM data_exports LIMIT 0`);
       nats = await open(true);
       keyFor = await openNatsServiceTokenKeys(nats);
@@ -503,6 +575,7 @@ export function createIdentityService(
             );
             await sessionStore.pruneRefreshTokens(batch);
             await recovery.pruneExpired();
+            await emailDelivery.purge(batch, setting('retention.emailLogDays'));
             await google?.pruneExpired();
           },
         ),
