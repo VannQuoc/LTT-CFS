@@ -7,10 +7,10 @@ const fixture = new URL('./fixtures/story-video.mp4', import.meta.url);
 const defaults = settingsRegistry['media.worker.videoValidation'].default;
 const limits = {
   ...defaults,
-  bytes: 12_000_000,
-  seconds: 15,
-  edge: 1080,
-  fps: 60,
+  maxBytes: 12_000_000,
+  maxSeconds: 15,
+  maxLongEdge: 1080,
+  maxFps: 60,
 };
 async function* stream(data: Buffer) {
   for (let offset = 0; offset < data.length; offset += 71)
@@ -68,10 +68,10 @@ it('từ chối tệp cắt cụt, kích thước giả và giới hạn vượt
   huge.writeBigUInt64BE(2n ** 63n, 8);
   await expect(validate(huge)).rejects.toThrow();
   for (const cap of [
-    { bytes: source.length - 1 },
-    { seconds: 0.1 },
-    { edge: 32 },
-    { fps: 5 },
+    { maxBytes: source.length - 1 },
+    { maxSeconds: 0.1 },
+    { maxLongEdge: 32 },
+    { maxFps: 5 },
     { maxBitrateKbps: 1 },
     { maxBoxes: 5 },
     { maxDepth: 3 },

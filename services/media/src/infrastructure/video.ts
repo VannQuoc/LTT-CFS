@@ -1,13 +1,10 @@
 ﻿import { createHash } from 'node:crypto';
-import type { SettingValue } from '@ltt/contracts';
+import type { SettingValue, storyVideoOptions } from '@ltt/contracts';
+import type { z } from 'zod';
 import { RejectedImage } from './images.js';
 
-export type VideoLimits = SettingValue<'media.worker.videoValidation'> & {
-  bytes: number;
-  seconds: number;
-  edge: number;
-  fps: number;
-};
+export type VideoLimits = SettingValue<'media.worker.videoValidation'> &
+  Omit<z.infer<typeof storyVideoOptions>, 'enabled'>;
 type Box = { type: string; data: Buffer };
 const boxHeader = 8;
 const wideHeader = 16;
@@ -205,7 +202,7 @@ function movie(
   );
   const boxes = children(data, 2, ['mvhd', 'trak']);
   const { seconds, scale } = clock(one(boxes, 'mvhd'));
-  requireMp4(seconds <= limits.seconds);
+  requireMp4(seconds <= limits.maxSeconds);
   let picture: { width: number; height: number } | undefined;
   let audio = false;
   let sampledSeconds = 0,
@@ -220,7 +217,7 @@ function movie(
     requireMp4(
       Number.isSafeInteger(trackTicks) &&
         trackTicks > 0 &&
-        trackTicks / scale <= limits.seconds,
+        trackTicks / scale <= limits.maxSeconds,
     );
     for (const edit of trak.filter((box) => box.type === 'edts')) {
       const elst = one(children(edit.data, 4, ['elst']), 'elst');
@@ -231,7 +228,7 @@ function movie(
     }
     const mdia = children(one(trak, 'mdia'), 4, ['mdhd', 'hdlr', 'minf']);
     const clockInfo = clock(one(mdia, 'mdhd'));
-    requireMp4(clockInfo.seconds <= limits.seconds);
+    requireMp4(clockInfo.seconds <= limits.maxSeconds);
     const hdlr = one(mdia, 'hdlr');
     const handler = hdlr.toString('ascii', 8, 12);
     requireMp4(handler === 'vide' || handler === 'soun');
@@ -268,7 +265,7 @@ function movie(
       'sgpd',
     ]);
     const descriptions = one(table, 'stsd');
-    const timing = samples(table, clockInfo.scale, limits.seconds);
+    const timing = samples(table, clockInfo.scale, limits.maxSeconds);
     sampledSeconds = Math.max(sampledSeconds, timing.seconds);
     sampleBytes += timing.bytes;
     requireMp4(descriptions.readUInt32BE(4) === 1);
@@ -289,7 +286,7 @@ function movie(
     const width = sample.readUInt16BE(24),
       height = sample.readUInt16BE(26);
     requireMp4(
-      width > 0 && height > 0 && Math.max(width, height) <= limits.edge,
+      width > 0 && height > 0 && Math.max(width, height) <= limits.maxLongEdge,
     );
     requireMp4(
       tkhd.readUInt32BE(tkhd.length - 8) / 65536 === width &&
@@ -314,7 +311,7 @@ function movie(
     );
     const coded = avcDimensions(codec);
     requireMp4(coded.width === width && coded.height === height);
-    requireMp4(timing.frames / timing.seconds <= limits.fps);
+    requireMp4(timing.frames / timing.seconds <= limits.maxFps);
     picture = { width, height };
   }
   requireMp4(picture);
@@ -331,7 +328,7 @@ export async function validateMp4(
   limits: VideoLimits,
   signal?: AbortSignal,
 ) {
-  requireMp4(Number.isSafeInteger(size) && size > 0 && size <= limits.bytes);
+  requireMp4(Number.isSafeInteger(size) && size > 0 && size <= limits.maxBytes);
   const scanner = walk(limits);
   const hash = createHash('sha256');
   const iterator = source[Symbol.asyncIterator]();

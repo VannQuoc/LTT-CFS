@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T30c — bỏ FFmpeg phía server, sửa ngân sách image PR #50.
+- **Issue**: T30d — tuyến giới hạn video story cho web.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Giữ Media trong ngân sách 200 MB và nhận MP4 đã nén, đã bỏ metadata cùng ảnh poster do client tạo.
-- **Tiêu chí xong**: Kiểm tra MP4 theo luồng với giới hạn registry; giữ kiểm quyền và hạn của cả video lẫn poster.
-- **Đã xong**: T40b ở a9e2420. T30c chưa commit, đã bỏ FFmpeg khỏi Dockerfile và worker, có D-073. Media/Content đạt 30 ca unit và 35 ca tích hợp; web admin đạt 13 ca. Turbo lint/typecheck/build, kiểm tra kiến trúc, bảng tuyến và stack đạt.
-- **Còn lại**: Xác nhận dung lượng image Media trên CI có Docker. Web cần nén MP4, bỏ metadata và gửi poster trước khi bật `release.storyVideo`.
-- **Lệnh tiếp tục**: Chạy lại job đo ngân sách image Media của PR #50 với bản T30c.
-- **Cập nhật**: 2026-12-14 22:29 +07:00
+- **Mục tiêu**: Trả giới hạn đang dùng của bộ kiểm tra MP4 và cờ video theo trường cho phiên đăng nhập.
+- **Tiêu chí xong**: Gateway chỉ lấy trường từ phiên, phiếu và worker áp dụng cùng phạm vi, API cache riêng và có ví dụ.
+- **Đã xong**: T30c ở 3043376. T30d chưa commit. Media/Gateway đạt 84 ca unit, Media đạt 8 ca tích hợp. Turbo lint/typecheck/build đạt 13 tác vụ, kiểm tra kiến trúc và bảng tuyến đạt.
+- **Còn lại**: Chạy migration Media 0002 trước API/worker mới. Web dùng tuyến mới trước khi xin phiếu, nén MP4 và gửi poster.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/media test:integration` với PostgreSQL thử nghiệm.
+- **Cập nhật**: 2026-12-14 22:38 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

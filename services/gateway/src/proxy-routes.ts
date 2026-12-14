@@ -648,5 +648,5 @@ export function registerProxyRoutes(
   registerCampusProxies(expose);
   registerNotificationProxies(expose);
   registerEmailProxies(server, expose, webhookMaxBodyBytes);
-  registerMediaProxies(expose);
+  registerMediaProxies(expose, call);
 }

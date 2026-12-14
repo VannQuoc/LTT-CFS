@@ -1,7 +1,11 @@
-import { mediaRoutes } from '@ltt/contracts';
+import { audienceKeys, communityRoutes, mediaRoutes } from '@ltt/contracts';
+import type { createInternalHttp } from './internal-http.js';
 import type { ExposeRoute } from './p1-proxy-routes.js';
 
-export function registerMediaProxies(expose: ExposeRoute) {
+export function registerMediaProxies(
+  expose: ExposeRoute,
+  call: ReturnType<typeof createInternalHttp>,
+) {
   for (const route of Object.values(mediaRoutes)) {
     expose(
       {
@@ -10,14 +14,45 @@ export function registerMediaProxies(expose: ExposeRoute) {
         method: route.method,
         target: route.target,
       },
-      async (_request, reply, send) => {
-        const response = await send();
+      async (request, reply, send, viewer) => {
+        const scoped =
+          route === mediaRoutes.storyVideoOptions ||
+          (route === mediaRoutes.ticket &&
+            mediaRoutes.ticket.body.parse(request.body).type === 'video/mp4');
+        let schoolId: string | undefined;
+        if (scoped && viewer) {
+          const membership = await call(
+            'community',
+            communityRoutes.audienceKeys,
+            {
+              query: { userId: viewer },
+              requestId: request.id,
+            },
+          );
+          if (!membership.ok) {
+            await membership.body?.cancel();
+            throw new Error('Không đọc được trường của phiên.');
+          }
+          const { keys } = audienceKeys.parse(await membership.json());
+          const schools = keys.filter((key) => key.startsWith('school:'));
+          if (schools.length === 1)
+            schoolId = schools[0]!.slice('school:'.length);
+        }
+        const response = await send(
+          schoolId ? { query: { schoolId } } : undefined,
+        );
         if (!response.ok) return reply;
         if (response.status !== 200) {
           await response.body?.cancel();
           throw new Error('Trạng thái phản hồi Media không hợp lệ.');
         }
-        return reply.send(route.result.parse(await response.json()));
+        const result = route.result.parse(await response.json());
+        if (route === mediaRoutes.storyVideoOptions) {
+          const cache = response.headers.get('cache-control');
+          if (cache) void reply.header('cache-control', cache);
+          void reply.header('vary', 'Authorization');
+        }
+        return reply.send(result);
       },
       true,
       (request) => {

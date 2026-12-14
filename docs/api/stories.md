@@ -8,6 +8,12 @@ Xin phiếu `POST /api/media/tickets` với `{"purpose":"story","bytes":4096,"ty
 
 Với video, trình duyệt nén trước khi tải lên. Tạo MP4 thường (một `moov` và một `mdat`), H.264 8-bit 4:2:0 progressive trong `avc1`, AAC-LC trong `mp4a` nếu có âm thanh. Mã hoá lại khung hình để loại metadata; bỏ tên tuỳ chỉnh, GPS, XMP, `udta`, `meta`, `©xyz`, `loci` và dữ liệu người dùng. Media chỉ kiểm tra, lưu nguyên video hợp lệ. Dùng `video/mp4` và số byte thật khi xin phiếu. Mặc định giới hạn là 12 MiB, 15 giây, cạnh dài 1080 px, 60 fps trung bình và 8.000 kbit/s trung bình. Registry có các khoá `media.upload.maxVideoMB`, `media.upload.maxVideoSeconds`, `media.worker.maxVideoHeight`, `media.worker.maxVideoFps` và `media.worker.videoValidation`.
 
+`GET /api/media/story-video-options` với `Authorization: Bearer <access-token>` trả cấu hình hiện hành từ bộ kiểm tra MP4. Gateway áp dụng cờ của trường khi người xem thuộc đúng một trường. Với nhiều trường hoặc chưa có trường, dùng cấu hình nền tảng. Phản hồi chỉ cache riêng theo phiên trong thời gian ngắn. Ví dụ khi tắt tải video:
+
+```json
+{"enabled":false,"maxBytes":12582912,"maxSeconds":15,"maxLongEdge":1080,"maxFps":60,"maxBitrateKbps":8000}
+```
+
 Trình duyệt tạo poster riêng và tải ảnh với `purpose: "story"`. Poster qua Sharp như ảnh story thông thường. Khi cả hai mục `ready`, gửi `POST /api/v1/stories` với ví dụ sau.
 
 ```json

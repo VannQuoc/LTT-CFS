@@ -16,7 +16,7 @@ export const releaseFeatures = defineFeatureSection(
       false,
       'Video story',
       'Cho phép tải MP4 và xử lý trên media-worker.',
-      ['platform'],
+      ['platform', 'school'],
       ['media'],
       { failClosedValue: false, maxStaleSeconds: 60 },
     ),

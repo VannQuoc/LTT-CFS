@@ -62,6 +62,14 @@ const mediaSection = defineConfigSection('media', 'Ảnh và media', {
     ['media'],
     { unit: 'giây' },
   ),
+  'media.upload.storyVideoOptionsCacheSeconds': config(
+    z.int().min(1).max(30),
+    15,
+    'Thời gian giữ giới hạn video',
+    'Số giây trình duyệt được giữ cấu hình tải video story của phiên.',
+    ['media'],
+    { unit: 'giây' },
+  ),
   'media.scanner.sensitiveThreshold': config(
     z.number().min(0).max(0.99).nullable(),
     null,

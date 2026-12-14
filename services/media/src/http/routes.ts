@@ -12,6 +12,7 @@ import {
   mediaPostInput,
   mediaProfileInput,
   mediaRoutes,
+  mediaStoryVideoScope,
   mediaServiceRoutes,
   storyMediaTypesInput,
   storyMediaTypesResult,
@@ -51,7 +52,12 @@ export function registerMediaRoutes(
     },
     params: z.ZodType<P> | undefined,
     body: z.ZodType<B>,
-    handle: (owner: string, params: P, body: B) => Promise<unknown>,
+    handle: (
+      owner: string,
+      params: P,
+      body: B,
+      school?: string,
+    ) => Promise<unknown>,
   ) {
     server.route({
       method: route.method,
@@ -93,15 +99,33 @@ export function registerMediaRoutes(
         }
         const input = body.safeParse(request.body ?? {});
         const path = params?.safeParse(request.params ?? {});
+        const query = request.query ?? {};
+        const scoped =
+          route === mediaRoutes.ticket ||
+          route === mediaRoutes.storyVideoOptions;
+        const scope = mediaStoryVideoScope.safeParse(scoped ? query : {});
         if (
           !input.success ||
           path?.success === false ||
-          Object.keys(request.query ?? {}).length ||
+          !scope.success ||
+          (!scoped && Object.keys(query).length > 0) ||
           (route.method === 'GET' && request.body !== undefined)
         )
           return failure('p1.invalid_request');
         try {
-          return await handle(owner, path?.data as P, input.data);
+          const result = await handle(
+            owner,
+            path?.data as P,
+            input.data,
+            scope.data.schoolId,
+          );
+          if (route === mediaRoutes.storyVideoOptions) {
+            const seconds = media.settings.videoOptionsCacheSeconds?.();
+            if (seconds)
+              void reply.header('cache-control', `private, max-age=${seconds}`);
+            void reply.header('vary', 'Authorization');
+          }
+          return result;
         } catch (error) {
           if (error instanceof MediaError) return failure(error.code);
           return failure('p1.unavailable');
@@ -113,8 +137,17 @@ export function registerMediaRoutes(
     mediaRoutes.ticket,
     mediaRoutes.ticket.params,
     mediaRoutes.ticket.body,
-    async (owner, _, body) =>
-      mediaRoutes.ticket.result.parse(await media.ticket(owner, body)),
+    async (owner, _, body, school) =>
+      mediaRoutes.ticket.result.parse(await media.ticket(owner, body, school)),
+  );
+  register(
+    mediaRoutes.storyVideoOptions,
+    mediaRoutes.storyVideoOptions.params,
+    mediaRoutes.storyVideoOptions.body,
+    async (_owner, _params, _body, school) =>
+      mediaRoutes.storyVideoOptions.result.parse(
+        media.storyVideoOptions(school),
+      ),
   );
   register(
     mediaRoutes.complete,

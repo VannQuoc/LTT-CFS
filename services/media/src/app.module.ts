@@ -22,6 +22,7 @@ import type { env } from './env.js';
 import { registerMediaRoutes } from './http/routes.js';
 import { cloudflare } from './infrastructure/cdn.js';
 import { consumerName, PgMedia } from './infrastructure/pg-media.js';
+import { storyVideoPolicy } from './infrastructure/story-video-policy.js';
 
 export function createMediaService(
   options: ReturnType<typeof env.read>,
@@ -79,15 +80,9 @@ export function createMediaService(
       native: () => settings.get('media.worker.native'),
       retryMs: () => settings.get('media.worker.retryMs'),
       scannerEnabled: () => settings.get('safety.scanner.enabled'),
-      video: () => ({
-        enabled: settings.get('release.storyVideo'),
-        bytes: settings.get('media.upload.maxVideoMB') * 1024 * 1024,
-        seconds: settings.get('media.upload.maxVideoSeconds'),
-        edge: settings.get('media.worker.maxVideoHeight'),
-        fps: settings.get('media.worker.maxVideoFps'),
-        ...settings.get('media.worker.videoValidation'),
-        timeoutMs: settings.get('media.worker.videoTimeoutSeconds') * 1000,
-      }),
+      videoOptionsCacheSeconds: () =>
+        settings.get('media.upload.storyVideoOptionsCacheSeconds'),
+      video: (school) => storyVideoPolicy(settings, school),
     },
   );
   let exportWorker: Promise<void> | undefined;

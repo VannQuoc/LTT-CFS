@@ -35,6 +35,17 @@ beforeAll(async () => {
       ),
     ),
   );
+  await database.execute(
+    sql.raw(
+      await readFile(
+        new URL(
+          '../../src/db/migrations/0002_story_video_scope.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ),
+  );
   png = await sharp({
     create: { width: 32, height: 32, channels: 3, background: '#999' },
   })
@@ -126,10 +137,10 @@ function fixture() {
       video: () => ({
         ...settingsRegistry['media.worker.videoValidation'].default,
         enabled: true,
-        bytes: 12_000_000,
-        seconds: 15,
-        edge: 1080,
-        fps: 60,
+        maxBytes: 12_000_000,
+        maxSeconds: 15,
+        maxLongEdge: 1080,
+        maxFps: 60,
         timeoutMs: 5000,
       }),
     },
@@ -162,17 +173,23 @@ function fixture() {
 
 it('xác minh MP4 theo ETag, giữ byte gốc và chỉ phát video đã gắn poster ảnh', async () => {
   const { media, owner, stores, buckets, run } = fixture();
+  const school = randomUUID();
+  const basePolicy = media.settings.video!;
+  media.settings.video = (scope) => ({
+    ...basePolicy(scope),
+    enabled: scope === school,
+  });
   const source = await readFile(
     new URL('../fixtures/story-video.mp4', import.meta.url),
   );
   const invalid = Buffer.from(source);
   invalid.write('qt  ', 8);
   async function upload(body: Buffer, type: 'video/mp4' | 'image/png') {
-    const ticket = await media.ticket(owner, {
-      purpose: 'story',
-      bytes: body.length,
-      type,
-    });
+    const ticket = await media.ticket(
+      owner,
+      { purpose: 'story', bytes: body.length, type },
+      type === 'video/mp4' ? school : undefined,
+    );
     buckets.private.set(new URL(ticket.url).pathname.slice(1), body);
     await media.complete(owner, ticket.id);
     await run();

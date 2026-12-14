@@ -310,6 +310,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `media` | `POST /internal/v1/media/tickets` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/tickets/:id/complete` | `OWN_SESSION` | `gateway` |
 | `media` | `GET /internal/v1/media/assets/:id` | `OWN_SESSION` | `gateway` |
+| `media` | `GET /internal/v1/media/story-video-options` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/basemap/uploads` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/basemap/complete` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/timetable/original` | `SERVICE` | `campus` |

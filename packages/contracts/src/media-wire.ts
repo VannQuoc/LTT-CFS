@@ -16,6 +16,7 @@ export const mediaType = z.enum([
   'image/webp',
   'image/gif',
 ]);
+const mediaUploadType = mediaType.or(z.literal('video/mp4'));
 export const mediaTicketInput = z.strictObject({
   purpose: z.enum([
     'post',
@@ -27,7 +28,18 @@ export const mediaTicketInput = z.strictObject({
     'campus',
   ]),
   bytes: z.int().positive(),
-  type: z.union([mediaType, z.literal('video/mp4')]),
+  type: mediaUploadType,
+});
+export const mediaStoryVideoScope = z.strictObject({
+  schoolId: z.uuid().optional(),
+});
+export const storyVideoOptions = z.strictObject({
+  enabled: z.boolean(),
+  maxBytes: z.int().positive(),
+  maxSeconds: z.int().positive(),
+  maxLongEdge: z.int().positive(),
+  maxFps: z.int().positive(),
+  maxBitrateKbps: z.int().positive(),
 });
 export const mediaAssetIds = z
   .array(z.uuid())
@@ -115,7 +127,7 @@ export const mediaRoutes = {
       url: z.url(),
       expiresAt: z.iso.datetime(),
       headers: z.strictObject({
-        'content-type': mediaType,
+        'content-type': mediaUploadType,
         'content-length': z.string(),
         'if-none-match': z.literal('*'),
       }),
@@ -123,6 +135,14 @@ export const mediaRoutes = {
   ),
   complete: route('POST', '/tickets/:id/complete', id, empty, empty, status),
   asset: route('GET', '/assets/:id', id, empty, empty, status),
+  storyVideoOptions: route(
+    'GET',
+    '/story-video-options',
+    empty,
+    empty,
+    empty,
+    storyVideoOptions,
+  ),
 };
 export const campusMediaPublished = 'campus.place.media.published.v1';
 export const campusMediaRemoved = 'campus.place.media.removed.v1';

@@ -4,6 +4,7 @@ import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { ObjectStore } from '@ltt/object-store';
 import { erasureCompletionSubjects, mediaVariantWidths } from '@ltt/contracts';
 import type { SettingValue } from '@ltt/contracts';
+import type { VideoLimits } from './video.js';
 import type { ImageType } from './images.js';
 import type { Cdn } from './cdn.js';
 import { pmtilesHeaderBytes, pmtilesMime, validPmtiles } from './pmtiles.js';
@@ -37,6 +38,7 @@ type Ticket = {
   object_key: string;
   max_bytes: number;
   content_type: ImageType | 'video/mp4';
+  video_school_id: string | null;
   status: 'open' | 'used';
   expired: boolean;
   expires_at: Date;
@@ -99,12 +101,9 @@ export class PgMedia {
     native(): SettingValue<'media.worker.native'>;
     retryMs(): number;
     scannerEnabled(): boolean;
-    video?: () => SettingValue<'media.worker.videoValidation'> & {
+    videoOptionsCacheSeconds?: () => number;
+    video?: (school?: string) => VideoLimits & {
       enabled: boolean;
-      bytes: number;
-      seconds: number;
-      edge: number;
-      fps: number;
       timeoutMs: number;
     };
   };
@@ -128,13 +127,15 @@ export class PgMedia {
   async ticket(
     owner: string,
     input: { purpose: string; bytes: number; type: ImageType | 'video/mp4' },
+    school?: string,
   ) {
-    const video = this.settings.video?.();
+    const video =
+      input.type === 'video/mp4' ? this.settings.video?.(school) : undefined;
     if (
       !(input.type === 'video/mp4'
         ? input.purpose === 'story' &&
           video?.enabled &&
-          input.bytes <= video.bytes
+          input.bytes <= video.maxBytes
         : input.bytes <= this.settings.maxBytes() &&
           this.settings.imageTypes().includes(input.type))
     )
@@ -158,8 +159,10 @@ export class PgMedia {
       if (erased) throw new MediaError('p1.not_found');
       await tx.execute(sql`INSERT INTO media_assets(id, owner_account_id, purpose, pool_id, object_key, status)
         VALUES (${id}, ${owner}, ${input.purpose}, 'private', ${`rendered/${key}`}, 'ticket')`);
-      await tx.execute(sql`INSERT INTO upload_tickets VALUES (${id}, ${owner}, ${input.purpose},
-        ${upload}, ${input.bytes}, ${input.type}, ${expiresAt.toISOString()}, 'open')`);
+      await tx.execute(sql`INSERT INTO upload_tickets
+        (id, owner_account_id, purpose, object_key, max_bytes, content_type, expires_at, status, video_school_id)
+        VALUES (${id}, ${owner}, ${input.purpose}, ${upload}, ${input.bytes}, ${input.type},
+          ${expiresAt.toISOString()}, 'open', ${video ? (school ?? null) : null})`);
     });
     return {
       id,
@@ -170,6 +173,27 @@ export class PgMedia {
         'content-length': String(input.bytes),
         'if-none-match': '*' as const,
       },
+    };
+  }
+
+  storyVideoOptions(school?: string) {
+    const policy = this.settings.video?.(school);
+    if (!policy) throw new MediaError('p1.unavailable');
+    const {
+      enabled,
+      maxBytes,
+      maxSeconds,
+      maxLongEdge,
+      maxFps,
+      maxBitrateKbps,
+    } = policy;
+    return {
+      enabled,
+      maxBytes,
+      maxSeconds,
+      maxLongEdge,
+      maxFps,
+      maxBitrateKbps,
     };
   }
 

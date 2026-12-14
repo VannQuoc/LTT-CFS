@@ -736,14 +736,12 @@
   "services/media/src/app.module.ts": {
     "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ. He so doi MiB sang byte.",
     "literals": {
-      "bytes: 1024": 2,
-      "ExpressionStatement: 1000": 1,
+      "maxBytes: 1024": 2,
+      "signedSeconds: 60": 1,
+      "pixels: 1000000": 1,
       "ExpressionStatement: 1024": 4,
       "ExpressionStatement: limit 0": 1,
-      "maxBytes: 1024": 2,
-      "pixels: 1000000": 1,
-      "signedSeconds: 60": 1,
-      "timeoutMs: 1000": 1
+      "ExpressionStatement: 1000": 1
     }
   },
   "services/media/src/infrastructure/images.ts": {
@@ -1173,6 +1171,13 @@
       "ExpressionStatement: 18": 1,
       "ExpressionStatement: 22": 1,
       "ExpressionStatement: 3": 1
+    }
+  },
+  "services/media/src/infrastructure/story-video-policy.ts": {
+    "reason": "Chuyển MiB sang byte và giây sang mili giây.",
+    "literals": {
+      "maxBytes: 1024": 2,
+      "timeoutMs: 1000": 1
     }
   }
 }

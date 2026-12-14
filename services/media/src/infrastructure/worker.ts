@@ -34,11 +34,13 @@ async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
     )
       throw new RejectedImage('Object đã thay đổi sau khi hoàn tất phiếu.');
     if (ticket.content_type === 'video/mp4') {
-      const limits = media.settings.video?.();
+      const limits = media.settings.video?.(
+        ticket.video_school_id ?? undefined,
+      );
       if (
         asset.purpose !== 'story' ||
         !limits?.enabled ||
-        ticket.max_bytes > limits.bytes ||
+        ticket.max_bytes > limits.maxBytes ||
         media.settings.scannerEnabled()
       )
         throw new RejectedImage('Video hiện không được tiếp nhận.');
