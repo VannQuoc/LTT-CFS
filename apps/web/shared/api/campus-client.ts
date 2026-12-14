@@ -80,6 +80,28 @@ const map = z.object({
   scoreScale: scoreScale.optional(),
   basemap: basemap.optional(),
 });
+const bounds = z.object({
+  west: z.number(),
+  south: z.number(),
+  east: z.number(),
+  north: z.number(),
+});
+// Bản nền bản đồ trường tự tạo trong trang quản trị (Campus dựng ở nền).
+const basemapBuild = z.object({
+  id: z.string(),
+  bounds,
+  maxZoom: z.int(),
+  status: z.enum(['queued', 'running', 'ready', 'failed']),
+  failure: z.string().nullable(),
+  tileCount: z.int().nullable(),
+  bytes: z.number().nullable(),
+  source: z.string().nullable(),
+  createdAt: z.string(),
+  finishedAt: z.string().nullable(),
+  active: z.boolean(),
+  tilesUrl: z.string().nullable(),
+  assetsUrl: z.string().nullable(),
+});
 const place = z.object({
   id: z.string(),
   categoryId: z.string(),
@@ -138,6 +160,7 @@ export type TeacherDetail = z.output<typeof teacherDetail>;
 export type MapCategory = z.output<typeof category>;
 export type SchoolMap = z.output<typeof map>;
 export type Basemap = z.output<typeof basemap>;
+export type BasemapBuild = z.output<typeof basemapBuild>;
 export type Place = z.output<typeof place>;
 export type PlaceDetail = z.output<typeof placeDetail>;
 export type Contribution = z.output<typeof contribution>;
@@ -307,6 +330,21 @@ export function createCampusClient(
     // Quyền `MANAGE_CAMPUS_DATA`: vùng nhìn mặc định khi mở bản đồ của trường.
     setViewport: (schoolId: string, viewport: Viewport) =>
       read(base(schoolId) + '/map/viewport', ok, json(viewport, 'PUT')),
+    // Quyền `MANAGE_CAMPUS_DATA`: tạo, bật, tắt, xoá nền bản đồ tự host.
+    basemapBuilds: (schoolId: string, signal?: AbortSignal) =>
+      read(base(schoolId) + '/map/basemaps', z.array(basemapBuild), {
+        signal,
+      }),
+    createBasemapBuild: (
+      schoolId: string,
+      input: { bounds: Viewport; maxZoom: number },
+    ) => read(base(schoolId) + '/map/basemaps', basemapBuild, json(input)),
+    activateBasemap: (schoolId: string, buildId: string | null) =>
+      read(base(schoolId) + '/map/basemap', ok, json({ buildId }, 'PUT')),
+    deleteBasemapBuild: (schoolId: string, id: string) =>
+      read(base(schoolId) + '/map/basemaps/' + segment(id), ok, {
+        method: 'DELETE',
+      }),
   };
 }
 
