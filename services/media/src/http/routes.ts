@@ -1,6 +1,9 @@
 import type { z } from 'zod';
 import {
   mediaAccepted,
+  mediaBasemapDeleteInput,
+  mediaBasemapUploadInput,
+  mediaBasemapUploadResult,
   campusMediaTarget,
   mediaEvidenceInput,
   mediaEvidenceResult,
@@ -20,12 +23,14 @@ import type {
 } from '@ltt/service-kit';
 import { MediaError } from '../infrastructure/pg-media.js';
 import type { PgMedia } from '../infrastructure/pg-media.js';
+import type { BasemapStorage } from '../infrastructure/basemap.js';
 
 export function registerMediaRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
   media: PgMedia,
   verifyService: ReturnType<typeof createServiceTokenVerifier>,
   verifyAccess: ReturnType<typeof createAccessTokenVerifier>,
+  basemap?: BasemapStorage,
 ) {
   function register<P, B>(
     route: {
@@ -188,4 +193,19 @@ export function registerMediaRoutes(
     async (_, __, body) =>
       mediaEvidenceResult.parse(await media.evidence(body.caseId)),
   );
+  if (basemap) {
+    register(
+      mediaServiceRoutes.basemapUploads,
+      undefined,
+      mediaBasemapUploadInput,
+      async (_, __, body) =>
+        mediaBasemapUploadResult.parse(await basemap.uploads(body)),
+    );
+    register(
+      mediaServiceRoutes.basemapDelete,
+      undefined,
+      mediaBasemapDeleteInput,
+      async (_, __, body) => mediaAccepted.parse(await basemap.remove(body)),
+    );
+  }
 }

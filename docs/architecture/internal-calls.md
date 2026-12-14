@@ -199,6 +199,10 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `campus` | `PUT /internal/v1/campus/:schoolId/teachers/:id/my-review` | `COMMENT` | `gateway` |
 | `campus` | `GET /internal/v1/campus/:schoolId/map` | `VIEW_SPACE` | `gateway` |
 | `campus` | `PUT /internal/v1/campus/:schoolId/map/viewport` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `GET /internal/v1/campus/:schoolId/map/basemaps` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `POST /internal/v1/campus/:schoolId/map/basemaps` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `PUT /internal/v1/campus/:schoolId/map/basemap` | `MANAGE_CAMPUS_DATA` | `gateway` |
+| `campus` | `DELETE /internal/v1/campus/:schoolId/map/basemaps/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
 | `campus` | `POST /internal/v1/campus/:schoolId/map/categories` | `MANAGE_CAMPUS_DATA` | `gateway` |
 | `campus` | `PUT /internal/v1/campus/:schoolId/map/categories/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
 | `campus` | `DELETE /internal/v1/campus/:schoolId/map/categories/:id` | `MANAGE_CAMPUS_DATA` | `gateway` |
@@ -263,6 +267,8 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `media` | `POST /internal/v1/media/tickets` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/tickets/:id/complete` | `OWN_SESSION` | `gateway` |
 | `media` | `GET /internal/v1/media/assets/:id` | `OWN_SESSION` | `gateway` |
+| `media` | `POST /internal/v1/media/basemap/uploads` | `SERVICE` | `campus` |
+| `media` | `POST /internal/v1/media/basemap/delete` | `SERVICE` | `campus` |
 | `media` | `POST /internal/v1/media/message-reservations` | `SERVICE` | `messaging` |
 | `media` | `POST /internal/v1/media/message-image` | `SERVICE` | `messaging` |
 | `media` | `POST /internal/v1/media/profile/reserve` | `SERVICE` | `gateway` |

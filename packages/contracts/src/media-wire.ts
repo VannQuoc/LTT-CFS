@@ -118,7 +118,62 @@ export const campusMediaPublished = 'campus.place.media.published.v1';
 export const campusMediaRemoved = 'campus.place.media.removed.v1';
 export const campusMediaTarget = z.strictObject({ targetId: z.uuid() });
 
+// Nền bản đồ do Campus tạo: Media chỉ cấp URL PUT có hạn vào bucket công khai
+// dưới `basemap/<schoolId>/<buildId>/` và xoá thư mục đó (Campus không giữ khoá R2).
+export const mediaBasemapPath = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(
+    /^[A-Za-z0-9@_-][A-Za-z0-9 @._-]*(\/[A-Za-z0-9@_-][A-Za-z0-9 @._-]*)*$/u,
+  )
+  .refine((path) => !path.split('/').some((part) => part.includes('..')));
+export const mediaBasemapContentType = z.enum([
+  'application/vnd.pmtiles',
+  'application/x-protobuf',
+  'application/json',
+  'image/png',
+]);
+const basemapFolder = z.strictObject({ schoolId: z.uuid(), buildId: z.uuid() });
+export const mediaBasemapUploadInput = basemapFolder.extend({
+  files: z
+    .array(
+      z.strictObject({
+        path: mediaBasemapPath,
+        bytes: z.int().positive(),
+        contentType: mediaBasemapContentType,
+      }),
+    )
+    .min(1)
+    .max(64)
+    .refine((files) => new Set(files.map((f) => f.path)).size === files.length),
+});
+export const mediaBasemapUploadResult = z.strictObject({
+  baseUrl: z.url({ protocol: /^https?$/u }),
+  uploads: z.array(
+    z.strictObject({
+      path: mediaBasemapPath,
+      url: z.url({ protocol: /^https?$/u }),
+    }),
+  ),
+});
+export const mediaBasemapDeleteInput = basemapFolder;
+
 export const mediaServiceRoutes = {
+  basemapUploads: {
+    method: 'POST',
+    path: '/internal/v1/media/basemap/uploads',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
+  basemapDelete: {
+    method: 'POST',
+    path: '/internal/v1/media/basemap/delete',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
   reserveMessage: {
     method: 'POST',
     path: '/internal/v1/media/message-reservations',

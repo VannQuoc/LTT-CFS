@@ -23,6 +23,8 @@ import {
 import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
 import { registerCampusRoutes } from './http/routes.js';
+import { basemapTick } from './infrastructure/basemap-build.js';
+import { basemaps } from './infrastructure/basemaps.js';
 import { closeHold, registerEvidence } from './infrastructure/evidence.js';
 import { maintain } from './infrastructure/maintenance.js';
 import {
@@ -60,6 +62,7 @@ export function createCampusService(
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let stopped = false;
+  let upstream: ReturnType<typeof createUpstream> | undefined;
   const failed = () => logger.log('error', 'service.backgroundFailed');
   function start(work: Promise<void>) {
     workers.push(
@@ -82,12 +85,13 @@ export function createCampusService(
         () => settings.get('ops.serviceHttp.timeoutMs'),
         () => settings.get('campus.review.nameBatchSize'),
       );
+      upstream = auth;
       registerCampusRoutes(server, db, settings, auth);
       registerEvidence(server, db, auth);
     },
     async initialize() {
       await db.execute(
-        sql`SELECT 1 FROM teachers, places, outbox, inbox LIMIT 0`,
+        sql`SELECT 1 FROM teachers, places, basemap_builds, outbox, inbox LIMIT 0`,
       );
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
@@ -139,6 +143,30 @@ export function createCampusService(
             await publish(event);
           },
         }),
+      );
+      const store = basemaps(db);
+      start(
+        (async () => {
+          while (!controller.signal.aborted) {
+            const config = settings.get('campus.map.build');
+            const busy = upstream
+              ? await basemapTick(store, config, {
+                  fetch,
+                  now: () => new Date(),
+                  uploads: upstream.basemapUploads,
+                  purge: upstream.basemapDelete,
+                  warn: () => logger.log('warn', 'service.backgroundFailed'),
+                }).catch(() => {
+                  failed();
+                  return false;
+                })
+              : false;
+            if (!busy)
+              await delay(config.pollSeconds * 1000, undefined, {
+                signal: controller.signal,
+              });
+          }
+        })(),
       );
       start(
         (async () => {
