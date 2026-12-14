@@ -216,6 +216,22 @@ if [[ -z $NOTIFICATION_IMAGE ]]; then
     wait_healthy notification
   fi
 fi
+if [[ -z $MESSAGING_IMAGE ]]; then
+  candidate_messaging=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("messaging", ""))')
+  if [[ -n $candidate_messaging ]]; then
+    stage_messaging
+    agent provision-messaging-schema v0.0.5 --messaging-profile m
+    MESSAGING_IMAGE="$candidate_messaging" deploy_stack_file "$ops/stack/messaging.yml"
+    wait_healthy messaging
+  fi
+fi
+# Realtime không có database; giống provision-realtime, tạo service với 0 replica để agent rollout.
+if [[ -z $REALTIME_IMAGE ]]; then
+  candidate_realtime=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("realtime", ""))')
+  if [[ -n $candidate_realtime ]]; then
+    REALTIME_IMAGE="$candidate_realtime" REALTIME_REPLICAS=0 deploy_stack_file "$ops/stack/realtime.yml"
+  fi
+fi
 
 # Exercise the current P0 write path through PostgreSQL, outbox and JetStream.
 record=01900000-0000-7000-8000-000000000002
