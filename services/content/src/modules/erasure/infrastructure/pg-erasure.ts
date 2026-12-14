@@ -64,6 +64,12 @@ export async function eraseUser(
     await lockMentionRecipient(tx, userId);
     await tx.execute(sql`DELETE FROM saved_posts WHERE user_id = ${userId}`);
     await tx.execute(
+      sql`DELETE FROM story_viewers WHERE viewer_id = ${userId}`,
+    );
+    await tx.execute(
+      sql`DELETE FROM story_close_friends WHERE owner_user_id = ${userId} OR viewer_user_id = ${userId}`,
+    );
+    await tx.execute(
       sql`INSERT INTO erased_mention_recipients (user_id) VALUES (${userId}) ON CONFLICT DO NOTHING`,
     );
     await tx.execute(

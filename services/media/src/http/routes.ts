@@ -10,10 +10,19 @@ import {
   mediaHoldInput,
   mediaMessageImageInput,
   mediaMessageImageResult,
+  mediaStoryAssetInput,
+  mediaStoryAssetResult,
   mediaPostInput,
   mediaProfileInput,
   mediaRoutes,
+  mediaStoryVideoScope,
   mediaServiceRoutes,
+  storyMediaTypesInput,
+  storyMediaTypesResult,
+  storyMediaTypesRoute,
+  timetableOriginalInput,
+  timetableOriginalRead,
+  timetableJsonCeiling,
   p1Failure,
 } from '@ltt/contracts';
 import type {
@@ -30,6 +39,8 @@ export function registerMediaRoutes(
   media: PgMedia,
   verifyService: ReturnType<typeof createServiceTokenVerifier>,
   verifyAccess: ReturnType<typeof createAccessTokenVerifier>,
+  timetableBytes?: (school: string) => number,
+  timetableSeconds?: (school: string) => number,
   basemap?: BasemapStorage,
 ) {
   function register<P, B>(
@@ -41,12 +52,20 @@ export function registerMediaRoutes(
     },
     params: z.ZodType<P> | undefined,
     body: z.ZodType<B>,
-    handle: (owner: string, params: P, body: B) => Promise<unknown>,
+    handle: (
+      owner: string,
+      params: P,
+      body: B,
+      school?: string,
+    ) => Promise<unknown>,
   ) {
     server.route({
       method: route.method,
       url: route.path,
       exposeHeadRoute: false,
+      ...(route.path === mediaServiceRoutes.timetableOriginal.path && {
+        bodyLimit: timetableJsonCeiling,
+      }),
       config: { permission: route.permission, logFailureContext: false },
       async handler(request, reply) {
         void reply.header('cache-control', 'no-store');
@@ -80,15 +99,33 @@ export function registerMediaRoutes(
         }
         const input = body.safeParse(request.body ?? {});
         const path = params?.safeParse(request.params ?? {});
+        const query = request.query ?? {};
+        const scoped =
+          route === mediaRoutes.ticket ||
+          route === mediaRoutes.storyVideoOptions;
+        const scope = mediaStoryVideoScope.safeParse(scoped ? query : {});
         if (
           !input.success ||
           path?.success === false ||
-          Object.keys(request.query ?? {}).length ||
+          !scope.success ||
+          (!scoped && Object.keys(query).length > 0) ||
           (route.method === 'GET' && request.body !== undefined)
         )
           return failure('p1.invalid_request');
         try {
-          return await handle(owner, path?.data as P, input.data);
+          const result = await handle(
+            owner,
+            path?.data as P,
+            input.data,
+            scope.data.schoolId,
+          );
+          if (route === mediaRoutes.storyVideoOptions) {
+            const seconds = media.settings.videoOptionsCacheSeconds?.();
+            if (seconds)
+              void reply.header('cache-control', `private, max-age=${seconds}`);
+            void reply.header('vary', 'Authorization');
+          }
+          return result;
         } catch (error) {
           if (error instanceof MediaError) return failure(error.code);
           return failure('p1.unavailable');
@@ -100,8 +137,17 @@ export function registerMediaRoutes(
     mediaRoutes.ticket,
     mediaRoutes.ticket.params,
     mediaRoutes.ticket.body,
-    async (owner, _, body) =>
-      mediaRoutes.ticket.result.parse(await media.ticket(owner, body)),
+    async (owner, _, body, school) =>
+      mediaRoutes.ticket.result.parse(await media.ticket(owner, body, school)),
+  );
+  register(
+    mediaRoutes.storyVideoOptions,
+    mediaRoutes.storyVideoOptions.params,
+    mediaRoutes.storyVideoOptions.body,
+    async (_owner, _params, _body, school) =>
+      mediaRoutes.storyVideoOptions.result.parse(
+        media.storyVideoOptions(school),
+      ),
   );
   register(
     mediaRoutes.complete,
@@ -134,7 +180,8 @@ export function registerMediaRoutes(
           body.ownerId,
           body.targetId,
           body.assets,
-          'message',
+          body.purpose === 'view_once' ? 'view_once' : 'message',
+          body.expiresAt,
         ),
       }),
   );
@@ -144,7 +191,65 @@ export function registerMediaRoutes(
     mediaMessageImageInput,
     async (_, __, body) =>
       mediaMessageImageResult.parse(
-        await media.messageImage(body.targetId, body.mediaId),
+        await media.messageImage(
+          body.targetId,
+          body.mediaId,
+          body.viewOnceUntil,
+        ),
+      ),
+  );
+  register(
+    storyMediaTypesRoute,
+    undefined,
+    storyMediaTypesInput,
+    async (_, __, body) =>
+      storyMediaTypesResult.parse(await media.storyTypes(body.targets)),
+  );
+  register(
+    mediaServiceRoutes.timetableOriginal,
+    undefined,
+    timetableOriginalInput,
+    async (_, __, body) => {
+      const size =
+        'csv' in body
+          ? Buffer.byteLength(body.csv)
+          : Buffer.byteLength(body.xlsx, 'base64');
+      if (!timetableBytes || size > timetableBytes(body.schoolId))
+        throw new MediaError('p1.invalid_request');
+      return 'csv' in body
+        ? media.saveTimetable(
+            body.ownerId,
+            body.targetId,
+            Buffer.from(body.csv),
+            'csv',
+          )
+        : media.saveTimetable(
+            body.ownerId,
+            body.targetId,
+            Buffer.from(body.xlsx, 'base64'),
+            'xlsx',
+          );
+    },
+  );
+  register(
+    mediaServiceRoutes.timetableDownload,
+    undefined,
+    timetableOriginalRead,
+    async (_, __, body) => {
+      if (!timetableSeconds) throw new MediaError('p1.unavailable');
+      return media.timetableDownload(
+        body.targetId,
+        timetableSeconds(body.schoolId),
+      );
+    },
+  );
+  register(
+    mediaServiceRoutes.storyAsset,
+    undefined,
+    mediaStoryAssetInput,
+    async (_, __, body) =>
+      mediaStoryAssetResult.parse(
+        await media.storyAsset(body.targetId, body.mediaId, body.posterMediaId),
       ),
   );
   register(
@@ -153,7 +258,14 @@ export function registerMediaRoutes(
     mediaPostInput,
     async (_, __, body) =>
       mediaAccepted.parse({
-        accepted: await media.reserve(body.ownerId, body.targetId, body.assets),
+        accepted: await media.reserve(
+          body.ownerId,
+          body.targetId,
+          body.assets,
+          body.purpose === 'story' ? 'story' : 'post',
+          body.expiresAt,
+          body.posterMediaId,
+        ),
       }),
   );
   register(

@@ -278,12 +278,56 @@ describe('registry', () => {
     ['media.signedUrlMinutes', 0, 1, 60, 61],
     ['auth.session.refreshGraceSeconds', -1, 0, 60, 61],
     ['messaging.viewOnce.unopenedDays', 0, 1, 7, 8],
-    ['messaging.viewOnce.reportHours', 0, 1, 24, 25],
+    ['messaging.viewOnce.reportHours', -1, 0, 24, 25],
   ] as const)('%s áp dụng min/max', (key, below, min, max, above) => {
     const { schema } = settingsRegistry[key];
     expect(
       [below, min, max, above].map((value) => schema.safeParse(value).success),
     ).toEqual([false, true, true, false]);
+  });
+
+  test('vòng đời R2 dài hơn thời hạn tối đa và cửa sổ dọn nội dung tạm', () => {
+    const { rules } = z
+      .object({
+        rules: z.array(
+          z.object({
+            enabled: z.boolean(),
+            conditions: z.object({ prefix: z.string() }),
+            deleteObjectsTransition: z.object({
+              condition: z.object({ maxAge: z.int().positive() }),
+            }),
+          }),
+        ),
+      })
+      .parse(
+        JSON.parse(
+          readFileSync(
+            new URL('../../../ops/r2/lifecycle.json', import.meta.url),
+            'utf8',
+          ),
+        ),
+      );
+    const ttl = (prefix: string) =>
+      rules.find((rule) => rule.enabled && rule.conditions.prefix === prefix)
+        ?.deleteObjectsTransition.condition.maxAge;
+    const maxOf = (schema: z.ZodType) =>
+      z.int().parse(z.toJSONSchema(schema).maximum);
+    const maxSweep = maxOf(
+      settingsRegistry['retention.ephemeralPurgeHours'].schema,
+    );
+    const maxStory = maxOf(settingsRegistry['retention.storyHours'].schema);
+    const maxPost = Math.max(
+      ...Object.values(
+        settingsRegistry['content.post.expiryHours'].schema.shape,
+      ).map(maxOf),
+    );
+    const maxOnce =
+      24 * maxOf(settingsRegistry['messaging.viewOnce.unopenedDays'].schema) +
+      maxOf(settingsRegistry['messaging.viewOnce.reportHours'].schema);
+    expect(ttl('ephemeral/2d/')).toBeGreaterThan((maxStory + maxSweep) * 3600);
+    expect(ttl('ephemeral/10d/')).toBeGreaterThan(
+      (Math.max(maxPost, maxOnce) + maxSweep) * 3600,
+    );
   });
 
   test('kiểm tra thứ tự ngưỡng quét và khoảng chờ', () => {

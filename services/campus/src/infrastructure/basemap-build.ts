@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import type { BasemapJob, Basemaps } from './basemaps.js';
 import { countTiles, tilesIn, writePmtiles } from './pmtiles.js';
 import type { ArchiveTile } from './pmtiles.js';
+import { pmtilesHeaderBytes, validPmtiles } from './pmtiles-validation.js';
 
 type Config = z.output<typeof campusBasemapBuildConfig>;
 type Fetch = typeof fetch;
@@ -259,6 +260,13 @@ export async function produceBasemap(
     tileType: TileType.Mvt,
     metadata,
   });
+  if (
+    !validPmtiles(
+      archiveFile.bytes.subarray(0, pmtilesHeaderBytes),
+      archiveFile.bytes.length,
+    )
+  )
+    throw new BasemapBuildError('internal');
   const files: File[] = [
     {
       path: 'tiles.pmtiles',

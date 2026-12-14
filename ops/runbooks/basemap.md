@@ -32,6 +32,8 @@ node tools/basemap/build.mjs --name ltt --center <vĩ độ>,<kinh độ> --radi
 
 1. CORS: Cloudflare → R2 → bucket công khai → Settings → CORS policy, dán [public-cors.json](../r2/public-cors.json). Nếu bucket đã có quy tắc thì thêm phần tử này vào mảng. Thiếu CORS thì bản đồ báo "Chưa tải được bản đồ".
 2. Cache ở Cloudflare: mặc định Cloudflare không cache đuôi `.pmtiles` và `.pbf`. Tạo Cache Rule cho tên miền CDN của media với điều kiện đường dẫn bắt đầu bằng `/basemap/`, chọn "Eligible for cache" và giữ TTL theo header gốc. Có cache thì bản đồ mở dưới 3 giây trên 4G (tiêu chí P4).
+
+Xem [lịch sử kích hoạt và nhật ký quản trị](../../docs/api/basemap-admin.md) để tìm ID bản dựng cần quay lui.
 3. Tạo một R2 API token "Object Read & Write" chỉ cho bucket công khai để tải lên. Không dùng lại khoá của service media.
 
 ## 3. Tải lên (dự phòng)

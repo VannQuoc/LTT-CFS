@@ -200,6 +200,7 @@ export function registerProxyRoutes(
     p1 = false,
     prepare,
     scope = server,
+    bodyLimit,
   ) => {
     const permission = definition.route.permission;
     const accessRequired =
@@ -208,6 +209,7 @@ export function registerProxyRoutes(
       method: definition.method,
       url: definition.path,
       exposeHeadRoute: false,
+      ...(bodyLimit && { bodyLimit }),
       config: { permission, ...(prepare && { logFailureContext: false }) },
       ...(prepare && {
         errorHandler(error, request, reply) {
@@ -646,5 +648,5 @@ export function registerProxyRoutes(
   registerCampusProxies(expose);
   registerNotificationProxies(expose);
   registerEmailProxies(server, expose, webhookMaxBodyBytes);
-  registerMediaProxies(expose);
+  registerMediaProxies(expose, call);
 }

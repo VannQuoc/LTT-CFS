@@ -1,5 +1,5 @@
 import { sql } from '@ltt/db-kit';
-import type { ServiceDatabase } from '@ltt/db-kit';
+import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { campusRoutes } from '@ltt/contracts';
 import type { z } from 'zod';
 import { requireCampus } from '../application/failure.js';
@@ -24,13 +24,19 @@ export function schoolMap(db: ServiceDatabase) {
   async function viewport(
     school: string,
     value: z.output<typeof campusRoutes.viewport.body>,
+    tx: DbSession = db,
   ) {
-    await db.execute(sql`INSERT INTO school_maps (school_id, viewport)
+    await tx.execute(sql`INSERT INTO school_maps (school_id, viewport)
       VALUES (${school}, ${JSON.stringify(value)}::jsonb)
       ON CONFLICT (school_id) DO UPDATE SET viewport = excluded.viewport`);
   }
-  async function category(school: string, value: Category, id?: string) {
-    const [row] = await db.execute(
+  async function category(
+    school: string,
+    value: Category,
+    id?: string,
+    tx: DbSession = db,
+  ) {
+    const [row] = await tx.execute<{ id: string }>(
       id
         ? sql`UPDATE map_categories SET name = ${value.name}, icon_key = ${value.iconKey}, colour_token = ${value.colourToken}
           WHERE school_id = ${school} AND id = ${id} RETURNING ${categories}`
@@ -40,9 +46,14 @@ export function schoolMap(db: ServiceDatabase) {
     requireCampus(row, 'p1.not_found');
     return row;
   }
-  async function label(school: string, value: Label, id?: string) {
+  async function label(
+    school: string,
+    value: Label,
+    id?: string,
+    tx: DbSession = db,
+  ) {
     const shape = JSON.stringify(value.shape);
-    const [row] = await db.execute(
+    const [row] = await tx.execute<{ id: string }>(
       id
         ? sql`UPDATE map_labels SET label = ${value.label}, shape = ${shape}::jsonb
           WHERE school_id = ${school} AND id = ${id} RETURNING id,label,shape`
@@ -56,8 +67,9 @@ export function schoolMap(db: ServiceDatabase) {
     school: string,
     id: string,
     kind: 'category' | 'label',
+    session?: DbSession,
   ) {
-    await db.transaction(async (tx) => {
+    const work = async (tx: DbSession) => {
       const table = kind === 'category' ? sql`map_categories` : sql`map_labels`;
       const [row] = await tx.execute(
         sql`SELECT id FROM ${table} WHERE school_id = ${school} AND id = ${id} FOR UPDATE`,
@@ -71,7 +83,9 @@ export function schoolMap(db: ServiceDatabase) {
         requireCampus(!used, 'p1.conflict');
       }
       await tx.execute(sql`DELETE FROM ${table} WHERE id = ${id}`);
-    });
+    };
+    if (session) await work(session);
+    else await db.transaction(work);
   }
   return { get, viewport, category, label, remove };
 }

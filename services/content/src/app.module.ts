@@ -1,4 +1,4 @@
-import { exportCompletedSubject } from '@ltt/contracts';
+import { exportCompletedSubject, postOptionsRoute } from '@ltt/contracts';
 import { runExportParticipant } from '@ltt/service-kit';
 import { exportProjection } from './export-projection.js';
 import {
@@ -40,6 +40,12 @@ import { registerPostDiscovery } from './modules/posts/http/discovery-routes.js'
 import { registerGuestPostPreview } from './modules/posts/http/guest-preview.js';
 import { contentRoute } from './internal-route.js';
 import { createMediaClient } from './modules/posts/infrastructure/media.js';
+import {
+  createStoryMessagingClient,
+  createStoryDetailsClient,
+  registerStoryRoutes,
+} from './modules/stories/routes.js';
+import { Stories } from './modules/stories/store.js';
 import { createManagerLookup } from './modules/posts/infrastructure/community.js';
 import { PgPosts } from './modules/posts/infrastructure/pg-posts.js';
 import {
@@ -91,7 +97,17 @@ export function createContentService(
       )
     : undefined;
   const audience = createPostAudienceClient(options, timeoutMs);
-  const evidence = new PgEvidence(database, media, audience.lookup);
+  const schoolOf = async (actor: string) => {
+    const schools = (await audience.lookup(actor)).keys.filter((key) =>
+      key.startsWith('school:'),
+    );
+    return schools.length === 1
+      ? schools[0]!.slice('school:'.length)
+      : undefined;
+  };
+  const evidence = new PgEvidence(database, media, audience.lookup, () =>
+    settings.get('content.cleanup.expiryGraceHours'),
+  );
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let keyFor: Awaited<ReturnType<typeof openNatsServiceTokenKeys>> | undefined;
   const findKey = async (kid: string) => {
@@ -107,6 +123,47 @@ export function createContentService(
         issuer: 'identity',
         audience: 'ltt',
       });
+      contentRoute(server, { verifyService, verifyAccess })(
+        postOptionsRoute,
+        async (actor, _request, reply) => {
+          const school = await schoolOf(actor);
+          void reply.header(
+            'cache-control',
+            `private, max-age=${settings.get('content.post.optionsCacheSeconds')}`,
+          );
+          return {
+            expiryHours: settings.get(
+              'content.post.expiryHours',
+              school ? { school } : {},
+            ),
+            maxLength: settings.get('content.post.maxLength'),
+            maxImages: settings.get('content.post.maxImages'),
+          };
+        },
+      );
+      if (media)
+        registerStoryRoutes(
+          contentRoute(server, { verifyService, verifyAccess }),
+          new Stories(database, audience.lookup, media, () => ({
+            hours: settings.get('retention.storyHours'),
+            page: settings.get('content.story.pageSize'),
+            maximum: settings.get('content.story.maxPerAuthor'),
+            friends: settings.get('content.story.closeFriendsLimit'),
+            text: settings.get('content.story.overlayLength'),
+          })),
+          () => settings.get('release.stories'),
+          createStoryMessagingClient(
+            options.MESSAGING_ORIGIN ?? 'http://messaging:3000',
+            options.SERVICE_SIGNING_KEY,
+            timeoutMs,
+          ),
+          createStoryDetailsClient(
+            options.COMMUNITY_ORIGIN ?? 'http://community:3000',
+            options.MEDIA_ORIGIN ?? 'http://media:3000',
+            options.SERVICE_SIGNING_KEY,
+            timeoutMs,
+          ),
+        );
       registerContentNotificationRoute(
         server,
         database,
@@ -134,6 +191,13 @@ export function createContentService(
         mentions,
         audience.lookup,
         () => settings.get('content.hashtag.maxPerPost'),
+        async (choice, actor, scopedSchool) => {
+          const school = scopedSchool ?? (await schoolOf(actor));
+          return settings.get(
+            'content.post.expiryHours',
+            school ? { school } : {},
+          )[choice];
+        },
       );
       registerPostDiscovery(
         contentRoute(server, { verifyService, verifyAccess }),

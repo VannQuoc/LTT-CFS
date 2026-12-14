@@ -84,10 +84,9 @@ export class ObjectStore {
     if (!Body) throw new Error('Object thiếu nội dung phản hồi.');
     return Body.transformToByteArray();
   }
-
-  async *readStream(key: string, abortSignal?: AbortSignal) {
+  async *readStream(key: string, abortSignal?: AbortSignal, etag?: string) {
     const { Body } = await this.client.send(
-      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      new GetObjectCommand({ Bucket: this.bucket, Key: key, IfMatch: etag }),
       abortSignal ? { abortSignal } : undefined,
     );
     if (!Body) throw new Error('Object thiếu nội dung phản hồi.');
@@ -251,11 +250,13 @@ export class ObjectStore {
     sourceKey: string,
     key: string,
     abortSignal?: AbortSignal,
+    etag?: string,
   ) {
     await this.client.send(
       new CopyObjectCommand({
         Bucket: this.bucket,
         Key: key,
+        CopySourceIfMatch: etag,
         CopySource: [sourceBucket, ...sourceKey.split('/')]
           .map(encodeURIComponent)
           .join('/'),

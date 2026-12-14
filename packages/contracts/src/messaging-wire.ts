@@ -35,6 +35,7 @@ export const messagingSend = z.discriminatedUnion('kind', [
     kind: z.literal('image'),
     clientMessageId: id,
     mediaId: id,
+    viewOnce: z.literal(true).optional(),
   }),
 ]);
 export const messagingReceipt = z
@@ -83,6 +84,8 @@ export const messagingItem = z.strictObject({
   kind: z.enum(['text', 'image', 'recalled']),
   text: z.string().nullable(),
   mediaId: id.nullable(),
+  viewOnce: z.literal(true).nullish(),
+  viewOnceState: z.enum(['unopened', 'opened', 'expired']).nullish(),
   createdAt: time,
 });
 export const messagingPeersInput = z.union([
@@ -220,6 +223,14 @@ export const messagingRoutes = {
     empty,
     z.strictObject({ url: z.url() }),
   ),
+  openOnce: route(
+    'POST',
+    '/conversations/:conversationId/messages/:messageId/open-once',
+    message,
+    empty,
+    empty,
+    z.strictObject({ url: z.url() }),
+  ),
   receipt: route(
     'POST',
     '/conversations/:conversationId/receipts',
@@ -276,6 +287,7 @@ export const messagingEventPayload = z.strictObject({
   messageId: id.optional(),
   userId: id.optional(),
   mediaId: id.optional(),
+  expiresAt: time.optional(),
   seq: seq.optional(),
   delivered: seq.optional(),
   seen: seq.optional(),

@@ -71,6 +71,11 @@ services:
           memory: "${MEDIA_MEMORY:?profile required}"
   media-worker:
     <<: *media
+    volumes:
+      - type: tmpfs
+        target: /tmp
+        tmpfs:
+          size: 67108864
     environment:
       <<: *media-env
       MEDIA_ROLE: worker

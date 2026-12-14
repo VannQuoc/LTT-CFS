@@ -62,6 +62,8 @@ Giữ nguyên `clientMessageId` khi gửi lại. Server trả bản ghi cũ cùn
 
 Để gửi ảnh, gọi `POST /api/media/tickets` với `{"purpose":"message","bytes":4096,"type":"image/png"}`, tải lên theo URL và header trả về, rồi gọi `POST /api/media/tickets/:id/complete`. Khi ảnh sẵn sàng, gửi `{"kind":"image","clientMessageId":"6d18cd47-dc9d-4361-bbbc-cde9ac092d3a","mediaId":"01900000-0000-7000-8000-000000000004"}`. `GET /conversations/:id/messages/:messageId/image` trả `{"url":"https://media.example/…"}` khi còn quyền và ảnh đạt trạng thái hiển thị. Media chuyển ảnh thu hồi sang khóa riêng mới khi nhận sự kiện. URL đã cấp trước đó hết hiệu lực khi thao tác Media hoàn tất hoặc URL hết hạn.
 
+Ảnh xem một lần có thể trả thêm `"viewOnceState":"unopened"`, `"opened"` hoặc `"expired"` theo người xem. Ví dụ sau khi hết hạn, tin trả `{"viewOnceState":"expired","mediaId":null,"text":null}` cùng các trường định danh. Client dùng trạng thái để hiển thị nút mở hoặc nhãn đã mở/hết hạn.
+
 ## Hồ sơ trong hội thoại
 
 Khi mở chat từ hồ sơ, dùng `accountId` cho chat 1-1 hoặc `accountIds` cho nhóm, ví dụ `{"type":"group","title":"Nhóm học","accountIds":["01900000-0000-7000-8000-000000000004"]}`. Client cũ vẫn dùng được `userId` và `userIds`.

@@ -1,14 +1,26 @@
-import { campusRoutes } from '@ltt/contracts';
+import {
+  campusRoutes,
+  timetableRoutes,
+  timetableJsonCeiling,
+  schoolNewsRoutes,
+  basemapRoutes,
+} from '@ltt/contracts';
 import type { ExposeRoute } from './p1-proxy-routes.js';
 
 export function registerCampusProxies(expose: ExposeRoute) {
-  for (const route of Object.values(campusRoutes)) {
+  for (const route of [
+    ...Object.values(campusRoutes),
+    ...Object.values(timetableRoutes),
+    ...Object.values(schoolNewsRoutes),
+    ...Object.values(basemapRoutes),
+  ]) {
     expose(
       {
         path: route.publicPath,
         method: route.method,
         target: route.target,
         route,
+        ...(route === schoolNewsRoutes.publicList && { guest: true }),
       },
       async (request, reply, send) => {
         const tag = request.headers['if-none-match'];
@@ -21,6 +33,15 @@ export function registerCampusProxies(expose: ExposeRoute) {
         if (cache) void reply.header('cache-control', cache);
         if (response.status === 304) return reply.code(304).send();
         if (!response.ok) return reply;
+        if (
+          route === timetableRoutes.original ||
+          route === timetableRoutes.draftOriginal
+        ) {
+          const { url } = timetableRoutes.original.result.parse(
+            await response.json(),
+          );
+          return reply.header('cache-control', 'no-store').redirect(url, 303);
+        }
         return reply.send(route.result.parse(await response.json()));
       },
       true,
@@ -49,6 +70,8 @@ export function registerCampusProxies(expose: ExposeRoute) {
           }),
         };
       },
+      undefined,
+      route === timetableRoutes.submit ? timetableJsonCeiling : undefined,
     );
   }
 }

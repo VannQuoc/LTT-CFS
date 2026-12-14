@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: Backend đi trước frontend, PR #45 (T13c, F04a, F11, T15d, T13d, T16a–d, T20); tiếp theo T21 realtime.
-- **Agent**: claude
-- **Trạng thái**: tạm dừng
-- **Mục tiêu**: Xong P1 backend còn lại và mở P2: nhắn tin (T20, đã xong) và realtime WebSocket (T21).
-- **Tiêu chí xong**: CI PR #45 xanh; T21 theo Plan 3 §5.6 với test ticket, backpressure, `pts`, presence gộp.
-- **Đã xong**: Đã commit và đẩy tới 76cf0ed: T16b+T16c (b19b9b1), T16d (696abd9), check-nats cho sự kiện cấp trường (09b53e5), T20 messaging (a585386). Luồng web admin sửa test cài đặt (b52da7b). Chủ dự án duyệt D-053, D-054, D-059, D-060 kèm chỉnh sửa (D-062).
-- **Còn lại**: T21 chưa bắt đầu, Codex hết hạn mức tới 06:29 +07:00. Số quyết định tiếp theo D-064 (web hay lấy trước số trên main, kiểm main trước khi đặt số).
-- **Lệnh tiếp tục**: phiên Codex dài `01a263eb-6531-76e0-be23-d98dab6fd0a7`: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7 -` với spec T21 (scratchpad `task-t21.md` của Claude).
-- **Cập nhật**: 2026-12-14 02:30 +07:00
+- **Issue**: T42m — hợp nhất main vào PR #50.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Giữ mô hình nền bản đồ và giao diện quản trị của main, bổ sung lịch sử, quay lui và audit của T42.
+- **Tiêu chí xong**: Hết marker xung đột, migration main nguyên vẹn, bảng tuyến và lockfile sinh lại, kiểm tra phần bị ảnh hưởng.
+- **Đã xong**: Xử lý 12 tệp xung đột trong working tree. Giữ `basemap_builds` và `school_basemaps`, kiểm header trước khi tải, ghi lịch sử vào audit. Turbo lint/typecheck/build đạt; unit 187 ca, web admin 13 ca, tích hợp Campus/Media 15 ca đạt sau khi chạy riêng ca XLSX. Kiến trúc, hợp đồng, bảng tuyến, stack và kit đạt.
+- **Còn lại**: Chủ dự án stage và commit merge. Hai ca PostGIS chưa chạy vì PostgreSQL cục bộ thiếu extension.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/campus test:integration` với PostGIS.
+- **Cập nhật**: 2026-12-15 01:22 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

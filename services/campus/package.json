@@ -19,6 +19,7 @@
     "@ltt/contracts": "workspace:*",
     "@ltt/db-kit": "workspace:*",
     "@ltt/service-kit": "workspace:*",
+    "read-excel-file": "9.3.27",
     "pmtiles": "4.5.0",
     "zod": "4.6.7"
   },

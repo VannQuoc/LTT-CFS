@@ -20,7 +20,12 @@ export async function appendRealtime(
   const type = topics.get(subject);
   if (!type) return;
   const { conversationId, userId } = payload;
-  const { mediaId: _mediaId, userId: subjectUser, ...reference } = payload;
+  const {
+    mediaId: _mediaId,
+    expiresAt: _expiresAt,
+    userId: subjectUser,
+    ...reference
+  } = payload;
   const frame = {
     type,
     ...reference,

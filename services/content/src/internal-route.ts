@@ -3,17 +3,22 @@ import {
   actingAccountId,
   p1Failure,
 } from '@ltt/contracts';
-import type { p1Routes, P1ProblemCode } from '@ltt/contracts';
+import type {
+  p1Routes,
+  P1ProblemCode,
+  storyRoutes,
+  postOptionsRoute,
+} from '@ltt/contracts';
 import type {
   FastifyReply,
   FastifyRequest,
   ServiceDefinition,
 } from '@ltt/service-kit';
 
-type Route = Extract<
-  (typeof p1Routes)[keyof typeof p1Routes],
-  { target: 'content' }
->;
+type Route =
+  | Extract<(typeof p1Routes)[keyof typeof p1Routes], { target: 'content' }>
+  | (typeof storyRoutes)[keyof typeof storyRoutes]
+  | typeof postOptionsRoute;
 
 export function failure(reply: FastifyReply, code: P1ProblemCode) {
   const body = p1Failure(code);

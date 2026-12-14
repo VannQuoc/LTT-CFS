@@ -105,6 +105,21 @@ export class SettingsClient {
   get ready() {
     return this.loaded;
   }
+  explicitSchools(key: SettingKey) {
+    if (
+      !this.ready ||
+      !settingsRegistry[key].readers.some(
+        (reader) => reader === this.options.reader,
+      )
+    )
+      return [];
+    const schools: string[] = [];
+    for (const [address, row] of this.values) {
+      const [name, scope, id] = JSON.parse(address) as [string, string, string];
+      if (name === key && scope === 'school' && !row.deleted) schools.push(id);
+    }
+    return schools.sort();
+  }
 
   start(): Promise<void> {
     if (this.starting) return this.starting;

@@ -104,6 +104,30 @@ it('admin tạo, bật, tắt và xoá nền bản đồ; tiến trình nhận t
     maxZoom: 19,
     focusZoom: 17,
   });
+  expect(await store.surplus(f.school, 0)).not.toContain(first.id);
+  expect((await f.request('GET', '/map/audit', f.student)).statusCode).toBe(
+    403,
+  );
+  const { items } = (await f.request('GET', '/map/audit', f.admin)).json();
+  expect(items).toContainEqual(
+    expect.objectContaining({
+      action: 'basemap.reset',
+      actorId: f.admin,
+      previousBuildId: first.id,
+      buildId: null,
+    }),
+  );
+  expect(
+    (await f.request('PUT', '/map/basemap', f.admin, { buildId: first.id }))
+      .statusCode,
+  ).toBe(200);
+  expect(
+    (await f.request('GET', '/map', f.student)).json().basemap.tilesUrl,
+  ).toBe(done.tilesUrl);
+  expect(
+    (await f.request('PUT', '/map/basemap', f.admin, { buildId: null }))
+      .statusCode,
+  ).toBe(200);
   expect(
     (await f.request('DELETE', `/map/basemaps/${first.id}`, f.admin))
       .statusCode,

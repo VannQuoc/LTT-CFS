@@ -526,7 +526,39 @@
 - **Vì sao**: Chủ dự án chọn "máy chủ tự tạo theo vùng chọn" để tự làm hết trong trang quản trị, không cần chạy script. Khoá bucket chỉ ở Media, nên Campus chỉ xin URL ký sẵn; dữ liệu bản đồ không đi qua Media. Tự ghi PMTiles vì thư viện `pmtiles` chỉ đọc, còn go-pmtiles là CLI, không nên đưa binary vào image service.
 - **Đừng đảo ngược khi**: Không để Campus giữ khoá bucket; không cho trình duyệt học sinh gọi máy chủ bản đồ bên thứ ba. Nếu số D trùng với nhánh khác khi gộp thì đổi số, giữ nội dung.
 - **Nguồn**: docs/api/campus.md, ops/runbooks/basemap.md, đặc tả PMTiles v3, pmtiles 4.5.0.
+- **Bổ sung (T42m)**: Lưu lịch sử kích hoạt theo trường và nhật ký chỉnh bản đồ. Quay lui bằng cách kích hoạt lại ID bản dựng còn giữ. Khi tắt bản dựng, dùng nền mặc định từ registry. Campus xác minh header PMTiles trước khi tải lên.
 
+## D-070 · Story, ảnh xem một lần và thời hạn đọc nội dung
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Story dùng bản ghi có hạn của Content, dải riêng và quyền người xem riêng. Media-worker kiểm tra MP4 do trình duyệt đã nén (D-073). Ảnh xem một lần chỉ mở trong hội thoại trực tiếp đã chấp nhận và ghi nhận phiên mở đầu tiên. Moderation giữ bản chụp media độc lập giữa lúc xem và lúc dọn.
+- **Vì sao**: Story dùng lại khoá và giao dịch giữ bằng chứng của bài viết. Dải story đọc tập lượt xem PostgreSQL theo lô. Ảnh tạm luôn dùng kho riêng và hạn URL ký bị chặn theo hạn nội dung.
+- **Đừng đảo ngược khi**: Tách điều kiện đọc đúng hạn khỏi tác vụ xoá. Gửi DM tương tác qua quyền Messaging hiện có. Mốc giờ trên bài ẩn danh giữ cùng quy tắc không tiết lộ giờ đăng chính xác.
+- **Nguồn**: T30, Plan 2 §8.6, Plan 3 §5.4, §5.11, §5.17 và D-060.
+
+## D-071 · Thời khoá biểu theo lớp, phiên bản theo ngày hiệu lực
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Campus nhận lưới, CSV UTF-8 và XLSX theo mẫu trường. Media giữ file gốc riêng. Duyệt đề xuất trong Campus trước khi công bố lịch. Community xác nhận thành viên lớp. Thông báo chỉ mang ID.
+- **Vì sao**: CSV và XLSX dùng chung bước kiểm tra tên cột, kiểu giá trị và tiết trùng. Chủ dự án duyệt `read-excel-file` 9.3.27 (MIT) cho T40b. Ngày hiệu lực cho phép công bố trước mà lịch hiện hành vẫn đúng.
+- **Đừng đảo ngược khi**: Giữ bản gốc riêng và xoá liên kết tác giả theo luồng xoá tài khoản. Kiểm cấu trúc ZIP, dung lượng giải nén, công thức và liên kết ngoài trong worker trước khi đọc nội dung XLSX. Nâng Media trước khi bật XLSX.
+- **Nguồn**: T40 và T40b, Plan 2 §8.7, Plan 3 §5.10–5.11, docs/api/timetable.md, [read-excel-file 9.3.27](https://www.npmjs.com/package/read-excel-file/v/9.3.27).
+
+## D-072 · Tin trường và nguồn thu thập do trường cấu hình
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Campus quản lý tin chính thức và tin thu thập, xác minh quyền quản lý tài khoản trường qua Community. Bộ tải dùng HTTPS, kiểm tra robots.txt, giới hạn theo origin, cố định địa chỉ DNS công khai và bỏ chuyển hướng. Tin thu thập mặc định qua duyệt.
+- **Vì sao**: Một danh sách giúp tìm tin trường cùng nguồn gốc. Lưu bản tóm tắt và liên kết để dẫn về nguồn, chống trùng theo băm URL trong trường.
+- **Đừng đảo ngược khi**: Giữ kiểm tra địa chỉ ở lúc kết nối và giới hạn dung lượng phản hồi khi mở rộng kiểu nguồn.
+- **Nguồn**: T41, RFC 9309, docs/api/school-news.md.
+
+## D-073 · Bỏ FFmpeg phía server ở giai đoạn đầu
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Chủ dự án bỏ FFmpeg khỏi image Media giai đoạn đầu. Trình duyệt nén MP4 H.264/AAC, bỏ metadata và tạo poster riêng trước khi tải. Media-worker kiểm tra cấu trúc và giới hạn MP4 bằng JavaScript, còn Sharp xử lý ảnh poster. Từ chối các hộp hoặc khoá GPS, XMP hay metadata người dùng nhận diện được.
+- **Vì sao**: FFmpeg làm image Media vượt ngân sách 200 MB ở PR #50. Giữ hồ sơ máy M nhẹ. Điện thoại yếu có thể nén lâu hơn. Server chỉ phát hiện được các dạng GPS mà bộ kiểm tra nhận diện, nên phía gửi vẫn phải bỏ metadata khi mã hoá.
+- **Đừng đảo ngược khi**: Cân nhắc lại khi tăng quy mô, chuyển hồ sơ L hoặc cần chuyển mã hay quét video phía server. Đưa FFmpeg vào image `media-worker` riêng theo Plan 1, với ngân sách dung lượng riêng do chủ dự án duyệt.
+- **Nguồn**: T30c, quyết định chủ dự án ngày 2026-12-14, Plan 1 mục Media, docs/api/stories.md, [danh mục hộp ISO-BMFF](https://mp4ra.org/registered-types/boxes) và [mã codec](https://mp4ra.org/registered-types/codecs).
 
 ## D-074 · Web tự nén video story bằng WebCodecs (mediabunny) và tải poster riêng
 

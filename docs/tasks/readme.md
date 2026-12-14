@@ -73,6 +73,10 @@ Sandbox `workspace-write` của Codex trên Windows **không ghi được git** 
 | T22 | P2 | `web` nhắn tin + realtime | T21 | ○ |
 | T30 | P3 | Story 24 giờ, bài tự xoá, ảnh xem một lần (backend) | P2 xong | ○ |
 | T31 | P3 | `web` story và nội dung tạm thời | T30 | ○ |
+| T30b | P3 | Bổ sung DTO story và cấu hình trình soạn bài | T30 | ○ |
+| T40 | P4 | Thời khoá biểu theo lớp, mẫu CSV, phiên bản và duyệt | P3 | ○ |
+| T41 | P4 | Tin chính thức và tin thu thập theo cấu hình trường | T40 | ○ |
+| T42 | P4 | Quản trị phiên bản nền và nội dung bản đồ | T40 | ○ |
 
 ## Chi tiết từng task
 

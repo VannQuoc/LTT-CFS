@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { openPostgres, sql } from '@ltt/db-kit';
+import { settingsRegistry } from '@ltt/contracts';
 import { portOf, startPostgres } from '@ltt/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -23,6 +24,17 @@ beforeAll(async () => {
     idleTimeoutMs: 1000,
   });
   await database.execute(sql.raw(await readFile(dbName(), 'utf8')));
+  await database.execute(
+    sql.raw(
+      await readFile(
+        new URL(
+          '../../src/db/migrations/0001_story_video_scope.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ),
+  );
   png = await sharp({
     create: { width: 32, height: 32, channels: 3, background: '#999' },
   })
@@ -39,10 +51,14 @@ function fixture() {
     private: new Map<string, Uint8Array>(),
     public: new Map<string, Uint8Array>(),
   };
+  const types = new Map<string, string>();
   const make = (
     bucket: keyof typeof buckets,
   ): PgMedia['stores']['private'] => ({
-    presignPut: async (key) => 'https://r2.example/' + key,
+    presignPut: async (key, _bytes, type) => {
+      types.set(key, type);
+      return 'https://r2.example/' + key;
+    },
     presignGet: async (key) => 'https://signed.example/' + key,
     headObject: async (key) => {
       const data = buckets[bucket].get(key);
@@ -50,7 +66,7 @@ function fixture() {
         data && {
           etag: '"' + Buffer.from(data).toString('base64') + '"',
           size: data.byteLength,
-          type: 'image/png',
+          type: types.get(key) ?? 'image/png',
         }
       );
     },
@@ -58,6 +74,11 @@ function fixture() {
       const body = buckets[bucket].get(key);
       if (!body) throw new Error('Thiếu object thử.');
       return body;
+    },
+    async *readStream(key) {
+      const body = buckets[bucket].get(key);
+      if (!body) throw new Error('Thiếu object thử.');
+      yield body;
     },
     putObject: async (key, body) => {
       buckets[bucket].set(key, Uint8Array.from(body as Uint8Array));
@@ -84,6 +105,7 @@ function fixture() {
       imageTypes: () => ['image/png'],
       maxBytes: () => 1_048_576,
       signedSeconds: () => 3600,
+      storyTypeBatch: () => 20,
       orphanHours: () => 24,
       sweepBatchSize: () => 100,
       expiredGraceMinutes: () => 60,
@@ -101,6 +123,15 @@ function fixture() {
       }),
       retryMs: () => 10_000,
       scannerEnabled: () => false,
+      video: () => ({
+        ...settingsRegistry['media.worker.videoValidation'].default,
+        enabled: true,
+        maxBytes: 12_000_000,
+        maxSeconds: 15,
+        maxLongEdge: 1080,
+        maxFps: 60,
+        timeoutMs: 5000,
+      }),
     },
   );
   const failed = vi.fn();
@@ -128,6 +159,101 @@ function fixture() {
   };
   return { buckets, stores, purge, media, failed, run, owner, ticket, upload };
 }
+
+it('xác minh MP4 theo ETag, giữ byte gốc và chỉ phát video đã gắn poster ảnh', async () => {
+  const { media, owner, stores, buckets, run } = fixture();
+  const school = randomUUID();
+  const basePolicy = media.settings.video!;
+  media.settings.video = (scope) => ({
+    ...basePolicy(scope),
+    enabled: scope === school,
+  });
+  const source = await readFile(
+    new URL('../fixtures/story-video.mp4', import.meta.url),
+  );
+  const invalid = Buffer.from(source);
+  invalid.write('qt  ', 8);
+  async function upload(body: Buffer, type: 'video/mp4' | 'image/png') {
+    const ticket = await media.ticket(
+      owner,
+      { purpose: 'story', bytes: body.length, type },
+      type === 'video/mp4' ? school : undefined,
+    );
+    buckets.private.set(new URL(ticket.url).pathname.slice(1), body);
+    await media.complete(owner, ticket.id);
+    await run();
+    return ticket.id;
+  }
+  expect(
+    (await media.asset(owner, await upload(invalid, 'video/mp4'))).state,
+  ).toBe('rejected');
+  const copy = vi.spyOn(stores.private, 'copyObject');
+  const get = vi.spyOn(stores.private, 'getObject');
+  const video = await upload(source, 'video/mp4');
+  expect(get).not.toHaveBeenCalled();
+  expect(copy).toHaveBeenCalledWith(
+    'private',
+    expect.any(String),
+    expect.stringMatching(/\.mp4$/u),
+    expect.any(AbortSignal),
+    expect.stringMatching(/^"/u),
+  );
+  expect(Buffer.from(buckets.private.get(copy.mock.calls[0]![2])!)).toEqual(
+    source,
+  );
+  const poster = await upload(png, 'image/png');
+  const target = randomUUID();
+  const expiresAt = new Date(Date.now() + 60_000).toISOString();
+  expect(await media.reserve(owner, target, [video], 'story', expiresAt)).toBe(
+    false,
+  );
+  expect(
+    await media.reserve(
+      owner,
+      target,
+      [video, poster],
+      'story',
+      expiresAt,
+      poster,
+    ),
+  ).toBe(true);
+  expect(await media.storyTypes([target])).toEqual({
+    items: [{ id: target, mediaType: 'video' }],
+  });
+  expect(await media.storyAsset(target, video, poster)).toMatchObject({
+    url: expect.stringMatching(/\.mp4$/u),
+    posterUrl: expect.stringMatching(/\.webp$/u),
+  });
+  expect(await media.storyAsset(randomUUID(), video, poster)).toEqual({
+    url: null,
+    posterUrl: null,
+  });
+});
+
+it('giữ nguyên bản XLSX trong kho riêng và ký tải dưới dạng tệp đính kèm', async () => {
+  const { media, owner, buckets, stores } = fixture();
+  const sign = vi.spyOn(stores.private, 'presignGet');
+  const id = randomUUID();
+  const bytes = Buffer.from('du-lieu-goc');
+  const put = vi.spyOn(stores.private, 'putObject');
+  await expect(media.saveTimetable(owner, id, bytes, 'xlsx')).resolves.toEqual({
+    accepted: true,
+  });
+  expect(put).toHaveBeenCalledWith(
+    expect.stringMatching(/\.xlsx$/u),
+    bytes,
+    {
+      contentType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    },
+    expect.any(AbortSignal),
+  );
+  const [key] = put.mock.calls[0]!;
+  expect(Buffer.from(buckets.private.get(key)!)).toEqual(bytes);
+  expect(buckets.public.has(key)).toBe(false);
+  await media.timetableDownload(id, 60);
+  expect(sign).toHaveBeenCalledWith(key, 60, 'thoi-khoa-bieu.xlsx');
+});
 
 it('từ chối phiếu của chủ khác và sai dung lượng, ghi ETag đúng một lần', async () => {
   const { media, owner, ticket, buckets, run } = fixture();
@@ -249,6 +375,37 @@ it('xử lý tuần tự và chỉ giữ bản WebP', async () => {
   await expect(media.asset(randomUUID(), left.id)).rejects.toMatchObject({
     code: 'p1.not_found',
   });
+});
+
+it('ảnh bài tạm luôn riêng tư, không cấp URL vượt hạn và giữ bản bằng chứng riêng', async () => {
+  const { media, owner, stores, upload, buckets, run } = fixture();
+  const { id } = await upload();
+  const target = randomUUID(),
+    caseId = randomUUID();
+  const expiresAt = new Date(Date.now() + 120_000).toISOString();
+  expect(await media.reserve(owner, target, [id], 'post', expiresAt)).toBe(
+    true,
+  );
+  const sign = vi.spyOn(stores.private, 'presignGet');
+  await media.publish(randomUUID(), target, 'public', expiresAt, 1);
+  expect((await media.asset(owner, id)).variants).toHaveLength(3);
+  expect(
+    sign.mock.calls.every(([, seconds]) => seconds > 0 && seconds <= 120),
+  ).toBe(true);
+  expect(buckets.public.size).toBe(0);
+  await media.hold(caseId, target);
+  await database.execute(
+    sql`UPDATE media_assets SET expires_at = statement_timestamp() WHERE id = ${id}`,
+  );
+  await expect(media.asset(owner, id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  await media.removeTarget(randomUUID(), target);
+  await run();
+  expect((await media.evidence(caseId))[0]?.variants).toHaveLength(3);
+  await media.close(randomUUID(), caseId, false, new Date().toISOString());
+  await run();
+  expect(await media.evidence(caseId)).toEqual([]);
 });
 
 it('đếm tham chiếu, giữ bằng chứng khi xoá và xoá cache CDN', async () => {

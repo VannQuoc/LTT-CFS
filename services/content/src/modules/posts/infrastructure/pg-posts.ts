@@ -11,6 +11,7 @@ import {
   activeComment,
   activePost,
   publicSlicePost,
+  unexpiredPost,
 } from '../../moderation/infrastructure/visibility.js';
 import { enqueue, sql, textSearch } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
@@ -57,6 +58,7 @@ export function publicPostIdSql() {
 
 function projection(roundingMinutes: number) {
   return sql`${publicPostIdSql()} AS id, p.body, p.anonymous, p.status,
+    to_char(p.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "expiresAt",
     to_char((CASE WHEN p.anonymous THEN date_bin(
       make_interval(mins => ${roundingMinutes}::integer),
       p.created_at,
@@ -121,6 +123,7 @@ function mapPost(row: PostRow): Post {
     id: row.id,
     body: row.body,
     createdAt: row.createdAt,
+    ...(row.expiresAt && { expiresAt: row.expiresAt }),
     anonymous: row.anonymous,
     status: row.status,
     mine: row.mine,
@@ -157,13 +160,17 @@ export async function publishPostMedia(tx: DbSession, postId: string) {
     target: string;
     revision: number;
     scope: string;
+    expiresAt: string | null;
   }>(sql`
     UPDATE posts p SET media_revision = media_revision + 1 WHERE p.id = ${postId}
       AND EXISTS (SELECT 1 FROM post_attachments a WHERE a.post_id = p.id)
     RETURNING coalesce(p.public_id, p.id) AS target, media_revision AS revision,
+      to_char(p.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "expiresAt",
       CASE WHEN p.status = 'visible' AND p.moderation_hidden_at IS NULL
         AND p.moderation_removed_at IS NULL
-        THEN CASE WHEN p.audience_key = 'public' THEN 'public' ELSE 'private' END
+        THEN CASE WHEN p.audience_key LIKE 'story:%' THEN 'story'
+          WHEN p.expires_at IS NOT NULL THEN 'ephemeral'
+          WHEN p.audience_key = 'public' THEN 'public' ELSE 'private' END
         ELSE 'hidden' END AS scope
   `);
   if (post)
@@ -177,7 +184,7 @@ export async function publishPostMedia(tx: DbSession, postId: string) {
           targetId: post.target,
           revision: post.revision,
           scope: post.scope,
-          expiresAt: null,
+          expiresAt: post.expiresAt,
         },
       },
       trace: {},
@@ -190,16 +197,29 @@ export class PgPosts implements PostStore {
   readonly #mentions: Mentions | undefined;
   readonly #audience: AudienceLookup | undefined;
   readonly #hashtagLimit: () => number;
+  readonly #expiryHours:
+    | ((
+        choice: NonNullable<Draft['expiry']>,
+        actor: string,
+        school?: string,
+      ) => number | Promise<number>)
+    | undefined;
 
-  private readonly media: ReturnType<typeof createMediaClient> | undefined;
+  private readonly media:
+    Pick<ReturnType<typeof createMediaClient>, 'reserve'> | undefined;
 
   constructor(
     db: ServiceDatabase,
     roundingMinutes: () => number,
-    media?: ReturnType<typeof createMediaClient>,
+    media?: Pick<ReturnType<typeof createMediaClient>, 'reserve'>,
     mentions?: Mentions,
     audience?: AudienceLookup,
     hashtagLimit: () => number = () => 0,
+    expiryHours?: (
+      choice: NonNullable<Draft['expiry']>,
+      actor: string,
+      school?: string,
+    ) => number | Promise<number>,
   ) {
     this.#db = db;
     this.media = media;
@@ -207,6 +227,7 @@ export class PgPosts implements PostStore {
     this.#audience = audience;
     this.#roundingMinutes = roundingMinutes;
     this.#hashtagLimit = hashtagLimit;
+    this.#expiryHours = expiryHours;
   }
 
   async create(
@@ -217,6 +238,14 @@ export class PgPosts implements PostStore {
     placement?: PostPlacement,
   ) {
     const roundingMinutes = this.#roundingMinutes();
+    const hours = post.expiry
+      ? await this.#expiryHours?.(
+          post.expiry,
+          actor,
+          placement?.schoolId ?? undefined,
+        )
+      : undefined;
+    if (post.expiry && !hours) throw new InvalidPostMedia();
     const hashtags = parseHashtags(
       post.body,
       this.#hashtagLimit(),
@@ -225,12 +254,14 @@ export class PgPosts implements PostStore {
     const insert = (number: number | null) => sql`
       INSERT INTO posts AS p (author_id, body, anonymous, author_display_name,
         author_account_id, actor_user_id, audience_key, scope_type, scope_id, space_id,
-        school_id, confession_number)
+        school_id, confession_number, expires_at)
       VALUES (${post.anonymous ? anonymousAuthorPlaceholder : (accountId ?? actor)},
         ${post.body}, ${post.anonymous}, ${post.anonymous ? null : displayName},
         ${accountId ?? null}, ${accountId ? actor : null}, ${placement?.key ?? 'public'},
         ${placement?.scopeType ?? null}, ${placement?.scopeId ?? null}, ${placement?.spaceId ?? null},
-        ${placement?.schoolId ?? null}, ${number})
+        ${placement?.schoolId ?? null}, ${number},
+        CASE WHEN ${hours ?? null}::integer IS NOT NULL
+          THEN statement_timestamp() + make_interval(hours => ${hours ?? null}) END)
     `;
     const returning = sql`RETURNING ${projection(roundingMinutes)}, ${!accountId}::boolean AS mine`;
     if (
@@ -268,7 +299,14 @@ export class PgPosts implements PostStore {
       if (post.mediaIds?.length) {
         if (
           !this.media ||
-          !(await this.media.reserve(actor, row.id, post.mediaIds))
+          !(row.expiresAt
+            ? await this.media.reserve(
+                actor,
+                row.id,
+                post.mediaIds,
+                row.expiresAt,
+              )
+            : await this.media.reserve(actor, row.id, post.mediaIds))
         )
           throw new InvalidPostMedia();
         for (const [position, id] of post.mediaIds.entries())
@@ -502,6 +540,7 @@ export class PgPosts implements PostStore {
       }>(sql`
         UPDATE posts p SET body = ${body}
         WHERE ${match} AND ${page ? pageWrite(actor, page) : personalWrite(actor)}
+          AND ${unexpiredPost} AND p.audience_key NOT LIKE 'story:%'
           AND p.withdrawn_at IS NULL AND p.erased_at IS NULL AND p.moderation_removed_at IS NULL
         RETURNING p.id, CASE WHEN p.author_account_id IS NULL THEN ${actor}::uuid
           ELSE p.actor_user_id END AS "actorId"
@@ -529,6 +568,7 @@ export class PgPosts implements PostStore {
         status = 'hidden', hidden_at = now(), hidden_by = ${anonymousAuthorPlaceholder}
       WHERE ${match}
         AND p.withdrawn_at IS NULL AND p.erased_at IS NULL
+        AND p.audience_key NOT LIKE 'story:%'
         AND (${page ? pageWrite(actor, page) : personalWrite(actor)})
       RETURNING p.id, coalesce(p.public_id, p.id) AS public_id
     `);
@@ -559,7 +599,8 @@ export class PgPosts implements PostStore {
     if (!match) return false;
     return this.#db.transaction(async (tx) => {
       const [post] = await tx.execute<{ id: string; status: PostStatus }>(sql`
-        SELECT p.id, p.status FROM posts p WHERE ${match} AND p.withdrawn_at IS NULL AND p.erased_at IS NULL FOR UPDATE
+        SELECT p.id, p.status FROM posts p WHERE ${match} AND ${unexpiredPost}
+          AND p.audience_key NOT LIKE 'story:%' AND p.withdrawn_at IS NULL AND p.erased_at IS NULL FOR UPDATE
       `);
       if (!post) return false;
       const next = hidden ? 'hidden' : 'visible';
@@ -583,7 +624,7 @@ export class PgPosts implements PostStore {
         (count(*) FILTER (WHERE created_at >=
           date_trunc('day', statement_timestamp(), 'Asia/Ho_Chi_Minh')))::float8 AS "postsToday",
         (count(*) FILTER (WHERE status = 'hidden'))::float8 AS "hiddenPosts"
-      FROM posts p WHERE p.withdrawn_at IS NULL AND p.erased_at IS NULL
+      FROM posts p WHERE ${unexpiredPost} AND p.withdrawn_at IS NULL AND p.erased_at IS NULL
     `);
     if (!row) throw new Error('Không đọc được số bài.');
     return row;

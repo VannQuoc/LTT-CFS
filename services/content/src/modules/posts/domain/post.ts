@@ -21,10 +21,12 @@ export type Draft = {
   anonymous: boolean;
   mediaIds?: string[] | undefined;
   audience?: PostAudience | undefined;
+  expiry?: 'hour' | 'day' | 'three_days' | 'week' | undefined;
 };
 export type Post = Draft & {
   id: string;
   createdAt: string;
+  expiresAt?: string | undefined;
   status: PostStatus;
   author: { id: string; displayName: string } | null;
   mine: boolean;

@@ -46,6 +46,7 @@ export function createUpstream(
     campus: options.CAMPUS_ORIGIN ?? 'http://campus:3000',
     identity: options.IDENTITY_ORIGIN ?? 'http://identity:3000',
     content: options.CONTENT_ORIGIN ?? 'http://content:3000',
+    messaging: options.MESSAGING_ORIGIN ?? 'http://messaging:3000',
     community: options.COMMUNITY_ORIGIN ?? 'http://community:3000',
   };
 

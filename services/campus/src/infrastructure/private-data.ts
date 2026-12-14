@@ -131,6 +131,15 @@ export function saved(db: ServiceDatabase) {
   return { get, list, save, remove, saveItem };
 }
 
+export async function eraseTimetableContributions(tx: DbSession, user: string) {
+  await tx.execute(
+    sql`DELETE FROM timetable_contributions WHERE user_id = ${user} AND status <> 'approved'`,
+  );
+  await tx.execute(
+    sql`UPDATE timetable_contributions SET user_id = NULL, has_original = false WHERE user_id = ${user}`,
+  );
+}
+
 export async function eraseUser(db: ServiceDatabase, event: unknown) {
   const {
     event_id,
@@ -163,6 +172,10 @@ export async function eraseUser(db: ServiceDatabase, event: unknown) {
       sql`UPDATE place_contributions SET user_id = NULL WHERE user_id = ${user}`,
     );
     await tx.execute(sql`DELETE FROM saved_lists WHERE user_id = ${user}`);
+    await eraseTimetableContributions(tx, user);
+    await tx.execute(
+      sql`UPDATE campus_map_audit SET actor_id = NULL WHERE actor_id = ${user}`,
+    );
     await enqueue(tx, {
       subject: erasureCompletionSubjects.campus,
       envelope: {
@@ -182,6 +195,7 @@ export const exportProjection = (user: string) => ({
     JOIN teacher_review_authorship a ON a.review_id = r.id WHERE a.user_id = ${user}`,
   placeReviews: sql`SELECT place_id, rating, body FROM place_reviews WHERE user_id = ${user}`,
   contributions: sql`SELECT id, school_id, place_id, draft, status FROM place_contributions WHERE user_id = ${user}`,
+  timetableContributions: sql`SELECT id, school_id, class_id, effective_from, lessons, status FROM timetable_contributions WHERE user_id = ${user}`,
   lists: sql`SELECT id, school_id, name FROM saved_lists WHERE user_id = ${user}`,
   items: sql`SELECT i.id, i.list_id, i.target_type, i.target_id, i.label, i.note, i.coordinates
     FROM saved_items i JOIN saved_lists l ON l.id = i.list_id WHERE l.user_id = ${user}`,

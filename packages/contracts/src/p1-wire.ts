@@ -37,11 +37,13 @@ export const postAudience = z.discriminatedUnion('kind', [
     spaceId: z.uuid().optional(),
   }),
 ]);
+export const postExpiry = z.enum(['hour', 'day', 'three_days', 'week']);
 export const newPost = z.strictObject({
   body: z.string().trim().min(1),
   anonymous: z.boolean(),
   mediaIds: mediaAssetIds.optional(),
   audience: postAudience.optional(),
+  expiry: postExpiry.optional(),
 });
 export const postAuthor = z.strictObject({
   id: z.uuid(),
@@ -63,6 +65,7 @@ const postFields = z.strictObject({
   id: publicPostId,
   body: z.string(),
   createdAt: dateTime,
+  expiresAt: dateTime.optional(),
   anonymous: z.boolean(),
   author: postAuthor.nullable(),
   mine: z.boolean(),

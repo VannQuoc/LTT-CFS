@@ -23,6 +23,7 @@ import { registerMediaRoutes } from './http/routes.js';
 import { basemapStorage } from './infrastructure/basemap.js';
 import { cloudflare } from './infrastructure/cdn.js';
 import { consumerName, PgMedia } from './infrastructure/pg-media.js';
+import { storyVideoPolicy } from './infrastructure/story-video-policy.js';
 
 export function createMediaService(
   options: ReturnType<typeof env.read>,
@@ -65,6 +66,8 @@ export function createMediaService(
       imageTypes: () => settings.get('media.upload.imageTypes'),
       maxBytes: () => settings.get('media.upload.maxImageMB') * 1024 * 1024,
       signedSeconds: () => settings.get('media.signedUrlMinutes') * 60,
+      viewOnceSeconds: () => settings.get('media.viewOnce.signedSeconds'),
+      storyTypeBatch: () => settings.get('content.story.maxPerAuthor'),
       orphanHours: () => settings.get('media.upload.orphanHours'),
       sweepBatchSize: () => settings.get('media.worker.sweepBatchSize'),
       expiredGraceMinutes: () =>
@@ -78,6 +81,9 @@ export function createMediaService(
       native: () => settings.get('media.worker.native'),
       retryMs: () => settings.get('media.worker.retryMs'),
       scannerEnabled: () => settings.get('safety.scanner.enabled'),
+      videoOptionsCacheSeconds: () =>
+        settings.get('media.upload.storyVideoOptionsCacheSeconds'),
+      video: (school) => storyVideoPolicy(settings, school),
     },
   );
   let exportWorker: Promise<void> | undefined;
@@ -105,6 +111,10 @@ export function createMediaService(
           issuer: 'identity',
           audience: 'ltt',
         }),
+        (school) =>
+          settings.get('campus.timetable.maxFileMB', { school }) * 1024 * 1024,
+        (school) =>
+          settings.get('campus.timetable.downloadSeconds', { school }),
         basemapStorage(stores.public, options.MEDIA_PUBLIC_ORIGIN, {
           uploadSeconds: () => settings.get('media.upload.ticketSeconds'),
           maxFileBytes: () =>

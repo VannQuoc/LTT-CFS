@@ -1,10 +1,17 @@
-import { messagingRoutes, realtimeRoutes } from '@ltt/contracts';
+import {
+  messagingRoutes,
+  realtimeRoutes,
+  storyRoutes,
+  postOptionsRoute,
+} from '@ltt/contracts';
 import type { ExposeRoute } from './p1-proxy-routes.js';
 
 export function registerMessagingProxies(expose: ExposeRoute) {
   for (const route of [
     ...Object.values(messagingRoutes),
     ...Object.values(realtimeRoutes),
+    ...Object.values(storyRoutes),
+    postOptionsRoute,
   ]) {
     expose(
       {
@@ -16,7 +23,14 @@ export function registerMessagingProxies(expose: ExposeRoute) {
       async (_request, reply, send) => {
         const response = await send();
         if (!response.ok) return reply;
-        void reply.header('cache-control', 'no-store');
+        void reply.header(
+          'cache-control',
+          route === postOptionsRoute
+            ? (response.headers.get('cache-control') ?? 'no-store')
+            : 'no-store',
+        );
+        if (route === postOptionsRoute)
+          void reply.header('vary', 'Authorization');
         return reply.send(route.result.parse(await response.json()));
       },
       true,

@@ -7,6 +7,8 @@ import {
   contentActivitySubjects,
   eventEnvelope,
   moderationActivitySubject,
+  timetableSubject,
+  timetableNotice,
 } from '@ltt/contracts';
 import type {
   activityNoticeType,
@@ -89,6 +91,16 @@ export function consumeActivity(
     community('friend_accept'),
     community('join_approved'),
     community('join_rejected'),
+    {
+      subject: timetableSubject,
+      type: 'timetable_changed',
+      async resolve(payload) {
+        const { recipientId, versionId } = timetableNotice.parse(payload);
+        return (await upstream.eligible(recipientId))
+          ? { recipientId, objectId: versionId }
+          : null;
+      },
+    },
     ...(['approved', 'rejected'] as const).map((outcome): Definition => ({
       subject: campusContributionSubjects[outcome],
       type: `place_${outcome}`,

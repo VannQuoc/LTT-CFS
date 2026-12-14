@@ -4,10 +4,16 @@ import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { ObjectStore } from '@ltt/object-store';
 import { erasureCompletionSubjects, mediaVariantWidths } from '@ltt/contracts';
 import type { SettingValue } from '@ltt/contracts';
+import type { VideoLimits } from './video.js';
 import type { ImageType } from './images.js';
 import type { Cdn } from './cdn.js';
 
-type Variant = { suffix: number; width: number; height: number };
+type Variant = {
+  suffix: number;
+  width: number;
+  height: number;
+  extension?: 'mp4' | 'csv' | 'xlsx';
+};
 type Location = {
   pool_id: 'private' | 'public';
   object_key: string;
@@ -30,7 +36,8 @@ export type Asset = Location & {
 type Ticket = {
   object_key: string;
   max_bytes: number;
-  content_type: ImageType;
+  content_type: ImageType | 'video/mp4';
+  video_school_id: string | null;
   status: 'open' | 'used';
   expired: boolean;
   expires_at: Date;
@@ -44,6 +51,7 @@ type Storage = Pick<
   | 'putObject'
   | 'deleteObject'
   | 'copyObject'
+  | 'readStream'
 >;
 export type Job = {
   id: string;
@@ -53,7 +61,10 @@ export type Job = {
 };
 export const consumerName = 'media-events';
 const mediaKey = () => randomBytes(16).toString('hex');
-const filename = (root: string, width: number) => `${root}/${width}.webp`;
+export const filename = (
+  root: string,
+  { suffix, extension }: Pick<Variant, 'suffix' | 'extension'>,
+) => `${root}/${suffix}.${extension ?? 'webp'}`;
 
 export class MediaError extends Error {
   readonly code: 'p1.invalid_request' | 'p1.not_found' | 'p1.unavailable';
@@ -74,6 +85,8 @@ export class PgMedia {
     maxBytes(): number;
     imageTypes(): ImageType[];
     signedSeconds(): number;
+    viewOnceSeconds?: () => number;
+    storyTypeBatch?: () => number;
     orphanHours(): number;
     sweepBatchSize(): number;
     expiredGraceMinutes(): number;
@@ -86,6 +99,11 @@ export class PgMedia {
     native(): SettingValue<'media.worker.native'>;
     retryMs(): number;
     scannerEnabled(): boolean;
+    videoOptionsCacheSeconds?: () => number;
+    video?: (school?: string) => VideoLimits & {
+      enabled: boolean;
+      timeoutMs: number;
+    };
   };
 
   constructor(
@@ -106,11 +124,18 @@ export class PgMedia {
 
   async ticket(
     owner: string,
-    input: { purpose: string; bytes: number; type: ImageType },
+    input: { purpose: string; bytes: number; type: ImageType | 'video/mp4' },
+    school?: string,
   ) {
+    const video =
+      input.type === 'video/mp4' ? this.settings.video?.(school) : undefined;
     if (
-      input.bytes > this.settings.maxBytes() ||
-      !this.settings.imageTypes().includes(input.type)
+      !(input.type === 'video/mp4'
+        ? input.purpose === 'story' &&
+          video?.enabled &&
+          input.bytes <= video.maxBytes
+        : input.bytes <= this.settings.maxBytes() &&
+          this.settings.imageTypes().includes(input.type))
     )
       throw new MediaError('p1.invalid_request');
     const id = randomUUID();
@@ -132,8 +157,10 @@ export class PgMedia {
       if (erased) throw new MediaError('p1.not_found');
       await tx.execute(sql`INSERT INTO media_assets(id, owner_account_id, purpose, pool_id, object_key, status)
         VALUES (${id}, ${owner}, ${input.purpose}, 'private', ${`rendered/${key}`}, 'ticket')`);
-      await tx.execute(sql`INSERT INTO upload_tickets VALUES (${id}, ${owner}, ${input.purpose},
-        ${upload}, ${input.bytes}, ${input.type}, ${expiresAt.toISOString()}, 'open')`);
+      await tx.execute(sql`INSERT INTO upload_tickets
+        (id, owner_account_id, purpose, object_key, max_bytes, content_type, expires_at, status, video_school_id)
+        VALUES (${id}, ${owner}, ${input.purpose}, ${upload}, ${input.bytes}, ${input.type},
+          ${expiresAt.toISOString()}, 'open', ${video ? (school ?? null) : null})`);
     });
     return {
       id,
@@ -144,6 +171,27 @@ export class PgMedia {
         'content-length': String(input.bytes),
         'if-none-match': '*' as const,
       },
+    };
+  }
+
+  storyVideoOptions(school?: string) {
+    const policy = this.settings.video?.(school);
+    if (!policy) throw new MediaError('p1.unavailable');
+    const {
+      enabled,
+      maxBytes,
+      maxSeconds,
+      maxLongEdge,
+      maxFps,
+      maxBitrateKbps,
+    } = policy;
+    return {
+      enabled,
+      maxBytes,
+      maxSeconds,
+      maxLongEdge,
+      maxFps,
+      maxBitrateKbps,
     };
   }
 
@@ -182,7 +230,10 @@ export class PgMedia {
   async asset(owner: string, id: string) {
     const [asset] = await this.db
       .execute<Asset>(sql`SELECT * FROM media_assets WHERE id = ${id}
-      AND status <> 'deleted' AND (owner_account_id = ${owner} OR pool_id = 'public')`);
+      AND status <> 'deleted' AND (expires_at IS NULL OR expires_at > statement_timestamp())
+      AND purpose <> 'view_once'
+      AND purpose <> 'timetable'
+      AND (owner_account_id = ${owner} OR pool_id = 'public')`);
     if (!asset) throw new MediaError('p1.not_found');
     return this.describe(asset, owner);
   }
@@ -192,9 +243,11 @@ export class PgMedia {
     owner: string,
     evidence = false,
     campus = false,
+    signedCap = Infinity,
   ) {
     const seconds = Math.min(
       this.settings.signedSeconds(),
+      signedCap,
       asset.expires_at
         ? Math.floor((new Date(asset.expires_at).getTime() - Date.now()) / 1000)
         : Infinity,
@@ -202,6 +255,8 @@ export class PgMedia {
     const visible =
       asset.status === 'ready' &&
       seconds > 0 &&
+      asset.purpose !== 'timetable' &&
+      (asset.purpose !== 'view_once' || evidence || campus) &&
       (evidence ||
         (!asset.hidden &&
           (asset.scan_status === 'skipped' || asset.scan_status === 'done') &&
@@ -211,8 +266,9 @@ export class PgMedia {
             asset.owner_account_id === owner)));
     const variants = visible
       ? await Promise.all(
-          asset.variants.map(async ({ suffix, width, height }) => {
-            const key = filename(asset.object_key, suffix);
+          asset.variants.map(async (variant) => {
+            const { width, height } = variant;
+            const key = filename(asset.object_key, variant);
             const url =
               asset.pool_id === 'public'
                 ? new URL(key, this.baseUrl).href
@@ -257,21 +313,114 @@ export class PgMedia {
     );
   }
 
-  async messageImage(target: string, id: string) {
+  async messageImage(target: string, id: string, viewOnceUntil?: string) {
     const [asset] = await this.db.execute<Asset>(sql`
       SELECT * FROM media_assets WHERE target_id = ${target} AND id = ${id}
-        AND purpose = 'message' AND pool_id <> 'public'
+        AND purpose = ${viewOnceUntil ? 'view_once' : 'message'} AND pool_id <> 'public'
     `);
     if (!asset) return { url: null };
-    const { variants } = await this.describe(asset, '', false, true);
+    const cap = viewOnceUntil
+      ? Math.min(
+          this.settings.viewOnceSeconds?.() ?? 0,
+          Math.floor((Date.parse(viewOnceUntil) - Date.now()) / 1000),
+        )
+      : Infinity;
+    const { variants } = await this.describe(asset, '', false, true, cap);
     return { url: variants.at(-1)?.url ?? null };
+  }
+
+  async saveTimetable(
+    owner: string,
+    target: string,
+    content: Buffer,
+    extension: 'csv' | 'xlsx',
+  ) {
+    const variant = {
+      suffix: 0,
+      width: 0,
+      height: 0,
+      extension,
+    };
+    const root = `timetables/${target}`;
+    return this.db.transaction(async (tx) => {
+      await this.lockOwner(tx, owner);
+      const [erased] = await tx.execute(
+        sql`SELECT 1 FROM erased_media_owners WHERE owner_account_id = ${owner}`,
+      );
+      if (erased) throw new MediaError('p1.not_found');
+      await this.stores.private.putObject(
+        filename(root, variant),
+        content,
+        {
+          contentType:
+            extension === 'csv'
+              ? 'text/csv; charset=utf-8'
+              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+        this.signal(),
+      );
+      await tx.execute(sql`INSERT INTO media_assets (id, owner_account_id, purpose, target_id, pool_id, object_key, status, variants, published_at)
+        VALUES (${target}, ${owner}, 'timetable', ${target}, 'private', ${root}, 'ready',
+          ${JSON.stringify([variant])}::jsonb, statement_timestamp()) ON CONFLICT (id) DO NOTHING`);
+      return { accepted: true };
+    });
+  }
+  async timetableDownload(id: string, seconds: number) {
+    const [asset] = await this.db
+      .execute<Asset>(sql`SELECT * FROM media_assets WHERE id = ${id}
+      AND purpose = 'timetable' AND pool_id = 'private' AND status = 'ready'`);
+    const variant = asset?.variants[0];
+    if (
+      !asset ||
+      (variant?.extension !== 'csv' && variant?.extension !== 'xlsx')
+    )
+      throw new MediaError('p1.not_found');
+    return {
+      url: await this.stores.private.presignGet(
+        filename(asset.object_key, variant),
+        seconds,
+        `thoi-khoa-bieu.${variant.extension}`,
+      ),
+    };
+  }
+
+  async storyTypes(targets: string[]) {
+    if (targets.length > (this.settings.storyTypeBatch?.() ?? 0))
+      throw new MediaError('p1.invalid_request');
+    const items = await this.db.execute(sql`
+      SELECT target_id AS id, CASE WHEN bool_or(variants @> '[{"extension":"mp4"}]'::jsonb)
+        THEN 'video' ELSE 'image' END AS "mediaType"
+      FROM media_assets WHERE target_id = ANY(${sql.param(targets)}::uuid[])
+        AND purpose = 'story' AND status = 'ready' AND expires_at > statement_timestamp()
+      GROUP BY target_id
+    `);
+    return { items };
+  }
+
+  async storyAsset(target: string, id: string, posterId?: string) {
+    const rows = await this.db.execute<Asset>(sql`
+      SELECT * FROM media_assets WHERE target_id = ${target} AND id IN (${id}, ${posterId ?? id})
+        AND purpose = 'story' AND pool_id <> 'public' AND expires_at > statement_timestamp()
+    `);
+    const read = async (assetId: string) => {
+      const asset = rows.find((row) => row.id === assetId);
+      if (!asset) return null;
+      const { variants } = await this.describe(asset, '', false, true);
+      return variants.at(-1)?.url ?? null;
+    };
+    const url = await read(id);
+    return posterId
+      ? { url, posterUrl: url ? await read(posterId) : null }
+      : { url };
   }
 
   async reserve(
     owner: string,
     target: string,
     ids: string[],
-    purpose: 'post' | 'campus' | 'message' = 'post',
+    purpose: 'post' | 'campus' | 'message' | 'story' | 'view_once' = 'post',
+    expiresAt?: string,
+    posterId?: string,
   ) {
     if (!ids.length) return true;
     return this.db.transaction(async (tx) => {
@@ -297,9 +446,29 @@ export class PgMedia {
         )
       )
         return false;
+      if (purpose === 'story') {
+        const video = rows.filter(({ variants }) =>
+          variants.some(({ extension }) => extension === 'mp4'),
+        );
+        const poster = rows.find(({ id }) => id === posterId);
+        if (
+          video.length
+            ? video.length !== 1 ||
+              rows.length !== video.length + 1 ||
+              !poster ||
+              poster.id === video[0]!.id ||
+              poster.hidden ||
+              poster.sensitivity !== 'none' ||
+              !['skipped', 'done'].includes(poster.scan_status)
+            : posterId !== undefined
+        )
+          return false;
+      }
       for (const { id } of rows)
         await tx.execute(
-          sql`UPDATE media_assets SET target_id = ${target} WHERE id = ${id}`,
+          sql`UPDATE media_assets SET target_id = ${target},
+            expires_at = coalesce(expires_at, ${expiresAt ?? null}::timestamptz)
+            WHERE id = ${id}`,
         );
       return true;
     });
@@ -388,7 +557,7 @@ export class PgMedia {
         if (pool === asset.pool_id && key === asset.object_key) continue;
         await this.copy(asset, pool, key);
         await tx.execute(sql`UPDATE media_assets SET pool_id = ${pool}, object_key = ${key},
-          expires_at = ${expiresAt}, published_at = now(), hidden = ${scope === 'hidden'},
+          expires_at = coalesce(expires_at, ${expiresAt}::timestamptz), published_at = now(), hidden = ${scope === 'hidden'},
           publication_revision = ${revision} WHERE id = ${asset.id}`);
         await this.queueRemove(tx, asset);
       }
@@ -406,8 +575,8 @@ export class PgMedia {
     for (const variant of from.variants)
       await this.stores[pool].copyObject(
         this.buckets[from.pool_id],
-        filename(from.object_key, variant.suffix),
-        filename(key, variant.suffix),
+        filename(from.object_key, variant),
+        filename(key, variant),
         signal,
       );
   }

@@ -17,6 +17,7 @@ RUN case "$SERVICE" in sample|settings|identity|content|community|moderation|not
     esac
 
 FROM node:26.4.0-trixie-slim AS runtime
+ARG SERVICE
 # Vá các gói Debian đã có bản sửa (Trivy chặn HIGH/CRITICAL có bản vá) và gỡ npm,
 # corepack, yarn đi kèm image node: runtime chỉ chạy `node`, không cần trình quản lý gói.
 RUN apt-get update \

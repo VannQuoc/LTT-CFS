@@ -2,6 +2,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from '@ltt/db-kit';
 import type { DbSession } from '@ltt/db-kit';
 import { processImage, RejectedImage } from './images.js';
+import { validateMp4 } from './video.js';
+import { filename } from './pg-media.js';
 import type { Asset, Job, PgMedia } from './pg-media.js';
 
 async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
@@ -31,6 +33,51 @@ async function processUpload(media: PgMedia, tx: DbSession, asset: Asset) {
       info.type !== ticket.content_type
     )
       throw new RejectedImage('Object đã thay đổi sau khi hoàn tất phiếu.');
+    if (ticket.content_type === 'video/mp4') {
+      const limits = media.settings.video?.(
+        ticket.video_school_id ?? undefined,
+      );
+      if (
+        asset.purpose !== 'story' ||
+        !limits?.enabled ||
+        ticket.max_bytes > limits.maxBytes ||
+        media.settings.scannerEnabled()
+      )
+        throw new RejectedImage('Video hiện không được tiếp nhận.');
+      const budget = AbortSignal.timeout(limits.timeoutMs);
+      const videoSignal = AbortSignal.any([signal, budget]);
+      const video = await validateMp4(
+        storage.readStream(ticket.object_key, videoSignal, asset.upload_etag),
+        ticket.max_bytes,
+        limits,
+        videoSignal,
+      ).catch((error: unknown) => {
+        if (budget.aborted) throw new RejectedImage('Kiểm tra MP4 quá hạn.');
+        throw error;
+      });
+      const { hash } = video;
+      const [blocked] = await tx.execute(
+        sql`SELECT 1 FROM media_blocklist WHERE content_hash = ${hash}`,
+      );
+      if (blocked) throw new RejectedImage('Video thuộc danh sách chặn.');
+      const variant = {
+        suffix: video.width,
+        width: video.width,
+        height: video.height,
+        extension: 'mp4' as const,
+      };
+      await storage.copyObject(
+        media.buckets.private,
+        ticket.object_key,
+        filename(asset.object_key, variant),
+        media.signal(),
+        asset.upload_etag,
+      );
+      await tx.execute(sql`UPDATE media_assets SET status = 'ready', content_hash = ${hash},
+        variants = ${JSON.stringify([variant])}::jsonb, scan_status = 'skipped' WHERE id = ${asset.id}`);
+      await clearUpload();
+      return;
+    }
     const body = await storage.getObject(
       ticket.object_key,
       asset.upload_etag,
@@ -89,7 +136,7 @@ async function removeObjects(media: PgMedia, job: Job) {
   const { object_key, pool_id, variants, upload } = job.payload;
   const signal = media.signal();
   if (upload) await media.stores.private.deleteObject(upload, signal);
-  const keys = variants.map(({ suffix }) => `${object_key}/${suffix}.webp`);
+  const keys = variants.map((variant) => filename(object_key, variant));
   for (const key of keys) await media.stores[pool_id].deleteObject(key, signal);
   if (pool_id === 'public' && keys.length)
     await media.cdn.purge(
@@ -105,7 +152,7 @@ export async function runMediaJob(media: PgMedia, failed: () => void) {
     if (!lock?.acquired) return false;
     const [job] =
       await tx.execute<Job>(sql`SELECT * FROM media_jobs WHERE available_at <= now()
-      ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`);
+      ORDER BY (kind = 'process'), available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`);
     if (!job) {
       await media.confirmErasures(tx);
       return false;

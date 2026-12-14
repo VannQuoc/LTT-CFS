@@ -59,5 +59,6 @@ export const messagingExport = (userId: string) => ({
   conversations: sql`SELECT conversation_id, state, read_seq, delivered_seq, archived, muted_until
     FROM conversation_members WHERE user_id = ${userId} ORDER BY conversation_id`,
   messages: sql`SELECT id, conversation_id, seq, created_at, kind, body, media_id
-    FROM messages WHERE sender_id = ${userId} AND recalled_at IS NULL ORDER BY conversation_id, seq`,
+    FROM messages WHERE sender_id = ${userId} AND recalled_at IS NULL AND view_once_expires_at IS NULL
+    ORDER BY conversation_id, seq`,
 });

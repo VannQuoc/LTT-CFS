@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { campusRoutes, guestPlaceRoute, internalRoutes } from '@ltt/contracts';
+import {
+  campusRoutes,
+  guestPlaceRoute,
+  internalRoutes,
+  timetableRoutes,
+} from '@ltt/contracts';
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import { createGatewayService } from '../src/app.module.js';
@@ -89,6 +94,19 @@ it('đăng ký đủ tuyến Campus và giữ ETag sau khi xác thực', async (
       campusRoutes.searchPlaces,
       expect.objectContaining({ body: { near }, query: {} }),
     );
+    const url = 'https://media.example.test/private-file';
+    calls.mockResolvedValueOnce(Response.json({ url }));
+    const original = await http.inject({
+      method: 'GET',
+      url: path(timetableRoutes.original.publicPath).replace(
+        ':id',
+        randomUUID(),
+      ),
+      headers: { authorization: 'Bearer test' },
+    });
+    expect(original.statusCode).toBe(303);
+    expect(original.headers.location).toBe(url);
+    expect(original.headers['cache-control']).toBe('no-store');
   } finally {
     await app.close();
   }

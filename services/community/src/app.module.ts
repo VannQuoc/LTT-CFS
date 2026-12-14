@@ -40,6 +40,7 @@ import { capabilities } from './modules/accounts/domain/account-types.js';
 import { Groups } from './modules/groups/application/groups.js';
 import { registerGroupRoutes } from './modules/groups/http/routes.js';
 import { registerMembershipRoutes } from './modules/groups/http/memberships.js';
+import { registerCampusClasses } from './modules/groups/http/campus-classes.js';
 import { PgGroups } from './modules/groups/infrastructure/pg-groups.js';
 import { Management } from './modules/management/application/management.js';
 import { registerManagementRoutes } from './modules/management/http/routes.js';
@@ -202,6 +203,9 @@ export function createCommunityService(
         },
       );
       registerGroupRoutes(server, { groups, verifyService, verifyAccess });
+      registerCampusClasses(server, database, verifyService, (school) =>
+        settings.get('campus.timetable.rosterLimit', { school }),
+      );
       registerMembershipRoutes(
         server,
         database,
@@ -273,6 +277,12 @@ export function createCommunityService(
         verifyService,
         () => settings.get('messaging.conversation.limits'),
         () => settings.get('realtime.presence.maxSubscriptions'),
+        () =>
+          Math.max(
+            settings.get('content.story.closeFriendsLimit'),
+            settings.get('content.story.pageSize'),
+            settings.get('content.story.maxPerAuthor'),
+          ),
       );
       registerMentionLookup(server, database, verifyService, (userId) => {
         if (!userPreferences) throw new Error('Chưa kết nối uprefs.');

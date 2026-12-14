@@ -28,6 +28,8 @@ async function appWith(storage: ReturnType<typeof basemapStorage>) {
           async (token) =>
             token === 'campus' || token === 'gateway' ? token : undefined,
           async () => undefined,
+          undefined,
+          undefined,
           storage,
         );
       },
