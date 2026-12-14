@@ -282,7 +282,8 @@
   opacity: 1;
 }
 
-.meta-audience {
+.meta-audience,
+.meta-expiry {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -2588,4 +2589,89 @@ a.chat-row:hover {
     gap: var(--space-16);
     padding: var(--space-24);
   }
+}
+
+/* Ảnh xem một lần (T30) */
+.chat-once {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 36px;
+  padding: var(--space-4) var(--space-8);
+  border-radius: 14px;
+  font-size: var(--text-15);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+button.chat-once {
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent-ink);
+  cursor: pointer;
+}
+
+.chat-once[data-state='opened'],
+.chat-once[data-state='expired'] {
+  color: inherit;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.chat-once-state {
+  font-weight: 400;
+}
+
+.chat-once-toggle[aria-pressed='true'] {
+  color: var(--color-accent-ink);
+}
+
+.once-viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #000;
+  color: #fff;
+}
+
+.once-viewer[open] {
+  display: grid;
+  place-items: center;
+}
+
+.once-viewer::backdrop {
+  background: #000;
+}
+
+.once-viewer img {
+  max-width: 100%;
+  max-height: 100dvh;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+.once-viewer-note {
+  position: absolute;
+  bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - var(--space-32));
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-full);
+  background: rgb(0 0 0 / 0.55);
+  font-size: var(--text-13);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.once-viewer-close {
+  position: absolute;
+  top: calc(var(--space-12) + env(safe-area-inset-top));
+  right: var(--space-12);
+  color: #fff;
 }

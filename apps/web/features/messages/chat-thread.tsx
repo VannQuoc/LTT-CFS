@@ -5,12 +5,20 @@ import {
   ArrowCounterClockwiseIcon,
   DotsThreeIcon,
   ImageIcon,
+  NumberCircleOneIcon,
   PaperPlaneRightIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { toast } from 'sonner';
 import { messagingClient } from '@/features/auth';
 import { useImageUpload } from '@/features/media';
@@ -31,9 +39,12 @@ import {
 } from './model';
 import { ThreadOptions } from './thread-options';
 import { useThread } from './use-thread';
+import { ViewOnceMessage } from './view-once';
 import type { Pending } from './use-thread';
 
-function sendError(cause: unknown) {
+function sendError(cause: unknown, viewOnce?: boolean) {
+  if (viewOnce && cause instanceof P1Error && cause.status === 404)
+    return 'Ảnh xem một lần chưa được mở trên hệ thống.';
   if (cause instanceof P1Error && cause.status === 403)
     return 'Bạn chưa nhắn được cho người này.';
   if (cause instanceof P1Error && cause.status === 400)
@@ -96,6 +107,12 @@ function Bubble({
             <span className="chat-recalled">
               {mine ? 'Bạn đã thu hồi tin nhắn' : 'Tin nhắn đã được thu hồi'}
             </span>
+          ) : message.kind === 'image' && message.viewOnce ? (
+            <ViewOnceMessage
+              conversationId={conversation.id}
+              message={message}
+              mine={mine}
+            />
           ) : message.kind === 'image' ? (
             <MessageImage conversationId={conversation.id} message={message} />
           ) : (
@@ -140,6 +157,11 @@ function PendingBubble({
         <div className="chat-bubble" data-kind={item.input.kind}>
           {item.input.kind === 'text' ? (
             <span className="chat-text">{item.input.text}</span>
+          ) : item.input.viewOnce ? (
+            <span className="chat-once" data-state="sending">
+              <NumberCircleOneIcon size={18} aria-hidden="true" />
+              Ảnh xem một lần
+            </span>
           ) : (
             item.preview && (
               <img
@@ -171,27 +193,23 @@ function PendingBubble({
   );
 }
 
-function Composer({
-  disabled,
-  onSend,
-  onTyping,
-}: {
-  disabled: boolean;
-  onTyping: (active: boolean) => void;
-  onSend: (input: {
-    text?: string;
-    mediaId?: string;
-    preview?: string;
-  }) => Promise<unknown>;
-}) {
-  const [text, setText] = useState('');
-  const inputId = useId();
-  const upload = useImageUpload('message', 1);
+type Outgoing = {
+  text?: string;
+  mediaId?: string;
+  preview?: string;
+  viewOnce?: boolean;
+};
+
+/** Một ô tải ảnh: gửi ngay khi ảnh sẵn sàng, báo lỗi rồi dọn ô. */
+function useSendWhenReady(
+  upload: ReturnType<typeof useImageUpload>,
+  viewOnce: boolean,
+  onSend: (input: Outgoing) => Promise<unknown>,
+  onSent: () => void,
+) {
   const item = upload.items[0];
   const { remove } = upload;
   const sentFor = useRef<string>(undefined);
-
-  // Ảnh tải xong thì gửi ngay một lần rồi dọn ô tải.
   useEffect(() => {
     if (!item) return;
     if (item.status === 'failed') {
@@ -202,10 +220,38 @@ function Composer({
     if (item.status !== 'ready' || !item.id || sentFor.current === item.key)
       return;
     sentFor.current = item.key;
-    void onSend({ mediaId: item.id, preview: item.preview }).finally(() =>
-      remove(item.key),
-    );
-  }, [item, onSend, remove]);
+    onSent();
+    void onSend({
+      mediaId: item.id,
+      preview: viewOnce ? undefined : item.preview,
+      viewOnce,
+    }).finally(() => remove(item.key));
+  }, [item, onSend, onSent, remove, viewOnce]);
+  return item;
+}
+
+function Composer({
+  disabled,
+  allowViewOnce,
+  onSend,
+  onTyping,
+}: {
+  disabled: boolean;
+  /** Chỉ hội thoại trực tiếp đã nhận mới gửi được ảnh xem một lần (T30). */
+  allowViewOnce: boolean;
+  onTyping: (active: boolean) => void;
+  onSend: (input: Outgoing) => Promise<unknown>;
+}) {
+  const [text, setText] = useState('');
+  const [viewOnce, setViewOnce] = useState(false);
+  const inputId = useId();
+  const normal = useImageUpload('message', 1);
+  const once = useImageUpload('view_once', 1);
+  const reset = useCallback(() => setViewOnce(false), []);
+  const normalItem = useSendWhenReady(normal, false, onSend, reset);
+  const onceItem = useSendWhenReady(once, true, onSend, reset);
+  const item = normalItem ?? onceItem;
+  const oneShot = allowViewOnce && viewOnce;
 
   function submit() {
     const value = text.trim();
@@ -230,24 +276,54 @@ function Composer({
         className="sr-only"
         disabled={disabled || Boolean(item)}
         onChange={(event) => {
-          if (event.target.files) upload.add(event.target.files);
+          if (event.target.files)
+            (oneShot ? once : normal).add(event.target.files);
           event.target.value = '';
         }}
       />
       <label
         htmlFor={inputId}
         className="icon-control chat-attach"
-        aria-label={item ? 'Đang tải ảnh' : 'Gửi ảnh'}
+        aria-label={
+          item ? 'Đang tải ảnh' : oneShot ? 'Gửi ảnh xem một lần' : 'Gửi ảnh'
+        }
         aria-disabled={disabled || Boolean(item) || undefined}
       >
         <ImageIcon size={22} aria-hidden="true" />
       </label>
+      {allowViewOnce && (
+        <button
+          type="button"
+          className="icon-control chat-once-toggle"
+          aria-pressed={viewOnce}
+          aria-label="Ảnh xem một lần"
+          title={
+            viewOnce
+              ? 'Ảnh tiếp theo chỉ xem được một lần'
+              : 'Bật để gửi ảnh xem một lần'
+          }
+          disabled={disabled || Boolean(item)}
+          onClick={() => setViewOnce((value) => !value)}
+        >
+          <NumberCircleOneIcon
+            size={22}
+            weight={viewOnce ? 'fill' : 'regular'}
+            aria-hidden="true"
+          />
+        </button>
+      )}
       <textarea
         className="chat-input"
         rows={1}
         value={text}
         disabled={disabled}
-        placeholder={item ? 'Đang tải ảnh…' : 'Nhắn tin'}
+        placeholder={
+          item
+            ? 'Đang tải ảnh…'
+            : oneShot
+              ? 'Chọn ảnh để gửi xem một lần'
+              : 'Nhắn tin'
+        }
         aria-label="Nội dung tin nhắn"
         onChange={(event) => {
           setText(event.target.value);
@@ -542,16 +618,25 @@ export function ChatThread({ id }: { id: string }) {
             )}
             <Composer
               disabled={!conversation || conversation.state !== 'active'}
+              allowViewOnce={
+                conversation?.type === 'direct' &&
+                conversation.state === 'active'
+              }
               onTyping={thread.notifyTyping}
-              onSend={async ({ text, mediaId, preview }) => {
+              onSend={async ({ text, mediaId, preview, viewOnce }) => {
                 const clientMessageId = crypto.randomUUID();
                 const result = await thread.send(
                   mediaId
-                    ? { kind: 'image', clientMessageId, mediaId }
+                    ? {
+                        kind: 'image',
+                        clientMessageId,
+                        mediaId,
+                        ...(viewOnce ? { viewOnce: true as const } : {}),
+                      }
                     : { kind: 'text', clientMessageId, text: text! },
                   preview,
                 );
-                if (result !== true) toast.error(sendError(result));
+                if (result !== true) toast.error(sendError(result, viewOnce));
                 stick.current = true;
               }}
             />

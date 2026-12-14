@@ -1,4 +1,8 @@
-import type { Membership, PostAudience } from '@/shared/api/p1-client';
+import type {
+  Membership,
+  PostAudience,
+  PostExpiry,
+} from '@/shared/api/p1-client';
 
 export type Kind = 'confession' | 'post';
 export type AudienceIcon = 'public' | 'school' | 'followers' | 'group';
@@ -80,3 +84,15 @@ export function audienceChoices(
     });
   return choices;
 }
+
+/**
+ * Mức tự xoá của bài (T30). Số giờ thật của từng mức do registry quy định
+ * (`content.*`), nhãn chỉ gọi tên mức theo mặc định.
+ */
+export const expiryChoices: { id: PostExpiry | null; label: string }[] = [
+  { id: null, label: 'Không' },
+  { id: 'hour', label: '1 giờ' },
+  { id: 'day', label: '1 ngày' },
+  { id: 'three_days', label: '3 ngày' },
+  { id: 'week', label: '1 tuần' },
+];

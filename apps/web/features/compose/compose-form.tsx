@@ -15,8 +15,9 @@ import { toast } from 'sonner';
 import { p1Client, useAccount, useActingAccount } from '@/features/auth';
 import { useMyProfile } from '@/features/profile';
 import { P1Error } from '@/shared/api/p1-client';
+import type { PostExpiry } from '@/shared/api/p1-client';
 import { Avatar, Button, cn } from '@/shared/ui';
-import { audienceChoices } from './audience';
+import { audienceChoices, expiryChoices } from './audience';
 import type { AudienceIcon, Kind } from './audience';
 
 /** Giới hạn hiển thị bộ đếm; server vẫn kiểm theo khoá config của Content. */
@@ -78,6 +79,7 @@ export function ComposeForm() {
     confession: 'public',
     post: 'public',
   });
+  const [expiry, setExpiry] = useState<PostExpiry | null>(null);
   const [state, setState] = useState<'idle' | 'pending' | 'slow'>('idle');
   const sending = useRef(false);
   const fieldId = useId();
@@ -139,11 +141,13 @@ export function ComposeForm() {
           body: draft.trim(),
           anonymous: confession,
           audience: buildAudience(),
+          ...(expiry ? { expiry } : {}),
         },
         actAs?.id,
       );
       writeDraft(kind, '');
       setDrafts((previous) => ({ ...previous, [kind]: '' }));
+      setExpiry(null);
       void client.invalidateQueries({ queryKey: ['posts'] });
       toast(confession ? 'Đã gửi confession.' : 'Đã đăng bài viết.', {
         action: {
@@ -316,6 +320,30 @@ export function ComposeForm() {
         {options.length === 1 && profile.isSuccess && (
           <p className="compose-hint">
             Khai báo trường trong hồ sơ để đăng riêng cho trường.
+          </p>
+        )}
+      </fieldset>
+
+      <fieldset className="compose-section" disabled={pending}>
+        <legend>Tự xoá</legend>
+        <div className="chip-list" role="radiogroup" aria-label="Tự xoá sau">
+          {expiryChoices.map((option) => (
+            <button
+              key={option.id ?? 'never'}
+              type="button"
+              role="radio"
+              className="chip"
+              aria-checked={expiry === option.id}
+              onClick={() => setExpiry(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {expiry && (
+          <p className="compose-hint">
+            Hết hạn thì bài biến mất khỏi bảng tin và mọi trang, rồi được xoá
+            hẳn.
           </p>
         )}
       </fieldset>
