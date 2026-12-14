@@ -7,6 +7,7 @@ import {
   exportCompletedSubject,
   identityUserErased,
   moderationCaseClosed,
+  timetableSubject,
 } from '@ltt/contracts';
 import { runOutbox, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -25,6 +26,7 @@ import type { env } from './env.js';
 import { registerCampusRoutes } from './http/routes.js';
 import { closeHold, registerEvidence } from './infrastructure/evidence.js';
 import { maintain } from './infrastructure/maintenance.js';
+import { crawlSchoolNews } from './infrastructure/school-news.js';
 import {
   campusConsumer,
   eraseUser,
@@ -37,6 +39,7 @@ const subjects = new Set<string>([
   ...Object.values(campusContributionSubjects),
   campusMediaPublished,
   campusMediaRemoved,
+  timetableSubject,
   erasureCompletionSubjects.campus,
   exportCompletedSubject(serviceName),
 ]);
@@ -92,6 +95,7 @@ export function createCampusService(
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
       await settings.start();
+      start(crawlSchoolNews(db, settings, controller.signal, failed));
       const consumer = {
         signal: controller.signal,
         timeout: options.STARTUP_TIMEOUT_MS,

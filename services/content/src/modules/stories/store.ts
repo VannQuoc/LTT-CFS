@@ -220,6 +220,10 @@ export class Stories {
     };
   }
 
+  checkFriendsLimit(ids: string[]) {
+    if (ids.length > this.limits().friends)
+      throw new StoryFailure('p1.invalid_request');
+  }
   async setFriends(actor: string, users: string[]) {
     if (users.length > this.limits().friends || users.includes(actor))
       throw new StoryFailure('p1.invalid_request');

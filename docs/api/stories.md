@@ -39,6 +39,12 @@ Ví dụ `POST /api/v1/stories`:
 
 `authorId` là mã tài khoản công khai. Kiểu chữ là `normal` (Thường), `rounded` (Tròn), `handwritten` (Viết tay), `highlight` (Nổi bật). Nền chữ là `none`, `pill` hoặc `color`.
 
+Dải và chi tiết story có thể kèm `"author":{"accountId":"9b01130d-7378-40f0-a74e-d6241fe8e586","handle":"mai","displayName":"Mai","avatarMediaId":null}`. Chi tiết có thể kèm `"mediaType":"video"`. Mỗi lượt xem có thể kèm `profile` cùng dạng khi chủ story đọc danh sách. Chủ danh sách bạn thân có thể gửi `{"accountIds":["9b01130d-7378-40f0-a74e-d6241fe8e586"]}` để thay danh sách. Phản hồi đọc có thể kèm mảng `accounts` gồm các hồ sơ cá nhân.
+
+`GET /api/content/post-options` dùng phiên đăng nhập và trả `{"expiryHours":{"hour":1,"day":24,"three_days":72,"week":168},"maxLength":2000,"maxImages":10}`. Cache riêng tư theo phiên. Thiết lập thời hạn cấp trường áp dụng khi xác định được trường của người xem.
+
+Tin ảnh xem một lần có thể kèm `"viewOnceState":"unopened"`, `opened` hoặc `expired`. Mục hết hạn chỉ là dấu trong danh sách trước khi dọn và luôn có `mediaId:null`.
+
 - `GET /api/v1/stories?cursor=<nextCursor>` trả `{"items":[{"authorId":"9b01130d-7378-40f0-a74e-d6241fe8e586","latestAt":"2026-12-14T00:30:00.000Z","unseen":true}],"nextCursor":null}`. `unseen` báo tác giả còn ít nhất một story chưa xem.
 - `GET /api/v1/stories/authors/:id` trả `{"items":[…]}` theo thứ tự phát. `GET /api/v1/stories/:id` trả một story. `GET /api/v1/stories/:id/media` trả `{"url":"https://media.example/…"}` hoặc `{"url":null}` trong lúc chưa cấp được URL. Khi hết hạn hoặc thiếu quyền, tuyến trả 404.
 - `POST /api/v1/stories/:id/views` nhận `{}` và trả `{}`. Lượt kế tiếp của cùng người xem giữ bản ghi đầu tiên. Chỉ tác giả gọi `GET /api/v1/stories/:id/viewers?cursor=<nextCursor>` để nhận `{"items":[{"userId":"39545dbc-e4b0-4701-94e2-f97c24203f7e","viewedAt":"2026-12-14T00:31:00.000Z"}],"nextCursor":null}`.

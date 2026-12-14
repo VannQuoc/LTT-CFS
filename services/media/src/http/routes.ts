@@ -11,6 +11,16 @@ import {
   mediaProfileInput,
   mediaRoutes,
   mediaServiceRoutes,
+  storyMediaTypesInput,
+  storyMediaTypesResult,
+  storyMediaTypesRoute,
+  timetableOriginalInput,
+  timetableOriginalRead,
+  timetableJsonCeiling,
+  basemapUpload,
+  basemapComplete,
+  basemapUploadInput,
+  basemapCompleteInput,
   p1Failure,
 } from '@ltt/contracts';
 import type {
@@ -26,6 +36,9 @@ export function registerMediaRoutes(
   media: PgMedia,
   verifyService: ReturnType<typeof createServiceTokenVerifier>,
   verifyAccess: ReturnType<typeof createAccessTokenVerifier>,
+  timetableBytes?: (school: string) => number,
+  basemapBytes?: (school: string) => number,
+  timetableSeconds?: (school: string) => number,
 ) {
   function register<P, B>(
     route: {
@@ -42,6 +55,9 @@ export function registerMediaRoutes(
       method: route.method,
       url: route.path,
       exposeHeadRoute: false,
+      ...(route.path === mediaServiceRoutes.timetableOriginal.path && {
+        bodyLimit: timetableJsonCeiling,
+      }),
       config: { permission: route.permission, logFailureContext: false },
       async handler(request, reply) {
         void reply.header('cache-control', 'no-store');
@@ -146,6 +162,59 @@ export function registerMediaRoutes(
           body.viewOnceUntil,
         ),
       ),
+  );
+  register(
+    storyMediaTypesRoute,
+    undefined,
+    storyMediaTypesInput,
+    async (_, __, body) =>
+      storyMediaTypesResult.parse(await media.storyTypes(body.targets)),
+  );
+  register(
+    mediaServiceRoutes.timetableOriginal,
+    undefined,
+    timetableOriginalInput,
+    async (_, __, body) => {
+      if (
+        !timetableBytes ||
+        Buffer.byteLength(body.csv) > timetableBytes(body.schoolId)
+      )
+        throw new MediaError('p1.invalid_request');
+      return media.saveTimetable(body.ownerId, body.targetId, body.csv);
+    },
+  );
+  register(
+    mediaServiceRoutes.basemapUpload,
+    undefined,
+    basemapUploadInput,
+    async (_, __, body) => {
+      if (!basemapBytes || body.bytes > basemapBytes(body.schoolId))
+        throw new MediaError('p1.invalid_request');
+      return basemapUpload.parse(
+        await media.basemapTicket(body.schoolId, body.ownerId, body.bytes),
+      );
+    },
+  );
+  register(
+    mediaServiceRoutes.basemapComplete,
+    undefined,
+    basemapCompleteInput,
+    async (_, __, body) =>
+      basemapComplete.parse(
+        await media.completeBasemap(body.schoolId, body.ownerId, body.id),
+      ),
+  );
+  register(
+    mediaServiceRoutes.timetableDownload,
+    undefined,
+    timetableOriginalRead,
+    async (_, __, body) => {
+      if (!timetableSeconds) throw new MediaError('p1.unavailable');
+      return media.timetableDownload(
+        body.targetId,
+        timetableSeconds(body.schoolId),
+      );
+    },
   );
   register(
     mediaServiceRoutes.storyAsset,

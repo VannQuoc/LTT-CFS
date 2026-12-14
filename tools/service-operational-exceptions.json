@@ -14,8 +14,9 @@
     }
   },
   "services/campus/src/http/routes.ts": {
-    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
+    "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến. Chuyen don vi MiB sang byte.",
     "literals": {
+      "lessons: 1024": 2,
       "ReturnStatement: 304": 1
     }
   },
@@ -32,11 +33,60 @@
       "[used]: limit 1": 1
     }
   },
-  "services/campus/src/infrastructure/upstream.ts": {
-    "reason": "Mã HTTP kiểm tra danh tính và tài nguyên upstream.",
+  "services/campus/src/infrastructure/news-fetch.ts": {
+    "reason": "Chi so nhom regex, ma HTTP va dai dia chi IPv4 dac biet theo giao thuc.",
     "literals": {
+      "family: 4": 2,
+      "lookup: 4": 1,
+      "ReturnStatement: 10": 1,
+      "ReturnStatement: 100": 2,
+      "ReturnStatement: 113": 1,
+      "ReturnStatement: 127": 2,
+      "ReturnStatement: 16": 1,
+      "ReturnStatement: 168": 1,
+      "ReturnStatement: 169": 1,
+      "ReturnStatement: 172": 1,
+      "ReturnStatement: 18": 1,
+      "ReturnStatement: 19": 1,
+      "ReturnStatement: 192": 1,
+      "ReturnStatement: 198": 2,
+      "ReturnStatement: 203": 1,
+      "ReturnStatement: 224": 1,
+      "ReturnStatement: 254": 1,
+      "ReturnStatement: 31": 1,
+      "ReturnStatement: 51": 1,
+      "ReturnStatement: 64": 1
+    }
+  },
+  "services/campus/src/infrastructure/school-news.ts": {
+    "reason": "Chi so nhom regex, ma HTTP, chuyen don vi va so lan yeu cau cua mot luot thu thap.",
+    "literals": {
+      "[origin]: 2": 1,
+      "attrs: 2": 1,
+      "attrs: 3": 1,
+      "attrs: 4": 1,
+      "IfStatement: 200": 2,
+      "IfStatement: 304": 1,
+      "IfStatement: 404": 1,
+      "IfStatement: 410": 1,
+      "items: 200": 1,
+      "kibibyte: 1024": 1,
+      "name: 2": 1,
+      "secondMs: 1000": 1
+    }
+  },
+  "services/campus/src/infrastructure/timetable.ts": {
+    "reason": "Mot tuan ISO co bay ngay.",
+    "literals": {
+      "weekDays: 7": 1
+    }
+  },
+  "services/campus/src/infrastructure/upstream.ts": {
+    "reason": "Mã HTTP kiểm tra danh tính và tài nguyên upstream. Ma HTTP 409 de xu ly xung dot idempotency.",
+    "literals": {
+      "ExpressionStatement: 401": 1,
       "ExpressionStatement: 404": 1,
-      "ExpressionStatement: 401": 1
+      "ExpressionStatement: 409": 1
     }
   },
   "services/community/src/app.module.ts": {
@@ -297,6 +347,7 @@
     "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến.",
     "literals": {
       "IfStatement: 304": 1,
+      "ReturnStatement: 303": 1,
       "ReturnStatement: 304": 1
     }
   },
@@ -683,15 +734,16 @@
     }
   },
   "services/media/src/app.module.ts": {
-    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
+    "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ. He so doi MiB sang byte.",
     "literals": {
-      "maxBytes: 1024": 2,
-      "signedSeconds: 60": 1,
-      "pixels: 1000000": 1,
       "bytes: 1024": 2,
-      "timeoutMs: 1000": 1,
+      "ExpressionStatement: 1000": 1,
+      "ExpressionStatement: 1024": 4,
       "ExpressionStatement: limit 0": 1,
-      "ExpressionStatement: 1000": 1
+      "maxBytes: 1024": 2,
+      "pixels: 1000000": 1,
+      "signedSeconds: 60": 1,
+      "timeoutMs: 1000": 1
     }
   },
   "services/media/src/infrastructure/images.ts": {
@@ -706,13 +758,38 @@
     }
   },
   "services/media/src/infrastructure/pg-media.ts": {
-    "reason": "Vị trí cấu trúc ID đối tượng và hệ số đổi đơn vị thời gian.",
+    "reason": "Vị trí cấu trúc ID đối tượng và hệ số đổi đơn vị thời gian. He so doi giay sang mili giay.",
     "literals": {
+      "cap: 1000": 1,
+      "expiresAt: 1000": 2,
       "mediaKey: 16": 1,
-      "expiresAt: 1000": 1,
-      "seconds: 1000": 1,
       "ReturnStatement: 1000": 1,
-      "cap: 1000": 1
+      "seconds: 1000": 1
+    }
+  },
+  "services/media/src/infrastructure/pmtiles.ts": {
+    "reason": "Dinh dang header, ma loai tile va gioi han root directory cua PMTiles v3.",
+    "literals": {
+      "IfStatement: 16384n": 1,
+      "IfStatement: 3": 1,
+      "IfStatement: 7": 2,
+      "pmtilesHeaderBytes: 127": 1,
+      "present: 0n": 1,
+      "ReturnStatement: 100": 1,
+      "ReturnStatement: 101": 2,
+      "ReturnStatement: 31": 1,
+      "ReturnStatement: 99": 1,
+      "sections: 24": 1,
+      "sections: 40": 1,
+      "sections: 56": 1,
+      "sections: 8": 1,
+      "start: 8": 1
+    }
+  },
+  "services/media/src/infrastructure/video.ts": {
+    "reason": "Cờ Windows ẩn cửa sổ tiến trình chuyển mã của worker.",
+    "literals": {
+      "windowsHide: true": 1
     }
   },
   "services/media/src/infrastructure/worker.ts": {
@@ -960,12 +1037,6 @@
       "ThrowStatement: 409": 4,
       "IfStatement: 2147483647": 1,
       "ThrowStatement: 404": 1
-    }
-  },
-  "services/media/src/infrastructure/video.ts": {
-    "reason": "Cờ Windows ẩn cửa sổ tiến trình chuyển mã của worker.",
-    "literals": {
-      "windowsHide: true": 1
     }
   }
 }

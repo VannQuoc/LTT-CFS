@@ -225,6 +225,7 @@ async function verifyErasurePermissions(dial) {
   const campusActivity = [
     'evt.campus.place.contribution.approved.v1',
     'evt.campus.place.contribution.rejected.v1',
+    'evt.campus.timetable.published.v1',
   ];
   const moderationActivity = ['evt.moderation.appeal.decided.v1'];
   const messagingDone = 'evt.messaging.user.erasure.completed.v1';

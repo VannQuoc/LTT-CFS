@@ -64,6 +64,7 @@ export const activityNoticeType = z.enum([
   'join_rejected',
   'place_approved',
   'place_rejected',
+  'timetable_changed',
 ]);
 export const notificationItem = z.discriminatedUnion('type', [
   z.strictObject({

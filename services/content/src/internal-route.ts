@@ -3,7 +3,12 @@ import {
   actingAccountId,
   p1Failure,
 } from '@ltt/contracts';
-import type { p1Routes, P1ProblemCode, storyRoutes } from '@ltt/contracts';
+import type {
+  p1Routes,
+  P1ProblemCode,
+  storyRoutes,
+  postOptionsRoute,
+} from '@ltt/contracts';
 import type {
   FastifyReply,
   FastifyRequest,
@@ -12,7 +17,8 @@ import type {
 
 type Route =
   | Extract<(typeof p1Routes)[keyof typeof p1Routes], { target: 'content' }>
-  | (typeof storyRoutes)[keyof typeof storyRoutes];
+  | (typeof storyRoutes)[keyof typeof storyRoutes]
+  | typeof postOptionsRoute;
 
 export function failure(reply: FastifyReply, code: P1ProblemCode) {
   const body = p1Failure(code);

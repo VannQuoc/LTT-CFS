@@ -23,6 +23,17 @@ beforeAll(async () => {
     idleTimeoutMs: 1000,
   });
   await database.execute(sql.raw(await readFile(dbName(), 'utf8')));
+  await database.execute(
+    sql.raw(
+      await readFile(
+        new URL(
+          '../../src/db/migrations/0001_basemap_uploads.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ),
+  );
   png = await sharp({
     create: { width: 32, height: 32, channels: 3, background: '#999' },
   })

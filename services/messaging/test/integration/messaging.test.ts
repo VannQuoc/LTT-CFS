@@ -206,7 +206,9 @@ it('ảnh xem một lần chỉ mở trên phiên đầu tiên và giữ bản �
   await expect(
     store.openOnce(bob, lease!.session, id, image.id),
   ).rejects.toMatchObject({ code: 'p1.not_found' });
-  expect((await store.messages(bob, id, 10)).items).toEqual([]);
+  expect((await store.messages(bob, id, 10)).items).toMatchObject([
+    { viewOnceState: 'expired', mediaId: null, text: null },
+  ]);
   const caseId = randomUUID();
   await db.execute(
     sql`INSERT INTO message_evidence_holds VALUES (${caseId}, ${image.id})`,

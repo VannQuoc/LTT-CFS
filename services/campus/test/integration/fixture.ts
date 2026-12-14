@@ -34,6 +34,10 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
   const files = [
     '0000_campus.sql',
     ...(postgis ? ['0001_places.sql', '0002_search.sql'] : []),
+    '0003_timetable.sql',
+    '0004_school_news.sql',
+    '0005_basemap_management.sql',
+    ...(postgis ? ['0006_place_archive.sql'] : []),
   ];
   for (const name of files)
     await db.execute(
@@ -48,6 +52,7 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
   const otherSchool = randomUUID();
   const student = randomUUID();
   const classmate = randomUUID();
+  const classroom = randomUUID();
   const outsider = randomUUID();
   const admin = randomUUID();
   const mod = randomUUID();
@@ -76,12 +81,39 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
     },
     reservePhotos: async () => {},
     loadPhotos: async () => [],
+    classes: async ({ schoolId, actorId, classId, roster }) => ({
+      classes:
+        schoolId === school &&
+        (!classId || classId === classroom) &&
+        (classId || actorId === student)
+          ? [{ id: classroom, name: '10A1', member: actorId === student }]
+          : [],
+      ...(roster && { recipients: [student] }),
+    }),
+    schoolNewsAccount: async (actor, scope) =>
+      actor === admin && scope === school,
+    saveTimetableOriginal: async () => ({ accepted: true }),
+    downloadTimetable: async () => ({
+      url: 'https://bucket.example/private.csv',
+    }),
+    basemapTicket: async () => ({
+      id: randomUUID(),
+      url: 'https://bucket.example/upload',
+      expiresAt: new Date().toISOString(),
+      headers: {},
+    }),
+    completeBasemap: async ({ id }) => ({
+      tilesUrl: `https://cdn.example/basemap/${id}/tiles.pmtiles`,
+    }),
     reviewerNames: async (_school, ids) =>
       new Map(ids.map((id) => [id, 'Tên công khai'])),
   };
   const settings: Pick<SettingsClient, 'get'> = {
     get: (key) =>
-      (key === 'release.campus'
+      (key === 'release.campus' ||
+      key === 'campus.timetable.enabled' ||
+      key === 'campus.timetable.csvEnabled' ||
+      key === 'campus.news.enabled'
         ? true
         : settingsRegistry[key].default) as never,
   };
@@ -133,6 +165,7 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
       headers: { 'x-service-token': 'gateway' },
     });
   return {
+    classroom,
     db,
     request,
     evidence,

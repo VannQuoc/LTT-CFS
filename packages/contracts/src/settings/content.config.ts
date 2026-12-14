@@ -18,21 +18,21 @@ export const contentConfig = defineConfigSection(
       30,
       'Cỡ trang story',
       'Số mục mỗi trang danh sách vòng story và người xem.',
-      ['content'],
+      ['content', 'community'],
     ),
     'content.story.maxPerAuthor': config(
       z.int().min(1).max(100),
       20,
       'Số story còn hạn mỗi người',
       'Giới hạn số story đồng thời hiển thị của một người.',
-      ['content'],
+      ['content', 'community', 'media'],
     ),
     'content.story.closeFriendsLimit': config(
       z.int().min(1).max(500),
       100,
       'Số bạn thân tối đa',
       'Số người được thêm vào danh sách người xem story riêng.',
-      ['content'],
+      ['content', 'community'],
     ),
     'content.post.expiryHours': config(
       z.strictObject({
@@ -45,7 +45,15 @@ export const contentConfig = defineConfigSection(
       'Các thời hạn tự xoá bài viết',
       'Số giờ ứng với mỗi lựa chọn khi tạo bài.',
       ['content'],
-      { unit: 'giờ' },
+      { unit: 'giờ', scopes: ['platform', 'school'] },
+    ),
+    'content.post.optionsCacheSeconds': config(
+      z.int().min(0).max(120),
+      30,
+      'Hạn cache tuỳ chọn bài viết',
+      'Thời gian giữ phản hồi riêng tư của trình soạn bài.',
+      ['content'],
+      { unit: 'giây' },
     ),
     'content.hashtag.maxPerPost': config(
       z.int().min(0).max(50),

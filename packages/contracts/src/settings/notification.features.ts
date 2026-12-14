@@ -19,6 +19,7 @@ const emailLabels = {
   join_rejected: 'Yêu cầu tham gia bị từ chối',
   place_approved: 'Địa điểm đề xuất được duyệt',
   place_rejected: 'Địa điểm đề xuất bị từ chối',
+  timetable_changed: 'Thời khoá biểu mới',
   case_outcome: 'Kết quả xử lý báo cáo',
   appeal_decision: 'Kết quả kháng nghị',
 };

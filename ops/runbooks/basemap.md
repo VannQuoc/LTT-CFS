@@ -21,6 +21,8 @@ node tools/basemap/build.mjs --name ltt --center <vĩ độ>,<kinh độ> --radi
 
 1. CORS: Cloudflare → R2 → bucket công khai → Settings → CORS policy, dán [public-cors.json](../r2/public-cors.json). Nếu bucket đã có quy tắc thì thêm phần tử này vào mảng. Thiếu CORS thì bản đồ báo "Chưa tải được bản đồ".
 2. Cache ở Cloudflare: mặc định Cloudflare không cache đuôi `.pmtiles` và `.pbf`. Tạo Cache Rule cho tên miền CDN của media với điều kiện đường dẫn bắt đầu bằng `/basemap/`, chọn "Eligible for cache" và giữ TTL theo header gốc. Có cache thì bản đồ mở dưới 3 giây trên 4G (tiêu chí P4).
+
+Quản trị trường có thể tải và kích hoạt PMTiles theo [API nền bản đồ](../../docs/api/basemap-admin.md). Quy tắc PUT trong CORS cho phép trình duyệt gửi lên URL ký của Media. Giữ bộ font và sprite tại `assetsUrl`. Cache áp dụng cho đường dẫn phiên bản `/basemap/`; đường dẫn tạm `/uploads/basemap/` được Media dọn khi hết hạn.
 3. Tạo một R2 API token "Object Read & Write" chỉ cho bucket công khai để tải lên. Không dùng lại khoá của service media.
 
 ## 3. Tải lên

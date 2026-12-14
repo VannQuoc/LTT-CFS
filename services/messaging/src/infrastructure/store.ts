@@ -65,6 +65,9 @@ const commonMessage = sql`id, conversation_id AS "conversationId", seq, sender_i
   CASE WHEN recalled_at IS NULL THEN body END AS text,
   CASE WHEN recalled_at IS NULL AND view_once_expires_at IS NULL THEN media_id END AS "mediaId",
   CASE WHEN view_once_expires_at IS NOT NULL THEN true END AS "viewOnce",
+  CASE WHEN view_once_expires_at <= statement_timestamp() THEN 'expired'
+    WHEN view_once_opened_at IS NOT NULL THEN 'opened'
+    WHEN view_once_expires_at IS NOT NULL THEN 'unopened' END AS "viewOnceState",
   to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"`;
 const activityTime = sql`coalesce(m.left_at, CASE WHEN m.state = 'incoming' AND c.type = 'group'
     THEN m.joined_at ELSE c.updated_at END)`;
@@ -404,7 +407,7 @@ export class MessagingStore {
       return { items: [], nextSeq: null };
     const rows = await this.db.execute(sql`SELECT ${commonMessage} FROM messages
       WHERE conversation_id = ${id} AND seq <= ${leftSeq ?? lastSeq}
-      AND (view_once_expires_at IS NULL OR (view_once_expires_at > statement_timestamp() AND NOT view_once_hidden))
+      AND NOT view_once_hidden
       ${before !== undefined ? sql`AND seq < ${before}` : sql``}
       ${after !== undefined ? sql`AND seq > ${after}` : sql``}
       ORDER BY seq ${after === undefined ? sql`DESC` : sql`ASC`} LIMIT ${limit + 1}`);

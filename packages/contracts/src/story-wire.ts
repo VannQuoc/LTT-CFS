@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { messagingParticipant } from './messaging-wire.js';
 
 const id = z.uuid();
 const empty = z.strictObject({});
@@ -15,6 +16,8 @@ export const storyDraft = z.strictObject({
   overlay: storyOverlay.optional(),
 });
 export const storyItem = storyDraft.extend({
+  author: messagingParticipant.optional(),
+  mediaType: z.enum(['image', 'video']).optional(),
   id,
   authorId: id,
   createdAt: z.iso.datetime(),
@@ -22,6 +25,7 @@ export const storyItem = storyDraft.extend({
   seen: z.boolean(),
 });
 export const storyRing = z.strictObject({
+  author: messagingParticipant.optional(),
   authorId: id,
   latestAt: z.iso.datetime(),
   unseen: z.boolean(),
@@ -93,7 +97,11 @@ export const storyRoutes = {
     empty,
     z.strictObject({
       items: z.array(
-        z.strictObject({ userId: id, viewedAt: z.iso.datetime() }),
+        z.strictObject({
+          userId: id,
+          viewedAt: z.iso.datetime(),
+          profile: messagingParticipant.optional(),
+        }),
       ),
       nextCursor: id.nullable(),
     }),
@@ -103,7 +111,10 @@ export const storyRoutes = {
     '/close-friends',
     empty,
     empty,
-    z.strictObject({ userIds: z.array(id) }),
+    z.union([
+      z.strictObject({ userIds: z.array(id) }),
+      z.strictObject({ accountIds: z.array(id) }),
+    ]),
     empty,
   ),
   listCloseFriends: route(
@@ -112,7 +123,10 @@ export const storyRoutes = {
     empty,
     empty,
     empty,
-    z.strictObject({ userIds: z.array(id) }),
+    z.strictObject({
+      userIds: z.array(id),
+      accounts: z.array(messagingParticipant).optional(),
+    }),
   ),
   asset: route(
     'GET',
@@ -130,6 +144,52 @@ export const storyRoutes = {
     storyInteraction,
     z.strictObject({ conversationId: id, messageId: id }),
   ),
+} as const;
+export const storyProfilesRoute = {
+  target: 'community',
+  method: 'POST',
+  path: '/internal/v1/community/story-profiles',
+  permission: 'SERVICE',
+  callers: ['content'],
+} as const;
+export const storyProfilesInput = z.union([
+  z.strictObject({ actorId: id, accountIds: z.array(id) }),
+  z.strictObject({ actorId: id, userIds: z.array(id) }),
+]);
+export const storyProfilesResult = z.strictObject({
+  items: z.array(z.strictObject({ userId: id, profile: messagingParticipant })),
+});
+export const storyMediaTypesRoute = {
+  target: 'media',
+  method: 'POST',
+  path: '/internal/v1/media/story-types',
+  permission: 'SERVICE',
+  callers: ['content'],
+} as const;
+export const storyMediaTypesInput = z.strictObject({ targets: z.array(id) });
+export const storyMediaTypesResult = z.strictObject({
+  items: z.array(z.strictObject({ id, mediaType: z.enum(['image', 'video']) })),
+});
+export const postOptionsRoute = {
+  target: 'content',
+  method: 'GET',
+  path: '/internal/v1/content/post-options',
+  publicPath: '/api/content/post-options',
+  permission: 'OWN_SESSION',
+  callers: ['gateway'],
+  params: empty,
+  query: empty,
+  body: empty,
+  result: z.strictObject({
+    expiryHours: z.strictObject({
+      hour: z.int(),
+      day: z.int(),
+      three_days: z.int(),
+      week: z.int(),
+    }),
+    maxLength: z.int().optional(),
+    maxImages: z.int().optional(),
+  }),
 } as const;
 export const storyDirectMessageRoute = {
   method: 'POST',

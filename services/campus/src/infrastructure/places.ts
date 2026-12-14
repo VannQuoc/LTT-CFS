@@ -38,7 +38,7 @@ export function places(db: ServiceDatabase) {
     const [row] = await db.execute(sql`
       SELECT id, name, hours, price_min AS "priceMin", price_max AS "priceMax",
         review_count AS "reviewCount", ${rating(policy)} AS rating
-      FROM places WHERE school_id = ${school} AND id = ${id}
+      FROM places WHERE school_id = ${school} AND id = ${id} AND removed_at IS NULL
     `);
     return row;
   }
@@ -46,7 +46,7 @@ export function places(db: ServiceDatabase) {
     const { matches, rank } = textSearch(sql`name`, query);
     return db.execute(sql`
       SELECT id, name, category_id AS "categoryId" FROM places
-      WHERE school_id = ${school} AND ${matches}
+      WHERE school_id = ${school} AND removed_at IS NULL AND ${matches}
       ORDER BY ${rank}, id LIMIT ${limit}
     `);
   }
@@ -56,7 +56,7 @@ export function places(db: ServiceDatabase) {
     limit: number,
     policy: RatingPolicy,
   ) {
-    const filter = [sql`school_id = ${school}`];
+    const filter = [sql`school_id = ${school} AND removed_at IS NULL`];
     if (q.bounds) {
       const { west, south, east, north } = q.bounds;
       filter.push(
@@ -84,7 +84,7 @@ export function places(db: ServiceDatabase) {
     policy: RatingPolicy,
   ) {
     const [row] = await db.execute(
-      sql`SELECT ${fields(policy)} FROM places WHERE school_id = ${school} AND id = ${id}`,
+      sql`SELECT ${fields(policy)} FROM places WHERE school_id = ${school} AND id = ${id} AND removed_at IS NULL`,
     );
     requireCampus(row, 'p1.not_found');
     const reviews =
@@ -101,7 +101,7 @@ export function places(db: ServiceDatabase) {
     draft: { rating: number; body: string },
   ) {
     const [place] = await tx.execute(
-      sql`SELECT id FROM places WHERE school_id = ${school} AND id = ${id} FOR UPDATE`,
+      sql`SELECT id FROM places WHERE school_id = ${school} AND id = ${id} AND removed_at IS NULL FOR UPDATE`,
     );
     requireCampus(place, 'p1.not_found');
     const [previous] = await tx.execute<{ rating: number }>(sql`
@@ -123,7 +123,7 @@ export function places(db: ServiceDatabase) {
     requireCampus(category, 'p1.not_found');
     if (id) {
       const [place] = await tx.execute(
-        sql`SELECT id FROM places WHERE school_id = ${school} AND id = ${id}`,
+        sql`SELECT id FROM places WHERE school_id = ${school} AND id = ${id} AND removed_at IS NULL`,
       );
       requireCampus(place, 'p1.not_found');
     }
@@ -159,6 +159,7 @@ export function places(db: ServiceDatabase) {
     school: string,
     id: string,
     outcome: Exclude<Status, 'pending'>,
+    notify = true,
   ) {
     const [row] = await tx.execute<{
       id: string;
@@ -191,7 +192,7 @@ export function places(db: ServiceDatabase) {
     if (outcome === 'approved') {
       const [previous] = placeId
         ? await tx.execute<{ target: string | null }>(sql`
-        SELECT media_target AS target FROM places WHERE id = ${placeId} FOR UPDATE`)
+          SELECT media_target AS target FROM places WHERE id = ${placeId} AND removed_at IS NULL FOR UPDATE`)
         : [];
       if (previous?.target)
         await mediaEvent(campusMediaRemoved, previous.target);
@@ -206,7 +207,7 @@ export function places(db: ServiceDatabase) {
         placeId
           ? sql`UPDATE places SET category_id = ${draft.categoryId}, name = ${draft.name},
             location = ${point(draft.location)}, price_min = ${draft.priceMin}, price_max = ${draft.priceMax},
-            hours = ${draft.hours}, media_ids = ${media}, media_target = ${mediaTarget} WHERE school_id = ${school} AND id = ${placeId} RETURNING id`
+              hours = ${draft.hours}, media_ids = ${media}, media_target = ${mediaTarget} WHERE school_id = ${school} AND id = ${placeId} AND removed_at IS NULL RETURNING id`
           : sql`INSERT INTO places (school_id, category_id, name, location, price_min, price_max, hours, media_ids, media_target)
             VALUES (${school}, ${draft.categoryId}, ${draft.name}, ${point(draft.location)}, ${draft.priceMin},
               ${draft.priceMax}, ${draft.hours}, ${media}, ${mediaTarget}) RETURNING id`,
@@ -219,7 +220,7 @@ export function places(db: ServiceDatabase) {
     await tx.execute(
       sql`UPDATE place_contributions SET place_id = ${placeId}, status = ${outcome} WHERE id = ${id}`,
     );
-    if (row.userId)
+    if (row.userId && notify)
       await enqueue(tx, {
         subject: campusContributionSubjects[outcome],
         envelope: {
@@ -240,11 +241,30 @@ export function places(db: ServiceDatabase) {
     const [row] = await db.execute<{
       target: string | null;
     }>(sql`SELECT media_target AS target
-      FROM places WHERE school_id = ${school} AND id = ${id}`);
+      FROM places WHERE school_id = ${school} AND id = ${id} AND removed_at IS NULL`);
     requireCampus(row, 'p1.not_found');
     return row.target ? load(row.target) : [];
   }
+  async function remove(tx: DbSession, school: string, id: string) {
+    const [row] = await tx.execute<{
+      target: string | null;
+    }>(sql`UPDATE places SET removed_at = statement_timestamp()
+      WHERE school_id = ${school} AND id = ${id} AND removed_at IS NULL RETURNING media_target AS target`);
+    requireCampus(row, 'p1.not_found');
+    if (row.target)
+      await enqueue(tx, {
+        subject: campusMediaRemoved,
+        trace: {},
+        envelope: {
+          event_id: randomUUID(),
+          entity_id: row.target,
+          version: 1,
+          payload: { targetId: row.target },
+        },
+      });
+  }
   return {
+    remove,
     guestPreview,
     search,
     searchNames,

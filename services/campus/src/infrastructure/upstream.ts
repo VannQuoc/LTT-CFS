@@ -9,6 +9,15 @@ import {
   mediaEvidenceResult,
   identityRoutes,
   identityStaffAssurance,
+  campusClassesRoute,
+  campusClassesResult,
+  timetableOriginalInput,
+  schoolNewsAccountRoute,
+  schoolNewsAccountResult,
+  basemapUpload,
+  basemapComplete,
+  basemapUploadInput,
+  basemapCompleteInput,
 } from '@ltt/contracts';
 import type { PermissionName } from '@ltt/contracts';
 import {
@@ -122,7 +131,11 @@ export function createUpstream(
   async function mediaCall<T>(
     route:
       | typeof mediaServiceRoutes.reserveCampus
-      | typeof mediaServiceRoutes.campusPhotos,
+      | typeof mediaServiceRoutes.campusPhotos
+      | typeof mediaServiceRoutes.timetableOriginal
+      | typeof mediaServiceRoutes.timetableDownload
+      | typeof mediaServiceRoutes.basemapUpload
+      | typeof mediaServiceRoutes.basemapComplete,
     body: object,
     schema: z.ZodType<T>,
   ) {
@@ -148,6 +161,37 @@ export function createUpstream(
       requireCampus(false, 'p1.unavailable');
     }
     return schema.parse(await response.json());
+  }
+  async function classes(input: {
+    actorId: string;
+    schoolId: string;
+    classId?: string;
+    roster?: true;
+  }) {
+    const response = await fetch(
+      new URL(
+        campusClassesRoute.path,
+        options.COMMUNITY_ORIGIN ?? 'http://community:3000',
+      ),
+      {
+        method: campusClassesRoute.method,
+        redirect: 'error',
+        signal: AbortSignal.timeout(timeoutMs()),
+        headers: {
+          'x-service-token': sign('community'),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(input),
+      },
+    );
+    if (!response.ok) {
+      await response.body?.cancel();
+      requireCampus(
+        false,
+        response.status === 409 ? 'p1.conflict' : 'p1.unavailable',
+      );
+    }
+    return campusClassesResult.parse(await response.json());
   }
   async function reservePhotos(
     ownerId: string,
@@ -231,5 +275,49 @@ export function createUpstream(
     reviewerNames,
     reservePhotos,
     loadPhotos,
+    classes,
+    async schoolNewsAccount(
+      actorId: string,
+      schoolId: string,
+      accountId: string,
+    ) {
+      const response = await fetch(
+        new URL(
+          schoolNewsAccountRoute.path,
+          options.COMMUNITY_ORIGIN ?? 'http://community:3000',
+        ),
+        {
+          method: schoolNewsAccountRoute.method,
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeoutMs()),
+          headers: {
+            'x-service-token': sign('community'),
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ actorId, schoolId, accountId }),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        requireCampus(false, 'p1.unavailable');
+      }
+      return schoolNewsAccountResult.parse(await response.json()).allowed;
+    },
+    saveTimetableOriginal: (input: z.infer<typeof timetableOriginalInput>) =>
+      mediaCall(mediaServiceRoutes.timetableOriginal, input, mediaAccepted),
+    downloadTimetable: (
+      schoolId: string,
+      targetId: string,
+      result: z.ZodType<{ url: string }>,
+    ) =>
+      mediaCall(
+        mediaServiceRoutes.timetableDownload,
+        { schoolId, targetId },
+        result,
+      ),
+    basemapTicket: (input: z.infer<typeof basemapUploadInput>) =>
+      mediaCall(mediaServiceRoutes.basemapUpload, input, basemapUpload),
+    completeBasemap: (input: z.infer<typeof basemapCompleteInput>) =>
+      mediaCall(mediaServiceRoutes.basemapComplete, input, basemapComplete),
   };
 }

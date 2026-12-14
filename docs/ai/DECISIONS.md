@@ -526,3 +526,27 @@
 - **Vì sao**: Story dùng lại khoá và giao dịch giữ bằng chứng của bài viết. Dải story đọc tập lượt xem PostgreSQL theo lô. Ảnh tạm luôn dùng kho riêng và hạn URL ký bị chặn theo hạn nội dung.
 - **Đừng đảo ngược khi**: Tách điều kiện đọc đúng hạn khỏi tác vụ xoá. Gửi DM tương tác qua quyền Messaging hiện có. Mốc giờ trên bài ẩn danh giữ cùng quy tắc không tiết lộ giờ đăng chính xác.
 - **Nguồn**: T30, Plan 2 §8.6, Plan 3 §5.4, §5.11, §5.17 và D-060.
+
+## D-070 · Thời khoá biểu theo lớp, phiên bản theo ngày hiệu lực
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Campus nhận lưới hoặc CSV UTF-8 xuất theo mẫu trường và giữ CSV gốc riêng qua Media. Duyệt đề xuất trong Campus trước khi công bố lịch. Community xác nhận thành viên lớp. Thông báo chỉ mang ID.
+- **Vì sao**: Repo chưa có thư viện đọc XLSX. CSV dùng chung bước kiểm tra với nhập lưới. Ngày hiệu lực cho phép công bố trước mà lịch hiện hành vẫn đúng.
+- **Đừng đảo ngược khi**: Giữ bản gốc riêng và xoá liên kết tác giả theo luồng xoá tài khoản. Đọc XLSX cần lựa chọn thư viện được chủ dự án duyệt.
+- **Nguồn**: T40, Plan 2 §8.7, Plan 3 §5.9, docs/api/timetable.md.
+
+## D-071 · Tin trường và nguồn thu thập do trường cấu hình
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Campus quản lý tin chính thức và tin thu thập, xác minh quyền quản lý tài khoản trường qua Community. Bộ tải dùng HTTPS, kiểm tra robots.txt, giới hạn theo origin, cố định địa chỉ DNS công khai và bỏ chuyển hướng. Tin thu thập mặc định qua duyệt.
+- **Vì sao**: Một danh sách giúp tìm tin trường cùng nguồn gốc. Lưu bản tóm tắt và liên kết để dẫn về nguồn, chống trùng theo băm URL trong trường.
+- **Đừng đảo ngược khi**: Giữ kiểm tra địa chỉ ở lúc kết nối và giới hạn dung lượng phản hồi khi mở rộng kiểu nguồn.
+- **Nguồn**: T41, RFC 9309, docs/api/school-news.md.
+
+## D-072 · Nền bản đồ PMTiles có lịch sử theo trường
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Media cấp URL tải tạm thời, kiểm tra header và phạm vi PMTiles v3 rồi sao chép theo ETag vào đường dẫn công khai riêng của phiên bản. Campus ghi lịch sử kích hoạt và nhật ký chỉnh bản đồ. Quản trị có thể kích hoạt lại bản trước hoặc dùng nền từ registry.
+- **Vì sao**: Đường dẫn phiên bản hỗ trợ cache CDN và quay lui. Giữ kho tài sản tự host theo D-068.
+- **Đừng đảo ngược khi**: Không dùng URL staging để phục vụ bản đồ, giữ điều kiện ETag khi sao chép.
+- **Nguồn**: T42, D-068, PMTiles v3, docs/api/basemap-admin.md.

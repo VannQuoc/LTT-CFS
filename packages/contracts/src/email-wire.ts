@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { activityNoticeType } from './notification-wire.js';
 
 export const notificationEmailType = z.enum([
-  ...activityNoticeType.options,
+  ...activityNoticeType.exclude(['timetable_changed']).options,
   'case_outcome',
   'appeal_decision',
 ]);

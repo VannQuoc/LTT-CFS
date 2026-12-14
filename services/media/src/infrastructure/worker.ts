@@ -184,6 +184,7 @@ async function sweep(media: PgMedia) {
       OR (expires_at IS NOT NULL AND expires_at <= now() - make_interval(mins => ${media.settings.expiredGraceMinutes()})))
       ORDER BY id LIMIT ${media.settings.sweepBatchSize()} FOR UPDATE SKIP LOCKED`);
     for (const asset of rows) await media.remove(tx, asset);
+    await media.sweepBasemaps(tx);
   });
 }
 

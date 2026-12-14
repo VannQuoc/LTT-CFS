@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: Backend T30 (P3), tiếp nối PR #45.
+- **Issue**: Backend T30b và P4 T40–T42, tiếp nối PR #45.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Story, ảnh xem một lần, chặn đọc đúng hạn và giữ bằng chứng trước khi xoá cứng.
-- **Tiêu chí xong**: Các ca hết hạn, quyền người xem và giữ bằng chứng qua kiểm thử; cấu hình xuất hiện trong cây quản trị.
-- **Đã xong**: Đã commit và đẩy tới fa00727: T16b–T16d, T20 messaging, T20b, T21 realtime (05d4ea6), T30 story và nội dung hết hạn (fa00727), check-keys cho messaging (2927f3c). CI PR #45 xanh. Chủ dự án duyệt D-053, D-054, D-059, D-060 kèm chỉnh sửa (D-062).
-- **Còn lại**: T40 thời khoá biểu (P4) chưa bắt đầu, Codex hết hạn mức tới 12:39 +07:00. Số quyết định tiếp theo D-070; web đã dùng tới D-068 (kiểm main trước). Chưa đo RSS realtime và p95 video dưới tải.
-- **Lệnh tiếp tục**: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7 -` với spec T40 (scratchpad `task-t40.md` của Claude).
-- **Cập nhật**: 2026-12-14 09:40 +07:00
+- **Mục tiêu**: Hoàn thiện DTO story, thời khoá biểu, tin trường và quản trị bản đồ.
+- **Tiêu chí xong**: DTO tương thích triển khai lệch phiên bản, kiểm thử quyền và phiên bản lịch, duyệt tin, nhật ký và quay lui nền bản đồ.
+- **Đã xong**: T30 là fa00727, tích hợp main tại 2387e76. T30b và T40–T42 nằm trong worktree. Turbo đạt 46 tác vụ, lượt lint/typecheck/build sau các chỉnh sửa cuối đạt 19 tác vụ. 47 ca tích hợp cục bộ đạt, 9 ca liên quan chạy lại đạt. Cây quản trị web đạt 13 ca, Settings đạt 38 ca tích hợp sau khi bổ sung DB fixture còn thiếu. NATS native, kiến trúc và bảng tuyến nội bộ đạt.
+- **Còn lại**: Nghiệm thu PostGIS, PMTiles trên R2 và crawler với nguồn trường trong môi trường thử. Nhập lịch dùng CSV UTF-8 trong khi chờ lựa chọn thư viện XLSX.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/campus test:integration` sau khi build, với Docker và PostGIS.
+- **Cập nhật**: 2026-12-14 20:49 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

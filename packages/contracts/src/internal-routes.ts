@@ -1,5 +1,17 @@
 import { campusRoutes } from './campus-wire.js';
-import { storyDirectMessageRoute, storyRoutes } from './story-wire.js';
+import { timetableRoutes, campusClassesRoute } from './timetable-wire.js';
+import {
+  schoolNewsRoutes,
+  schoolNewsAccountRoute,
+} from './school-news-wire.js';
+import { basemapRoutes } from './basemap-wire.js';
+import {
+  postOptionsRoute,
+  storyDirectMessageRoute,
+  storyRoutes,
+  storyProfilesRoute,
+  storyMediaTypesRoute,
+} from './story-wire.js';
 import {
   realtimeEventAudienceRoute,
   realtimeRoutes,
@@ -109,6 +121,14 @@ export const internalRoutes = defineInternalRoutes([
   ...Object.values(campusRoutes),
   ...Object.values(messagingRoutes),
   ...Object.values(storyRoutes),
+  ...Object.values(timetableRoutes),
+  ...Object.values(schoolNewsRoutes),
+  ...Object.values(basemapRoutes),
+  schoolNewsAccountRoute,
+  campusClassesRoute,
+  postOptionsRoute,
+  storyProfilesRoute,
+  storyMediaTypesRoute,
   ...Object.values(messagingModerationRoutes),
   storyDirectMessageRoute,
   ...Object.values(realtimeRoutes),

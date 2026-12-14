@@ -122,6 +122,34 @@ export const campusMediaRemoved = 'campus.place.media.removed.v1';
 export const campusMediaTarget = z.strictObject({ targetId: z.uuid() });
 
 export const mediaServiceRoutes = {
+  basemapUpload: {
+    method: 'POST',
+    path: '/internal/v1/media/basemap/uploads',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
+  basemapComplete: {
+    method: 'POST',
+    path: '/internal/v1/media/basemap/complete',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
+  timetableOriginal: {
+    method: 'POST',
+    path: '/internal/v1/media/timetable/original',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
+  timetableDownload: {
+    method: 'POST',
+    path: '/internal/v1/media/timetable/download',
+    permission: 'SERVICE',
+    target: 'media',
+    callers: ['campus'],
+  },
   storyAsset: {
     method: 'POST',
     path: '/internal/v1/media/story-asset',

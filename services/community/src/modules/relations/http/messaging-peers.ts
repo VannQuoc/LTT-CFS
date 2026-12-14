@@ -4,6 +4,9 @@ import {
   messagingPeersRoute,
   realtimePresenceInput,
   realtimePresenceRoute,
+  storyProfilesInput,
+  storyProfilesResult,
+  storyProfilesRoute,
 } from '@ltt/contracts';
 import { sql } from '@ltt/db-kit';
 import type { DbSession } from '@ltt/db-kit';
@@ -21,7 +24,29 @@ export function registerMessagingPeers(
   verify: CommunityRouteAuth['verifyService'],
   limits: () => { members: number; pageSize: number },
   presenceLimit: () => number,
+  storyLimit: () => number = presenceLimit,
 ) {
+  communityServiceRoute(
+    server,
+    storyProfilesRoute,
+    verify,
+    async (request, reply) => {
+      const input = routeInput(storyProfilesInput, request.body);
+      const ids = 'accountIds' in input ? input.accountIds : input.userIds;
+      if (ids.length > storyLimit())
+        return failure(reply, 'p1.invalid_request');
+      const field = 'accountIds' in input ? sql`a.id` : sql`a.user_id`;
+      const items = await db.execute(sql`
+      SELECT a.user_id AS "userId", jsonb_build_object('accountId', a.id, 'handle', a.handle,
+        'displayName', a.display_name, 'avatarMediaId', photo.avatar_media_id) AS profile
+      FROM accounts a LEFT JOIN account_profile_media photo ON photo.account_id = a.id
+      WHERE a.type = 'personal' AND a.status = 'active' AND ${field} = ANY(${sql.param(ids)}::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker_user_id, blocked_user_id)
+          IN ((a.user_id, ${input.actorId}::uuid), (${input.actorId}::uuid, a.user_id)))
+    `);
+      return storyProfilesResult.parse({ items });
+    },
+  );
   communityServiceRoute(
     server,
     messagingPeersRoute,

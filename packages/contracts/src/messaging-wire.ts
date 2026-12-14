@@ -85,6 +85,7 @@ export const messagingItem = z.strictObject({
   text: z.string().nullable(),
   mediaId: id.nullable(),
   viewOnce: z.literal(true).nullish(),
+  viewOnceState: z.enum(['unopened', 'opened', 'expired']).nullish(),
   createdAt: time,
 });
 export const messagingPeersInput = z.union([

@@ -10,6 +10,10 @@ import { PgPosts } from '../../src/modules/posts/infrastructure/pg-posts.js';
 import { PgComments } from '../../src/modules/comments/infrastructure/pg-comments.js';
 import { Stories } from '../../src/modules/stories/store.js';
 import { publicViewer } from '../../src/modules/posts/infrastructure/audience.js';
+import { storyRoutes } from '@ltt/contracts';
+import { createLogger, createServiceApp } from '@ltt/service-kit';
+import { contentRoute } from '../../src/internal-route.js';
+import { registerStoryRoutes } from '../../src/modules/stories/routes.js';
 
 let db: ServiceDatabase;
 let evidence: PgEvidence;
@@ -115,6 +119,79 @@ it('chỉ chủ thấy danh sách người xem, vòng story phản ánh lượt 
   await expect(stories.viewers(friend, story.id)).rejects.toMatchObject({
     code: 'p1.not_found',
   });
+  const profiles = [author, friend].map((userId) => ({
+    userId,
+    profile: {
+      accountId: accounts.get(userId)!,
+      handle: 'hoc-sinh',
+      displayName: 'Học sinh',
+      avatarMediaId: null,
+    },
+  }));
+  const details = {
+    profiles: vi.fn(
+      async (_, ids: { accountIds: string[] } | { userIds: string[] }) =>
+        profiles.filter(({ userId, profile }) =>
+          'accountIds' in ids
+            ? ids.accountIds.includes(profile.accountId)
+            : ids.userIds.includes(userId),
+        ),
+    ),
+    types: vi.fn(async () => [{ id: story.id, mediaType: 'video' as const }]),
+  };
+  await using http = new AsyncDisposableStack();
+  const app = await createServiceApp(
+    {
+      routes(server) {
+        registerStoryRoutes(
+          contentRoute(server, {
+            verifyService: async () => 'gateway',
+            verifyAccess: async (userId) => ({ userId }),
+          }),
+          stories,
+          () => true,
+          async () => {
+            throw new Error('Không gọi gửi tin nhắn');
+          },
+          details,
+        );
+      },
+      async initialize() {},
+      async isReady() {
+        return true;
+      },
+      async stop() {},
+      async close() {},
+    },
+    createLogger('info', { write() {} }),
+  );
+  http.defer(() => app.close());
+  const call = (actor: string, path: string, payload?: object) =>
+    app.server.inject({
+      method: payload ? 'PUT' : 'GET',
+      url: path.replace(':id', story.id),
+      headers: { authorization: `Bearer ${actor}` },
+      ...(payload && { payload }),
+    });
+  expect((await call(friend, storyRoutes.detail.path)).json()).toMatchObject({
+    author: profiles[0]!.profile,
+    mediaType: 'video',
+  });
+  expect(
+    (await call(friend, storyRoutes.rings.path)).json().items,
+  ).toContainEqual(expect.objectContaining({ author: profiles[0]!.profile }));
+  details.profiles.mockClear();
+  expect((await call(friend, storyRoutes.viewers.path)).statusCode).toBe(404);
+  expect(details.profiles).not.toHaveBeenCalled();
+  expect(
+    (await call(author, storyRoutes.viewers.path)).json().items[0].profile,
+  ).toEqual(profiles[1]!.profile);
+  await call(author, storyRoutes.closeFriends.path, {
+    accountIds: [profiles[1]!.profile.accountId],
+  });
+  expect(
+    (await call(author, storyRoutes.listCloseFriends.path)).json().accounts,
+  ).toEqual([profiles[1]!.profile]);
   blocked.add(author);
   await expect(stories.read(friend, story.id)).rejects.toMatchObject({
     code: 'p1.not_found',

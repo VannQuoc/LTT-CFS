@@ -51,7 +51,11 @@ import type {
   messagingRoutes,
   realtimeRoutes,
   storyRoutes,
+  postOptionsRoute,
   campusRoutes,
+  timetableRoutes,
+  schoolNewsRoutes,
+  basemapRoutes,
   notificationRoutes,
   mediaRoutes,
   emailRoutes,
@@ -69,10 +73,15 @@ type ModerationUpstream =
 type MessagingUpstream =
   | (typeof messagingRoutes)[keyof typeof messagingRoutes]
   | (typeof realtimeRoutes)[keyof typeof realtimeRoutes]
-  | (typeof storyRoutes)[keyof typeof storyRoutes];
+  | (typeof storyRoutes)[keyof typeof storyRoutes]
+  | typeof postOptionsRoute;
 type NotificationUpstream =
   (typeof notificationRoutes)[keyof typeof notificationRoutes];
-type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];
+type CampusUpstream =
+  | (typeof campusRoutes)[keyof typeof campusRoutes]
+  | (typeof timetableRoutes)[keyof typeof timetableRoutes]
+  | (typeof schoolNewsRoutes)[keyof typeof schoolNewsRoutes]
+  | (typeof basemapRoutes)[keyof typeof basemapRoutes];
 type MediaUpstream = (typeof mediaRoutes)[keyof typeof mediaRoutes];
 type SettingsUpstream = (typeof settingsHttpRoutes)[number];
 type EmailUpstream = (typeof emailRoutes)[
@@ -132,6 +141,7 @@ export type ExposeRoute = (
   p1?: boolean,
   prepare?: (request: FastifyRequest) => CallOptions | Promise<CallOptions>,
   scope?: Parameters<import('@ltt/service-kit').ServiceDefinition['routes']>[0],
+  bodyLimit?: number,
 ) => void;
 
 function invalid(reply: FastifyReply) {

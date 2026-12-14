@@ -37,7 +37,8 @@ export class PgActivity {
         );
         if (deleted) return;
       }
-      await queueEmail(tx, recipientId, type, postId);
+      if (type !== 'timetable_changed')
+        await queueEmail(tx, recipientId, type, postId);
       if (window > 0) {
         const [grouped] = await tx.execute(sql`
           UPDATE activity_notifications SET count = count + 1,

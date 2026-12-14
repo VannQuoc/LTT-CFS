@@ -84,6 +84,31 @@ export class ObjectStore {
     if (!Body) throw new Error('Object thiếu nội dung phản hồi.');
     return Body.transformToByteArray();
   }
+  async getObjectPrefix(
+    key: string,
+    bytes: number,
+    etag: string,
+    abortSignal?: AbortSignal,
+  ) {
+    const { Body, ContentLength, ContentRange } = await this.client.send(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        IfMatch: etag,
+        Range: `bytes=0-${bytes - 1}`,
+      }),
+      abortSignal ? { abortSignal } : undefined,
+    );
+    if (
+      !Body ||
+      ContentLength !== bytes ||
+      !ContentRange?.startsWith(`bytes 0-${bytes - 1}/`)
+    ) {
+      if (Body) await Body.transformToWebStream().cancel();
+      throw new Error('Kho không trả đúng phần đầu tệp.');
+    }
+    return Body.transformToByteArray();
+  }
 
   async *readStream(key: string, abortSignal?: AbortSignal) {
     const { Body } = await this.client.send(
@@ -251,11 +276,13 @@ export class ObjectStore {
     sourceKey: string,
     key: string,
     abortSignal?: AbortSignal,
+    etag?: string,
   ) {
     await this.client.send(
       new CopyObjectCommand({
         Bucket: this.bucket,
         Key: key,
+        CopySourceIfMatch: etag,
         CopySource: [sourceBucket, ...sourceKey.split('/')]
           .map(encodeURIComponent)
           .join('/'),

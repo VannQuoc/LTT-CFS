@@ -1,5 +1,11 @@
 import { p1Failure } from '@ltt/contracts';
-import type { communityRoutes, P1ProblemCode } from '@ltt/contracts';
+import type {
+  communityRoutes,
+  P1ProblemCode,
+  storyProfilesRoute,
+  campusClassesRoute,
+  schoolNewsAccountRoute,
+} from '@ltt/contracts';
 import type {
   FastifyReply,
   FastifyRequest,
@@ -11,7 +17,11 @@ import { AccountFailure } from './modules/accounts/application/accounts.js';
 import { GroupFailure } from './modules/groups/application/group-failure.js';
 import { RelationFailure } from './modules/relations/domain/relation.js';
 
-type Route = (typeof communityRoutes)[keyof typeof communityRoutes];
+type Route =
+  | (typeof communityRoutes)[keyof typeof communityRoutes]
+  | typeof storyProfilesRoute
+  | typeof campusClassesRoute
+  | typeof schoolNewsAccountRoute;
 type ServiceRoute = Extract<Route, { permission: 'SERVICE' | 'PUBLIC' }>;
 type UserRoute = Exclude<Route, ServiceRoute>;
 type Server = Parameters<ServiceDefinition['routes']>[0];

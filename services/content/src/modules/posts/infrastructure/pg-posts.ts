@@ -198,7 +198,12 @@ export class PgPosts implements PostStore {
   readonly #audience: AudienceLookup | undefined;
   readonly #hashtagLimit: () => number;
   readonly #expiryHours:
-    ((choice: NonNullable<Draft['expiry']>) => number) | undefined;
+    | ((
+        choice: NonNullable<Draft['expiry']>,
+        actor: string,
+        school?: string,
+      ) => number | Promise<number>)
+    | undefined;
 
   private readonly media:
     Pick<ReturnType<typeof createMediaClient>, 'reserve'> | undefined;
@@ -210,7 +215,11 @@ export class PgPosts implements PostStore {
     mentions?: Mentions,
     audience?: AudienceLookup,
     hashtagLimit: () => number = () => 0,
-    expiryHours?: (choice: NonNullable<Draft['expiry']>) => number,
+    expiryHours?: (
+      choice: NonNullable<Draft['expiry']>,
+      actor: string,
+      school?: string,
+    ) => number | Promise<number>,
   ) {
     this.#db = db;
     this.media = media;
@@ -229,7 +238,13 @@ export class PgPosts implements PostStore {
     placement?: PostPlacement,
   ) {
     const roundingMinutes = this.#roundingMinutes();
-    const hours = post.expiry ? this.#expiryHours?.(post.expiry) : undefined;
+    const hours = post.expiry
+      ? await this.#expiryHours?.(
+          post.expiry,
+          actor,
+          placement?.schoolId ?? undefined,
+        )
+      : undefined;
     if (post.expiry && !hours) throw new InvalidPostMedia();
     const hashtags = parseHashtags(
       post.body,

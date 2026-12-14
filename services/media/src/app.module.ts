@@ -65,6 +65,7 @@ export function createMediaService(
       maxBytes: () => settings.get('media.upload.maxImageMB') * 1024 * 1024,
       signedSeconds: () => settings.get('media.signedUrlMinutes') * 60,
       viewOnceSeconds: () => settings.get('media.viewOnce.signedSeconds'),
+      storyTypeBatch: () => settings.get('content.story.maxPerAuthor'),
       orphanHours: () => settings.get('media.upload.orphanHours'),
       sweepBatchSize: () => settings.get('media.worker.sweepBatchSize'),
       expiredGraceMinutes: () =>
@@ -114,6 +115,12 @@ export function createMediaService(
           issuer: 'identity',
           audience: 'ltt',
         }),
+        (school) =>
+          settings.get('campus.timetable.maxFileMB', { school }) * 1024 * 1024,
+        (school) =>
+          settings.get('campus.map.maxBasemapMB', { school }) * 1024 * 1024,
+        (school) =>
+          settings.get('campus.timetable.downloadSeconds', { school }),
       );
     },
     async initialize() {
