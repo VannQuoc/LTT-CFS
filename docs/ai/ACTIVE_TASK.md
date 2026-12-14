@@ -58,10 +58,10 @@
 - **Trạng thái**: đang làm
 - **Mục tiêu**: Story, ảnh xem một lần, chặn đọc đúng hạn và giữ bằng chứng trước khi xoá cứng.
 - **Tiêu chí xong**: Các ca hết hạn, quyền người xem và giữ bằng chứng qua kiểm thử; cấu hình xuất hiện trong cây quản trị.
-- **Đã xong**: T20b và T21 ở `05d4ea6`. T30 chưa commit, có migration, DTO, Gateway, consumer kiểm duyệt Messaging, tài liệu API và D-065. Qua unit test 9 gói, 49 tích hợp, 13 bài kiểm thử cài đặt web, kiểm tra kiến trúc, stack tĩnh và ACL NATS 2.12.4 cục bộ.
-- **Còn lại**: Xác minh toàn luồng media-worker MP4 và p95 dưới tải trên Linux. Lệnh FFmpeg/FFprobe đã qua với MP4 mẫu; Node trên Windows trả `spawn EPERM` khi khởi chạy tiến trình con.
-- **Lệnh tiếp tục**: `git diff --stat` và `git status --short` trong worktree `p1-backend`. Xem `docs/api/stories.md` cho các tuyến T30.
-- **Cập nhật**: 2026-12-14 08:44 +07:00
+- **Đã xong**: Đã commit và đẩy tới fa00727: T16b–T16d, T20 messaging, T20b, T21 realtime (05d4ea6), T30 story và nội dung hết hạn (fa00727), check-keys cho messaging (2927f3c). CI PR #45 xanh. Chủ dự án duyệt D-053, D-054, D-059, D-060 kèm chỉnh sửa (D-062).
+- **Còn lại**: T40 thời khoá biểu (P4) chưa bắt đầu, Codex hết hạn mức tới 12:39 +07:00. Số quyết định tiếp theo D-066 (kiểm main trước). Chưa đo RSS realtime và p95 video dưới tải.
+- **Lệnh tiếp tục**: `codex exec ... resume 01a263eb-6531-76e0-be23-d98dab6fd0a7 -` với spec T40 (scratchpad `task-t40.md` của Claude).
+- **Cập nhật**: 2026-12-14 09:40 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex
