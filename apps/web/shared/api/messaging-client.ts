@@ -40,6 +40,13 @@ const message = z.object({
   text: z.string().nullable(),
   mediaId: z.string().nullable(),
   createdAt: time,
+  /** Ảnh xem một lần (T30): server luôn trả `mediaId: null` cho loại này. */
+  viewOnce: z.literal(true).nullish().catch(undefined),
+  /** Đề xuất bổ sung cho T30; thiếu thì web chỉ biết khi bấm mở. */
+  viewOnceState: z
+    .enum(['unopened', 'opened', 'expired'])
+    .optional()
+    .catch(undefined),
 });
 const conversationPage = z.object({
   items: z.array(conversation),
@@ -60,7 +67,12 @@ export type ChatMessage = z.output<typeof message>;
 export type ConversationState = Conversation['state'];
 export type SendInput =
   | { kind: 'text'; clientMessageId: string; text: string }
-  | { kind: 'image'; clientMessageId: string; mediaId: string };
+  | {
+      kind: 'image';
+      clientMessageId: string;
+      mediaId: string;
+      viewOnce?: true;
+    };
 
 export function createMessagingClient(
   request: typeof fetch,
@@ -114,6 +126,13 @@ export function createMessagingClient(
         one(id) + '/messages/' + segment(messageId) + '/image',
         z.object({ url: z.string() }),
         { signal },
+      ),
+    /** Mở ảnh xem một lần: lần đầu khoá theo phiên; đã mở hoặc hết hạn thì 404. */
+    openOnce: (id: string, messageId: string) =>
+      read(
+        one(id) + '/messages/' + segment(messageId) + '/open-once',
+        z.object({ url: z.string() }),
+        json({}),
       ),
     markReceipt: (id: string, receipt: { delivered?: number; seen?: number }) =>
       read(one(id) + '/receipts', empty, json(receipt)),

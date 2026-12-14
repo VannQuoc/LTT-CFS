@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { p1Client } from '@/features/auth';
 import type { PostItem } from '@/shared/api/p1-client';
+import { StoryStrip } from '@/features/stories';
 import { Button } from '@/shared/ui';
 import { PostList } from './post-list';
 
@@ -26,6 +27,7 @@ export function Feed() {
       <h1 id="feed-title" className="sr-only">
         Trang chủ
       </h1>
+      <StoryStrip />
       <Link href="/compose?type=confession" className="note-prompt">
         <span>Có điều gì muốn nói mà chưa dám?</span>
         <PencilSimpleLineIcon size={20} aria-hidden="true" />

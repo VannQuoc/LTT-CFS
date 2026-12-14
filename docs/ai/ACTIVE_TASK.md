@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-13 01:55 +07:00
 
 ## claude/project-thread-touma6
-- **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40 đến #44.
+- **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40 đến #47.
 - **Agent**: claude
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Trang khách cho link chia sẻ (F11), hộp thông báo trong app, cài đặt email thông báo và quyền riêng tư (F09), ảnh đại diện và ảnh bìa hồ sơ, giao diện nhắn tin theo T20, T20b và realtime T21.
-- **Tiêu chí xong**: Nút chia sẻ tạo link `/s/<token>`, khách mở được không cần đăng nhập, confession không có tác giả; chuông có số chưa đọc, trang `/notifications` đọc từng mục hoặc tất cả; hai trang cài đặt lưu ngay và chịu 409; Sửa hồ sơ tải ảnh qua Media (`avatar`, `cover`) và trang cá nhân hiện ảnh. Trường mới đều tùy chọn để chạy được với server cũ.
-- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử, thêm hộp thư `/messages` và khung chat `/messages/[id]`. Web lint, typecheck, test (121) đạt, `next build` đạt, `test:arch` và kit đạt; Playwright 390/1440 sáng/tối.
-- **Còn lại**: Nghiệm thu với backend thật khi PR #45 merge (realtime chưa thử với máy chủ WebSocket thật, chỉ có test với socket giả); avatar ở bài viết và thanh điều hướng; Web Push; SSR trang khách.
+- **Mục tiêu**: Giao diện T30: story (dải, trình xem, tạo, người đã xem, bạn thân, trả lời qua tin nhắn), ảnh xem một lần trong tin nhắn, bài tự xoá.
+- **Tiêu chí xong**: Dải story và mục Story ẩn khi tính năng tắt; trình xem đủ cử chỉ và phím; tạo story ảnh hoặc video có chữ phủ và người xem; tác giả xem danh sách người đã xem; trả lời và thả cảm xúc thành tin nhắn; gửi và mở ảnh xem một lần; chọn mức tự xoá khi đăng bài. Trường mới đều tùy chọn.
+- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử. Web lint, typecheck, test (133), `next build`, `test:arch` đạt; Playwright 390/1440 sáng/tối: 0 lỗi JS, 0 tràn ngang.
+- **Còn lại**: Nghiệm thu với backend thật khi T30 merge; backend thêm `author`, `profile`, `accounts`/`accountIds`, `mediaType`, `viewOnceState` và số giờ tự xoá công khai (đã đề xuất); vòng story trên avatar hồ sơ; cảnh báo nội dung nhạy cảm trước story.
 - **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`.
-- **Cập nhật**: 2026-12-14 08:30 +07:00
+- **Cập nhật**: 2026-12-14 11:40 +07:00
 
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).

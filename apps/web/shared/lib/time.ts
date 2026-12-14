@@ -20,3 +20,13 @@ export function relativeTime(iso: string, now = Date.now()) {
   if (hours < 168) return relative.format(-Math.floor(hours / 24), 'day');
   return dateFormat.format(time);
 }
+
+/** Thời gian còn lại tới mốc hết hạn, làm tròn xuống theo phút, giờ, ngày. */
+export function timeLeft(iso: string, now = Date.now()) {
+  const minutes = Math.floor((Date.parse(iso) - now) / 60_000);
+  if (minutes < 1) return 'sắp hết hạn';
+  if (minutes < 60) return 'còn ' + minutes + ' phút';
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return 'còn ' + hours + ' giờ';
+  return 'còn ' + Math.floor(hours / 24) + ' ngày';
+}

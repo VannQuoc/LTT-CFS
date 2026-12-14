@@ -39,6 +39,8 @@ const postFields = {
   mentions: z.array(mention).optional(),
   /** Trạng thái đã lưu theo người xem (T13d); thiếu khi server cũ hơn. */
   saved: z.boolean().optional(),
+  /** Bài tự xoá (T30): mốc hết hạn; bài ẩn danh có thể không trả. */
+  expiresAt: z.iso.datetime({ offset: true }).optional().catch(undefined),
 };
 // Confession luôn mất dữ liệu tác giả ngay khi parse, kể cả khi server gửi nhầm.
 const anonymousPost = z.object({
@@ -215,7 +217,11 @@ export type CreatePost = {
   body: string;
   anonymous: boolean;
   audience?: PostAudience;
+  /** Bài tự xoá (T30); số giờ của từng mức do registry quy định. */
+  expiry?: PostExpiry;
 };
+export const postExpiries = ['hour', 'day', 'three_days', 'week'] as const;
+export type PostExpiry = (typeof postExpiries)[number];
 export type CreateComment = {
   body: string;
   anonymous: boolean;
@@ -437,6 +443,16 @@ export function createP1Client(
       read(
         withQuery('/community/search/accounts', { q }),
         z.array(accountHit),
+        { signal },
+      ),
+    /** Bạn bè của phiên hiện tại (docs/api community, `/me/friends`). */
+    friends: (cursor?: string, signal?: AbortSignal) =>
+      read(
+        withQuery('/community/me/friends', { cursor }),
+        z.object({
+          items: z.array(accountHit),
+          nextCursor: z.string().nullable(),
+        }),
         { signal },
       ),
     /** Link khách xem không cần đăng nhập (F11); 404 khi nội dung không công khai. */

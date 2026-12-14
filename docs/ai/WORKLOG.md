@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-14 11:40 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Giao diện T30: story, ảnh xem một lần, bài tự xoá.
+- **Đã làm**: `story-client.ts` và dữ liệu thử; `features/stories` (dải story, trình xem `/stories/[id]`, tạo `/stories/new`, người đã xem, bạn thân, trả lời và cảm xúc); mục Story trong sheet Tạo; ảnh xem một lần trong khung chat (gửi, mở một lần); chọn mức tự xoá khi đăng bài và nhãn thời gian còn lại trên thẻ; tách `uploadMedia` dùng chung cho ảnh và video.
+- **Kiểm tra**: web lint/typecheck/test (133) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: bảng tin, trình xem, trả lời, tạo story, bạn thân, người đã xem, bài tự xoá, ảnh xem một lần: 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: D-067.
+- **Tiếp theo**: Nghiệm thu khi T30 merge; đọc các trường backend bổ sung.
+- **Rủi ro**: Nhánh backend đang dùng số D-065 cho T30, trùng số với web trên main; cần đổi số khi gộp.
+
 ## 2026-12-14 08:30 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Nối nhắn tin với T20b (tên, avatar, mở chat theo accountId) và realtime T21.
 - **Đã làm**: `realtime-client.ts`, `features/realtime` (kết nối, thứ tự pts, đồng bộ, xác thực lại, kết nối lại, provider trong layout app); khung chat nghe `msg.new`, `msg.recalled`, `receipt`, đang gõ, đang hoạt động; hộp thư tắt hỏi định kỳ khi `live`; tên và avatar người chat, tên người gửi trong nhóm; nút Nhắn tin trên hồ sơ; dữ liệu thử theo T20b.
@@ -227,10 +235,3 @@
 - **Kiểm tra**: Turbo 20/20 với pnpm 10.32.1 từ cache, kiến trúc, stack tĩnh và kit đạt. PostgreSQL 18.4 trên localhost đạt 53/53 với fixture thay phần khởi động Testcontainers. CLI đã build chạy đúng hai lần dưới role `community_app`. Python deploy đạt 17/17 test không ghi Git. Docker gặp EPERM. Git Bash gặp Win32 error 5 và thiếu ShellCheck.
 - **Quyết định**: D-041 ghi cách provision theo digest đã ký, seed lặp lại và quay lui về 0 replica.
 - **Tiếp theo**: Review, CI xác minh Docker, fixture ký tag và ShellCheck. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ lệnh trực tiếp.
-
-## 2026-12-05 02:54 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.6 sự kiện quyền và khoá người xem, truy vấn cho service.
-- **Đã làm**: Migration 0005, hai subject và publisher outbox, tuyến tính quyền và khoá người xem, test và tài liệu. Thay đổi chưa commit trên `5c84683`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 50/50 bằng fixture chỉ thay bước khởi động Testcontainers. Xác minh trigger giao `NOTIFY` khi commit. `check-nats.mjs` gặp `spawnSync docker EPERM`. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM.
-- **Quyết định**: D-040 ghi trigger, bộ đếm, tuyến `SERVICE` và phần cache hoãn cho consumer. Đã tra Context7 về trigger PostgreSQL 18.
-- **Tiếp theo**: Claude review. CI xác minh Docker. T12.7 cấp quyền publish và cấu hình consumer trên stream `EVENTS`. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ kết quả lệnh trực tiếp.

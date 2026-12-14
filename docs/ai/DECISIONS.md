@@ -501,3 +501,12 @@
 - **Vì sao**: Frame và trang đồng bộ không mang nội dung (docs/api/realtime.md); giữ đường hỏi định kỳ để chat vẫn chạy khi WebSocket bị chặn hay đang kết nối lại.
 - **Đừng đảo ngược khi**: Server chưa đẩy nội dung qua frame. Nhịp hỏi và nhịp `typing` phía client là tạm, không phải tham số vận hành; server vẫn giới hạn bằng `realtime.typing.intervalSeconds`.
 - **Nguồn**: docs/api/messaging.md, docs/api/realtime.md, packages/contracts messaging-wire.ts, realtime-wire.ts (nhánh backend PR #45, 05d4ea6).
+
+## D-067 · Story, ảnh xem một lần và bài tự xoá ở web
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Dải story trên đầu bảng tin và mục Story trong sheet Tạo chỉ hiện khi `GET /api/v1/stories` trả được; 404 nghĩa là `release.stories` đang tắt nên ẩn cả hai. Trình xem `/stories/[accountId]` toàn màn hình (chạm trái/phải, giữ để dừng, vuốt xuống, phím mũi tên, Esc), ảnh hiện 5 giây, video chạy theo độ dài tệp, xem hết thì sang người kế tiếp còn story chưa xem. `/stories/new` tải ảnh (nén WebP trên máy) hoặc MP4 nguyên tệp với purpose `story`, chữ phủ 4 kiểu và 3 nền, người xem Mọi người hoặc Bạn thân. Bạn thân chọn từ `/api/community/me/friends` và lưu bằng `accountIds`. Ảnh xem một lần chỉ có ở hội thoại trực tiếp đang hoạt động: bật nút số 1 rồi chọn ảnh, tải với purpose `view_once`; người nhận bấm mới gọi `open-once`, ảnh hiện trong hộp thoại toàn màn hình, đóng là không mở lại. Bài viết và confession có lựa chọn Tự xoá (`expiry`), thẻ bài hiện thời gian còn lại.
+- **Vì sao**: API T30 (docs/api/stories.md) không có tuyến đọc cờ tính năng cho người dùng nên dùng phản hồi 404 để ẩn lối vào. Story, người xem, bạn thân chỉ trả mã nên web đọc thêm các trường `author`, `profile`, `accounts`, `mediaType`, `viewOnceState` dạng tùy chọn, thiếu thì hiện tên chung hoặc đoán loại tệp. Bạn thân gửi `accountIds` vì danh sách bạn bè chỉ có mã tài khoản.
+- **Đừng đảo ngược khi**: Backend chưa thêm các trường trên (đã đề xuất cho T30). Nhịp 5 giây, ngưỡng giữ và vuốt của trình xem là nhịp phía client, không phải tham số vận hành. Nhãn mức tự xoá là mặc định của `content.post.expiryHours`; thay bằng số giờ của server khi có tuyến công khai.
+- **Nguồn**: docs/api/stories.md, packages/contracts story-wire.ts, messaging-wire.ts, p1-wire.ts (nhánh backend, fa00727), Plan 2 §8.6.
+
