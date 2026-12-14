@@ -61,6 +61,14 @@
 - **Tiếp theo**: Nghiệm thu với backend thật; màn Thầy cô và Bản đồ.
 - **Rủi ro**: Các tuyến T13c/F04a/F11 mới có trên nhánh backend, chưa vào main; feed chưa trả trạng thái đã lưu.
 
+## 2026-12-11 14:35 +07:00 · claude · claude/project-thread-jvl8wf
+- **Task**: Backend đi trước frontend sau khi PR #37 merge; mở PR #39.
+- **Đã làm**: Khởi động lại nhánh từ main (d9b288c). Commit T13b (672524e) sau khi sửa lỗi chặn làm lộ người viết confession (D-052), sửa check-nats (ce52e9f), T13c hashtag, bài đã lưu, tìm kiếm (0cda562), F04a+F11 hồ sơ, link công khai, lời mời (a080b82).
+- **Kiểm tra**: Codex: T13b 620 unit, tích hợp 89/89; T13c 706 unit, tích hợp Content 25, Community 59, Campus 4; F04a 709 unit, 139 ca PostgreSQL. CI PR #39 xanh ở ce52e9f.
+- **Quyết định**: D-051, D-052 chủ dự án đã duyệt; D-053, D-054 chờ duyệt.
+- **Tiếp theo**: Resume Codex cho T15d sau 18:02 (lệnh trong ACTIVE_TASK).
+- **Rủi ro**: T15d dở dang chưa commit; auto mode chặn `--force-with-lease`, sau khi PR merge thì khởi động lại nhánh từ origin/main để đẩy fast-forward.
+
 ## 2026-12-07 23:10 +07:00 · claude · claude/project-thread-jvl8wf
 - **Task**: Campus C1 cho bản ra mắt sớm theo yêu cầu chủ dự án.
 - **Đã làm**: Codex dựng service campus (f3f7fbd). Claude review ẩn danh của đánh giá giáo viên, sửa check-keys đòi khoá ký media không tồn tại (9ecef8e), sửa mặt nạ quyền community thiếu bit MODERATE_PLACES (8ea93a7).
@@ -223,10 +231,3 @@
 - **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 28/28 bằng fixture thay bước khởi động Testcontainers. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
 - **Quyết định**: D-037 ghi registry vai trò và không gian, băm mã mời và quy tắc duyệt thành viên trường. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
 - **Tiếp theo**: Review T12.3 và chạy Testcontainers trên CI. Proxy Gateway thuộc T12.7.
-
-## 2026-12-04 22:06 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.2 tài khoản, hồ sơ và người quản lý trang Community.
-- **Đã làm**: Migration 0001, registry loại tài khoản, giữ handle cũ, quản lý trang, chín tuyến nội bộ, năm khóa cấu hình và tài liệu. Thay đổi chưa commit trên `8ab87ea`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và kiểm tra ma trận nội bộ đạt. PostgreSQL 18.4 cục bộ đạt 18/18 với fixture thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
-- **Quyết định**: D-036 ghi cách tạo tài khoản cá nhân khi dùng lần đầu, giữ handle cũ theo config và giới hạn xác minh UUID người quản lý.
-- **Tiếp theo**: Review T12.2, xác minh Testcontainers trên CI. Proxy Gateway và triển khai ở T12.7.

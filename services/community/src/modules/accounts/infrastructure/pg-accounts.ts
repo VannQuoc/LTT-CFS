@@ -8,7 +8,9 @@ import type {
   Manager,
   PageInput,
   ProfileUpdate,
+  ProfileMedia,
   PublicAccount,
+  SocialLink,
 } from '../application/accounts.js';
 import { capabilities } from '../domain/account-types.js';
 import type { AccountType } from '../domain/account-types.js';
@@ -17,6 +19,23 @@ import type { ManagerRole } from '../domain/page-managers.js';
 const publicColumns = sql`id, type, handle, display_name AS "displayName", bio, school_id AS "schoolId"`;
 const privateColumns = sql`${publicColumns},
   to_char(handle_changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "handleChangedAt"`;
+
+async function linksFor(db: DbSession, account: Account | undefined) {
+  if (!account) return account;
+  const links = await db.execute<SocialLink>(sql`
+    SELECT platform, url, visible FROM profile_social_links
+    WHERE account_id = ${account.id} ORDER BY position
+  `);
+  const [media] = await db.execute<ProfileMedia>(sql`
+    SELECT avatar_media_id AS "avatarMediaId", banner_media_id AS "bannerMediaId"
+    FROM account_profile_media WHERE account_id = ${account.id}
+  `);
+  return {
+    ...account,
+    ...media,
+    ...(links.length && { socialLinks: [...links] }),
+  };
+}
 
 function isUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -91,6 +110,31 @@ class PgAccountTransaction implements AccountTransaction {
     input: ProfileUpdate,
     reserveDays: number,
   ) {
+    const { avatarMediaId, bannerMediaId } = input;
+    if (avatarMediaId !== undefined || bannerMediaId !== undefined) {
+      await this.#db.execute(sql`
+        INSERT INTO account_profile_media (account_id, avatar_media_id, banner_media_id)
+        VALUES (${account.id}, ${avatarMediaId ?? null}, ${bannerMediaId ?? null})
+        ON CONFLICT (account_id) DO UPDATE SET
+          avatar_media_id = ${avatarMediaId === undefined ? sql`account_profile_media.avatar_media_id` : sql`excluded.avatar_media_id`},
+          banner_media_id = ${bannerMediaId === undefined ? sql`account_profile_media.banner_media_id` : sql`excluded.banner_media_id`}
+      `);
+    }
+    if (input.socialLinks) {
+      await this.#db.execute(
+        sql`DELETE FROM profile_social_links WHERE account_id = ${account.id}`,
+      );
+      if (input.socialLinks.length) {
+        const rows = input.socialLinks.map(
+          ({ platform, url, visible }, position) =>
+            sql`(${account.id}, ${position}, ${platform}, ${url}, ${visible})`,
+        );
+        await this.#db.execute(sql`
+          INSERT INTO profile_social_links (account_id, position, platform, url, visible)
+          VALUES ${sql.join(rows, sql`, `)}
+        `);
+      }
+    }
     const handle = input.handle ?? account.handle;
     const schoolId =
       input.schoolId === undefined ? account.schoolId : input.schoolId;
@@ -114,7 +158,7 @@ class PgAccountTransaction implements AccountTransaction {
         handle_changed_at = ${changedAt}, updated_at = clock_timestamp()
       WHERE id = ${account.id} RETURNING ${privateColumns}
     `);
-    return row!;
+    return (await linksFor(this.#db, row))!;
   }
 
   async insertPage(input: PageInput) {
@@ -183,7 +227,7 @@ export class PgAccounts implements AccountStore {
     const [row] = await this.#db.execute<Account>(sql`
       SELECT ${privateColumns} FROM accounts WHERE type = 'personal' AND user_id = ${userId}
     `);
-    return row;
+    return linksFor(this.#db, row);
   }
 
   async tryCreateMine(userId: string, handle: string) {

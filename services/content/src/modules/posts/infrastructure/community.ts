@@ -17,7 +17,10 @@ export type ManagerLookup = (
   requestId: string,
 ) => Promise<ReturnType<typeof managerPermissionResult.parse>['manager']>;
 
-export function createManagerLookup(options: Options): ManagerLookup {
+export function createManagerLookup(
+  options: Options,
+  timeoutMs: () => number,
+): ManagerLookup {
   const route = communityRoutes.managerPermission;
   const sign = createServiceTokenSigner('content', options.SERVICE_SIGNING_KEY);
   return async (userId, accountId, requestId) => {
@@ -38,7 +41,7 @@ export function createManagerLookup(options: Options): ManagerLookup {
       method: route.method,
       headers,
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
     if (!response.ok) {
       await response.body?.cancel();

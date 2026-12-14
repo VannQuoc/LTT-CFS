@@ -26,6 +26,7 @@ type PasswordResetPolicy = {
   ttlMinutes: () => number;
   requestLimit: () => RequestLimit;
   resendSeconds: () => number;
+  accountMaxRequests: () => number;
   turnstileEnabled: () => boolean;
   password: () => PasswordPolicy;
 };
@@ -79,7 +80,7 @@ export class PasswordReset {
     if (
       email &&
       (await this.limits.take('password_reset', `account:${email}`, {
-        maxRequests: 1,
+        maxRequests: this.policy.accountMaxRequests(),
         windowSeconds: this.policy.resendSeconds(),
       }))
     )

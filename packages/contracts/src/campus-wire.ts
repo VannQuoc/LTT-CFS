@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { placeSearchResults, searchQuery } from './search-wire.js';
 import { mediaEvidenceResult } from './media-wire.js';
 import type { PermissionName } from './permissions.js';
 
@@ -29,18 +30,28 @@ const teacher = campusTeacherDraft.extend({
   rating: z.number().nullable(),
 });
 const reviewsInput = z.strictObject({
-  anonymous: z.boolean(),
+  anonymous: z.boolean().default(true),
   scores,
   body: text,
 });
-const review = reviewsInput
+const reviewFields = reviewsInput
   .extend({
     id: z.uuidv4(),
     version: z.int().positive(),
     publishedAt: z.iso.datetime(),
+    mine: z.boolean().optional(),
+    reviewerDisplayName: text.optional(),
     authorId: uuid.optional(),
   })
-  .refine((row) => row.anonymous === (row.authorId === undefined));
+  .refine(
+    (row) =>
+      !row.anonymous ||
+      (row.authorId === undefined && row.reviewerDisplayName === undefined),
+  );
+// Giữ kiểu cũ tùy chọn trong hợp đồng khi cập nhật Gateway trước Campus.
+const review = reviewFields.transform(
+  ({ authorId: _legacyAuthorId, ...row }): z.output<typeof reviewFields> => row,
+);
 const teacherDetail = teacher.extend({
   criteria: z.array(z.string()),
   scoreMin: z.number(),
@@ -63,10 +74,22 @@ const label = z.strictObject({
     }),
   ]),
 });
+export const campusPlaceScorePolicy = z.strictObject({
+  step: z.int().positive(),
+  aggregate: z.literal('arithmetic_mean'),
+  rounding: z.literal('half_up'),
+  decimals: z.int().min(0).max(3),
+  minReviewCount: z.int().positive(),
+});
+export const campusPlaceScoreScale = campusPlaceScorePolicy.extend({
+  min: z.int().nonnegative(),
+  max: z.int().positive(),
+});
 const map = z.strictObject({
   viewport: campusBounds.nullable(),
   categories: z.array(category.extend({ id: uuid })),
   labels: z.array(label.extend({ id: uuid })),
+  scoreScale: campusPlaceScoreScale.optional(),
 });
 export const campusPlaceDraft = z
   .strictObject({
@@ -91,6 +114,7 @@ const place = campusPlaceDraft.safeExtend({
 const placeReview = z.strictObject({ rating: z.int(), body: text });
 const placeDetail = place.safeExtend({
   reviews: z.array(placeReview.extend({ authorId: uuid })),
+  scoreScale: campusPlaceScoreScale.optional(),
 });
 export const campusPlaceSearch = z
   .strictObject({
@@ -182,6 +206,15 @@ const admin = 'MANAGE_CAMPUS_DATA';
 const moderator = 'MODERATE_PLACES';
 const view = 'VIEW_SPACE';
 export const campusRoutes = {
+  searchPlaceNames: route(
+    'GET',
+    '/search/places',
+    view,
+    school,
+    searchQuery,
+    empty,
+    placeSearchResults,
+  ),
   teachers: route(
     'GET',
     '/teachers',

@@ -15,6 +15,9 @@
     "evt.moderation.case.opened.v1",
     "evt.moderation.case.closed.v1",
     "evt.campus.place.media.published.v1",
-    "evt.campus.place.media.removed.v1"
+    "evt.campus.place.media.removed.v1",
+    "evt.messaging.message.sent.v1",
+    "evt.messaging.message.recalled.v1",
+    "evt.messaging.message.purged.v1"
   ]
 }

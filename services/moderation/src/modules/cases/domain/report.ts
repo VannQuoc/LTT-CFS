@@ -16,5 +16,6 @@ export interface ModerationReport {
   targetId: string;
   version: number;
   reason: ModerationReason;
+  ruleId?: string | undefined;
   note?: string | undefined;
 }

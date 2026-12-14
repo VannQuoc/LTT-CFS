@@ -53,6 +53,13 @@ class SignedManifestTest(unittest.TestCase):
     def test_requires_stateless_digests_without_database_schema(self):
         data = manifest("2")
         self.assertEqual(validate(data, REGISTRY), data)
+        without_realtime = copy.deepcopy(data)
+        del without_realtime["images"]["realtime"]
+        self.assertEqual(validate(without_realtime, REGISTRY), without_realtime)
+        invalid = copy.deepcopy(data)
+        invalid["target_schema"]["realtime"] = "1" * 64
+        with self.assertRaisesRegex(Refused, "Invalid schema fingerprints"):
+            validate(invalid, REGISTRY)
         for service in ("gateway", "web"):
             with self.subTest(service=service):
                 incomplete = copy.deepcopy(data)
@@ -61,8 +68,9 @@ class SignedManifestTest(unittest.TestCase):
                     validate(incomplete, REGISTRY)
 
     def test_optional_services_match_their_own_schema_inventory(self):
-        for absent in ((), ("campus",), ("media",), ("notification",), ("moderation",), ("community",), ("content",),
-                       ("content", "community", "moderation", "notification", "media", "campus")):
+        for absent in ((), ("messaging",), ("campus",), ("media",), ("notification",), ("moderation",),
+                       ("community",), ("content",),
+                       ("content", "community", "moderation", "notification", "media", "campus", "messaging")):
             with self.subTest(absent=absent):
                 data = manifest("2")
                 for service in absent:
@@ -228,11 +236,13 @@ class DeploymentTest(unittest.TestCase):
 
     def test_add_community_then_rollback_in_reverse_order(self):
         for data in (self.old["manifest"], self.new["manifest"]):
+            del data["images"]["realtime"]
             for field in ("images", "source_schema", "target_schema"):
                 del data[field]["moderation"]
                 del data[field]["notification"]
                 del data[field]["media"]
                 del data[field]["campus"]
+                del data[field]["messaging"]
         for field in ("images", "source_schema", "target_schema"):
             del self.old["manifest"][field]["community"]
         self.deploy.save()
@@ -262,6 +272,16 @@ class DeploymentTest(unittest.TestCase):
         self.swarm.stop_content.assert_not_called()
         self.swarm.migrate.assert_not_called()
         self.assertEqual(schemas["community"], data["target_schema"]["community"])
+
+    def test_provision_stateless_realtime_and_rollback(self):
+        del self.old["manifest"]["images"]["realtime"]
+        self.deploy.save()
+        self.swarm.replicas.return_value = 0
+        self.deploy.apply(self.new)
+        self.swarm.update.assert_any_call("realtime", self.new["manifest"]["images"]["realtime"])
+        self.swarm.migrate.assert_not_called()
+        self.deploy.rollback(manual=True)
+        self.swarm.stop_realtime.assert_called_once_with()
 
     def test_preinstalled_community_requires_signed_digest_and_target_schema(self):
         for field in ("images", "source_schema", "target_schema"):

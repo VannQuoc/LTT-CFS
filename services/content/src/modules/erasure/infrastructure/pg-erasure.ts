@@ -62,6 +62,7 @@ export async function eraseUser(
     );
     await tx.execute(sql`DELETE FROM reactions WHERE user_id = ${userId}`);
     await lockMentionRecipient(tx, userId);
+    await tx.execute(sql`DELETE FROM saved_posts WHERE user_id = ${userId}`);
     await tx.execute(
       sql`INSERT INTO erased_mention_recipients (user_id) VALUES (${userId}) ON CONFLICT DO NOTHING`,
     );

@@ -85,10 +85,20 @@ function fixture() {
       maxBytes: () => 1_048_576,
       signedSeconds: () => 3600,
       orphanHours: () => 24,
+      sweepBatchSize: () => 100,
+      expiredGraceMinutes: () => 60,
       moderatedDays: () => 180,
       timeoutSeconds: () => 20,
       pixels: () => 40_000_000,
       edge: () => 1600,
+      blurhash: () => ({ previewEdge: 32, componentsX: 4, componentsY: 3 }),
+      webp: () => ({ quality: 80, alphaQuality: 100, effort: 4 }),
+      native: () => ({
+        threads: 1,
+        cacheMemoryMiB: 0,
+        cacheFiles: 0,
+        cacheItems: 0,
+      }),
       retryMs: () => 10_000,
       scannerEnabled: () => false,
     },
@@ -143,6 +153,56 @@ it('từ chối phiếu của chủ khác và sai dung lượng, ghi ETag đúng
   await run();
   expect((await media.asset(owner, id)).state).toBe('rejected');
   expect(buckets.private.size).toBe(0);
+});
+
+it('giữ avatar và ảnh bìa đúng mục đích của chính chủ', async () => {
+  const { media, owner, buckets, run } = fixture();
+  const assets: string[] = [];
+  for (const purpose of ['avatar', 'cover'] as const) {
+    const ticket = await media.ticket(owner, {
+      purpose,
+      bytes: png.byteLength,
+      type: 'image/png',
+    });
+    buckets.private.set(new URL(ticket.url).pathname.slice(1), png);
+    await media.complete(owner, ticket.id);
+    assets.push(ticket.id);
+  }
+  await run();
+  const [avatarMediaId, bannerMediaId] = assets;
+  const outsider = randomUUID();
+  expect(
+    await media.reserveProfile({
+      ownerId: outsider,
+      avatarMediaId,
+      bannerMediaId,
+    }),
+  ).toBe(false);
+  expect(
+    await media.reserveProfile({
+      ownerId: owner,
+      avatarMediaId: bannerMediaId,
+    }),
+  ).toBe(false);
+  expect(
+    await media.reserveProfile({
+      ownerId: owner,
+      avatarMediaId,
+      bannerMediaId,
+    }),
+  ).toBe(true);
+  expect(
+    await media.reserveProfile({
+      ownerId: owner,
+      avatarMediaId,
+      bannerMediaId,
+    }),
+  ).toBe(true);
+  const avatar = await media.asset(outsider, avatarMediaId!);
+  expect(avatar.variants[0]?.url).toMatch(
+    /^https:\/\/cdn\.example\/profiles\//u,
+  );
+  await run();
 });
 
 it('xử lý tuần tự và chỉ giữ bản WebP', async () => {

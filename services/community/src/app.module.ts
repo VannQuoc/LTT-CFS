@@ -20,6 +20,10 @@ import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import type { env } from './env.js';
 import { communityEventSender } from './change-events.js';
 import {
+  grantSignupSchool,
+  signupSchoolConsumer,
+} from './modules/groups/infrastructure/signup-school-grants.js';
+import {
   registerAccountRoutes,
   registerManagerPermissionRoute,
 } from './modules/accounts/http/routes.js';
@@ -29,9 +33,13 @@ import {
   findManagerPermission,
   PgAccounts,
 } from './modules/accounts/infrastructure/pg-accounts.js';
+import { PgProfiles } from './modules/accounts/infrastructure/pg-profiles.js';
+import { registerGuestShares } from './modules/accounts/http/guest-shares.js';
+import { guestShares } from './modules/accounts/infrastructure/pg-guest-shares.js';
 import { capabilities } from './modules/accounts/domain/account-types.js';
 import { Groups } from './modules/groups/application/groups.js';
 import { registerGroupRoutes } from './modules/groups/http/routes.js';
+import { registerMembershipRoutes } from './modules/groups/http/memberships.js';
 import { PgGroups } from './modules/groups/infrastructure/pg-groups.js';
 import { Management } from './modules/management/application/management.js';
 import { registerManagementRoutes } from './modules/management/http/routes.js';
@@ -42,10 +50,14 @@ import type { RelationLimit } from './modules/relations/application/relations.js
 import { registerRelationRoutes } from './modules/relations/http/routes.js';
 import { PgRelations } from './modules/relations/infrastructure/pg-relations.js';
 import { registerMentionLookup } from './modules/relations/http/mention-lookup.js';
+import { registerMessagingPeers } from './modules/relations/http/messaging-peers.js';
 import { registerNotificationRecipientRoute } from './modules/relations/http/notification-recipient.js';
 import { registerAudienceRoutes } from './modules/audience/http/routes.js';
 import { PgAudience } from './modules/audience/infrastructure/pg-audience.js';
 import { registerPermissionRoutes } from './modules/permissions/http/routes.js';
+import { registerSearchRoutes } from './modules/search/http/routes.js';
+import { communitySearch } from './modules/search/infrastructure/pg-search.js';
+import { communityRoute } from './internal-route.js';
 import { PgPermissionSnapshots } from './modules/permissions/infrastructure/pg-permissions.js';
 
 import {
@@ -70,6 +82,7 @@ export function createCommunityService(
     },
   );
   let consumer: Promise<void> | undefined;
+  let signupSchoolWorker: Promise<void> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
   let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
@@ -114,11 +127,42 @@ export function createCommunityService(
         issuer: 'identity',
         audience: 'ltt',
       });
-      const accounts = new Accounts(new PgAccounts(database), () =>
-        generateHandle(randomBytes),
+      const accounts = new Accounts(
+        new PgAccounts(database),
+        () => generateHandle(randomBytes),
+        () => settings.get('community.handle.creationAttempts'),
+      );
+      const profiles = new PgProfiles(
+        database,
+        async (userId) => {
+          if (!userPreferences) return;
+          const preferences = await userPreferences(userId);
+          const profile = settingsRegistry['privacy.profileVisibility'];
+          const links = settingsRegistry['privacy.socialLinksVisibility'];
+          const visibility = profile.schema.safeParse(
+            preferences?.['privacy.profileVisibility'] ?? profile.default,
+          );
+          const socialLinks = links.schema.safeParse(
+            preferences?.['privacy.socialLinksVisibility'] ?? links.default,
+          );
+          if (visibility.success && socialLinks.success)
+            return {
+              visibility: visibility.data,
+              socialLinks: socialLinks.data,
+            };
+        },
+        () => settings.get('profile.socialLinks'),
+      );
+      registerGuestShares(
+        server,
+        { verifyAccess, verifyService },
+        guestShares(database),
+        profiles,
+        () => settings.get('web.guest.shareTtlHours'),
       );
       registerAccountRoutes(server, {
         accounts,
+        profiles,
         verifyService,
         verifyAccess,
         limits: () => ({
@@ -129,10 +173,25 @@ export function createCommunityService(
           ),
           bioMaxLength: settings.get('community.profile.bioMaxLength'),
           maxManagers: settings.get('community.account.maxManagers'),
+          ...(settings.get('profile.socialLinks') && {
+            socialLinks: {
+              max: settings.get('profile.socialLinks.max'),
+              hosts: settings.get('profile.socialLinks.hosts'),
+            },
+          }),
         }),
       });
       const groups = new Groups(
-        new PgGroups(database),
+        new PgGroups(database, () => ({
+          names: settings.get('community.group.spaceNames'),
+          roles: settings.get('community.group.rolePresets'),
+          discovery: {
+            discoverability: settings.get(
+              'community.group.defaultDiscoverability',
+            ),
+            joinPolicy: settings.get('community.group.defaultJoinPolicy'),
+          },
+        })),
         settings,
         async (actor) => {
           const account = await accounts.getOrCreateMine(
@@ -143,6 +202,12 @@ export function createCommunityService(
         },
       );
       registerGroupRoutes(server, { groups, verifyService, verifyAccess });
+      registerMembershipRoutes(
+        server,
+        database,
+        { verifyService, verifyAccess },
+        () => settings.get('community.group.pageSize'),
+      );
       const management = new Management(
         new PgManagement(database),
         settings,
@@ -177,8 +242,42 @@ export function createCommunityService(
         new PgPermissionSnapshots(database),
         verifyService,
       );
-      registerAudienceRoutes(server, new PgAudience(database), verifyService);
-      registerMentionLookup(server, database, verifyService);
+      const audience = new PgAudience(database);
+      registerAudienceRoutes(server, audience, verifyService);
+      registerSearchRoutes(
+        communityRoute(server, { verifyService, verifyAccess }),
+        communitySearch(
+          database,
+          audience,
+          async (id) => {
+            const key = 'privacy.searchable';
+            const definition = settingsRegistry[key];
+            if (!userPreferences) return definition.failClosedValue ?? false;
+            const values = await userPreferences(id);
+            const parsed = definition.schema.safeParse(
+              values && Object.hasOwn(values, key)
+                ? values[key]
+                : definition.default,
+            );
+            return parsed.success
+              ? parsed.data
+              : (definition.failClosedValue ?? false);
+          },
+          () => settings.get('community.search.maxCandidates'),
+        ),
+        () => settings.get('content.search.maxResults'),
+      );
+      registerMessagingPeers(
+        server,
+        database,
+        verifyService,
+        () => settings.get('messaging.conversation.limits'),
+        () => settings.get('realtime.presence.maxSubscriptions'),
+      );
+      registerMentionLookup(server, database, verifyService, (userId) => {
+        if (!userPreferences) throw new Error('Chưa kết nối uprefs.');
+        return userPreferences(userId);
+      });
       registerNotificationRecipientRoute(server, database, verifyService);
     },
     async initialize() {
@@ -215,6 +314,18 @@ export function createCommunityService(
         failed,
         handle: (event) => eraseUser(database, event),
       });
+      signupSchoolWorker = runDurableConsumer(connection, {
+        signal: controller.signal,
+        name: signupSchoolConsumer,
+        timeout: options.STARTUP_TIMEOUT_MS,
+        maxDeliver: options.CONSUMER_MAX_DELIVER,
+        retryMs: options.CONSUMER_RETRY_MS,
+        failed,
+        handle: (event) => grantSignupSchool(database, event),
+      }).catch(() => {
+        workerStopped = true;
+        failed();
+      });
       outbox = runOutbox(database, {
         signal: controller.signal,
         batchSize: options.OUTBOX_BATCH_SIZE,
@@ -242,7 +353,7 @@ export function createCommunityService(
     },
     async stop() {
       controller.abort();
-      await Promise.all([outbox, consumer]);
+      await Promise.all([outbox, consumer, signupSchoolWorker]);
       await exportWorker;
       settings.stop();
     },

@@ -7,6 +7,7 @@ import {
   campusModerationRoutes,
   moderationEvidence,
   moderationHoldResult,
+  moderationReason,
   moderationRoutes,
   moderationNotificationRoute,
   appealNotificationRoute,
@@ -29,7 +30,11 @@ import { ModerationFailure, requireCase } from '../infrastructure/failure.js';
 import { PgCases, scopeOf } from '../infrastructure/pg-cases.js';
 import type { CaseRow, Effects } from '../infrastructure/pg-cases.js';
 import type { PgReports } from '../infrastructure/pg-reports.js';
-import type { Actor, createUpstream } from '../infrastructure/upstream.js';
+import type {
+  Actor,
+  Scope,
+  createUpstream,
+} from '../infrastructure/upstream.js';
 import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
 
@@ -215,15 +220,28 @@ export function registerModerationRoutes(
     },
   });
   const get = settings.get.bind(settings);
+  function rulesForSchool(schoolId: string | null) {
+    return get('moderation.rules', schoolId ? { school: schoolId } : {})
+      .filter(({ active }) => active)
+      .sort(
+        (left, right) =>
+          left.order - right.order || left.id.localeCompare(right.id),
+      );
+  }
   function cases() {
-    return new PgCases(database, {
-      claim: get('moderation.queue.claimMinutes'),
-      page: get('moderation.queue.pageSize'),
-      urgent: get('moderation.queue.urgentMinutes'),
-      high: get('moderation.queue.highMinutes'),
-      normal: get('moderation.queue.normalMinutes'),
-      appeal: get('moderation.appealDays'),
-    });
+    return new PgCases(
+      database,
+      {
+        claim: get('moderation.queue.claimMinutes'),
+        page: get('moderation.queue.pageSize'),
+        urgent: get('moderation.queue.urgentMinutes'),
+        urgentGuidance: get('moderation.queue.urgentGuidance'),
+        high: get('moderation.queue.highMinutes'),
+        normal: get('moderation.queue.normalMinutes'),
+        appeal: get('moderation.appealDays'),
+      },
+      rulesForSchool,
+    );
   }
 
   function register<P, Q, B, R>(
@@ -304,6 +322,33 @@ export function registerModerationRoutes(
     return current;
   }
 
+  async function schoolFor(actor: Actor, scope: Scope | undefined) {
+    if (!scope || scope.tier === 'platform') return null;
+    if (scope.tier === 'school') return scope.scopeId;
+    return (
+      (await actor.permissions(actor.userId, scope.scopeId))?.scope?.schoolId ??
+      null
+    );
+  }
+
+  register(moderationRoutes.rules, async (actor, _params, query) => {
+    if ('caseId' in query) return cases().caseRules(actor, query.caseId);
+    if ('targetType' in query) {
+      const current = await inspect(actor, query);
+      requireCase(current?.visible, 'p1.not_found');
+      return { items: rulesForSchool(await schoolFor(actor, current.scope)) };
+    }
+    if (query.tier === 'group') {
+      const allowed =
+        (await actor.allowed(query, 'MANAGE_POSTS')) ||
+        (await actor.allowed(query, 'MANAGE_COMMENTS'));
+      requireCase(allowed, 'p1.forbidden');
+    } else {
+      await actor.authorize(query, 'MODERATE_REPORTS');
+    }
+    return { items: rulesForSchool(await schoolFor(actor, query)) };
+  });
+
   register(moderationRoutes.version, async (actor, _params, target) => {
     const current = await inspect(actor, target);
     requireCase(current?.visible, 'p1.not_found');
@@ -324,15 +369,18 @@ export function registerModerationRoutes(
       );
       target.targetId = current.canonicalId;
     }
-    let schoolId: string | null = null;
-    if (current?.scope.tier === 'group') {
-      schoolId =
-        (await actor.permissions(actor.userId, current.scope.scopeId))?.scope
-          ?.schoolId ?? null;
+    const schoolId = await schoolFor(actor, current?.scope);
+    if (input.ruleId !== undefined) {
+      requireCase(current?.visible, 'p1.not_found');
+      requireCase(
+        rulesForSchool(schoolId).some(({ id }) => id === input.ruleId),
+        'p1.invalid_request',
+      );
     }
+    const category = moderationReason.safeParse(input.ruleId);
     const result = await reports.submit(
       actor.userId,
-      { ...input, ...target },
+      { ...input, ...target, reason: category.data ?? input.reason ?? 'other' },
       {
         count: get('moderation.report.maxPerWindow'),
         windowMinutes: get('moderation.report.windowMinutes'),

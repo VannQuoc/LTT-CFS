@@ -28,6 +28,7 @@ Dùng `version: 0` khi chưa từng ghi đè. Dòng đã reset vẫn có phiên 
 - `PUT /api/settings/me/preferences` nhận `{ version, values }` và thay toàn bộ ghi đè cá nhân. Bỏ khoá khỏi `values` để trở về mặc định hoặc kế thừa. Khi gửi trong ngữ cảnh trường hoặc nhóm, đặt giá trị mới cho khoá đang bị khoá trả `409 p1.conflict`. Cài đặt lưu theo người dùng và có thể có giá trị hiệu lực khác nhau theo không gian. Tuỳ chỉnh giao diện của Identity tiếp tục dùng API riêng.
 - Settings đồng bộ một khoá `uprefs` cho mỗi người dùng trước khi trả thành công cho yêu cầu ghi. Nếu KV lỗi, outbox tiếp tục đồng bộ phiên bản đã lưu. Thay đổi cá nhân phát `settings.value.changed.v1` với bucket `uprefs` và ID người dùng sau khi đồng bộ, không đưa giá trị cá nhân vào lịch sử hay sự kiện. Community đọc cài đặt quyền riêng tư theo khoá và coi tài khoản là riêng tư khi đọc thất bại.
 - Khi nhận sự kiện xoá tài khoản, Settings xoá dòng cài đặt và dữ liệu của khoá KV, chống tái tạo từ lần đồng bộ trễ và phát `settings.user.erasure.completed.v1` qua outbox. Lịch sử quản trị tiếp tục giữ ID tác nhân.
+- Ví dụ cài đặt email theo loại, giờ yên lặng và khoá quyền riêng tư nằm trong [API email thông báo và F09](notification-email.md).
 
 ## Vận hành từ P0
 

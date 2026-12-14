@@ -1,4 +1,5 @@
 import {
+  campusReviewerNamesResult,
   communityRoutes,
   hasPermission,
   internalRoutes,
@@ -24,6 +25,8 @@ import { requireCampus } from '../application/failure.js';
 export function createUpstream(
   options: ReturnType<typeof env.read>,
   keyFor: ServiceTokenKeySource,
+  timeoutMs: () => number,
+  reviewerBatchSize: () => number,
 ) {
   const sign = createServiceTokenSigner('campus', options.SERVICE_SIGNING_KEY);
   const verifyService = createServiceTokenVerifier('campus', keyFor);
@@ -32,6 +35,47 @@ export function createUpstream(
     issuer: 'identity',
     audience: 'ltt',
   });
+
+  async function reviewerNames(schoolId: string, userIds: readonly string[]) {
+    const route = communityRoutes.campusReviewerNames;
+    requireCampus(
+      internalRoutes.allows(route.target, route, 'campus'),
+      'p1.unavailable',
+    );
+    const names = new Map<string, string>();
+    const ids = [...new Set(userIds)];
+    const batch = reviewerBatchSize();
+    for (let offset = 0; offset < ids.length; offset += batch) {
+      const response = await fetch(
+        new URL(
+          route.path,
+          options.COMMUNITY_ORIGIN ?? 'http://community:3000',
+        ),
+        {
+          method: route.method,
+          headers: {
+            'x-service-token': sign(route.target),
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            schoolId,
+            userIds: ids.slice(offset, offset + batch),
+          }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeoutMs()),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        requireCampus(false, 'p1.unavailable');
+      }
+      for (const { userId, displayName } of campusReviewerNamesResult.parse(
+        await response.json(),
+      ).names)
+        names.set(userId, displayName);
+    }
+    return names;
+  }
 
   async function permissions(
     userId: string,
@@ -62,7 +106,7 @@ export function createUpstream(
         ...(trace.tracestate && { tracestate: trace.tracestate }),
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs()),
     });
     if (!result.ok) {
       await result.body?.cancel();
@@ -96,7 +140,7 @@ export function createUpstream(
           'content-type': 'application/json',
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs()),
       },
     );
     if (!response.ok) {
@@ -162,7 +206,7 @@ export function createUpstream(
             hasScopedStaffPermission: true,
             sensitive: true,
           }),
-          signal: AbortSignal.timeout(options.STARTUP_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs()),
         },
       );
       if (!response.ok) {
@@ -184,6 +228,7 @@ export function createUpstream(
     verifyService,
     authenticate,
     permissions,
+    reviewerNames,
     reservePhotos,
     loadPhotos,
   };

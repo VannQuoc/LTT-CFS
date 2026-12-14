@@ -7,6 +7,7 @@ import {
   managerPermissionResult,
   permissionsChangedPayload,
   permissionResult,
+  settingsRegistry,
 } from '@ltt/contracts';
 import type { createNatsConnector } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
@@ -18,12 +19,14 @@ type Scope =
 function boundedCache<S extends Scope, T>(
   ttlMs: () => number,
   maxEntries: () => number,
+  refreshAttempts: () => number,
 ) {
   const entries = new Map<string, { scope: S; value: T; expiresAt: number }>();
   let generation = 0;
   return {
     async read(key: string, scope: S, load: () => Promise<T>) {
-      for (let attempt = 0; attempt < 2; attempt++) {
+      const maxAttempts = refreshAttempts();
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const now = performance.now();
         const cached = entries.get(key);
         if (cached && cached.expiresAt > now) return cached.value;
@@ -77,19 +80,22 @@ export function createPermissionCache({
   call,
   ttlMs,
   maxEntries,
+  refreshAttempts = () =>
+    settingsRegistry['community.permissions.gatewayRefreshAttempts'].default,
 }: {
   call: ReturnType<typeof createInternalHttp>;
   ttlMs(): number;
   maxEntries(): number;
+  refreshAttempts?(): number;
 }) {
   const managers = boundedCache<
     { userId: string; accountId: string },
     ReturnType<typeof managerPermissionResult.parse>['manager']
-  >(ttlMs, maxEntries);
+  >(ttlMs, maxEntries, refreshAttempts);
   const spaces = boundedCache<
     { userId: string; groupId: string; spaceId: string },
     ReturnType<typeof permissionResult.parse> | null
-  >(ttlMs, maxEntries);
+  >(ttlMs, maxEntries, refreshAttempts);
 
   return {
     manager(userId: string, accountId: string, requestId: string) {

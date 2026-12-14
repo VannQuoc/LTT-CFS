@@ -12,6 +12,12 @@ const sessionId = z.uuid();
 const cursor = z.string().min(1);
 const device = z.string().trim().min(1).max(200);
 const refreshToken = z.string().min(1);
+const signupInviteCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
+export const signupInviteRequest = z.strictObject({ schoolId: z.uuid() });
+export const signupInviteItem = z.strictObject({
+  code: signupInviteCode,
+  expiresAt: timestamp,
+});
 export const maxAccessTokenTtlSeconds = 600;
 
 export const identityRegistration = z.strictObject({
@@ -22,6 +28,7 @@ export const identityRegistration = z.strictObject({
   schoolName: z.string().trim().min(1),
   phone: z.string().trim().min(1).optional(),
   challengeToken,
+  inviteCode: signupInviteCode.optional(),
 });
 export const identityLogin = z.strictObject({
   email,
@@ -210,6 +217,7 @@ export const erasureParticipants = [
   'notification',
   'campus',
   'media',
+  'messaging',
 ] as const;
 export type ErasureParticipant = (typeof erasureParticipants)[number];
 
@@ -221,6 +229,7 @@ export const erasureCompletionSubjects = {
   notification: 'notification.user.erasure.completed.v1',
   campus: 'campus.user.erasure.completed.v1',
   media: 'media.user.erasure.completed.v1',
+  messaging: 'messaging.user.erasure.completed.v1',
 } as const satisfies Record<ErasureParticipant, string>;
 export const erasureCompletedPayload = z.strictObject({ userId: z.uuid() });
 export const userErasureEnvelope = z
@@ -233,6 +242,12 @@ export const userErasureEnvelope = z
   .refine((event) => event.entity_id === event.payload.userId);
 
 export const identityUserErased = 'identity.user.erased.v1';
+export const identitySignupSchoolGranted = 'identity.signup.school-granted.v1';
+export const identitySignupSchoolGrant = z.strictObject({
+  userId: z.uuid(),
+  schoolId: z.uuid(),
+  issuerId: z.uuid(),
+});
 export const identityUserErasedPayload = z.strictObject({ userId: z.uuid() });
 export const identityErasureLogged = 'identity.erasure.logged.v1';
 export const identityErasureLoggedPayload = z
@@ -256,6 +271,12 @@ export const identityRevocationStatus = z.strictObject({
 });
 
 export const identityRoutes = [
+  {
+    method: 'POST',
+    path: '/internal/v1/auth/signup-invites',
+    permission: 'OWN_SESSION',
+    callers: ['gateway'],
+  },
   {
     method: 'POST',
     path: '/internal/v1/auth/register',
@@ -387,6 +408,10 @@ function gatewayAuthRoute<
 }
 
 export const identityGatewayRoutes = {
+  signupInvites: gatewayAuthRoute(
+    '/api/v1/auth/signup-invites',
+    '/internal/v1/auth/signup-invites',
+  ),
   register: gatewayAuthRoute(
     '/api/v1/auth/register',
     '/internal/v1/auth/register',

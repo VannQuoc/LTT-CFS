@@ -9,6 +9,7 @@
   "replay_policy": "instant",
   "filter_subjects": [
     "evt.identity.user.erased.v1",
-    "evt.moderation.case.closed.v1"
+    "evt.moderation.case.closed.v1",
+    "evt.realtime.message.offline.v1"
   ]
 }

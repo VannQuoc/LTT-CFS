@@ -92,7 +92,7 @@ def publish(output):
     images = {}
     for service in IMAGES:
         is_db = service == "postgres"
-        is_backend = service in (*APPS, "gateway")
+        is_backend = service in (*APPS, "gateway", "realtime")
         dockerfile = f"ops/images/{'service' if is_backend else service}.dockerfile"
         paths = [dockerfile, ".dockerignore"]
         if is_db:
@@ -105,7 +105,7 @@ def publish(output):
                       "tsconfig.base.json"]
         fingerprint = git("ls-tree", commit, "--", *paths)
         fingerprints[service] = fingerprint
-        if previous and previous["inputs"][service] == fingerprint:
+        if previous and previous["inputs"].get(service) == fingerprint:
             images[service] = previous["manifest"]["images"][service]
             continue
         if is_db and old and git("ls-tree", old["source_commit"], "--", *paths) == fingerprint:

@@ -48,6 +48,9 @@ beforeAll(async () => {
     for (const file of [
       '0000_groups_permissions.sql',
       '0001_accounts.sql',
+      '0010_profile_social_links.sql',
+      '0012_profile_media.sql',
+      '0013_group_discovery.sql',
       '0002_groups_joining.sql',
       '0003_moderation_tags_badges.sql',
       '0007_moderation_commands.sql',
@@ -68,8 +71,10 @@ beforeAll(async () => {
       },
       managementPolicy,
     );
-    accounts = new Accounts(new PgAccounts(db), () =>
-      generateHandle(randomBytes),
+    accounts = new Accounts(
+      new PgAccounts(db),
+      () => generateHandle(randomBytes),
+      () => 5,
     );
     return () => cleanup.disposeAsync();
   } catch (error) {

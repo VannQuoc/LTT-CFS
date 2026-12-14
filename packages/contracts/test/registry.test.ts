@@ -1,7 +1,9 @@
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
+import { readFileSync } from 'node:fs';
 import {
   config,
+  adminSettingMetadata,
   configSections,
   createRegistry,
   defineConfigSection,
@@ -13,6 +15,64 @@ import {
 import type { SettingValue } from '../src/index.js';
 
 describe('registry', () => {
+  test('mọi khóa có siêu dữ liệu cho quản trị và kiểu nhập số có bước', () => {
+    const sections = [...configSections, ...featureSections];
+    const keys = new Set<string>();
+    for (const { id, label, entries } of sections) {
+      expect(label).toBeTruthy();
+      for (const [key, setting] of Object.entries(entries)) {
+        keys.add(key);
+        const metadata = adminSettingMetadata(id, key, setting);
+        expect(metadata).toMatchObject({ category: id });
+        expect(
+          metadata.group && metadata.groupLabel && metadata.unit,
+        ).toBeTruthy();
+        expect(
+          setting.label && setting.description && setting.scopes.length,
+        ).toBeTruthy();
+        expect(['live', 'restart']).toContain(setting.apply);
+        expect(['normal', 'high']).toContain(setting.risk);
+        expect(setting.schema.safeParse(setting.default).success).toBe(true);
+        if (typeof setting.default === 'number')
+          expect(metadata.schema).toHaveProperty('x-step');
+      }
+    }
+    expect([...keys].sort()).toEqual(Object.keys(settingsRegistry).sort());
+    const tolerance = settingsRegistry['email.webhook.toleranceSeconds'];
+    expect(tolerance.schema.safeParse(0).success).toBe(false);
+    expect(tolerance.schema.safeParse(301).success).toBe(false);
+    expect(
+      adminSettingMetadata('email', 'email.webhook.toleranceSeconds', tolerance)
+        .schema,
+    ).toMatchObject({ minimum: 1, maximum: 300, 'x-step': 1 });
+  });
+
+  test('đường chạy đã chuyển đổi đọc khóa thay vì găm lại giá trị vận hành', () => {
+    const read = (file: string) =>
+      readFileSync(
+        new URL(`../../../services/${file}`, import.meta.url),
+        'utf8',
+      );
+    const identity = read('identity/src/app.module.ts');
+    expect(identity).toMatch(
+      /toleranceSeconds:\s*\(\)\s*=>\s*setting\('email\.webhook\.toleranceSeconds'\)/u,
+    );
+    expect(
+      read(
+        'identity/src/modules/credentials/infrastructure/email-signatures.ts',
+      ),
+    ).toMatch(/Math\.abs\(now - Number\(timestamp\)\) > toleranceSeconds/u);
+    const worker = read('media/src/infrastructure/worker.ts');
+    expect(worker).toMatch(/LIMIT \$\{media\.settings\.sweepBatchSize\(\)\}/u);
+    expect(worker).toMatch(
+      /make_interval\(mins => \$\{media\.settings\.expiredGraceMinutes\(\)\}\)/u,
+    );
+    const notification = read('notification/src/app.module.ts');
+    for (const key of ['pollMs', 'retryMs', 'upstreamTimeoutMs'])
+      expect(notification).toContain(
+        `settings.get('email.notification.${key}')`,
+      );
+  });
   test('kiểm giới hạn và mặc định của cấu hình xoá tài khoản', () => {
     for (const [key, min, max, defaultValue] of [
       ['identity.erasure.reauthMinutes', 1, 60, 15],
@@ -106,6 +166,8 @@ describe('registry', () => {
       'identity',
       'campus',
       'community',
+      'profile',
+      'web',
       'content',
       'display',
       'email',
@@ -122,9 +184,12 @@ describe('registry', () => {
     expect(featureSections.map(({ id }) => id)).toEqual([
       'auth',
       'content',
+      'confession',
+      'profile',
       'display',
       'group',
       'notification',
+      'email',
       'campus',
       'ops',
       'privacy',

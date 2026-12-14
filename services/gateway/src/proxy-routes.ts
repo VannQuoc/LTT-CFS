@@ -1,6 +1,10 @@
 import { BlockList, isIP } from 'node:net';
 import {
   actingAccountHeader,
+  audienceDetails,
+  communityRoutes,
+  signupInviteItem,
+  signupInviteRequest,
   actingAccountId,
   actAsHeader,
   newPost,
@@ -46,6 +50,7 @@ import { registerMediaProxies } from './media-proxy-routes.js';
 import { registerNotificationProxies } from './notification-proxy-routes.js';
 import { registerCampusProxies } from './campus-proxy-routes.js';
 import { registerModerationProxies } from './moderation-proxy-routes.js';
+import { registerMessagingProxies } from './messaging-proxy-routes.js';
 import { registerSettingsProxies } from './settings-proxy-routes.js';
 import { registerCommunityProxies } from './community-proxy-routes.js';
 import type { createInternalHttp } from './internal-http.js';
@@ -53,6 +58,8 @@ import { registerP1Proxies } from './p1-proxy-routes.js';
 import type { ExposeRoute } from './p1-proxy-routes.js';
 import { retryAfterSeconds } from './rate-limit.js';
 import type { createGatewayRateLimit } from './rate-limit.js';
+import { registerGuestProxies } from './guest-proxy-routes.js';
+import { registerEmailProxies } from './email-proxy-routes.js';
 
 import type { createPermissionCache } from './permission-cache.js';
 
@@ -63,6 +70,7 @@ export type GatewayProxy = {
   permissions?: ReturnType<typeof createPermissionCache>;
   publicOrigin: string;
   trustedPeers: readonly string[];
+  webhookMaxBodyBytes?: () => number;
 };
 
 function header(request: FastifyRequest, name: string) {
@@ -158,6 +166,7 @@ export function registerProxyRoutes(
     permissions,
     publicOrigin,
     trustedPeers,
+    webhookMaxBodyBytes,
   }: GatewayProxy,
 ) {
   const peers = new BlockList();
@@ -185,11 +194,17 @@ export function registerProxyRoutes(
     delete request.headers[actingAccountHeader];
   });
 
-  const expose: ExposeRoute = (definition, handler, p1 = false, prepare) => {
+  const expose: ExposeRoute = (
+    definition,
+    handler,
+    p1 = false,
+    prepare,
+    scope = server,
+  ) => {
     const permission = definition.route.permission;
     const accessRequired =
       permission !== 'PUBLIC' && permission !== 'REFRESH_SESSION';
-    server.route({
+    scope.route({
       method: definition.method,
       url: definition.path,
       exposeHeadRoute: false,
@@ -206,13 +221,17 @@ export function registerProxyRoutes(
       }),
       async onRequest(request, reply) {
         void reply.header('cache-control', 'no-store');
-        const wait = rateLimit.beforeAuth(clientIp(request));
+        const guest = 'guest' in definition && definition.guest === true;
+        if (guest) {
+          void reply.header('x-robots-tag', 'noindex');
+        }
+        const wait = rateLimit.beforeAuth(clientIp(request), guest);
         if (wait > 0) return rateLimited(reply, wait);
       },
       async handler(request, reply) {
         try {
           const settings = definition.target === 'settings';
-          let prepared = settings ? prepare?.(request) : undefined;
+          let prepared = settings ? await prepare?.(request) : undefined;
           const invalidInput = () =>
             reply
               .code(400)
@@ -228,13 +247,14 @@ export function registerProxyRoutes(
           const principal = token
             ? await authenticate(token, sensitive)
             : undefined;
-          const wait = await rateLimit.afterAuth(
-            clientIp(request),
-            principal?.userId,
-          );
+          const guest = 'guest' in definition && definition.guest === true;
+          const ip = clientIp(request);
+          const wait = guest
+            ? await rateLimit.afterAuth(ip, undefined, true)
+            : await rateLimit.afterAuth(ip, principal?.userId);
           if (wait > 0) return rateLimited(reply, wait);
           if (accessRequired && !principal) return invalidSession(reply);
-          if (!settings) prepared = prepare?.(request);
+          if (!settings) prepared = await prepare?.(request);
           if (prepare && !prepared) return invalidInput();
           let actingAccount: string | undefined;
           if (request.headers[actAsHeader] !== undefined) {
@@ -367,46 +387,56 @@ export function registerProxyRoutes(
                 'Cần xác thực lại bằng MFA',
               );
           }
-          return await handler(request, reply, async (options, upstream) => {
-            const idempotencyKey = header(request, 'idempotency-key');
-            const target = upstream?.target ?? definition.target;
-            const response = await call(target, upstream ?? definition.route, {
-              ...prepared,
-              ...options,
-              requestId: request.id,
-              ...(!upstream &&
-                actingAccount && { actingAccountId: actingAccount }),
-              ...(idempotencyKey && { idempotencyKey }),
-              ...(accessRequired && authorization && { authorization }),
-            });
-            if (response.status === 304 && target === 'campus') return response;
-            if (!response.ok) {
-              const json: unknown = await response.json();
-              const schema =
-                target === 'settings'
-                  ? settingsProblem
-                  : p1
-                    ? p1Problem
-                    : identityProblem;
-              const body = schema.parse(json);
-              if (response.status !== body.status)
-                throw new Error('Status Identity không khớp hợp đồng.');
-              if (
-                body.code === 'identity.rate_limited' ||
-                body.code === 'identity.hash_busy'
-              ) {
-                const retry = identityRetryAfterHeaders.parse({
-                  'retry-after': response.headers.get('retry-after'),
-                });
-                void reply.header('retry-after', retry['retry-after']);
+          return await handler(
+            request,
+            reply,
+            async (options, upstream) => {
+              const idempotencyKey = header(request, 'idempotency-key');
+              const target = upstream?.target ?? definition.target;
+              const response = await call(
+                target,
+                upstream ?? definition.route,
+                {
+                  ...prepared,
+                  ...options,
+                  requestId: request.id,
+                  ...(!upstream &&
+                    actingAccount && { actingAccountId: actingAccount }),
+                  ...(idempotencyKey && { idempotencyKey }),
+                  ...(accessRequired && authorization && { authorization }),
+                },
+              );
+              if (response.status === 304 && target === 'campus')
+                return response;
+              if (!response.ok) {
+                const json: unknown = await response.json();
+                const schema =
+                  target === 'settings'
+                    ? settingsProblem
+                    : p1
+                      ? p1Problem
+                      : identityProblem;
+                const body = schema.parse(json);
+                if (response.status !== body.status)
+                  throw new Error('Status Identity không khớp hợp đồng.');
+                if (
+                  body.code === 'identity.rate_limited' ||
+                  body.code === 'identity.hash_busy'
+                ) {
+                  const retry = identityRetryAfterHeaders.parse({
+                    'retry-after': response.headers.get('retry-after'),
+                  });
+                  void reply.header('retry-after', retry['retry-after']);
+                }
+                void reply
+                  .code(body.status)
+                  .type('application/problem+json')
+                  .send(body);
               }
-              void reply
-                .code(body.status)
-                .type('application/problem+json')
-                .send(body);
-            }
-            return response;
-          });
+              return response;
+            },
+            principal?.userId,
+          );
         } catch {
           if (prepare) {
             return reply
@@ -448,6 +478,41 @@ export function registerProxyRoutes(
       .code(202)
       .send(identityRequestAccepted.parse(await response.json()));
   });
+
+  expose(
+    identityGatewayRoutes.signupInvites,
+    async (request, reply, send, userId) => {
+      const input = signupInviteRequest.safeParse(request.body);
+      if (!input.success || !userId)
+        return reply
+          .code(400)
+          .type('application/problem+json')
+          .send(p1Failure('p1.invalid_request'));
+      const schoolId = input.data.schoolId.toLowerCase();
+      const response = await call('community', communityRoutes.audienceKeys, {
+        query: { userId, includeDetails: 'true' },
+        requestId: request.id,
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error('Không đọc được tư cách thành viên trường.');
+      }
+      const { keys } = audienceDetails.parse(await response.json());
+      if (!keys.includes('school:' + schoolId))
+        return reply
+          .code(403)
+          .type('application/problem+json')
+          .send(p1Failure('p1.forbidden'));
+      const created = await send({ body: { schoolId } });
+      if (!created.ok) return reply;
+      if (created.status !== 201) {
+        await created.body?.cancel();
+        throw new Error('Status mã mời đăng ký không hợp lệ.');
+      }
+      return reply.code(201).send(signupInviteItem.parse(await created.json()));
+    },
+    true,
+  );
 
   expose(login, async (request, reply, send) => {
     const body = identityLogin.safeParse(request.body);
@@ -573,10 +638,13 @@ export function registerProxyRoutes(
   });
 
   registerP1Proxies(expose);
-  registerCommunityProxies(expose);
+  registerGuestProxies(expose, call);
+  registerCommunityProxies(expose, call);
   registerSettingsProxies(expose);
   registerModerationProxies(expose);
+  registerMessagingProxies(expose);
   registerCampusProxies(expose);
   registerNotificationProxies(expose);
+  registerEmailProxies(server, expose, webhookMaxBodyBytes);
   registerMediaProxies(expose);
 }

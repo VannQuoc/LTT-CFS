@@ -4,11 +4,13 @@ import {
   moderationActivitySubject,
   moderationCaseClosed,
   moderationCaseClosedPayload,
+  settingsRegistry,
 } from '@ltt/contracts';
 import type {
   moderationAction,
   moderationClose,
   moderationAppealDecision,
+  ModerationRule,
 } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -19,6 +21,7 @@ import type { Actor, Scope } from './upstream.js';
 type Action = z.output<typeof moderationAction>;
 type Closing = z.output<typeof moderationClose>;
 type AppealDecision = z.output<typeof moderationAppealDecision>;
+type RuleList = (schoolId: string | null) => readonly ModerationRule[];
 type Tx = Pick<ServiceDatabase, 'execute'>;
 export type CaseRow = {
   id: string;
@@ -58,6 +61,7 @@ type Limits = {
   claim: number;
   page: number;
   urgent: number;
+  urgentGuidance: string;
   high: number;
   normal: number;
   appeal: number;
@@ -86,7 +90,7 @@ export function scopeOf(row: CaseRow): Scope {
   return { tier: row.tier, scopeId };
 }
 
-function present(row: CaseRow, userId: string) {
+function present(row: CaseRow, userId: string, urgentGuidance: string) {
   return {
     id: row.id,
     targetType: row.target_type,
@@ -102,10 +106,7 @@ function present(row: CaseRow, userId: string) {
       ? row.claimed_until && new Date(row.claimed_until).toISOString()
       : null,
     overdue: row.overdue,
-    guidance:
-      row.priority === 2
-        ? 'Liên hệ nhà trường ngay khi có nguy hiểm tới tính mạng hoặc dấu hiệu tự hại.'
-        : null,
+    guidance: row.priority === 2 ? urgentGuidance : null,
   };
 }
 
@@ -117,10 +118,16 @@ async function audit(tx: Tx, caseId: string, userId: string, kind: string) {
 export class PgCases {
   private readonly db: ServiceDatabase;
   private readonly limits: Limits;
+  private readonly rules: RuleList;
 
-  constructor(db: ServiceDatabase, limits: Limits) {
+  constructor(
+    db: ServiceDatabase,
+    limits: Limits,
+    rules: RuleList = () => settingsRegistry['moderation.rules'].default,
+  ) {
     this.db = db;
     this.limits = limits;
+    this.rules = rules;
   }
 
   static async purge(
@@ -134,10 +141,10 @@ export class PgCases {
         ORDER BY closed_at LIMIT ${limits.batch} FOR UPDATE SKIP LOCKED`);
       for (const { id } of rows) {
         await tx.execute(
-          sql`UPDATE reports SET reporter_id = NULL, note = NULL WHERE case_id = ${id}`,
+          sql`UPDATE reports SET reporter_id = NULL, note = NULL, rule_id = NULL WHERE case_id = ${id}`,
         );
         await tx.execute(
-          sql`UPDATE actions SET actor_id = NULL, rule = NULL, reason = NULL WHERE case_id = ${id}`,
+          sql`UPDATE actions SET actor_id = NULL, rule = NULL, reason = NULL, rule_id = NULL WHERE case_id = ${id}`,
         );
         await tx.execute(sql`DELETE FROM appeals WHERE case_id = ${id}`);
         await tx.execute(sql`UPDATE cases SET archived_at = now(), target_id = '00000000-0000-0000-0000-000000000000',
@@ -187,7 +194,7 @@ export class PgCases {
     return {
       items: rows
         .slice(0, this.limits.page)
-        .map((row) => present(row, actor.userId)),
+        .map((row) => present(row, actor.userId, this.limits.urgentGuidance)),
       nextOffset:
         rows.length > this.limits.page ? offset + this.limits.page : null,
     };
@@ -297,6 +304,7 @@ export class PgCases {
       return present(
         { ...row, ...claim, assignee_id: actor.userId, active_claim: true },
         actor.userId,
+        this.limits.urgentGuidance,
       );
     });
   }
@@ -317,17 +325,19 @@ export class PgCases {
       const actions = await tx.execute<{
         kind: string;
         rule: string;
+        rule_id: string | null;
         reason: string;
         created_at: string;
       }>(sql`
-        SELECT kind, rule, reason, created_at FROM actions WHERE case_id = ${id}
+        SELECT kind, rule, rule_id, reason, created_at FROM actions WHERE case_id = ${id}
         ORDER BY created_at, id`);
       const [appeal] = await tx.execute(sql`
         SELECT body, result FROM appeals WHERE case_id = ${id}`);
       return {
-        actions: actions.map(({ kind, rule, reason, created_at }) => ({
+        actions: actions.map(({ kind, rule, rule_id, reason, created_at }) => ({
           kind,
           rule,
+          ...(rule_id && { ruleId: rule_id }),
           reason,
           at: new Date(created_at).toISOString(),
         })),
@@ -346,20 +356,43 @@ export class PgCases {
     });
   }
 
+  async caseRules(actor: Actor, id: string) {
+    return this.db.transaction(async (tx) => {
+      const row = await this.find(tx, id);
+      await this.handlingScope(actor, row);
+      return { items: this.rules(row.school_id) };
+    });
+  }
+
+  private ruleTitle(row: CaseRow, input: Pick<Action, 'rule' | 'ruleId'>) {
+    if (input.ruleId === undefined) {
+      requireCase(input.rule, 'p1.invalid_request');
+      return input.rule;
+    }
+    const rule = this.rules(row.school_id).find(
+      ({ id, active }) => id === input.ruleId && active,
+    );
+    requireCase(rule, 'p1.invalid_request');
+    return rule.title;
+  }
+
   async action(actor: Actor, id: string, input: Action, effects: Effects) {
     return this.db.transaction(async (tx) => {
       const row = await this.find(tx, id);
       requireCase(row.status === 'open', 'p1.conflict');
       await this.handling(tx, row, actor);
-      const { operationId, kind, rule, reason, durationMinutes } = input;
+      const { operationId, kind, ruleId, durationMinutes } = input;
+      const reason = input.note ?? input.reason ?? '';
       const [existing] = await tx.execute<{ id: string }>(sql`
         SELECT id FROM actions WHERE id = ${operationId} AND case_id = ${id}
-          AND actor_id = ${actor.userId} AND kind = ${kind} AND rule = ${rule} AND reason = ${reason}
+          AND actor_id = ${actor.userId} AND kind = ${kind} AND reason = ${reason}
+          AND rule_id IS NOT DISTINCT FROM ${ruleId ?? null}::text
+          AND (${ruleId ?? null}::text IS NOT NULL OR rule = ${input.rule ?? null})
           AND duration_minutes IS NOT DISTINCT FROM ${durationMinutes ?? null}::integer`);
       if (existing) return existing;
       await tx.execute(sql`INSERT INTO actions
-        (id, case_id, actor_id, kind, rule, reason, duration_minutes)
-        VALUES (${operationId}, ${id}, ${actor.userId}, ${kind}, ${rule}, ${reason}, ${durationMinutes ?? null})`);
+        (id, case_id, actor_id, kind, rule, reason, duration_minutes, rule_id)
+        VALUES (${operationId}, ${id}, ${actor.userId}, ${kind}, ${this.ruleTitle(row, input)}, ${reason}, ${durationMinutes ?? null}, ${ruleId ?? null})`);
       await this.handlingScope(
         actor,
         row,
@@ -393,6 +426,7 @@ export class PgCases {
         return { id };
       }
       await this.handling(tx, row, actor);
+      const rule = this.ruleTitle(row, input);
       const [last] = await tx.execute<{
         kind: string;
       }>(sql`SELECT kind FROM actions
@@ -417,8 +451,8 @@ export class PgCases {
         WHERE id = ${id} RETURNING closed_at
       `);
       requireCase(closed, 'p1.unavailable');
-      await tx.execute(sql`INSERT INTO actions (id, case_id, actor_id, kind, rule, reason)
-        VALUES (${randomUUID()}, ${id}, ${actor.userId}, 'close', ${input.rule}, ${input.reason})`);
+      await tx.execute(sql`INSERT INTO actions (id, case_id, actor_id, kind, rule, reason, rule_id)
+        VALUES (${randomUUID()}, ${id}, ${actor.userId}, 'close', ${rule}, ${input.note ?? input.reason ?? ''}, ${input.ruleId ?? null})`);
       await audit(tx, id, actor.userId, 'case.close');
       await enqueue(tx, {
         subject: moderationCaseClosed,
@@ -485,6 +519,7 @@ export class PgCases {
       );
       await this.handling(tx, row, actor);
       const appeal = await this.reviewable(tx, row, actor);
+      const rule = this.ruleTitle(row, input);
       const actions =
         await tx.execute<PreviousAction>(sql`SELECT id, actor_id, kind, duration_minutes
         FROM actions WHERE case_id = ${id} AND kind IN ('hide', 'remove', 'restore', 'warn', 'timeout', 'ban')
@@ -536,9 +571,9 @@ export class PgCases {
         sql`UPDATE cases SET assignee_id = NULL, claimed_until = NULL WHERE id = ${id}`,
       );
       await tx.execute(sql`INSERT INTO actions
-        (id, case_id, actor_id, kind, rule, reason, duration_minutes)
+        (id, case_id, actor_id, kind, rule, reason, duration_minutes, rule_id)
         VALUES (${appeal.id}, ${id}, ${actor.userId}, ${'appeal.' + input.result},
-          ${input.rule}, ${input.reason}, ${input.durationMinutes ?? null})`);
+          ${rule}, ${input.note ?? input.reason ?? ''}, ${input.durationMinutes ?? null}, ${input.ruleId ?? null})`);
       await audit(tx, id, actor.userId, `appeal.${input.result}`);
       await enqueue(
         tx,

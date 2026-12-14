@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
 import { identityUserErased, moderationCaseClosed } from '@ltt/contracts';
 import { expect, it, vi } from 'vitest';
 import { consumeNotifications } from '../src/infrastructure/consume.js';
-import { quietHours } from '../src/application/push-policy.js';
+import { quietUntil } from '../src/application/push-policy.js';
 import { NotificationTypeRegistry } from '../src/domain/notification-types.js';
 import { CaseOutcome } from '../src/infrastructure/case-outcome.js';
 import { createWebPush } from '../src/infrastructure/web-push.js';
@@ -76,9 +76,10 @@ it('ký ES256 cho origin được cấp phép và gửi push rỗng', async () =
   );
   const push = createWebPush(
     privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
-    'mailto:push@example.test',
-    new Set([origin]),
-    100,
+    () => 'mailto:push@example.test',
+    () => new Set([origin]),
+    () => 100,
+    () => 900,
     send,
   );
   expect(push.accepts('http://push.example.test/topic')).toBe(false);
@@ -108,7 +109,7 @@ it('ký ES256 cho origin được cấp phép và gửi push rỗng', async () =
     JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()),
   ).toEqual({
     aud: origin,
-    exp: 3600,
+    exp: 900,
     sub: 'mailto:push@example.test',
   });
   expect(key).toBe(push.publicKey);
@@ -116,8 +117,16 @@ it('ký ES256 cho origin được cấp phép và gửi push rỗng', async () =
 });
 
 it('áp dụng giờ yên lặng qua nửa đêm theo giờ Việt Nam', () => {
-  expect(quietHours(new Date('2026-12-07T20:00:00Z'), 22, 7)).toBe(true);
-  expect(quietHours(new Date('2026-12-07T00:00:00Z'), 22, 7)).toBe(false);
-  expect(quietHours(new Date('2026-12-07T02:00:00Z'), 8, 10)).toBe(true);
-  expect(quietHours(new Date('2026-12-07T02:00:00Z'), 9, 9)).toBe(false);
+  expect(
+    quietUntil(new Date('2026-12-07T20:00:00Z'), 22, 7, 420),
+  ).toBeDefined();
+  expect(
+    quietUntil(new Date('2026-12-07T00:00:00Z'), 22, 7, 420),
+  ).toBeUndefined();
+  expect(
+    quietUntil(new Date('2026-12-07T02:00:00Z'), 8, 10, 420),
+  ).toBeDefined();
+  expect(
+    quietUntil(new Date('2026-12-07T02:00:00Z'), 9, 9, 420),
+  ).toBeUndefined();
 });

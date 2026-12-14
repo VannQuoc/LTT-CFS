@@ -9,6 +9,12 @@ export interface CredentialStore {
     passwordHash: string,
     displayName?: string,
   ): Promise<string | undefined>;
+  createWithInvite?(
+    email: string,
+    passwordHash: string,
+    displayName: string | undefined,
+    code: string,
+  ): Promise<string | undefined | null>;
   find(
     email: string,
   ): Promise<(VerifiedCredential & { passwordHash: string }) | undefined>;

@@ -3,6 +3,7 @@ import {
   activityEvent,
   confessionId,
   contentActivitySubjects,
+  hashtagMaxLength,
   mediaPostPublished,
   postId,
 } from '@ltt/contracts';
@@ -11,10 +12,12 @@ import {
   activePost,
   publicSlicePost,
 } from '../../moderation/infrastructure/visibility.js';
-import { enqueue, sql } from '@ltt/db-kit';
+import { enqueue, sql, textSearch } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import { InvalidPostMedia } from '../application/posts.js';
 import type { Mentions } from '../../mentions/infrastructure/mentions.js';
+import { lockMentionRecipient } from '../../mentions/infrastructure/mentions.js';
+import { hashtagKey, parseHashtags } from '../domain/hashtags.js';
 import type { createMediaClient } from './media.js';
 import type { PagePostWrite, PostStore } from '../application/posts.js';
 import type {
@@ -64,6 +67,33 @@ function projection(roundingMinutes: number) {
     p.audience_key, p.scope_id, p.space_id, p.confession_number`;
 }
 
+const hashtagProjection = sql`(SELECT jsonb_agg(
+  jsonb_build_object('key', h.tag_key, 'display', h.display) ORDER BY h.ordinal)
+  FROM post_hashtags h WHERE h.post_id = p.id) AS hashtags`;
+
+type PostCollection =
+  | { kind: 'saved' }
+  | { kind: 'tag'; key: string }
+  | { kind: 'profile'; accountId: string; ownerId: string | null };
+
+async function writeHashtags(
+  tx: DbSession,
+  id: string,
+  tags: ReturnType<typeof parseHashtags>,
+) {
+  if (!tags.length) return;
+  const data = tags.map(
+    ({ key, display }, ordinal) =>
+      sql`(${key}, ${display}, ${ordinal}::integer)`,
+  );
+  await tx.execute(sql`
+    INSERT INTO post_hashtags (post_id, tag_key, display, ordinal, created_at)
+    SELECT p.id, t.key, t.display, t.ordinal, p.created_at
+    FROM posts p CROSS JOIN (VALUES ${sql.join(data, sql`, `)}) AS t(key, display, ordinal)
+    WHERE p.id = ${id}
+  `);
+}
+
 export function matchPostId(id: string) {
   if (confessionId.safeParse(id).success)
     return sql`p.public_id = ${id} AND p.anonymous`;
@@ -94,12 +124,14 @@ function mapPost(row: PostRow): Post {
     anonymous: row.anonymous,
     status: row.status,
     mine: row.mine,
+    ...(row.saved !== undefined && { saved: row.saved }),
     commentCount: row.commentCount ?? 0,
     ...(row.confession_number !== null && {
       confessionNumber: row.confession_number,
     }),
     ...(audience && { audience }),
     ...(row.mentions?.length && { mentions: row.mentions }),
+    ...(row.hashtags?.length && { hashtags: row.hashtags }),
     ...(row.mediaIds?.length && { mediaIds: row.mediaIds }),
     author:
       !row.anonymous && row.authorId && row.authorDisplayName
@@ -157,6 +189,7 @@ export class PgPosts implements PostStore {
   readonly #roundingMinutes: () => number;
   readonly #mentions: Mentions | undefined;
   readonly #audience: AudienceLookup | undefined;
+  readonly #hashtagLimit: () => number;
 
   private readonly media: ReturnType<typeof createMediaClient> | undefined;
 
@@ -166,12 +199,14 @@ export class PgPosts implements PostStore {
     media?: ReturnType<typeof createMediaClient>,
     mentions?: Mentions,
     audience?: AudienceLookup,
+    hashtagLimit: () => number = () => 0,
   ) {
     this.#db = db;
     this.media = media;
     this.#mentions = mentions;
     this.#audience = audience;
     this.#roundingMinutes = roundingMinutes;
+    this.#hashtagLimit = hashtagLimit;
   }
 
   async create(
@@ -182,6 +217,11 @@ export class PgPosts implements PostStore {
     placement?: PostPlacement,
   ) {
     const roundingMinutes = this.#roundingMinutes();
+    const hashtags = parseHashtags(
+      post.body,
+      this.#hashtagLimit(),
+      hashtagMaxLength,
+    );
     const insert = (number: number | null) => sql`
       INSERT INTO posts AS p (author_id, body, anonymous, author_display_name,
         author_account_id, actor_user_id, audience_key, scope_type, scope_id, space_id,
@@ -193,7 +233,12 @@ export class PgPosts implements PostStore {
         ${placement?.schoolId ?? null}, ${number})
     `;
     const returning = sql`RETURNING ${projection(roundingMinutes)}, ${!accountId}::boolean AS mine`;
-    if (!this.#mentions && !post.anonymous && !post.mediaIds?.length) {
+    if (
+      !this.#mentions &&
+      !post.anonymous &&
+      !post.mediaIds?.length &&
+      !hashtags.length
+    ) {
       const [row] = await this.#db.execute<PostRow>(
         sql`${insert(null)} ${returning}`,
       );
@@ -214,6 +259,7 @@ export class PgPosts implements PostStore {
         sql`${insert(counter?.last_number ?? null)} ${returning}, p.id AS "internalId"`,
       );
       if (!row) throw new Error('Không tạo được bài.');
+      await writeHashtags(tx, row.internalId, hashtags);
       if (post.anonymous)
         await tx.execute(sql`
         INSERT INTO anonymous_authorship (content_type, content_id, user_id)
@@ -241,6 +287,7 @@ export class PgPosts implements PostStore {
         ...row,
         mediaIds: post.mediaIds,
         mentions: mentions?.get(row.internalId),
+        hashtags,
       });
     });
   }
@@ -252,6 +299,7 @@ export class PgPosts implements PostStore {
     status?: PostStatus,
     viewerScoped = this.#audience !== undefined,
     id?: string,
+    collection?: PostCollection,
   ) {
     const match = id === undefined ? sql`` : matchPostId(id);
     if (!match) return [];
@@ -263,22 +311,38 @@ export class PgPosts implements PostStore {
       ? sql`(${activePost}) AND (${postAudienceCondition(viewer)})`
       : sql`(${publicSlicePost}) AND p.audience_key = 'public'`;
     const byStatus = status ? sql`AND p.status = ${status}` : sql``;
+    const saved = collection?.kind === 'saved';
+    const joined = sql`${saved ? sql`JOIN` : sql`LEFT JOIN`}
+      saved_posts s ON s.post_id = p.id AND s.user_id = ${actor}`;
+    const tagged =
+      collection?.kind === 'tag'
+        ? sql`AND EXISTS (SELECT 1 FROM post_hashtags h WHERE h.post_id = p.id AND h.tag_key = ${collection.key})`
+        : sql``;
+    const authored =
+      collection?.kind === 'profile'
+        ? sql`AND NOT p.anonymous AND (
+          p.author_account_id = ${collection.accountId}
+          OR (p.author_account_id IS NULL AND p.author_id = ${collection.ownerId})
+        )`
+        : sql``;
+    const positionAt = saved ? sql`s.saved_at` : sql`p.created_at`;
     const before = cursor
-      ? sql`AND (p.created_at, p.id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
+      ? sql`AND (${positionAt}, p.id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
       : sql``;
     const rows = await this.#db.execute<ListedPostRow>(sql`
-      SELECT ${projection(this.#roundingMinutes())},
+      SELECT ${projection(this.#roundingMinutes())}, ${hashtagProjection},
+        s.post_id IS NOT NULL AS saved,
         p.id AS "positionId",
         (SELECT count(*)::integer FROM comments c WHERE c.post_id = p.id
           AND c.status = 'visible' AND (${activeComment}) AND (${commentBlockCondition(viewer)})) AS "commentCount",
         ARRAY(SELECT a.media_id FROM post_attachments a WHERE a.post_id = p.id ORDER BY a.position) AS "mediaIds",
-        to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "positionCreatedAt",
+        to_char(${positionAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "positionCreatedAt",
         CASE WHEN p.anonymous THEN a.user_id IS NOT NULL ELSE p.author_account_id IS NULL AND p.author_id = ${actor} END AS mine
-      FROM posts p
+      FROM posts p ${joined}
       LEFT JOIN anonymous_authorship a
         ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-      WHERE (${visible}) ${byId} ${byStatus} ${before}
-      ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
+      WHERE (${visible}) ${byId} ${byStatus} ${tagged} ${authored} ${before}
+      ORDER BY ${positionAt} DESC, p.id DESC LIMIT ${limit}
     `);
     const mentions = await this.#mentions?.read(
       this.#db,
@@ -296,6 +360,138 @@ export class PgPosts implements PostStore {
     return (await this.list(actor, undefined, 1, 'visible', true, id))[0]?.post;
   }
 
+  async guestPreview(
+    id: string,
+    confessionEnabled: (school: string) => boolean,
+  ) {
+    const match = matchPostId(id);
+    if (!match) return;
+    const [row] = await this.#db.execute<
+      PostRow & { schoolId: string | null }
+    >(sql`
+      SELECT ${projection(this.#roundingMinutes())}, p.school_id AS "schoolId"
+      FROM posts p WHERE (${match}) AND (${publicSlicePost}) AND p.status = 'visible'
+        AND p.audience_key = 'public'
+    `);
+    if (
+      !row ||
+      (row.anonymous &&
+        (!row.schoolId ||
+          !row.confession_number ||
+          !confessionEnabled(row.schoolId)))
+    )
+      return;
+    const post = mapPost(row);
+    return {
+      id: post.id,
+      body: post.body,
+      author: post.anonymous ? null : post.author,
+      ...(post.confessionNumber !== undefined && {
+        confessionNumber: post.confessionNumber,
+      }),
+    };
+  }
+
+  async guestProfilePosts(
+    target: { accountId: string; ownerId: string | null },
+    limit: number,
+  ) {
+    const rows = await this.#db.execute<{
+      id: string;
+      body: string;
+      author: { id: string; displayName: string } | null;
+    }>(sql`
+      SELECT p.id, p.body,
+        CASE WHEN p.author_display_name IS NOT NULL
+          THEN jsonb_build_object('id', coalesce(p.author_account_id, p.author_id), 'displayName', p.author_display_name)
+        END AS author
+      FROM posts p WHERE (${publicSlicePost}) AND p.status = 'visible'
+        AND p.audience_key = 'public' AND NOT p.anonymous
+        AND (p.author_account_id = ${target.accountId}
+          OR (p.author_account_id IS NULL AND p.author_id = ${target.ownerId}))
+      ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit}
+    `);
+    return rows;
+  }
+
+  listCollection(
+    actor: string,
+    cursor: PostPosition | undefined,
+    limit: number,
+    collection: PostCollection,
+  ) {
+    return this.list(
+      actor,
+      cursor,
+      limit,
+      'visible',
+      true,
+      undefined,
+      collection,
+    );
+  }
+
+  async trending(actor: string, school: string, hours: number, limit: number) {
+    const viewer = (await this.#audience?.(actor)) ?? publicViewer;
+    if (!viewer.keys.includes('school:' + school)) return;
+    return this.#db.execute(sql`
+      SELECT h.tag_key AS key,
+        (array_agg(h.display ORDER BY p.created_at, p.id))[1] AS display,
+        count(*)::integer AS count
+      FROM posts p JOIN post_hashtags h ON h.post_id = p.id
+      WHERE p.school_id = ${school} AND p.status = 'visible'
+        AND p.created_at >= now() - make_interval(hours => ${hours})
+        AND (${activePost}) AND (${postAudienceCondition(viewer)})
+      GROUP BY h.tag_key ORDER BY count DESC, h.tag_key LIMIT ${limit}
+    `);
+  }
+
+  async setSaved(actor: string, id: string, save: boolean) {
+    const match = matchPostId(id);
+    if (!match) return false;
+    if (!save) {
+      await this.#db.execute(sql`
+        DELETE FROM saved_posts s USING posts p
+        WHERE s.post_id = p.id AND s.user_id = ${actor} AND (${match})
+      `);
+      return true;
+    }
+    const viewer = (await this.#audience?.(actor)) ?? publicViewer;
+    return this.#db.transaction(async (tx) => {
+      const [post] = await tx.execute<{ id: string }>(sql`
+        SELECT p.id FROM posts p WHERE (${match}) AND p.status = 'visible'
+          AND (${activePost}) AND (${postAudienceCondition(viewer)}) FOR KEY SHARE
+      `);
+      if (!post) return false;
+      await lockMentionRecipient(tx, actor);
+      const [saved] = await tx.execute(sql`
+        INSERT INTO saved_posts (user_id, post_id)
+        SELECT ${actor}::uuid, ${post.id}::uuid
+        WHERE NOT EXISTS (SELECT 1 FROM erased_mention_recipients WHERE user_id = ${actor})
+        ON CONFLICT (user_id, post_id) DO UPDATE SET saved_at = saved_posts.saved_at
+        RETURNING post_id
+      `);
+      return Boolean(saved);
+    });
+  }
+
+  async search(actor: string, query: string, limit: number) {
+    const viewer = (await this.#audience?.(actor)) ?? publicViewer;
+    const { matches, rank } = textSearch(sql`p.body`, query);
+    const tag = hashtagKey(query.replace(/^#/u, ''));
+    const tagged = sql`EXISTS (SELECT 1 FROM post_hashtags h WHERE h.post_id = p.id AND h.tag_key = ${tag})`;
+    const rows = await this.#db.execute<PostRow>(sql`
+      SELECT ${projection(this.#roundingMinutes())}, ${hashtagProjection},
+        false AS mine, s.post_id IS NOT NULL AS saved
+      FROM posts p
+      LEFT JOIN saved_posts s ON s.post_id = p.id AND s.user_id = ${actor}
+      WHERE p.status = 'visible' AND (${activePost}) AND (${postAudienceCondition(viewer)})
+        AND (${matches} OR ${tagged})
+      ORDER BY ${tagged} DESC, ${rank}, p.created_at DESC, p.id DESC LIMIT ${limit}
+    `);
+    return rows.map(mapPost);
+  }
+
   async edit(actor: string, id: string, body: string, page?: PagePostWrite) {
     const match = matchPostId(id);
     if (!match) return false;
@@ -311,6 +507,14 @@ export class PgPosts implements PostStore {
           ELSE p.actor_user_id END AS "actorId"
       `);
       if (!post) return false;
+      await tx.execute(
+        sql`DELETE FROM post_hashtags WHERE post_id = ${post.id}`,
+      );
+      await writeHashtags(
+        tx,
+        post.id,
+        parseHashtags(body, this.#hashtagLimit(), hashtagMaxLength),
+      );
       await this.#mentions?.save(tx, 'post', post.id, post.actorId, body, true);
       return true;
     });

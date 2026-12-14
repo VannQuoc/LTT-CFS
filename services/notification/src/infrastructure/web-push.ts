@@ -2,9 +2,10 @@ import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
 
 export function createWebPush(
   privatePem: string,
-  contact: string,
-  origins: ReadonlySet<string>,
-  timeoutMs: number,
+  contact: () => string | undefined,
+  origins: () => ReadonlySet<string>,
+  timeoutMs: () => number,
+  vapidTtlSeconds: () => number,
   send: typeof fetch = fetch,
 ) {
   const key = createPrivateKey(privatePem);
@@ -20,7 +21,7 @@ export function createWebPush(
     const url = new URL(value);
     if (
       url.protocol !== 'https:' ||
-      !origins.has(url.origin) ||
+      !origins().has(url.origin) ||
       url.username ||
       url.password ||
       url.hash
@@ -33,13 +34,15 @@ export function createWebPush(
     accepts(value: string) {
       try {
         endpoint(value);
-        return true;
+        return Boolean(contact());
       } catch {
         return false;
       }
     },
     async deliver(value: string, ttlSeconds: number, now = Date.now()) {
       const url = endpoint(value);
+      const sub = contact();
+      if (!sub) throw new Error('Chưa có liên hệ Web Push.');
       const encode = (part: object) =>
         Buffer.from(JSON.stringify(part)).toString('base64url');
       const jwt =
@@ -47,8 +50,8 @@ export function createWebPush(
         '.' +
         encode({
           aud: url.origin,
-          exp: Math.floor(now / 1000) + 3600,
-          sub: contact,
+          exp: Math.floor(now / 1000) + vapidTtlSeconds(),
+          sub,
         });
       const signature = sign('sha256', Buffer.from(jwt), {
         key,
@@ -61,7 +64,7 @@ export function createWebPush(
           ttl: String(ttlSeconds),
         },
         redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs()),
       });
       await response.body?.cancel();
       return response.status;

@@ -20,6 +20,12 @@ export type FieldKind =
   | { kind: 'list'; item: JsonSchema; numeric: boolean }
   | { kind: 'tuple'; items: JsonSchema[] }
   | { kind: 'object'; fields: { name: string; schema: JsonSchema }[] }
+  | {
+      kind: 'record';
+      keys?: readonly string[];
+      value: JsonSchema;
+    }
+  | { kind: 'objectList'; item: JsonSchema; max?: number }
   | { kind: 'nullable'; inner: JsonSchema }
   | { kind: 'json' };
 
@@ -86,6 +92,12 @@ export function fieldKind(schema: JsonSchema): FieldKind {
           item: schema.items,
           numeric: typeOf(schema.items) !== 'string',
         };
+      if (schema.items?.properties && typeOf(schema.items) === 'object')
+        return {
+          kind: 'objectList',
+          item: schema.items,
+          max: schema.maxItems,
+        };
       return { kind: 'json' };
     case 'object':
       if (schema.properties)
@@ -95,6 +107,15 @@ export function fieldKind(schema: JsonSchema): FieldKind {
             name,
             schema: value,
           })),
+        };
+      if (
+        typeof schema.additionalProperties === 'object' &&
+        fieldKind(schema.additionalProperties).kind !== 'json'
+      )
+        return {
+          kind: 'record',
+          keys: schema.propertyNames?.enum as string[] | undefined,
+          value: schema.additionalProperties,
         };
       return { kind: 'json' };
     default:
@@ -215,6 +236,20 @@ export function validate(schema: JsonSchema, value: unknown): string | null {
         const error = validate(item, entry);
         if (error) return fieldLabel(name) + ': ' + error;
       }
+      const extra = schema.additionalProperties;
+      for (const [name, entry] of Object.entries(value)) {
+        if (schema.properties && name in schema.properties) continue;
+        if (extra === false) return 'Không có mục “' + fieldLabel(name) + '”.';
+        if (
+          schema.propertyNames?.enum &&
+          !schema.propertyNames.enum.includes(name)
+        )
+          return 'Không có mục “' + optionLabel(name) + '”.';
+        if (typeof extra === 'object') {
+          const error = validate(extra, entry);
+          if (error) return optionLabel(name) + ': ' + error;
+        }
+      }
       return null;
     }
     default:
@@ -242,7 +277,10 @@ export function seedValue(schema: JsonSchema, fallback: unknown): unknown {
       return '';
     case 'multiEnum':
     case 'list':
+    case 'objectList':
       return [];
+    case 'record':
+      return {};
     case 'tuple':
       return kind.items.map((item) => seedValue(item, undefined));
     case 'object':

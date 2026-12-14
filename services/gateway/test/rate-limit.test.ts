@@ -1,6 +1,30 @@
 import { expect, it, vi } from 'vitest';
 import { createGatewayRateLimit } from '../src/rate-limit.js';
 
+it('giới hạn khách theo IP và theo cửa sổ phút', () => {
+  let now = 0;
+  const limiter = createGatewayRateLimit({
+    rates: () => ({
+      ip: 100,
+      user: 100,
+      localIp: 100,
+      localUser: 100,
+      localTotal: 100,
+      guestPerMin: 2,
+    }),
+    maxLocalKeys: () => 10,
+    distributed: async () => 0,
+    clock: () => now,
+  });
+  expect(limiter.beforeAuth('a', true)).toBe(0);
+  expect(limiter.beforeAuth('a', true)).toBe(0);
+  expect(limiter.beforeAuth('a', true)).toBe(30_000_000);
+  expect(limiter.beforeAuth('b', true)).toBe(0);
+  expect(limiter.beforeAuth('a')).toBe(0);
+  now = 60_000_000;
+  expect(limiter.beforeAuth('a', true)).toBe(0);
+});
+
 it('giữ trần người dùng và trần tổng ngay cả khi Valkey chấp nhận', async () => {
   const distributed = vi.fn(async () => 0);
   const limiter = createGatewayRateLimit({

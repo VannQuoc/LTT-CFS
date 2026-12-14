@@ -60,16 +60,19 @@ export function teachers(db: ServiceDatabase) {
     scores: Record<string, number>;
     body: string;
     publishedAt: string | Date;
-    authorId: string | null;
+    mine: boolean;
+    namedUserId: string | null;
   };
-  const fields = sql`r.public_id AS id, r.version, r.is_anonymous AS anonymous, r.scores,
-    r.body, r.published_at AS "publishedAt", CASE WHEN NOT r.is_anonymous THEN a.user_id END AS "authorId"`;
+  const fields = (
+    viewer: string,
+  ) => sql`r.public_id AS id, r.version, r.is_anonymous AS anonymous, r.scores,
+    r.body, r.published_at AS "publishedAt", a.user_id = ${viewer} AS mine,
+    CASE WHEN NOT r.is_anonymous THEN a.user_id END AS "namedUserId"`;
   function wire(row: Review, round: number) {
-    const { publishedAt, authorId, ...review } = row;
+    const { publishedAt, ...review } = row;
     return {
       ...review,
       publishedAt: publicTime(new Date(publishedAt), round),
-      ...(authorId && { authorId }),
     };
   }
   async function detail(
@@ -86,13 +89,13 @@ export function teachers(db: ServiceDatabase) {
       );
       requireCampus(teacher, 'p1.not_found');
       const rows = await tx.execute<Review>(sql`
-        SELECT ${fields} FROM teacher_reviews r JOIN teacher_review_authorship a ON a.review_id = r.id
+        SELECT ${fields(user)} FROM teacher_reviews r JOIN teacher_review_authorship a ON a.review_id = r.id
         WHERE r.teacher_id = ${id} AND NOT r.hidden AND r.visible
           AND (${after ?? null}::uuid IS NULL OR r.public_id > ${after ?? null}::uuid)
         ORDER BY r.public_id LIMIT ${limit}
       `);
       const [mine] = await tx.execute<Review>(sql`
-        SELECT ${fields} FROM teacher_reviews r JOIN teacher_review_authorship a ON a.review_id = r.id
+        SELECT ${fields(user)} FROM teacher_reviews r JOIN teacher_review_authorship a ON a.review_id = r.id
         WHERE r.teacher_id = ${id} AND a.user_id = ${user} AND NOT r.hidden
       `);
       return {
@@ -149,7 +152,7 @@ export function teachers(db: ServiceDatabase) {
       SELECT id, version, body FROM teacher_reviews WHERE id = ${saved.internalId}`);
     await refreshTeacher(tx, id);
     const [result] =
-      await tx.execute<Review>(sql`SELECT ${fields} FROM teacher_reviews r
+      await tx.execute<Review>(sql`SELECT ${fields(user)} FROM teacher_reviews r
       JOIN teacher_review_authorship a ON a.review_id = r.id WHERE r.id = ${saved.internalId}`);
     requireCampus(result, 'p1.unavailable');
     return wire(result, round);

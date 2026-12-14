@@ -182,7 +182,11 @@ it('chuyển quyền nhóm và trang, dọn quan hệ, giữ kiểm toán và b�
   `);
   await db.execute(sql`TRUNCATE outbox`);
 
-  const accounts = new Accounts(new PgAccounts(db), () => 'new.handle');
+  const accounts = new Accounts(
+    new PgAccounts(db),
+    () => 'new.handle',
+    () => 5,
+  );
   await eraseUser(db, event);
   await expect(accounts.byHandle('freed', highest)).rejects.toMatchObject({
     code: 'p1.not_found',

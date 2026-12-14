@@ -41,6 +41,26 @@ export class PgPreferences {
     values: Prefs['values'],
     requestId: string,
   ) {
+    return this.update(userId, requestId, (current) => {
+      if (current.version !== expected)
+        throw new SettingsVersionConflict(current);
+      return values;
+    });
+  }
+
+  unsubscribe(userId: string, preference: string, requestId: string) {
+    return this.update(userId, requestId, ({ values }) =>
+      values[preference] !== false
+        ? { ...values, [preference]: false }
+        : undefined,
+    );
+  }
+
+  private update(
+    userId: string,
+    requestId: string,
+    merge: (current: Prefs) => Prefs['values'] | undefined,
+  ) {
     return this.database.transaction(async (tx) => {
       await lockUser(tx, userId);
       if (
@@ -52,9 +72,9 @@ export class PgPreferences {
       )
         throw new SettingsFailure(403, 'forbidden');
       const current = await this.read(userId, tx);
-      if (current.version !== expected)
-        throw new SettingsVersionConflict(current);
-      const version = expected + 1;
+      const values = merge(current);
+      if (!values) return current;
+      const version = current.version + 1;
       await tx.execute(sql`
         INSERT INTO user_prefs (user_id, values, version)
         VALUES (${userId}, ${JSON.stringify(values)}::jsonb, ${version})

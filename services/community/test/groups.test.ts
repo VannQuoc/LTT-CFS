@@ -1,5 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { permissionBit, permissionSets } from '@ltt/contracts';
+import {
+  permissionBit,
+  permissionSets,
+  settingsRegistry,
+} from '@ltt/contracts';
 import { expect, it, vi } from 'vitest';
 import { Groups } from '../src/modules/groups/application/groups.js';
 import type {
@@ -7,14 +11,14 @@ import type {
   GroupStore,
   GroupTransaction,
 } from '../src/modules/groups/application/group-store.js';
-import { createDefaultRoles } from '../src/modules/groups/domain/default-roles.js';
+import { compileRolePreset } from '../src/modules/groups/domain/default-roles.js';
 import {
   generateInviteCode,
   inviteAlphabet,
 } from '../src/modules/groups/domain/invite-code.js';
 import { TestGroupSettings } from './group-settings.js';
 
-const defaultRoles = createDefaultRoles(permissionBit);
+const defaultRoles = settingsRegistry['community.group.rolePresets'].default;
 const id = '019aeabc-0000-7000-8000-000000000001';
 const school = '019aeabc-0000-7000-8000-000000000002';
 const actor = '9a2b18cf-4264-466a-975f-c3af10851635';
@@ -65,7 +69,8 @@ function fixture() {
 }
 
 it('registry có vai trò đúng thứ tự và chỉ gán quyền thuộc registry, quyền trường đặt tại trường', () => {
-  for (const [kind, roles] of Object.entries(defaultRoles)) {
+  for (const [kind, preset] of Object.entries(defaultRoles)) {
+    const roles = compileRolePreset(preset, permissionBit);
     expect(roles[0]).toMatchObject({ position: 0, name: '@everyone' });
     roles.forEach((role, index) => {
       expect(role.position).toBe(index);
@@ -74,12 +79,11 @@ it('registry có vai trò đúng thứ tự và chỉ gán quyền thuộc regis
         expect(role.permissions & permissionSets.schoolOnly).toBe(0n);
     });
   }
-  expect(defaultRoles.school[4].permissions & permissionBit.ADMINISTRATOR).toBe(
-    0n,
+  const schoolAdmin = compileRolePreset(defaultRoles.school, permissionBit)[4]!;
+  expect(schoolAdmin.permissions & permissionBit.ADMINISTRATOR).toBe(0n);
+  expect(schoolAdmin.permissions & permissionBit.MANAGE_SCHOOL_SETTINGS).toBe(
+    permissionBit.MANAGE_SCHOOL_SETTINGS,
   );
-  expect(
-    defaultRoles.school[4].permissions & permissionBit.MANAGE_SCHOOL_SETTINGS,
-  ).toBe(permissionBit.MANAGE_SCHOOL_SETTINGS);
 });
 
 it('mã mời dùng đủ bảng chữ cái, bỏ byte ngoài ngưỡng chia đều rồi lấy bù', () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { campusRoutes, internalRoutes } from '@ltt/contracts';
+import { campusRoutes, guestPlaceRoute, internalRoutes } from '@ltt/contracts';
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { expect, it, vi } from 'vitest';
 import { createGatewayService } from '../src/app.module.js';
@@ -45,11 +45,18 @@ it('đăng ký đủ tuyến Campus và giữ ETag sau khi xác thực', async (
         .flatMap((route) =>
           route.target === 'campus' &&
           'path' in route &&
+          route.permission !== 'SERVICE' &&
           route.callers.includes('gateway')
             ? [`${route.method} ${route.path.replace('/internal/', '/api/')}`]
             : [],
         )
         .sort(),
+    );
+    expect(
+      registered.some((entry) => entry.includes(guestPlaceRoute.path)),
+    ).toBe(false);
+    expect(registered.some((entry) => entry.includes('/guest-places/'))).toBe(
+      false,
     );
     const schoolId = randomUUID();
     const path = (template: string) => template.replace(':schoolId', schoolId);

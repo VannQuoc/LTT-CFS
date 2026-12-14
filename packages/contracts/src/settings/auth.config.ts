@@ -98,6 +98,13 @@ export const identityConfig = defineConfigSection('identity', 'Xoá tài khoản
     ['identity'],
     { unit: 'ng?y' },
   ),
+  'identity.erasure.scanMultiplier': config(
+    z.int().min(1).max(5),
+    2,
+    'Hệ số quét xóa tài khoản',
+    'Số lần thử tối đa theo cỡ lô khi gặp khóa cạnh tranh.',
+    ['identity'],
+  ),
   'identity.erasure.batchSize': config(
     z.int().min(1).max(500),
     50,
@@ -111,6 +118,27 @@ export const authConfig = defineConfigSection(
   'auth',
   'Tài khoản và đăng nhập',
   {
+    'auth.signupInvites.ttlHours': config(
+      z.int().min(1).max(720),
+      168,
+      'Hạn mã mời đăng ký',
+      'Số giờ mã mời còn hiệu lực.',
+      ['identity'],
+    ),
+    'auth.signupInvites.userQuota': config(
+      z.int().min(1).max(100),
+      5,
+      'Hạn mức mã mời theo người',
+      'Số mã chưa hết hạn mà một người được cấp.',
+      ['identity'],
+    ),
+    'auth.signupInvites.schoolQuota': config(
+      z.int().min(1).max(10000),
+      100,
+      'Hạn mức mã mời theo trường',
+      'Số mã chưa hết hạn được cấp trong một trường.',
+      ['identity'],
+    ),
     'auth.maintenance.mailPollSeconds': config(
       z.int().min(1).max(60),
       2,
@@ -222,6 +250,18 @@ export const authConfig = defineConfigSection(
       'Giới hạn riêng cho gửi lại và xác nhận OTP từ cùng một nguồn.',
       ['identity'],
     ),
+    'auth.hash.argon2Cost': config(
+      z.strictObject({
+        memoryKiB: z.int().min(65536).max(131072),
+        timeCost: z.int().min(3).max(6),
+        parallelism: z.int().min(4).max(8),
+      }),
+      { memoryKiB: 65536, timeCost: 3, parallelism: 4 },
+      'Chi phí băm Argon2id',
+      'Bộ nhớ KiB, số vòng và số luồng cho bản băm mới.',
+      ['identity'],
+      { risk: 'high' },
+    ),
     'auth.hash.maxConcurrent': config(
       z.int().min(1).max(2),
       2,
@@ -313,6 +353,22 @@ export const authConfig = defineConfigSection(
       ['identity', 'gateway', 'realtime'],
       { unit: 'giây' },
     ),
+    'auth.session.revocationHeartbeatFloorMs': config(
+      z.int().min(100).max(1000),
+      500,
+      'Sàn nhịp kiểm tra thu hồi',
+      'Sàn dùng khi tính nhịp kiểm tra luồng thu hồi phiên từ trần trễ.',
+      ['gateway'],
+      { unit: 'ms' },
+    ),
+    'auth.session.revocationReconnectMs': config(
+      z.int().min(100).max(60000),
+      5000,
+      'Chờ nối lại luồng thu hồi',
+      'Khoảng chờ khi trình theo dõi phiên mất kết nối.',
+      ['gateway'],
+      { unit: 'ms' },
+    ),
     'auth.session.revocationMaxLagSeconds': config(
       z.int().min(1).max(30),
       30,
@@ -374,6 +430,14 @@ export const authConfig = defineConfigSection(
       'Khoảng thời gian chờ sau khi gửi thư báo đổi mật khẩu thất bại.',
       ['identity'],
       { unit: 'giây' },
+    ),
+    'auth.passwordReset.accountMaxRequests': config(
+      z.int().min(1).max(10),
+      1,
+      'Hạn yêu cầu đặt lại theo tài khoản',
+      'Số yêu cầu đặt lại mật khẩu cho mỗi địa chỉ trong cửa sổ gửi lại.',
+      ['identity'],
+      { unit: 'yêu cầu', risk: 'high' },
     ),
     'auth.passwordReset.sourceLimit': config(
       z.strictObject({

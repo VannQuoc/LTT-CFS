@@ -209,6 +209,7 @@ async function verifyErasurePermissions(dial) {
     'evt.content.post.deleted.v1',
   ];
   const audienceChanged = 'evt.community.audience.changed.v1';
+  const signupSchool = 'evt.identity.signup.school-granted.v1';
   const communityActivity = [
     'evt.community.follow.created.v1',
     'evt.community.friend.requested.v1',
@@ -226,6 +227,17 @@ async function verifyErasurePermissions(dial) {
     'evt.campus.place.contribution.rejected.v1',
   ];
   const moderationActivity = ['evt.moderation.appeal.decided.v1'];
+  const messagingDone = 'evt.messaging.user.erasure.completed.v1';
+  const messagingMedia = [
+    'evt.messaging.message.sent.v1',
+    'evt.messaging.message.recalled.v1',
+    'evt.messaging.message.purged.v1',
+  ];
+  const messagingActivity = [
+    ...messagingMedia,
+    'evt.messaging.receipt.changed.v1',
+    'evt.messaging.conversation.changed.v1',
+  ];
   const roles = {
     identity: {
       consumers: {
@@ -235,12 +247,13 @@ async function verifyErasurePermissions(dial) {
           settingsDone,
           moderationDone,
           campusDone,
+          messagingDone,
           notificationDone,
           mediaDone,
         ],
         'identity-erasure-ledger': [logged],
       },
-      publishes: [erased, logged],
+      publishes: [erased, logged, signupSchool],
     },
     content: {
       consumers: {
@@ -256,7 +269,10 @@ async function verifyErasurePermissions(dial) {
       ],
     },
     community: {
-      consumers: { 'community-user-erasure': [erased] },
+      consumers: {
+        'community-user-erasure': [erased],
+        'community-signup-school': [signupSchool],
+      },
       publishes: [communityDone, audienceChanged, ...communityActivity],
     },
   };
@@ -272,9 +288,23 @@ async function verifyErasurePermissions(dial) {
     consumers: { 'campus-events': [erased, caseClosed] },
     publishes: [campusDone, ...campusActivity, ...campusMedia],
   };
+  roles.messaging = {
+    consumers: { 'messaging-user-erasure': [erased] },
+    publishes: [messagingDone, ...messagingActivity],
+  };
+  const offlineMessage = 'evt.realtime.message.offline.v1';
+  roles.realtime = {
+    consumers: {
+      'realtime-messaging': messagingActivity.filter(
+        (subject) => !subject.includes('.purged.'),
+      ),
+      'realtime-offline': [messagingMedia[0]],
+    },
+    publishes: [offlineMessage],
+  };
   roles.notification = {
     consumers: {
-      'notification-events': [erased, caseClosed],
+      'notification-events': [erased, caseClosed, offlineMessage],
       'notification-activity': [
         ...contentActivity,
         ...communityActivity,
@@ -294,6 +324,7 @@ async function verifyErasurePermissions(dial) {
         caseOpened,
         caseClosed,
         ...campusMedia,
+        ...messagingMedia,
       ],
     },
     publishes: [mediaDone],
@@ -302,7 +333,7 @@ async function verifyErasurePermissions(dial) {
   const exportCompleted = [];
   roles.identity.publishes.push(exportRequested);
   for (const [service, policy] of Object.entries(roles)) {
-    if (service === 'identity') continue;
+    if (service === 'identity' || service === 'realtime') continue;
     const completion = 'evt.' + service + '.user.export.completed.v1';
     exportCompleted.push(completion);
     policy.publishes.push(completion);
@@ -325,6 +356,7 @@ async function verifyErasurePermissions(dial) {
         moderationDone,
         notificationDone,
         campusDone,
+        messagingDone,
         mediaDone,
         mediaPublished,
         caseOpened,
@@ -332,8 +364,11 @@ async function verifyErasurePermissions(dial) {
         contentExpired,
         exportRequested,
         ...exportCompleted,
+        ...messagingActivity,
+        offlineMessage,
         ...contentActivity,
         audienceChanged,
+        signupSchool,
         ...communityActivity,
         ...moderationActivity,
         ...campusActivity,
@@ -386,6 +421,33 @@ async function verifyErasurePermissions(dial) {
       await connection.close();
     }
   }
+  const realtime = await dial('realtime');
+  const identity = await dial('identity');
+  try {
+    const userUpdate = 'rt.user.c38b0421-8027-43a0-b0d6-eeba3a228f42';
+    const sessionRevoked = 'evt.identity.session.revoked.v1';
+    for (const [sender, subject] of [
+      [realtime, userUpdate],
+      [identity, sessionRevoked],
+    ]) {
+      const incoming = realtime.subscribe(subject, { max: 1, timeout: 2000 });
+      await realtime.flush();
+      sender.publish(subject, '{}');
+      await sender.flush();
+      for await (const message of incoming)
+        assert.equal(message.subject, subject);
+    }
+    await assert.rejects(
+      identity.request(userUpdate, '{}', { timeout: 2000 }),
+      /permission/i,
+    );
+    await assert.rejects(
+      realtime.request(sessionRevoked, '{}', { timeout: 2000 }),
+      /permission/i,
+    );
+  } finally {
+    await Promise.all([realtime.close(), identity.close()]);
+  }
 }
 
 let networkCreated = false;
@@ -407,6 +469,8 @@ try {
     'notification',
     'media',
     'campus',
+    'messaging',
+    'realtime',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

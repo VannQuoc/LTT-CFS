@@ -73,10 +73,15 @@ export function createCampusService(
   }
   return {
     routes(server) {
-      const auth = createUpstream(options, (kid) => {
-        if (!keyFor) throw new Error('Nguồn khoá chưa sẵn sàng.');
-        return keyFor(kid);
-      });
+      const auth = createUpstream(
+        options,
+        (kid) => {
+          if (!keyFor) throw new Error('Nguồn khoá chưa sẵn sàng.');
+          return keyFor(kid);
+        },
+        () => settings.get('ops.serviceHttp.timeoutMs'),
+        () => settings.get('campus.review.nameBatchSize'),
+      );
       registerCampusRoutes(server, db, settings, auth);
       registerEvidence(server, db, auth);
     },
@@ -140,7 +145,7 @@ export function createCampusService(
           while (!controller.signal.aborted) {
             await maintain(
               db,
-              options.OUTBOX_BATCH_SIZE,
+              settings.get('campus.jobs.batchSize'),
               settings.get('retention.moderatedContentDays'),
               settings.get('retention.withdrawnContentDays'),
             ).catch(failed);

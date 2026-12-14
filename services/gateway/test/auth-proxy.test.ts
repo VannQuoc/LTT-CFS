@@ -12,6 +12,7 @@ import type { SettingsEvent } from '@ltt/service-kit';
 import {
   defaultAppearance,
   identityGatewayRoutes,
+  p1Paths,
   p1Routes,
   settingsRegistry,
 } from '@ltt/contracts';
@@ -141,6 +142,77 @@ async function fixture(
 }
 
 describe('Gateway HTTP theo contracts', () => {
+  it('đăng ký và chuyển tiếp đủ tuyến khám phá Content', async () => {
+    const rate = vi.fn(async () => 0);
+    const { app, fetcher, issue } = await fixture({
+      beforeAuth: () => 0,
+      afterAuth: rate,
+    });
+    const { authorization } = issue();
+    const id = '01900000-0000-7000-8000-000000000001';
+    const page = { items: [], nextCursor: null };
+    const requests = [
+      [
+        p1Routes.hashtagFeed,
+        p1Paths.hashtagFeed,
+        { tag: 'de_thi' },
+        '?limit=2',
+        page,
+      ],
+      [
+        p1Routes.trendingHashtags,
+        p1Paths.trendingHashtags,
+        { schoolId: id },
+        '',
+        [],
+      ],
+      [p1Routes.savedPosts, p1Paths.savedPosts, {}, '', page],
+      [p1Routes.savePost, p1Paths.savedPost, { id }, '', null],
+      [p1Routes.unsavePost, p1Paths.savedPost, { id }, '', null],
+      [
+        p1Routes.searchPosts,
+        p1Paths.searchPosts,
+        {},
+        '?q=tim+kiem',
+        [
+          {
+            id: randomUUID(),
+            body: 'Tìm kiếm',
+            createdAt: '2026-12-11T06:00:00.000Z',
+            anonymous: true,
+            author: null,
+          },
+        ],
+      ],
+    ] as const;
+    const resolve = (template: string, params: Record<string, string>) =>
+      template.replace(/:([a-zA-Z]+)/gu, (_, key: string) => params[key]!);
+    try {
+      for (const [route, path, params, query, result] of requests) {
+        fetcher.mockResolvedValueOnce(
+          result === null
+            ? new Response(null, { status: 204 })
+            : Response.json(result),
+        );
+        const response = await app.server.inject({
+          method: route.method,
+          url: resolve(path, params) + query,
+          headers: { authorization },
+        });
+        expect(response.statusCode, `${route.method} ${path}`).toBe(
+          result === null ? 204 : 200,
+        );
+        expect(response.headers['cache-control']).toBe('no-store');
+        if (result !== null) expect(response.json()).toEqual(result);
+        expect(String(fetcher.mock.lastCall?.[0])).toBe(
+          'http://content.example' + resolve(route.path, params) + query,
+        );
+      }
+      expect(rate).toHaveBeenCalledTimes(requests.length);
+    } finally {
+      await app.close();
+    }
+  });
   it('xác minh phiên rồi chuyển hướng tải bản xuất riêng tư', async () => {
     const { app, fetcher, issue } = await fixture();
     const id = randomUUID();

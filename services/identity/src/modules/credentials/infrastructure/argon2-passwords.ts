@@ -1,4 +1,6 @@
 import * as argon2 from 'argon2';
+import { settingsRegistry } from '@ltt/contracts';
+import type { SettingValue } from '@ltt/contracts';
 import { PasswordHashBusy } from '../application/ports.js';
 import type { PasswordHasher } from '../application/ports.js';
 
@@ -8,27 +10,33 @@ type HashLimits = {
   retryAfterSeconds: number;
 };
 
-// Cost floor from Plan 3 §4.1 and node-argon2's defaults at the pinned version.
-const argon2id = { type: argon2.argon2id, memoryCost: 64 * 1024 };
+type Cost = SettingValue<'auth.hash.argon2Cost'>;
 
 export class Argon2Passwords implements PasswordHasher {
   readonly #limits: () => Readonly<HashLimits>;
+  readonly #cost: () => Cost;
   readonly #waiting: Array<() => void> = [];
   #running = 0;
 
-  constructor(limits: HashLimits | (() => HashLimits)) {
+  constructor(
+    limits: HashLimits | (() => HashLimits),
+    cost = () => settingsRegistry['auth.hash.argon2Cost'].default,
+  ) {
+    this.#cost = cost;
     if (typeof limits === 'function') {
       this.#limits = limits;
       return;
     }
     if (
-      !Number.isSafeInteger(limits.maxConcurrent) ||
-      limits.maxConcurrent < 1 ||
-      limits.maxConcurrent > 2 ||
-      !Number.isSafeInteger(limits.maxQueued) ||
-      limits.maxQueued < 0 ||
-      !Number.isSafeInteger(limits.retryAfterSeconds) ||
-      limits.retryAfterSeconds < 1
+      !settingsRegistry['auth.hash.maxConcurrent'].schema.safeParse(
+        limits.maxConcurrent,
+      ).success ||
+      !settingsRegistry['auth.hash.maxQueued'].schema.safeParse(
+        limits.maxQueued,
+      ).success ||
+      !settingsRegistry['auth.hash.retryAfterSeconds'].schema.safeParse(
+        limits.retryAfterSeconds,
+      ).success
     ) {
       throw new Error('Giới hạn hàng đợi xác minh không hợp lệ.');
     }
@@ -37,13 +45,23 @@ export class Argon2Passwords implements PasswordHasher {
   }
 
   hash(password: string) {
-    return this.#run(() => argon2.hash(password, argon2id));
+    return this.#run(() => this.#hash(password));
+  }
+
+  #hash(password: string) {
+    const { memoryKiB, timeCost, parallelism } = this.#cost();
+    return argon2.hash(password, {
+      type: argon2.argon2id,
+      memoryCost: memoryKiB,
+      timeCost,
+      parallelism,
+    });
   }
 
   verify(passwordHash: string | undefined, password: string) {
     return this.#run(async () => {
       if (passwordHash === undefined) {
-        await argon2.hash(password, argon2id);
+        await this.#hash(password);
         return false;
       }
       return argon2.verify(passwordHash, password);

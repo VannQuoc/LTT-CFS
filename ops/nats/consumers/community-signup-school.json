@@ -1,0 +1,11 @@
+{
+  "name": "community-signup-school",
+  "durable_name": "community-signup-school",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": -1,
+  "max_ack_pending": 32,
+  "filter_subject": "evt.identity.signup.school-granted.v1",
+  "deliver_policy": "all",
+  "replay_policy": "instant"
+}

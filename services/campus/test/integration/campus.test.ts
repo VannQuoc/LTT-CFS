@@ -17,6 +17,56 @@ beforeAll(async () => {
   }
 }, 120_000);
 
+it('chỉ trả tên cho đánh giá chủ động công khai', async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const local = await fixture(cleanup);
+  const draft = { name: 'Giáo viên mới', subject: 'Sử' };
+  const created = await local.request('POST', '/teachers', local.admin, draft);
+  expect(created.statusCode).toBe(200);
+  const { id } = created.json();
+  const path = '/teachers/' + id;
+  const scores = { clarity: 3, support: 4, fairness: 5 };
+  const anonymous = await local.request(
+    'PUT',
+    path + '/my-review',
+    local.student,
+    {
+      scores,
+      body: 'Ẩn danh',
+    },
+  );
+  expect(anonymous.json()).toMatchObject({ anonymous: true, mine: true });
+  const named = await local.request(
+    'PUT',
+    path + '/my-review',
+    local.classmate,
+    {
+      anonymous: false,
+      scores,
+      body: 'Có tên',
+    },
+  );
+  expect(named.json()).toMatchObject({
+    mine: true,
+    reviewerDisplayName: 'Tên công khai',
+  });
+  expect(named.json()).not.toHaveProperty('authorId');
+  const detail = (await local.request('GET', path, local.student)).json();
+  expect(detail.reviews).toContainEqual(
+    expect.objectContaining({
+      id: named.json().id,
+      mine: false,
+      reviewerDisplayName: 'Tên công khai',
+    }),
+  );
+  expect(
+    detail.reviews.find(
+      (review: { id: string }) => review.id === anonymous.json().id,
+    ),
+  ).not.toHaveProperty('reviewerDisplayName');
+  expect(detail.myReview).not.toHaveProperty('authorId');
+});
+
 it('phân quyền theo trường và giữ một đánh giá ẩn danh có ID công khai khi sửa', async () => {
   const draft = { name: 'Nguyễn Văn An', subject: 'Toán' };
   expect(
@@ -49,6 +99,8 @@ it('phân quyền theo trường và giữ một đánh giá ẩn danh có ID c�
   const write = await f.request('PUT', path, f.student, body);
   expect(write.statusCode, write.body).toBe(200);
   const first = write.json();
+  expect(first).toMatchObject({ mine: true, anonymous: true });
+  expect(first).not.toHaveProperty('reviewerDisplayName');
   expect(first.id).toMatch(
     /^[0-9a-f-]+-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
   );
@@ -87,6 +139,8 @@ it('phân quyền theo trường và giữ một đánh giá ẩn danh có ID c�
     myReview: null,
   });
   expect(detail.reviews).toHaveLength(1);
+  expect(detail.reviews[0]).toMatchObject({ id: first.id, mine: false });
+  expect(detail.reviews[0]).not.toHaveProperty('reviewerDisplayName');
   expect(JSON.stringify(detail)).not.toContain(f.student);
   const held = (await f.evidence('/evidence', { caseId })).json();
   expect(held).toMatchObject({

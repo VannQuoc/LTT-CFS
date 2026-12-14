@@ -75,6 +75,8 @@ def check(manifest, profile):
         services["notification"] = "NOTIFICATION"
     if "campus" in manifest["images"]:
         services["campus"] = "CAMPUS"
+    if "messaging" in manifest["images"]:
+        services["messaging"] = "MESSAGING"
     if "media" in manifest["images"]:
         services.update({"media": "MEDIA", "media-worker": "MEDIA_WORKER"})
     edge_networks = {"caddy": {"ltt_edge", "ltt_tunnel", "ltt_api-proxy"},
@@ -82,7 +84,8 @@ def check(manifest, profile):
                      "identity": {"ltt_app", "ltt_data"}, "content": {"ltt_app", "ltt_data"},
                      "community": {"ltt_app", "ltt_data"}, "moderation": {"ltt_app", "ltt_data"},
                      "notification": {"ltt_app", "ltt_data"}, "media": {"ltt_app", "ltt_data"},
-                     "media-worker": {"ltt_app", "ltt_data"}, "campus": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
+                     "media-worker": {"ltt_app", "ltt_data"}, "campus": {"ltt_app", "ltt_data"},
+                     "messaging": {"ltt_app", "ltt_data"}, "web": {"ltt_edge"}}
     for service, prefix in services.items():
         info = swarm.inspect(service)
         spec = info["Spec"]

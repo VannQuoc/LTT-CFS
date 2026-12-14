@@ -1,4 +1,4 @@
-import { identityRoutes, p1Routes } from '@ltt/contracts';
+import { emailRoutes, identityRoutes, p1Routes } from '@ltt/contracts';
 import type { FastifyRequest, ServiceDefinition } from '@ltt/service-kit';
 
 type Handler = (
@@ -9,6 +9,9 @@ type Handler = (
 ) => Promise<Response>;
 const routes = [
   ...identityRoutes,
+  emailRoutes.webhook,
+  emailRoutes.verifyUnsubscribe,
+  emailRoutes.deliver,
   ...Object.values(p1Routes).filter((route) => route.target === 'identity'),
 ];
 type Path = (typeof routes)[number]['path'];
@@ -27,7 +30,14 @@ export function registerIdentityRoutes(
       method,
       url: path,
       exposeHeadRoute: false,
-      config: { permission },
+      config: {
+        permission,
+        ...((path === '/internal/v1/auth/register' ||
+          path.startsWith('/internal/v1/email/') ||
+          path === '/internal/v1/auth/signup-invites') && {
+          logFailureContext: false,
+        }),
+      },
       async handler(request, reply) {
         const token = singleHeader(request, 'x-service-token') ?? '';
         const authorization = singleHeader(request, 'authorization');

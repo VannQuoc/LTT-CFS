@@ -79,6 +79,17 @@ export const env = defineEnv({
     required: false,
     secret: true,
   },
+  RESEND_WEBHOOK_SECRET: {
+    schema: optionalProviderSecret.refine(
+      (value) =>
+        value === undefined ||
+        (/^whsec_[A-Za-z0-9+/]+={0,2}$/u.test(value) &&
+          Buffer.from(value.slice(6), 'base64').length >= 16),
+    ),
+    description: 'Bí mật ký webhook Resend.',
+    required: false,
+    secret: true,
+  },
   RESEND_FROM_EMAIL: {
     schema: z.union([
       z.email(),
@@ -117,6 +128,13 @@ export const env = defineEnv({
     required: false,
     secret: false,
     description: 'Campus có mặt trong manifest và tham gia xoá, xuất dữ liệu.',
+  },
+  MESSAGING_ENABLED: {
+    schema: z.enum(['0', '1']).transform((value) => value === '1'),
+    required: false,
+    secret: false,
+    description:
+      'Messaging tham gia xoá và xuất dữ liệu theo manifest triển khai.',
   },
   MEDIA_ERASURE_ENABLED: {
     schema: z.enum(['0', '1']).transform((value) => value === '1'),

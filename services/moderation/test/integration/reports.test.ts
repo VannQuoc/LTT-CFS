@@ -13,11 +13,13 @@ import type {
   Scope,
 } from '../../src/modules/cases/infrastructure/upstream.js';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import {
   erasureCompletionSubjects,
   moderationCaseOpened,
   moderationNotificationRoute,
+  moderationContentRoutes,
+  moderationRoutes,
 } from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
@@ -44,28 +46,14 @@ beforeAll(async () => {
       idleTimeoutMs: 10000,
     });
     cleanup.defer(() => db.close());
-    await db.execute(
-      sql.raw(
-        await readFile(
-          new URL(
-            '../../src/db/migrations/0000_moderation.sql',
-            import.meta.url,
-          ),
-          'utf8',
-        ),
-      ),
-    );
-    await db.execute(
-      sql.raw(
-        await readFile(
-          new URL(
-            '../../src/db/migrations/0001_case_handling.sql',
-            import.meta.url,
-          ),
-          'utf8',
-        ),
-      ),
-    );
+    const migrations = new URL('../../src/db/migrations/', import.meta.url);
+    for (const file of (await readdir(migrations)).sort()) {
+      if (file.endsWith('.sql')) {
+        await db.execute(
+          sql.raw(await readFile(new URL(file, migrations), 'utf8')),
+        );
+      }
+    }
     reports = new PgReports(db);
     return () => cleanup.disposeAsync();
   } catch (error) {
@@ -78,6 +66,7 @@ const caseLimits = {
   claim: 10,
   page: 20,
   urgent: 1,
+  urgentGuidance: 'Liên hệ bộ phận trực trường.',
   high: 10,
   normal: 30,
   appeal: 14,
@@ -458,5 +447,131 @@ it('chỉ trả biên nhận còn người báo cáo cho Notification đúng phi
     expect(response.body).not.toContain(targetId);
   } finally {
     await app.close();
+  }
+});
+
+it('đọc quy tắc đang hoạt động đúng trường và kiểm tra mã khi báo cáo hoặc xử lý', async () => {
+  const school = { tier: 'school', scopeId: randomUUID() } as const;
+  const targetId = randomUUID();
+  const active = {
+    id: 'local',
+    title: 'Giữ riêng tư',
+    description: 'Không công khai dữ liệu người khác.',
+    active: true,
+    order: 1,
+  };
+  const retired = { ...active, id: 'retired', active: false };
+  const moderator = allowedUser(school, ['MODERATE_REPORTS']);
+  moderator.call.mockImplementation(async (route: { path: string }) => {
+    if (route.path === moderationContentRoutes.version.path)
+      return {
+        item: {
+          canonicalId: targetId,
+          scope: school,
+          visible: true,
+          version: 1,
+          audienceChecked: true,
+        },
+      };
+    if (route.path === moderationContentRoutes.hold.path)
+      return { available: true, scope: school, reach: 0 };
+    throw new Error('Lệnh gọi ngoài fixture.');
+  });
+  const settings = new SettingsClient(
+    {
+      connect: async () => [
+        {
+          key: 'moderation.rules',
+          scope: 'school',
+          scopeId: school.scopeId,
+          version: 1,
+          value: [retired, active],
+        },
+      ],
+    },
+    { reader: 'moderation', appEnv: 'dev' },
+  );
+  await settings.start();
+  const app = await createServiceApp(
+    {
+      routes(server) {
+        registerModerationRoutes(server, db, reports, settings, {
+          verifyService: async () => 'gateway',
+          authenticate: async (_id, token) =>
+            token === 'Bearer mod' ? moderator : allowedUser(school, []),
+        });
+      },
+      initialize: async () => {},
+      isReady: async () => true,
+      stop: async () => {},
+      close: async () => {},
+    },
+    createLogger('silent'),
+  );
+  try {
+    const headers = { authorization: 'Bearer mod' };
+    const target = { targetType: 'post', targetId };
+    const rules = (
+      query: Record<string, string>,
+      authorization = headers.authorization,
+    ) =>
+      app.server.inject({
+        url: moderationRoutes.rules.path + '?' + new URLSearchParams(query),
+        headers: { authorization },
+      });
+    expect((await rules(target)).json()).toEqual({ items: [active] });
+    expect((await rules(school, 'Bearer reader')).statusCode).toBe(403);
+    const submit = (ruleId: string) =>
+      app.server.inject({
+        method: 'POST',
+        url: moderationRoutes.report.path,
+        headers,
+        payload: { ...target, version: 1, ruleId },
+      });
+    expect((await submit('spam')).statusCode).toBe(400);
+    expect((await submit(retired.id)).statusCode).toBe(400);
+    const report = await submit(active.id);
+    expect(report.statusCode).toBe(200);
+    const [row] = await db.execute<{
+      case_id: string;
+      rule_id: string;
+      note: string | null;
+    }>(sql`
+      SELECT case_id, rule_id, note FROM reports WHERE id = ${report.json().id}`);
+    expect(row).toMatchObject({ rule_id: active.id, note: null });
+    const { case_id: caseId } = row!;
+    expect((await rules({ caseId })).json()).toEqual({ items: [active] });
+    const path = (route: { path: string }) =>
+      route.path.replace(':caseId', caseId);
+    expect(
+      (
+        await app.server.inject({
+          method: 'POST',
+          url: path(moderationRoutes.claim),
+          headers,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const operationId = randomUUID();
+    const warn = (ruleId: string) =>
+      app.server.inject({
+        method: 'POST',
+        url: path(moderationRoutes.action),
+        headers,
+        payload: { operationId, kind: 'warn', ruleId },
+      });
+    expect((await warn(retired.id)).statusCode).toBe(400);
+    expect((await warn(active.id)).statusCode).toBe(200);
+    expect((await warn(active.id)).statusCode).toBe(200);
+    const history = await app.server.inject({
+      url: path(moderationRoutes.history),
+      headers,
+    });
+    expect(history.json()).toMatchObject({
+      actions: [{ rule: active.title, ruleId: active.id, reason: '' }],
+    });
+  } finally {
+    await app.close();
+    settings.stop();
   }
 });

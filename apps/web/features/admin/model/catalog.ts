@@ -18,14 +18,14 @@ export const categories = [
   {
     id: 'content',
     label: 'Nội dung và hiển thị',
-    hint: 'Bài viết, confession, bảng tin, ảnh, giao diện',
-    sections: ['content', 'feed', 'media', 'display'],
+    hint: 'Bài viết, confession, bảng tin, ảnh, giao diện, trang cho khách',
+    sections: ['content', 'confession', 'feed', 'media', 'display', 'web'],
   },
   {
     id: 'community',
     label: 'Cộng đồng và học đường',
     hint: 'Hồ sơ, nhóm, role, quan hệ, Campus, phát hành dần',
-    sections: ['community', 'group', 'campus', 'release'],
+    sections: ['community', 'profile', 'group', 'campus', 'release'],
   },
   {
     id: 'safety',
@@ -143,6 +143,8 @@ const groupLabels: Record<string, string> = {
   saved: 'Mục đã lưu',
   restricted: 'Ảnh bị hạn chế',
   sensitive: 'Ảnh nhạy cảm',
+  socialLinks: 'Liên kết mạng xã hội',
+  guest: 'Khách',
 };
 
 export function groupOf(item: Pick<RegistryItem, 'key' | 'group'>) {
@@ -167,6 +169,19 @@ export const valueLabels: Record<string, string> = {
   'image/png': 'PNG',
   'image/webp': 'WebP',
   'image/gif': 'GIF',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  threads: 'Threads',
+  tiktok: 'TikTok',
+  locket: 'Locket',
+  zalo: 'Zalo',
+  telegram: 'Telegram',
+  x: 'X (Twitter)',
+  youtube: 'YouTube',
+  discord: 'Discord',
+  github: 'GitHub',
+  spotify: 'Spotify',
+  website: 'Website riêng',
 };
 
 export const fieldLabels: Record<string, string> = {
@@ -188,6 +203,11 @@ export const fieldLabels: Record<string, string> = {
   importRows: 'Số dòng nhập',
   start: 'Bắt đầu (giờ)',
   end: 'Kết thúc (giờ)',
+  id: 'Mã',
+  title: 'Tiêu đề',
+  description: 'Mô tả',
+  order: 'Thứ tự',
+  active: 'Đang dùng',
 };
 
 export const scopeLabels = {

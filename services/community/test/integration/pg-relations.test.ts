@@ -1,6 +1,7 @@
 import { communityRoutes } from '@ltt/contracts';
 import { createLogger, createServiceApp } from '@ltt/service-kit';
 import { registerNotificationRecipientRoute } from '../../src/modules/relations/http/notification-recipient.js';
+import { registerMessagingPeers } from '../../src/modules/relations/http/messaging-peers.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { openPostgres, sql } from '@ltt/db-kit';
@@ -37,6 +38,8 @@ beforeAll(async () => {
     for (const name of [
       '0000_groups_permissions.sql',
       '0001_accounts.sql',
+      '0010_profile_social_links.sql',
+      '0012_profile_media.sql',
       '0002_groups_joining.sql',
       '0003_moderation_tags_badges.sql',
       '0004_relations.sql',
@@ -50,8 +53,10 @@ beforeAll(async () => {
         await tx.execute(sql.raw(migration));
       });
     }
-    accounts = new Accounts(new PgAccounts(db), () =>
-      generateHandle(randomBytes),
+    accounts = new Accounts(
+      new PgAccounts(db),
+      () => generateHandle(randomBytes),
+      () => 5,
     );
     relations = new Relations(
       new PgRelations(db),
@@ -498,6 +503,84 @@ it('tuyến SERVICE loại tài khoản thiếu, đã tắt, bị tắt tiếng,
       sql`UPDATE accounts SET status = 'deactivated' WHERE user_id = ${to.user}`,
     );
     expect((await request(to.user)).json()).toEqual({ allowed: false });
+  } finally {
+    await app.close();
+  }
+});
+
+it('chỉ phân giải hồ sơ cá nhân có quyền cho Messaging và hiện diện bạn bè cho Realtime', async () => {
+  const [viewer, peer, outsider] = await Promise.all([
+    personal(),
+    personal(),
+    personal(),
+  ]);
+  await db.execute(sql`INSERT INTO friendships (user_low, user_high)
+    VALUES (least(${viewer.user}::uuid, ${peer.user}::uuid), greatest(${viewer.user}::uuid, ${peer.user}::uuid))`);
+  const app = await createServiceApp(
+    {
+      routes: (server) =>
+        registerMessagingPeers(
+          server,
+          db,
+          async (token) => token,
+          () => ({ members: 20, pageSize: 10 }),
+          () => 10,
+        ),
+      initialize: async () => {},
+      isReady: async () => true,
+      stop: async () => {},
+      close: async () => {},
+    },
+    createLogger('silent'),
+  );
+  try {
+    const send = (url: string, caller: string, payload: object) =>
+      app.server.inject({
+        method: 'POST',
+        url,
+        headers: { 'x-service-token': caller },
+        payload: { actorId: viewer.user, ...payload },
+      });
+    const lookup = (payload: object, caller = 'messaging') =>
+      send(communityRoutes.messagingPeers.path, caller, payload);
+    const presence = () =>
+      send(communityRoutes.realtimePresence.path, 'realtime', {
+        userIds: [peer.user, outsider.user],
+      });
+    expect(
+      (await lookup({ accountIds: [peer.id] }, 'gateway')).statusCode,
+    ).toBe(401);
+    expect(
+      (await lookup({ accountIds: [peer.id, randomUUID()] })).json().peers,
+    ).toMatchObject([{ userId: peer.user, accountId: peer.id }]);
+    expect(
+      (await lookup({ userIds: [peer.user], conversationRoster: true })).json()
+        .peers[0].profile,
+    ).toMatchObject({
+      accountId: peer.id,
+      handle: peer.handle,
+      avatarMediaId: null,
+    });
+    expect((await presence()).json()).toEqual({ userIds: [peer.user] });
+    await db.execute(
+      sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${peer.user}, ${viewer.user})`,
+    );
+    await db.execute(
+      sql`UPDATE accounts SET status = 'deactivated' WHERE id = ${outsider.id}`,
+    );
+    expect(
+      (await lookup({ accountIds: [peer.id, outsider.id] })).json(),
+    ).toEqual({ peers: [] });
+    const filtered = (
+      await lookup({
+        userIds: [peer.user, outsider.user],
+        conversationRoster: true,
+      })
+    ).json().peers;
+    expect(
+      filtered.map((entry: { profile?: unknown }) => entry.profile),
+    ).toEqual([undefined, undefined]);
+    expect((await presence()).json()).toEqual({ userIds: [] });
   } finally {
     await app.close();
   }

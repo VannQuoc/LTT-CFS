@@ -7,6 +7,7 @@ import {
 import type { EventEnvelope } from '@ltt/contracts';
 import { enqueue, recordInbox, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
+import { lockSignupSchoolUser } from '../../groups/infrastructure/signup-school-grants.js';
 
 export const erasureConsumer = 'community-user-erasure';
 const systemActor = '00000000-0000-0000-0000-000000000000';
@@ -96,6 +97,10 @@ export async function eraseUser(db: ServiceDatabase, event: EventEnvelope) {
   } = userErasureEnvelope.parse(event);
   await db.transaction(async (tx) => {
     if (!(await recordInbox(tx, erasureConsumer, event_id))) return;
+    await lockSignupSchoolUser(tx, userId);
+    await tx.execute(
+      sql`INSERT INTO erased_signup_users VALUES (${userId}) ON CONFLICT DO NOTHING`,
+    );
     await transferGroups(tx, userId);
     await transferPages(tx, userId);
     await tx.execute(sql`DELETE FROM accounts WHERE user_id = ${userId}`);

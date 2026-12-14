@@ -1,6 +1,13 @@
 'use client';
 
-import { PlusIcon, XIcon } from '@phosphor-icons/react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CaretRightIcon,
+  PlusIcon,
+  TrashIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 import type { JsonSchema } from '../api/settings-client';
 import {
@@ -232,6 +239,33 @@ export function SettingField(props: FieldProps) {
         </div>
       );
     }
+    case 'record':
+      return (
+        <RecordField
+          value={
+            value && typeof value === 'object' && !Array.isArray(value)
+              ? (value as Record<string, unknown>)
+              : {}
+          }
+          keys={kind.keys}
+          schema={kind.value}
+          onChange={onChange}
+          disabled={disabled}
+          label={label}
+          unit={unit}
+        />
+      );
+    case 'objectList':
+      return (
+        <ObjectListField
+          value={Array.isArray(value) ? value : []}
+          item={kind.item}
+          max={kind.max}
+          onChange={onChange}
+          disabled={disabled}
+          label={label}
+        />
+      );
     case 'nullable': {
       const on = value !== null && value !== undefined;
       return (
@@ -435,6 +469,268 @@ function ListField({
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Bản ghi theo khoá (ví dụ tên miền theo từng mạng xã hội): mỗi khoá một dòng,
+ * thêm khoá từ danh sách còn lại, bỏ khoá thì giá trị về như chưa đặt.
+ */
+function RecordField({
+  value,
+  keys,
+  schema,
+  onChange,
+  disabled,
+  label,
+  unit,
+}: {
+  value: Record<string, unknown>;
+  keys?: readonly string[];
+  schema: JsonSchema;
+  onChange: (value: unknown) => void;
+  disabled?: boolean;
+  label: string;
+  unit?: string;
+}) {
+  const [adding, setAdding] = useState('');
+  const present = keys
+    ? keys.filter((key) => key in value)
+    : Object.keys(value);
+  const missing = keys?.filter((key) => !(key in value)) ?? [];
+  const pick = missing.includes(adding) ? adding : (missing[0] ?? '');
+  const add = (key: string) => {
+    const name = key.trim();
+    if (!name || name in value) return;
+    onChange({ ...value, [name]: seedValue(schema, undefined) });
+    setAdding('');
+  };
+  return (
+    <div className="setting-record">
+      {present.length === 0 && (
+        <p className="setting-description">Chưa có mục nào.</p>
+      )}
+      {present.map((key) => (
+        <div key={key} className="setting-record-row">
+          <div className="setting-record-head">
+            <span className="setting-record-name">{optionLabel(key)}</span>
+            <button
+              type="button"
+              className="icon-control"
+              aria-label={'Bỏ ' + optionLabel(key)}
+              disabled={disabled}
+              onClick={() => {
+                const copy = { ...value };
+                delete copy[key];
+                onChange(copy);
+              }}
+            >
+              <TrashIcon size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <SettingField
+            schema={schema}
+            value={value[key]}
+            unit={unit}
+            disabled={disabled}
+            label={label + ': ' + optionLabel(key)}
+            onChange={(next) => onChange({ ...value, [key]: next })}
+          />
+        </div>
+      ))}
+      {(keys ? missing.length > 0 : true) && (
+        <div className="setting-list-add">
+          {keys ? (
+            <select
+              className="setting-input"
+              aria-label={'Chọn mục thêm vào ' + label}
+              value={pick}
+              disabled={disabled}
+              onChange={(event) => setAdding(event.target.value)}
+            >
+              {missing.map((key) => (
+                <option key={key} value={key}>
+                  {optionLabel(key)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              className="setting-input"
+              aria-label={'Tên mục thêm vào ' + label}
+              value={adding}
+              disabled={disabled}
+              onChange={(event) => setAdding(event.target.value)}
+            />
+          )}
+          <button
+            type="button"
+            className="icon-control"
+            aria-label="Thêm mục"
+            disabled={disabled || !(keys ? pick : adding.trim())}
+            onClick={() => add(keys ? pick : adding)}
+          >
+            <PlusIcon size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const itemTitle = (entry: unknown, index: number) => {
+  if (entry && typeof entry === 'object') {
+    const record = entry as Record<string, unknown>;
+    for (const name of ['title', 'name', 'label', 'id'])
+      if (typeof record[name] === 'string' && record[name])
+        return record[name] as string;
+  }
+  return 'Mục ' + (index + 1);
+};
+
+/**
+ * Danh sách đối tượng (ví dụ quy tắc cộng đồng): mỗi mục một thẻ có đủ trường,
+ * đổi thứ tự bằng nút lên/xuống (trường `order`, nếu có, đánh lại theo vị trí).
+ */
+function ObjectListField({
+  value,
+  item,
+  max,
+  onChange,
+  disabled,
+  label,
+}: {
+  value: unknown[];
+  item: JsonSchema;
+  max?: number;
+  onChange: (value: unknown) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  // Mặc định thu gọn để danh sách dài vẫn dễ nhìn; mục vừa thêm thì mở sẵn.
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (index: number) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  const ordered = typeof item.properties?.order === 'object';
+  const commit = (list: unknown[]) =>
+    onChange(
+      ordered
+        ? list.map((entry, index) =>
+            entry && typeof entry === 'object'
+              ? { ...(entry as Record<string, unknown>), order: index }
+              : entry,
+          )
+        : list,
+    );
+  const move = (from: number, to: number) => {
+    const copy = [...value];
+    const [entry] = copy.splice(from, 1);
+    copy.splice(to, 0, entry);
+    setOpen(
+      (current) =>
+        new Set(
+          [...current].map((index) =>
+            index === from ? to : index === to ? from : index,
+          ),
+        ),
+    );
+    commit(copy);
+  };
+  return (
+    <div className="setting-object-list">
+      <ol>
+        {value.map((entry, index) => {
+          const title = itemTitle(entry, index);
+          return (
+            <li key={index} className="setting-object-card">
+              <div className="setting-record-head">
+                <button
+                  type="button"
+                  className="setting-object-toggle"
+                  aria-expanded={open.has(index)}
+                  onClick={() => toggle(index)}
+                >
+                  <CaretRightIcon size={14} aria-hidden="true" />
+                  <span className="setting-record-name">
+                    {index + 1}. {title}
+                  </span>
+                </button>
+                <span className="setting-object-tools">
+                  <button
+                    type="button"
+                    className="icon-control"
+                    aria-label={'Đưa “' + title + '” lên'}
+                    disabled={disabled || index === 0}
+                    onClick={() => move(index, index - 1)}
+                  >
+                    <ArrowUpIcon size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-control"
+                    aria-label={'Đưa “' + title + '” xuống'}
+                    disabled={disabled || index === value.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  >
+                    <ArrowDownIcon size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-control"
+                    aria-label={'Xoá “' + title + '”'}
+                    disabled={disabled}
+                    onClick={() => {
+                      setOpen(
+                        (current) =>
+                          new Set(
+                            [...current]
+                              .filter((other) => other !== index)
+                              .map((other) =>
+                                other > index ? other - 1 : other,
+                              ),
+                          ),
+                      );
+                      commit(value.filter((_, other) => other !== index));
+                    }}
+                  >
+                    <TrashIcon size={16} aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+              {open.has(index) && (
+                <SettingField
+                  schema={item}
+                  value={entry}
+                  disabled={disabled}
+                  label={label + ': ' + title}
+                  onChange={(next) => {
+                    const copy = [...value];
+                    copy[index] = next;
+                    onChange(copy);
+                  }}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <button
+        type="button"
+        className="inline-action setting-object-add"
+        disabled={disabled || (max !== undefined && value.length >= max)}
+        onClick={() => {
+          setOpen((current) => new Set([...current, value.length]));
+          commit([...value, seedValue(item, undefined)]);
+        }}
+      >
+        <PlusIcon size={16} aria-hidden="true" /> Thêm mục
+      </button>
     </div>
   );
 }

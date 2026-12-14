@@ -14,6 +14,7 @@
     "evt.moderation.user.export.completed.v1",
     "evt.notification.user.export.completed.v1",
     "evt.media.user.export.completed.v1",
-    "evt.campus.user.export.completed.v1"
+    "evt.campus.user.export.completed.v1",
+    "evt.messaging.user.export.completed.v1"
   ]
 }
