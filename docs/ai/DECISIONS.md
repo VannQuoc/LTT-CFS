@@ -486,7 +486,22 @@
 - **Đừng đảo ngược khi**: Truyền vé trong frame, kiểm tra quyền trước khi cấp audience và giữ nội dung tin trong tuyến HTTP của Messaging. Dùng mốc tải lại nếu quyền đọc hoặc lịch sử đồng bộ thay đổi.
 - **Nguồn**: T21, Plan 1, Plan 3 §5.6, Plan 4 §6, ADR-0002 và D-060.
 
-## D-065 · Story, ảnh xem một lần và thời hạn đọc nội dung
+## D-065 · Trang khách dựng phía client, thông báo không đoán đích, cài đặt cá nhân chỉ hiện khoá server có
+
+- **Ngày**: 2026-12-12
+- **Quyết định**: (1) `/s/[token]` đọc `GET /api/community/guest-shares/:token` từ trình duyệt, không gửi token hay cookie, có `noindex` và `no-referrer`; confession luôn bỏ tác giả ngay khi parse. Nút chia sẻ thử tạo link khách trước, lỗi thì chép link trong app và nói rõ người nhận phải đăng nhập. (2) Thông báo dựng câu chữ theo registry loại (`features/notifications/kinds.ts`), không bao giờ nêu tên người thực hiện; chỉ gắn link khi `objectId` chắc chắn là bài (`comment`) hay trang của mình (`follow`); loại lạ hiện câu chung. Số chưa đọc tải lại khi mở trang hoặc quay lại tab, không hỏi định kỳ. (3) `/settings/notifications` và `/settings/privacy` chỉ hiện khoá có trong `effective` của `GET /api/settings/me/preferences`; đổi là lưu ngay, 409 thì đọc lại rồi gửi lại đúng một lần. Mặc định nằm ở registry, web chỉ giữ nhãn.
+- **Vì sao**: Web chưa có địa chỉ gateway phía server nên chưa dựng SSR được; thông báo không lưu người thực hiện và `reply`, `reaction`, `mention` có thể trỏ tới bình luận nên đoán đích sẽ ra 404; khoá chưa có trên server thì không nên cho người dùng chỉnh.
+- **Đừng đảo ngược khi**: Chưa có biến môi trường gateway phía server cho web (SSR, F11 R3) hoặc thông báo chưa mang ID bài cha của bình luận. Có thì chuyển trang khách sang server và gắn link cho các loại còn lại.
+- **Nguồn**: docs/api/profiles-and-guest.md, notification.md, notification-email.md (nhánh backend PR #45), docs/api/settings.md.
+
+## D-066 · Nhắn tin dùng realtime khi có, hỏi định kỳ khi mất kết nối
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: `apps/web/features/realtime` giữ một WebSocket mỗi tab (`/ws`): xin vé `POST /api/v1/realtime/tickets`, gửi `auth`, xin vé lại khi `auth.expiring`/`auth.required`, kết nối lại có backoff, dừng khi mã `4403`. Áp dụng frame theo `pts` (bỏ trùng, có khoảng trống thì gọi `/api/v1/realtime/sync`); lần nối đầu chỉ lấy mốc. Frame chỉ báo để màn hình đọc lại qua HTTP. Khi không `live` (mất kết nối hoặc dữ liệu thử), khung chat hỏi `after=<seq cuối>` mỗi 4 giây và hộp thư 20 giây, chỉ khi tab đang hiện. Chỉ báo đã xem khi đoạn chat `active`. Tên, avatar lấy từ `peer` và `participants` (T20b); nút Nhắn tin trên hồ sơ mở chat bằng `accountId`. Đang gõ không nêu ai gõ.
+- **Vì sao**: Frame và trang đồng bộ không mang nội dung (docs/api/realtime.md); giữ đường hỏi định kỳ để chat vẫn chạy khi WebSocket bị chặn hay đang kết nối lại.
+- **Đừng đảo ngược khi**: Server chưa đẩy nội dung qua frame. Nhịp hỏi và nhịp `typing` phía client là tạm, không phải tham số vận hành; server vẫn giới hạn bằng `realtime.typing.intervalSeconds`.
+- **Nguồn**: docs/api/messaging.md, docs/api/realtime.md, packages/contracts messaging-wire.ts, realtime-wire.ts (nhánh backend PR #45, 05d4ea6).
+## D-068 · Story, ảnh xem một lần và thời hạn đọc nội dung
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: Story dùng bản ghi có hạn của Content, dải riêng và quyền người xem riêng. Media-worker chuyển mã MP4 bất đồng bộ. Ảnh xem một lần chỉ mở trong hội thoại trực tiếp đã chấp nhận và ghi nhận phiên mở đầu tiên. Moderation giữ bản chụp media độc lập giữa lúc xem và lúc dọn.

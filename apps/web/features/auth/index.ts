@@ -22,7 +22,11 @@ export {
   authClient,
   campusClient,
   mediaClient,
+  messagingClient,
+  notificationClient,
   p1Client,
+  realtimeClient,
   sessionSync,
+  userSettingsClient,
   useSessionKeeper,
 } from './model/session-runtime';

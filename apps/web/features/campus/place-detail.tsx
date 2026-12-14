@@ -13,6 +13,7 @@ import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Drawer } from 'vaul';
 import { campusClient } from '@/features/auth';
+import { ShareButton } from '@/features/engagement';
 import type { PlaceDetail as Detail } from '@/shared/api/campus-client';
 import { P1Error } from '@/shared/api/p1-client';
 import { Button, EmptyState, Skeleton } from '@/shared/ui';
@@ -119,6 +120,14 @@ function Place({ schoolId, id }: { schoolId: string; id: string }) {
             schoolId={schoolId}
             draft={{ type: 'place', targetId: place.id }}
           />
+          <ShareButton
+            path={'/food/' + place.id}
+            title={place.name + ' trên LTT CFS'}
+            target={{ kind: 'place', id: place.id, schoolId }}
+            className="chip"
+          >
+            Chia sẻ
+          </ShareButton>
           <Button asChild variant="ghost" size="sm">
             <Link href={'/food/suggest?place=' + place.id}>
               <PencilSimpleLineIcon size={16} aria-hidden="true" />

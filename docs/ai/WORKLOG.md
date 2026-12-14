@@ -15,6 +15,30 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-14 08:30 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Nối nhắn tin với T20b (tên, avatar, mở chat theo accountId) và realtime T21.
+- **Đã làm**: `realtime-client.ts`, `features/realtime` (kết nối, thứ tự pts, đồng bộ, xác thực lại, kết nối lại, provider trong layout app); khung chat nghe `msg.new`, `msg.recalled`, `receipt`, đang gõ, đang hoạt động; hộp thư tắt hỏi định kỳ khi `live`; tên và avatar người chat, tên người gửi trong nhóm; nút Nhắn tin trên hồ sơ; dữ liệu thử theo T20b.
+- **Kiểm tra**: web lint/typecheck/test (121, có 4 test kết nối với socket giả) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440: hồ sơ mở chat, nhóm có tên người gửi: 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: D-066 viết lại.
+- **Tiếp theo**: Thử realtime với backend thật sau khi PR #45 merge và có route `/ws`.
+- **Rủi ro**: Dev server Next không chuyển `/ws`; production cần cloudflared hoặc proxy định tuyến `/ws` tới service realtime.
+
+## 2026-12-14 03:40 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Giao diện nhắn tin theo T20 (PR #45) trong lúc Codex hết hạn mức.
+- **Đã làm**: `messaging-client.ts`, dữ liệu thử `messaging-fixtures.ts`; hộp thư `/messages` (đoạn chat, tin nhắn chờ, lưu trữ); khung chat `/messages/[id]` gửi chữ và ảnh, gửi lại khi lỗi, thu hồi, đã xem, tải tin cũ, hỏi tin mới định kỳ; nhận hoặc từ chối yêu cầu; tắt tiếng, lưu trữ, rời nhóm; nút Nhắn tin trên hồ sơ khi có `userId`.
+- **Kiểm tra**: web lint/typecheck/test (108) đạt, `next build` đạt, `test:arch` đạt; Playwright 390/1440 sáng/tối: hộp thư, yêu cầu, chat 1-1, nhóm, gửi, đã xem, thu hồi, tắt tiếng, gửi ảnh: 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: D-066.
+- **Tiếp theo**: Backend thêm tên người chat và `userId` trên hồ sơ; T21 realtime thay hỏi định kỳ.
+- **Rủi ro**: Tin bị thu hồi sau khi đã tải chỉ cập nhật khi mở lại đoạn chat (hỏi định kỳ chỉ lấy tin mới).
+
+## 2026-12-13 02:05 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Trang khách, hộp thông báo, cài đặt thông báo và quyền riêng tư, ảnh hồ sơ.
+- **Đã làm**: `guest-client.ts` và `/s/[token]`; nút chia sẻ tạo link khách; `notification-client.ts`, chuông có số chưa đọc, `/notifications`; `user-settings-client.ts`, `/settings/notifications`, `/settings/privacy`; `ProfileImages` trong Sửa hồ sơ, ảnh bìa và avatar trên trang cá nhân; dữ liệu thử cho cả bốn phần.
+- **Kiểm tra**: web lint/typecheck/test (104) đạt, `next build` đạt, `test:arch` đạt, `agent-kit/check.mjs` đạt; Playwright 390/1440 sáng/tối, thử 409 cài đặt: 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: D-065.
+- **Tiếp theo**: Nghiệm thu với backend thật khi PR #45 merge.
+- **Rủi ro**: Ảnh hồ sơ của người khác đọc qua `GET /media/assets/:id`, chỉ được khi Media để ảnh hồ sơ ở kho công khai.
+
 ## 2026-12-13 01:55 +07:00 · claude · claude/project-thread-1qmgm0
 - **Task**: Màn hàng đợi kiểm duyệt cho mod (sau PR #44).
 - **Đã làm**: `moderation-client.ts` theo `moderationRoutes` (`/api/v1/moderation/cases`), `moderation/` (chọn hàng đợi, danh sách và hồ sơ hai cột, nhận giữ có đếm ngược, bằng chứng, xử lý, đóng, kháng nghị), tuyến `/admin/moderation[/platform|/school/:id|/group/:id]`, menu "Kiểm duyệt" và nút ở "Quản lý của tôi", `groupModeration` trong `adminAccess`, fixture kiểm duyệt.
@@ -210,24 +234,3 @@
 - **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 50/50 bằng fixture chỉ thay bước khởi động Testcontainers. Xác minh trigger giao `NOTIFY` khi commit. `check-nats.mjs` gặp `spawnSync docker EPERM`. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM.
 - **Quyết định**: D-040 ghi trigger, bộ đếm, tuyến `SERVICE` và phần cache hoãn cho consumer. Đã tra Context7 về trigger PostgreSQL 18.
 - **Tiếp theo**: Claude review. CI xác minh Docker. T12.7 cấp quyền publish và cấu hình consumer trên stream `EVENTS`. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật tài liệu từ kết quả lệnh trực tiếp.
-
-## 2026-12-05 02:37 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.5 theo dõi, bạn bè, chặn và tắt tiếng.
-- **Đã làm**: Hoàn thiện migration 0004, 20 tuyến nội bộ, sáu khoá cấu hình, lọc chặn theo người xem ở byHandle và phân trang theo con trỏ. Thay đổi chưa commit trên `8caba89`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. Community tích hợp 43/43 trên PostgreSQL 18.4 cục bộ. Dùng fixture thay bước khởi động Testcontainers vì thiếu Docker và dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM.
-- **Quyết định**: D-039 ghi quy tắc quan hệ và quyền riêng tư. Tra Context7 cho giao dịch và khóa advisory của PostgreSQL 18.
-- **Tiếp theo**: Claude review. CI xác minh Testcontainers. Các script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ từ kết quả lệnh trực tiếp.
-
-## 2026-12-04 22:46 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.4 role, ghi đè, không gian, thành viên, tag, huy hiệu và nhật ký.
-- **Đã làm**: Migration 0003, 32 tuyến nội bộ, bảy khoá cấu hình, kiểm tra thứ bậc và ghi nhật ký cùng giao dịch. Thay đổi chưa commit trên `993e9a7`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 34/34 với fixture chỉ thay phần khởi động Testcontainers do thiếu Docker. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM.
-- **Quyết định**: D-038 ghi thứ bậc, phạm vi cấp huy hiệu và giới hạn chi tiết nhật ký. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
-- **Tiếp theo**: Review T12.4 và xác minh Testcontainers trên CI. Proxy Gateway thuộc T12.7. Bàn giao thủ công do hai script bàn giao gặp `spawnSync git EPERM`.
-
-## 2026-12-04 22:25 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.3 nhóm, không gian mặc định, tham gia và lời mời.
-- **Đã làm**: Migration 0002, registry vai trò, mười lăm tuyến nhóm và sáu khoá cấu hình. Thay đổi chưa commit trên `9c725e7`.
-- **Kiểm tra**: Turbo 28/28, `test:arch`, `contracts:check` và ma trận tuyến đạt. PostgreSQL 18.4 cục bộ đạt 28/28 bằng fixture thay bước khởi động Testcontainers. Dùng pnpm 10.32.1 từ cache do `npx` gặp EPERM. Bàn giao thủ công do script hai đầu phiên gặp `spawnSync git EPERM`.
-- **Quyết định**: D-037 ghi registry vai trò và không gian, băm mã mời và quy tắc duyệt thành viên trường. Tra Context7 cho PostgreSQL 18 và Zod 4.6.7.
-- **Tiếp theo**: Review T12.3 và chạy Testcontainers trên CI. Proxy Gateway thuộc T12.7.
