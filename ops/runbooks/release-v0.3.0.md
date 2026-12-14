@@ -1,0 +1,73 @@
+# Nâng VPS từ v0.2.0 lên v0.3.0
+
+Bản v0.3.0 lần đầu đưa lên VPS bảy service: Community, Moderation, Notification, Media, Campus, Messaging, Realtime, cùng nhật ký xoá tài khoản trên B2. Trang này gom các runbook riêng thành một thứ tự chạy duy nhất. Chi tiết từng bước nằm ở runbook được trỏ tới. Mọi lệnh chạy qua SSH Tailscale (`ssh ltt-vps-ts`), từ checkout tin cậy tại tag `v0.3.0`.
+
+Trạng thái trước khi nâng (đã kiểm `deploy.sh status` ngày 15/12/2026): `active` là `v0.2.0`, `pending` là `null`, schema khớp `source_schema` của `ops/releases/v0.3.0.json`.
+
+## A. Chuẩn bị ngoài VPS (làm trước, không cần cửa sổ bảo trì)
+
+1. **R2 cho Media**: hai bucket (công khai có tên miền CDN, riêng tư tắt truy cập công khai), lifecycle và CORS theo [runbook Media](media.md). Khoá R2 đọc, ghi, sao chép, xoá trên hai bucket. Token Cloudflare có quyền Cache Purge trên zone CDN.
+2. **Kho xuất dữ liệu** cho Campus và Messaging: thông tin S3 theo [hợp đồng kho xuất](data-export.md), chỉ quyền trên tiền tố `exports/`.
+3. **B2 nhật ký xoá**: bucket private có Object Lock và application key riêng theo [runbook xoá tài khoản](erasure.md#cấp-kho-nhật-ký-b2).
+4. **Resend** (không bắt buộc cho đợt test): làm sau theo [runbook email Identity](identity-email.md).
+
+## B. Ký tag
+
+1. Dừng timer và kiểm tra không còn lượt deploy dở:
+
+   ```sh
+   sudo systemctl stop ltt-deploy.timer
+   sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh status
+   ```
+
+2. Merge PR manifest, ký commit merge thành `v0.3.0` và đẩy tag theo [runbook phát hành](release.md#ký-phát-hành). Timer đang tắt nên agent chưa tự deploy.
+3. Trên VPS, lấy checkout tin cậy tại tag `v0.3.0` (kiểm `git verify-tag`), rồi cập nhật agent:
+
+   ```sh
+   sudo install -m 0644 ops/deploy/release.py ops/deploy/deploy.sh /opt/ltt/ops/deploy/
+   ```
+
+## C. Secret và cấu hình trên VPS
+
+1. Nhật ký xoá B2: `sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-erasure-ledger <file-key-id> <file-app-key>` ([erasure.md](erasure.md)).
+2. Media: đặt `r2_access_key_id`, `r2_secret_access_key`, `cloudflare_media_token` trong `/etc/ltt/bootstrap-secrets/` (root, `0600`) và tạo `/etc/ltt/media.env` ([media.md](media.md)).
+3. Tạo Swarm secret `campus_export_store` và `messaging_export_store` (JSON theo [data-export.md](data-export.md)), nhập qua stdin, không để giá trị trong lịch sử shell.
+
+## D. NATS rồi cấp phát từng service, theo đúng thứ tự
+
+Thay `m` bằng `l` nếu máy là hồ sơ L.
+
+```sh
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/apply-nats v0.3.0
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-community v0.3.0 m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-moderation v0.3.0 m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-notification v0.3.0 m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-media v0.3.0 m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-campus v0.3.0 m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-messaging v0.3.0 m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-realtime v0.3.0 m
+```
+
+Sau `provision-community`, seed trường và hai trang chính thức theo bước 4 của [runbook Community](community.md). Lệnh seed giới hạn heap 48 MB vì chạy chung giới hạn RAM với Community. Staging đo đỉnh khoảng 149/160 MB.
+
+Mỗi script dừng với thông báo tiếng Việt nếu thiếu điều kiện. Sửa điều kiện rồi chạy lại cùng lệnh. Các script chạy lại an toàn.
+
+## E. Deploy và bật timer
+
+```sh
+sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh deploy v0.3.0
+sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh status
+sudo systemctl start ltt-deploy.timer
+```
+
+`status` phải báo `active` là `v0.3.0` và `pending` là `null`. Nếu deploy dừng, agent tự quay lui. Đọc `journalctl -u ltt-deploy.service` và xử lý theo [runbook phát hành](release.md#dừng-và-quay-lui).
+
+## F. Thiết lập trong trang quản trị
+
+1. Khoá `safety.scanner.enabled` ở mức hệ thống thành tắt trước khi mở tải ảnh.
+2. Bật dần các công tắc `release.*` cho trường thí điểm: Campus, Messaging, Realtime, Stories. Để `release.storyVideo` tắt cho tới khi thử xong nén video trên trình duyệt.
+3. Tạo nền bản đồ quanh trường ở mục Nền bản đồ của trang quản trị quán, sau khi CORS và cache của bucket đã đúng theo [runbook nền bản đồ](basemap.md).
+
+## G. Thử nhanh trên server thật
+
+Đăng ký, vào trường, đăng confession ẩn danh, bình luận, tải ảnh, nhắn tin hai tài khoản (kiểm `/ws` qua realtime), đăng story ảnh, nhận thông báo. Sau đó mới mời nhóm nhỏ vào.
