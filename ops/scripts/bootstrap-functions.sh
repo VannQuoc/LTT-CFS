@@ -219,7 +219,9 @@ install_secrets() {
     [[ $name == \#* || -z $name ]] && continue
     [[ $name == erasure_ledger_key_id || $name == erasure_ledger_app_key ]] && continue
     [[ $name =~ ^[a-z0-9_]+$ ]] || fail 'Invalid secret manifest entry.'
-    if [[ $name == r2_* && ! -e $secrets/$name && ! -L $secrets/$name ]]; then continue; fi
+    # R2 là tuỳ chọn; URL database của Media do install_media_secrets tạo sau, khi bật Media.
+    if [[ ( $name == r2_* || $name == media_database_url || $name == media_migrate_url ) &&
+          ! -e $secrets/$name && ! -L $secrets/$name ]]; then continue; fi
     secret_file "$name"
     if ! secret_exists "$name"; then
       if [[ $name == grafana_otlp_auth ]]; then
