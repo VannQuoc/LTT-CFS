@@ -22,6 +22,7 @@
     "@radix-ui/react-slot": "1.5.0",
     "@tanstack/react-query": "5.108.7",
     "maplibre-gl": "6.22.0",
+    "mediabunny": "1.66.7",
     "next": "16.4.6",
     "pmtiles": "4.5.0",
     "react": "19.3.1",

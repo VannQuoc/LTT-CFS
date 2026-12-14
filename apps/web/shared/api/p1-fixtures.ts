@@ -7,6 +7,7 @@ import {
   fakeMedia,
   fixtureStorageHost,
   guestPlace,
+  storeFixtureUpload,
 } from './campus-fixtures';
 import { fakeMessaging, strangers } from './messaging-fixtures';
 import type { FixturePerson } from './messaging-fixtures';
@@ -526,8 +527,10 @@ export function fakeGateway(
     ({ id }) => id === localStorage.getItem(signInKey),
   );
 
-  if (url.hostname === fixtureStorageHost)
+  if (url.hostname === fixtureStorageHost) {
+    storeFixtureUpload(path, init?.body);
     return new Response(null, { status: 200 });
+  }
   const guestPath = '/api/community/guest-shares/';
   if (path.startsWith(guestPath) && method === 'GET')
     return resolveGuest(decodeURIComponent(path.slice(guestPath.length)));
@@ -559,7 +562,11 @@ export function fakeGateway(
     active.id,
   );
   if (campus) return campus;
-  const media = fakeMedia(path, method);
+  const media = fakeMedia(
+    path,
+    method,
+    typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+  );
   if (media) return media;
   if (path === '/api/settings/me/preferences')
     return fakeUserSettings(

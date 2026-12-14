@@ -206,7 +206,10 @@ const swatch = (hue: number) =>
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540"><rect width="100%" height="100%" fill="hsl(${hue} 70% 75%)"/><circle cx="360" cy="270" r="120" fill="hsl(${hue} 60% 55%)"/></svg>`,
   );
-const assets = new Map<string, { state: 'queued' | 'ready'; hue: number }>();
+const assets = new Map<
+  string,
+  { state: 'queued' | 'ready'; hue: number; blob?: string; video?: boolean }
+>();
 /** Bản xem trước địa điểm cho trang khách (guest-wire.ts). */
 export function guestPlace(id: string) {
   const place = places.find((item) => item.id === id);
@@ -224,6 +227,20 @@ export function seedAsset(hue: number) {
 
 export const fixtureStorageHost = 'storage.fixtures.invalid';
 
+/** Giữ tệp vừa PUT lên kho giả để xem lại đúng ảnh, video đã nén. */
+export function storeFixtureUpload(path: string, body: unknown) {
+  const asset = assets.get(path.slice(1));
+  if (!asset || !(body instanceof Blob)) return;
+  asset.blob = URL.createObjectURL(body);
+  asset.video = body.type === 'video/mp4';
+}
+
+/** Tệp gốc đã tải lên trong chế độ thử (blob: URL), nếu có. */
+export function fixtureUpload(id: string) {
+  const asset = assets.get(id);
+  return asset?.blob ? { url: asset.blob, video: asset.video === true } : null;
+}
+
 export function assetStatus(id: string) {
   const asset = assets.get(id);
   if (!asset) return null;
@@ -237,13 +254,28 @@ export function assetStatus(id: string) {
     blurhash: null,
     variants:
       state === 'ready'
-        ? [{ width: 720, height: 540, url: swatch(asset.hue) }]
+        ? [{ width: 720, height: 540, url: asset.blob ?? swatch(asset.hue) }]
         : [],
   };
 }
 
 /** Phiếu, PUT và báo xong của Media trong chế độ dữ liệu thử. */
-export function fakeMedia(path: string, method: string): Response | null {
+export function fakeMedia(
+  path: string,
+  method: string,
+  body: Record<string, unknown> = {},
+): Response | null {
+  // Giới hạn video theo mặc định của backend. Đặt
+  // `localStorage['ltt-fixture-story-video'] = 'off'` để thử khi quản trị tắt.
+  if (path === '/api/media/story-video-options' && method === 'GET')
+    return Response.json({
+      enabled: localStorage.getItem('ltt-fixture-story-video') !== 'off',
+      maxBytes: 12 * 1024 * 1024,
+      maxSeconds: 15,
+      maxLongEdge: 1080,
+      maxFps: 60,
+      maxBitrateKbps: 8000,
+    });
   if (path === '/api/media/tickets' && method === 'POST') {
     const id = nextId();
     assets.set(id, { state: 'queued', hue: (counter * 47) % 360 });
@@ -252,8 +284,9 @@ export function fakeMedia(path: string, method: string): Response | null {
       url: 'https://' + fixtureStorageHost + '/' + id,
       expiresAt: new Date(Date.now() + 600_000).toISOString(),
       headers: {
-        'content-type': 'image/webp',
-        'content-length': '1',
+        'content-type':
+          typeof body.type === 'string' ? body.type : 'image/webp',
+        'content-length': String(body.bytes ?? 1),
         'if-none-match': '*',
       },
     });

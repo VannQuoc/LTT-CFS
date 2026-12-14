@@ -526,3 +526,12 @@
 - **Vì sao**: Chủ dự án chọn "máy chủ tự tạo theo vùng chọn" để tự làm hết trong trang quản trị, không cần chạy script. Khoá bucket chỉ ở Media, nên Campus chỉ xin URL ký sẵn; dữ liệu bản đồ không đi qua Media. Tự ghi PMTiles vì thư viện `pmtiles` chỉ đọc, còn go-pmtiles là CLI, không nên đưa binary vào image service.
 - **Đừng đảo ngược khi**: Không để Campus giữ khoá bucket; không cho trình duyệt học sinh gọi máy chủ bản đồ bên thứ ba. Nếu số D trùng với nhánh khác khi gộp thì đổi số, giữ nội dung.
 - **Nguồn**: docs/api/campus.md, ops/runbooks/basemap.md, đặc tả PMTiles v3, pmtiles 4.5.0.
+
+
+## D-074 · Web tự nén video story bằng WebCodecs (mediabunny) và tải poster riêng
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Khi chọn video ở `/stories/new`, web tải `mediabunny` (chỉ lúc đó, `import()` động), giải mã từng khung, xoay và thu nhỏ để cạnh dài không quá giới hạn, bỏ bớt khung để không quá fps tối đa, cắt phần quá độ dài, rồi mã hoá lại H.264 (`avc1`) + AAC-LC vào MP4 thường (`ftyp`, `moov`, `mdat`, `fastStart: 'in-memory'`). Không chép thẻ, tên track, ngôn ngữ hay metadata nào nên không có `udta`, `meta`, GPS, XMP. Khung đầu thành poster JPEG, tải với purpose `story` như ảnh; story gửi `mediaId` + `posterMediaId`. Bitrate lấy phần nhỏ hơn của giới hạn trung bình và dung lượng tệp (có hệ số an toàn), quá nặng thì nén lại tối đa hai lần với bitrate thấp hơn. Trình duyệt không mã hoá được AAC (Firefox, Chrome trên Linux) thì bỏ tiếng và báo người dùng. Giới hạn đọc từ `GET /api/media/story-video-options` (đề xuất cho backend); thiếu tuyến, `enabled` sai hoặc thiếu trường thì chỉ cho đăng ảnh.
+- **Vì sao**: D-073 bỏ FFmpeg phía server; server chỉ kiểm tra. WebCodecs dùng bộ mã hoá phần cứng của điện thoại nên nhanh và không phải tải hàng chục MB như ffmpeg.wasm. Dùng pipeline mức thấp (`CanvasSink` → `VideoSampleSource`) thay cho `Conversion` vì `Conversion` chép tên track gốc vào `trak/udta/name`.
+- **Đừng đảo ngược khi**: Server vẫn chưa nén video. Không chuyển sang `Conversion` nếu nó còn chép metadata. Hệ số an toàn bitrate, chu kỳ khung khoá 2 giây và 96 kbit/s cho tiếng là thông số của bộ nén, không phải tham số vận hành. Nếu số D trùng với nhánh khác khi gộp thì đổi số, giữ nội dung.
+- **Nguồn**: docs/api/stories.md (nhánh backend, D-073), mediabunny 1.66.7 (mã nguồn `isobmff-boxes.js`, `conversion.js`).
