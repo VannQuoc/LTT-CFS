@@ -23,7 +23,7 @@ try {
   });
   const role = await database.execute(sql`SELECT current_user AS name`);
   const service =
-    /^(sample|settings|identity|content|community|moderation|notification|campus|messaging)_migrate$/.exec(
+    /^(sample|settings|identity|content|community|moderation|notification|media|campus|messaging)_migrate$/.exec(
       role[0]?.name,
     )?.[1];
   if (!service) throw new Error('Migration role required');
