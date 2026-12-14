@@ -110,7 +110,8 @@ if (process.argv.includes('p1')) {
     headers,
   });
   assert.equal(feed.status, 200);
-  assert.deepEqual((await feed.json()).items, [item]);
+  // Dòng feed có thêm cờ đã lưu của người xem; phản hồi tạo bài thì không.
+  assert.deepEqual((await feed.json()).items, [{ ...item, saved: false }]);
   const forbidden = await request('/api/admin/stats', {
     method: 'GET',
     headers,
