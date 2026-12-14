@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-15 00:20 +07:00 · claude · claude/project-thread-touma6
+- **Task**: Nén video story trên trình duyệt sau khi backend bỏ FFmpeg (D-073).
+- **Đã làm**: thêm `mediabunny` 1.66.7 (chủ dự án duyệt); `features/stories/video.ts` nén bằng WebCodecs, `video-plan.ts` tính kích thước, fps, bitrate; composer nén ngay khi chọn, hiện tiến độ, tải poster rồi video, gửi `posterMediaId`; trình xem dùng `posterUrl`; client đọc `story-video-options`; dữ liệu thử giữ tệp đã tải để xem lại; D-074.
+- **Kiểm tra**: web tsc, lint, vitest 148/148, `next build` đạt; Playwright (dữ liệu thử) 390 sáng, 1440 tối: nén, đăng, xem video có poster, tắt video thì chỉ nhận ảnh, 0 lỗi JS. Thử riêng trên Chromium: MP4 chỉ `ftyp`/`moov`/`mdat`, không `udta`/`meta`, avc1 High, 60 fps.
+- **Quyết định**: D-074.
+- **Tiếp theo**: Backend thêm `GET /api/media/story-video-options`, rồi bật `release.storyVideo` và thử trên điện thoại thật.
+- **Rủi ro**: Chromium Linux không mã hoá AAC nên chưa thử nhánh có tiếng; lockfile sửa tay vì proxy chặn tarball uWebSockets.js (đã kiểm bằng `install --frozen-lockfile`).
+
 ## 2026-12-14 20:40 +07:00 · claude · claude/project-thread-16cqwa
 - **Task**: Tạo và quản lý nền bản đồ ngay trong trang quản trị (máy chủ tự tạo theo vùng chọn).
 - **Đã làm**: hợp đồng `campusBasemapBuild*`, tuyến `/map/basemaps`, `/map/basemap`, Media `basemapUploads`/`basemapDelete`; khoá `campus.map.build`, `media.basemap.maxFileMB`; migration Campus `0003_basemaps`; bộ ghi PMTiles v3, tiến trình nền, dọn bản cũ; mục "Nền bản đồ" ở trang quản trị (quanh điểm, bốn cạnh, khung bản đồ; ước lượng ô; xem trước; bật, tắt, xoá); dữ liệu thử; tài liệu, runbook, D-069.
@@ -231,10 +239,3 @@
 - **Đã làm**: Cho phép đặt lại mật khẩu khi chờ xoá, giới hạn giao dịch của job ở hai lần kích thước lô, thêm test hồi quy và cập nhật D-042 cùng tài liệu API. Thay đổi chưa commit trên `8812f10`.
 - **Kiểm tra**: Turbo lint, typecheck, test và build đạt 24/24 với bộ lọc Identity và các phụ thuộc, Gateway, Contracts. Identity unit đạt 30/30, tích hợp đạt 33/33 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm tra định dạng bộ nhớ đạt.
 - **Tiếp theo**: Review bản sửa T11.15a. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.
-
-## 2026-12-05 03:44 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T11.15a xoá tài khoản trong Identity.
-- **Đã làm**: Migration 0008, ba tuyến tự phục vụ, thu hồi phiên, job xoá, outbox và CLI JSONL. Cập nhật registry, ma trận nội bộ, API và hàng đợi task. Thay đổi chưa commit trên `8812f10`.
-- **Kiểm tra**: Turbo 28/28, Gateway 55/55, Contracts 78/78, Identity unit 29/29, Identity tích hợp 32/32 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. CLI đã build chạy đúng hai lần. `test:arch`, `contracts:check` và ma trận nội bộ đạt. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm NATS gặp Docker EPERM.
-- **Quyết định**: D-042. Giữ DTO hiện có và dấu thu hồi phiên ngắn hạn sau khi xoá dữ liệu phiên. Chưa thêm CHECK cho trạng thái cũ của `users`.
-- **Tiếp theo**: Review T11.15a, sau đó bổ sung quyền NATS, consumer và nhật ký B2 trong T11.15b. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.
