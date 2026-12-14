@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { storyClient } from '@/features/auth';
 import { uploadMedia } from '@/features/media';
 import { P1Error } from '@/shared/api/p1-client';
+import { localPreview } from '@/shared/lib/image';
 import { storyBackgrounds, storyStyles } from '@/shared/api/story-client';
 import type {
   StoryAudience,
@@ -70,10 +71,11 @@ export function StoryComposer() {
   const busy = stage !== 'idle';
 
   useEffect(() => {
-    if (!file) return setPreview(undefined);
-    const url = URL.createObjectURL(file);
+    const url = file ? localPreview(file) : undefined;
     setPreview(url);
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
   }, [file]);
 
   function close() {
