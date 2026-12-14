@@ -17,7 +17,9 @@ import type {
 import type { z } from 'zod';
 import { validScores, publicationTime } from '../domain/privacy.js';
 import { CampusFailure, requireCampus } from '../application/failure.js';
+import { basemaps } from '../infrastructure/basemaps.js';
 import { schoolMap } from '../infrastructure/map.js';
+import { countTiles } from '../infrastructure/pmtiles.js';
 import { places } from '../infrastructure/places.js';
 import { saved, withUser } from '../infrastructure/private-data.js';
 import { teachers } from '../infrastructure/teachers.js';
@@ -39,6 +41,7 @@ export function registerCampusRoutes(
   const teacher = teachers(db);
   const place = places(db);
   const map = schoolMap(db);
+  const builds = basemaps(db);
   const lists = saved(db);
   const placeScale = (school: string) => ({
     ...settings.get('campus.review.scale', { school }),
@@ -292,11 +295,36 @@ export function registerCampusRoutes(
     );
     return publicReview(review, await namesFor(c.school, [review]));
   });
-  register(campusRoutes.map, placeFlag, async (c) => ({
-    ...(await map.get(c.school, c.limits.page)),
-    scoreScale: placeScale(c.school),
-    basemap: settings.get('campus.map.basemap', { school: c.school }),
-  }));
+  register(campusRoutes.map, placeFlag, async (c) => {
+    const basemap = settings.get('campus.map.basemap', { school: c.school });
+    // Bản nền trường tự tạo và đang bật thắng URL nhập tay trong cài đặt.
+    const active = await builds.active(c.school);
+    return {
+      ...(await map.get(c.school, c.limits.page)),
+      scoreScale: placeScale(c.school),
+      basemap: active ? { ...basemap, ...active } : basemap,
+    };
+  });
+  register(campusRoutes.basemapBuilds, placeFlag, (c) =>
+    builds.list(c.school, c.limits.page),
+  );
+  register(campusRoutes.createBasemapBuild, placeFlag, (c, _p, _q, b) => {
+    const config = settings.get('campus.map.build');
+    requireCampus(
+      b.maxZoom <= config.maxZoom &&
+        countTiles(b.bounds, 0, b.maxZoom) <= config.maxTiles,
+      'p1.invalid_request',
+    );
+    return builds.create(c.school, b);
+  });
+  register(campusRoutes.activateBasemap, placeFlag, async (c, _p, _q, b) => {
+    await builds.activate(c.school, b.buildId);
+    return ok;
+  });
+  register(campusRoutes.deleteBasemapBuild, placeFlag, async (c, p) => {
+    await builds.remove(c.school, p.id, auth.basemapDelete);
+    return ok;
+  });
   register(campusRoutes.viewport, placeFlag, async (c, _p, _q, b) => {
     await map.viewport(c.school, b);
     return ok;

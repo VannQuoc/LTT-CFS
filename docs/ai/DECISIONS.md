@@ -518,3 +518,11 @@
 - **Vì sao**: Plan 2 §5 chọn MapLibre + PMTiles trên R2; gọi tile server bên thứ ba sẽ lộ vùng người dùng đang xem. `@protomaps/basemaps` là style chính thức cho schema tiles của Protomaps, tự viết style dài hàng nghìn dòng dễ lệch schema. Đề xuất quán trước đây chưa có giao diện duyệt nên không đi hết vòng.
 - **Đừng đảo ngược khi**: Chưa có nguồn tiles tự host khác. Không thêm Google Maps hay tile server công khai vào style. Nếu số D trùng với nhánh backend khi gộp thì đổi số, giữ nội dung.
 - **Nguồn**: Plan 2 §5, Plan 5 P4 (bản đồ ≤ 3 s trên 4G), docs/api/campus.md, ops/runbooks/basemap.md, maplibre-gl 6.22.0, pmtiles 4.5.0, @protomaps/basemaps 5.7.2, go-pmtiles 1.31.2.
+
+## D-069 · Campus tự tạo nền bản đồ theo vùng admin chọn, Media chỉ cấp URL tải lên
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Admin trường (`MANAGE_CAMPUS_DATA`) tạo nền bản đồ ở mục "Nền bản đồ" của trang `/admin/school/[schoolId]/places`. Campus lưu yêu cầu ở `basemap_builds`, tiến trình nền nhận từng bản (`FOR UPDATE SKIP LOCKED`, `lease` chống lượt chạy treo ghi đè), đọc bản dựng Protomaps mới nhất bằng thư viện `pmtiles` qua HTTP Range, tự ghi PMTiles v3 (`infrastructure/pmtiles.ts`: gzip, khử trùng, run length, thư mục lá khi gốc quá 16 KiB), lấy font và sprite rồi PUT thẳng lên bucket công khai bằng URL do Media cấp (`/internal/v1/media/basemap/uploads`, chỉ Campus gọi, đúng thư mục `basemap/<school>/<build>/`, `If-None-Match: *`). `school_basemaps` giữ bản đang bật; `GET /map` dùng URL của bản đó thay cho `campus.map.basemap`. Nguồn, font, giới hạn ô, số bản giữ lại ở `campus.map.build` (cấp nền tảng), dung lượng file ở `media.basemap.maxFileMB`. `tools/basemap/build.mjs` giữ làm đường dự phòng.
+- **Vì sao**: Chủ dự án chọn "máy chủ tự tạo theo vùng chọn" để tự làm hết trong trang quản trị, không cần chạy script. Khoá bucket chỉ ở Media, nên Campus chỉ xin URL ký sẵn; dữ liệu bản đồ không đi qua Media. Tự ghi PMTiles vì thư viện `pmtiles` chỉ đọc, còn go-pmtiles là CLI, không nên đưa binary vào image service.
+- **Đừng đảo ngược khi**: Không để Campus giữ khoá bucket; không cho trình duyệt học sinh gọi máy chủ bản đồ bên thứ ba. Nếu số D trùng với nhánh khác khi gộp thì đổi số, giữ nội dung.
+- **Nguồn**: docs/api/campus.md, ops/runbooks/basemap.md, đặc tả PMTiles v3, pmtiles 4.5.0.

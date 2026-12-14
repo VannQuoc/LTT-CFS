@@ -5,6 +5,7 @@ import {
   internalRoutes,
   permissionResult,
   mediaAccepted,
+  mediaBasemapUploadResult,
   mediaServiceRoutes,
   mediaEvidenceResult,
   identityRoutes,
@@ -122,7 +123,9 @@ export function createUpstream(
   async function mediaCall<T>(
     route:
       | typeof mediaServiceRoutes.reserveCampus
-      | typeof mediaServiceRoutes.campusPhotos,
+      | typeof mediaServiceRoutes.campusPhotos
+      | typeof mediaServiceRoutes.basemapUploads
+      | typeof mediaServiceRoutes.basemapDelete,
     body: object,
     schema: z.ZodType<T>,
   ) {
@@ -168,6 +171,26 @@ export function createUpstream(
       { targetId },
       mediaEvidenceResult,
     );
+  }
+  /** URL PUT có hạn cho các file của một bản nền bản đồ (Media giữ khoá bucket). */
+  function basemapUploads(body: {
+    schoolId: string;
+    buildId: string;
+    files: { path: string; bytes: number; contentType: string }[];
+  }) {
+    return mediaCall(
+      mediaServiceRoutes.basemapUploads,
+      body,
+      mediaBasemapUploadResult,
+    );
+  }
+  async function basemapDelete(schoolId: string, buildId: string) {
+    const response = await mediaCall(
+      mediaServiceRoutes.basemapDelete,
+      { schoolId, buildId },
+      mediaAccepted,
+    );
+    requireCampus(response.accepted, 'p1.unavailable');
   }
   async function authenticate(
     authorization: string,
@@ -231,5 +254,7 @@ export function createUpstream(
     reviewerNames,
     reservePhotos,
     loadPhotos,
+    basemapUploads,
+    basemapDelete,
   };
 }

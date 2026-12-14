@@ -15,6 +15,14 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-14 20:40 +07:00 · claude · claude/project-thread-16cqwa
+- **Task**: Tạo và quản lý nền bản đồ ngay trong trang quản trị (máy chủ tự tạo theo vùng chọn).
+- **Đã làm**: hợp đồng `campusBasemapBuild*`, tuyến `/map/basemaps`, `/map/basemap`, Media `basemapUploads`/`basemapDelete`; khoá `campus.map.build`, `media.basemap.maxFileMB`; migration Campus `0003_basemaps`; bộ ghi PMTiles v3, tiến trình nền, dọn bản cũ; mục "Nền bản đồ" ở trang quản trị (quanh điểm, bốn cạnh, khung bản đồ; ước lượng ô; xem trước; bật, tắt, xoá); dữ liệu thử; tài liệu, runbook, D-069.
+- **Kiểm tra**: test Campus 10/10, test tích hợp Campus (Postgres 18 qua Docker) `basemaps` và `campus` đạt; Media 5/5; contracts 84/84; gateway, settings đạt; web lint/typecheck và test campus 33/33; `test:arch`, `contracts:check` đạt; Playwright 1280 sáng và 390 tối: tạo, theo dõi, bật, xem trước, 0 lỗi JS. Bỏ qua test tích hợp PostGIS vì không build được image (apt bị chặn).
+- **Quyết định**: D-069.
+- **Tiếp theo**: Chủ dự án bật CORS và cache rule cho bucket (một lần), rồi tạo nền ở trang quản trị và đo thời gian mở bản đồ trên 4G.
+- **Rủi ro**: Chưa chạy với bản dựng Protomaps thật (sandbox không tới được build.protomaps.com); một bản dựng dài chặn tắt service tới hết thời hạn tắt, bản treo được đánh lỗi sau `staleMinutes`.
+
 ## 2026-12-14 12:20 +07:00 · claude · claude/project-thread-16cqwa
 - **Task**: Bản đồ tự host cho quán ăn và chọn vị trí bằng chạm.
 - **Đã làm**: config `campus.map.basemap` + `basemap` trong `GET /map`; `features/campus/map` (MapLibre + PMTiles, style tự host); bản đồ ở `/food`, trang quán, `/food/suggest`; trang quản trị duyệt đề xuất quán và đặt vùng nhìn; `tools/basemap/build.mjs` + test; runbook `ops/runbooks/basemap.md`, CORS `ops/r2/public-cors.json`.
@@ -230,9 +238,3 @@
 - **Kiểm tra**: Turbo 28/28, Gateway 55/55, Contracts 78/78, Identity unit 29/29, Identity tích hợp 32/32 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. CLI đã build chạy đúng hai lần. `test:arch`, `contracts:check` và ma trận nội bộ đạt. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm NATS gặp Docker EPERM.
 - **Quyết định**: D-042. Giữ DTO hiện có và dấu thu hồi phiên ngắn hạn sau khi xoá dữ liệu phiên. Chưa thêm CHECK cho trạng thái cũ của `users`.
 - **Tiếp theo**: Review T11.15a, sau đó bổ sung quyền NATS, consumer và nhật ký B2 trong T11.15b. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.
-
-## 2026-12-05 03:26 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T12.7b mở API Community qua Gateway.
-- **Đã làm**: Bảng proxy cho 76 tuyến phiên người dùng và quản trị, kiểm hợp đồng hai chiều, origin Community và log lỗi theo tên sự kiện. Bổ sung tài liệu đường dẫn và giữ thay đổi chưa commit trên `80ed080`.
-- **Kiểm tra**: Turbo 20/20, Gateway 54/54, Contracts 76/76, `test:arch`, `contracts:check`, ma trận nội bộ, stack tĩnh và định dạng bộ nhớ đạt. Dùng pnpm 10.32.1 từ cache vì `npx` gặp EPERM. Context7 trả tài liệu Fastify 5.12.7 gần nhất, đã kiểm tra trên bản 5.12.8 cài trong repo.
-- **Tiếp theo**: Review T12.7b. `X-Act-As` thuộc task đăng bài với tư cách trang ở Content. Consumer cache quyền và khoá người xem thuộc task Gateway. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ thủ công.
