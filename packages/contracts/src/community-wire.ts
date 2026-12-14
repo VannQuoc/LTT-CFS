@@ -8,6 +8,7 @@ import { profileMedia } from './media-wire.js';
 import { permissionFlags, permissionsWire } from './permissions.js';
 import { groupDiscoverySettings } from './search-wire.js';
 import { messagingPeersRoute } from './messaging-wire.js';
+import { realtimePresenceRoute } from './realtime-wire.js';
 
 export const handle = z
   .string()
@@ -415,6 +416,7 @@ export const mentionLookupResult = z
   .max(mentionLookupBatchSize);
 
 export const communityRoutes = {
+  realtimePresence: realtimePresenceRoute,
   messagingPeers: messagingPeersRoute,
   searchAccounts: internal(
     'community',

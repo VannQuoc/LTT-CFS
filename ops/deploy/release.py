@@ -16,9 +16,10 @@ LEGACY_APPS = ("sample", "settings", "identity")
 PREINSTALLED_APPS = ("community", "moderation", "notification", "media", "campus", "messaging")
 OPTIONAL_APPS = ("content", *PREINSTALLED_APPS)
 APPS = (*LEGACY_APPS, *OPTIONAL_APPS)
-ROLLOUT_SERVICES = (*APPS, "gateway", "web")
+OPTIONAL_STATELESS = ("realtime",)
+ROLLOUT_SERVICES = (*APPS, *OPTIONAL_STATELESS, "gateway", "web")
 IMAGES = (*ROLLOUT_SERVICES, "postgres")
-REQUIRED_IMAGES = set(IMAGES) - set(OPTIONAL_APPS)
+REQUIRED_IMAGES = set(IMAGES) - set((*OPTIONAL_APPS, *OPTIONAL_STATELESS))
 TAG = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 DIGEST = r"[0-9a-f]{64}"
 OID = r"[0-9a-f]{40}"
@@ -308,7 +309,7 @@ class Swarm:
                 if enabled is not None and desired not in env and (enabled or key + "=1" in env):
                     participant_flags.extend(["--env-add", desired])
         changed = self.image(service) != image or bool(participant_flags)
-        activate = service in (*OPTIONAL_APPS, "media-worker") and self.replicas(service) == 0
+        activate = service in (*OPTIONAL_APPS, *OPTIONAL_STATELESS, "media-worker") and self.replicas(service) == 0
         if changed or activate:
             if service != "media-worker":
                 self.check_capacity(service)
@@ -349,6 +350,11 @@ class Swarm:
     def stop_campus(self):
         if self.replicas("campus"):
             run("docker", "service", "scale", "--detach=false", "ltt_campus=0",
+                capture=False, timeout=self.wait_seconds)
+
+    def stop_realtime(self):
+        if self.replicas("realtime"):
+            run("docker", "service", "scale", "--detach=false", "ltt_realtime=0",
                 capture=False, timeout=self.wait_seconds)
 
     def stop_messaging(self):
@@ -486,7 +492,7 @@ class Deployment:
         active_images = self.state["active"]["manifest"]["images"]
         postgres = active_images["postgres"]
         images = data["images"]
-        for service in OPTIONAL_APPS:
+        for service in (*OPTIONAL_APPS, *OPTIONAL_STATELESS):
             if service in active_images and service not in images:
                 raise Refused(f"A forward release cannot remove {service.title()}")
         rollout = [service for service in ROLLOUT_SERVICES if service in images]
@@ -601,6 +607,8 @@ class Deployment:
                         self.swarm.stop_media()
                     elif service == "campus":
                         self.swarm.stop_campus()
+                    elif service == "realtime":
+                        self.swarm.stop_realtime()
                     elif service == "messaging":
                         self.swarm.stop_messaging()
                     elif service == "notification":

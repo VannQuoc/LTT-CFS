@@ -821,6 +821,49 @@
       "exp: 1000": 1
     }
   },
+  "services/realtime/src/env.ts": {
+    "reason": "C?n s? c?ng TCP c?a giao th?c.",
+    "literals": {
+      "schema: 65535": 1
+    }
+  },
+  "services/realtime/src/runtime.ts": {
+    "reason": "H? s? gi?y v? KiB, v? tr? c?c ph?n UUIDv8 ?? kh? tr?ng th?ng b?o.",
+    "literals": {
+      "second: 1000": 1,
+      "kib: 1024": 1,
+      "ReturnStatement: 8": 2,
+      "ReturnStatement: 12": 1,
+      "ReturnStatement: 13": 1,
+      "ReturnStatement: 16": 1,
+      "ReturnStatement: 17": 1,
+      "ReturnStatement: 20": 2,
+      "ReturnStatement: 32": 1
+    }
+  },
+  "services/realtime/src/session-hub.ts": {
+    "reason": "H? s? gi?y, m? ??ng WebSocket v? m? dropped c?a uWebSockets.js.",
+    "literals": {
+      "secondMs: 1000": 1,
+      "authentication: 4401": 1,
+      "forbidden: 4403": 1,
+      "slow: 1013": 1,
+      "protocol: 1008": 1,
+      "IfStatement: 2": 1
+    }
+  },
+  "services/realtime/src/tickets.ts": {
+    "reason": "Entropy 256 bit c?a v? ?? ??nh d?ng tr?n wire.",
+    "literals": {
+      "ticket: 32": 1
+    }
+  },
+  "services/realtime/src/ws.ts": {
+    "reason": "M? 0 t?t idle timeout n?i b? ?? v?ng qu?t d?ng nh?p registry.",
+    "literals": {
+      "idleTimeout: 0": 1
+    }
+  },
   "services/sample/src/app.module.ts": {
     "reason": "LIMIT 1 kiểm tra sẵn sàng của service mẫu.",
     "literals": {

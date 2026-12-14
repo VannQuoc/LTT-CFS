@@ -10,6 +10,7 @@ const stacks = [
   'ops/stack/moderation.yml',
   'ops/stack/campus.yml',
   'ops/stack/messaging.yml',
+  'ops/stack/realtime.yml',
   'ops/stack/notification.yml',
   'ops/stack/media.yml',
 ];
@@ -78,6 +79,8 @@ if (process.argv.includes('--render')) {
     COMMUNITY_IMAGE: 'ltt-community:0.0.0',
     CAMPUS_IMAGE: 'ltt-campus:0.0.0',
     NATS_CAMPUS_PUB: 'example-campus',
+    NATS_REALTIME_PUB: 'example-realtime',
+    REALTIME_IMAGE: 'ltt-realtime:0.0.0',
     NATS_MESSAGING_PUB: 'example-messaging',
     MESSAGING_IMAGE: 'ltt-messaging:0.0.0',
     MODERATION_IMAGE: 'ltt-moderation:0.0.0',

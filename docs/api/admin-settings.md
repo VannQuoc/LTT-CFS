@@ -13,18 +13,52 @@ Ví dụ một phần phản hồi `200`.
 
 ```json
 {
-  "tree": [{"category":"email","label":"Email","groups":[
-    {"group":"webhook","groupLabel":"Webhook","keys":["email.webhook.toleranceSeconds"]}
-  ]}],
-  "items": [{
-    "key":"email.webhook.toleranceSeconds","section":"email","sectionLabel":"Email",
-    "category":"email","group":"webhook","groupLabel":"Webhook","layer":"config",
-    "label":"Cửa sổ chữ ký webhook","description":"Sai lệch đồng hồ tối đa của chữ ký Svix.",
-    "schema":{"type":"integer","minimum":1,"maximum":300,"x-step":1},
-    "default":300,"effective":300,"source":"default","scopes":["platform"],
-    "unit":"giây","apply":"live","risk":"high","canEdit":true,"lockable":false,
-    "readers":["identity"],"missingRequirements":[],"version":0,"override":null,"lockedBy":null
-  }]
+  "tree": [
+    {
+      "category": "email",
+      "label": "Email",
+      "groups": [
+        {
+          "group": "webhook",
+          "groupLabel": "Webhook",
+          "keys": ["email.webhook.toleranceSeconds"]
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "key": "email.webhook.toleranceSeconds",
+      "section": "email",
+      "sectionLabel": "Email",
+      "category": "email",
+      "group": "webhook",
+      "groupLabel": "Webhook",
+      "layer": "config",
+      "label": "Cửa sổ chữ ký webhook",
+      "description": "Sai lệch đồng hồ tối đa của chữ ký Svix.",
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 300,
+        "x-step": 1
+      },
+      "default": 300,
+      "effective": 300,
+      "source": "default",
+      "scopes": ["platform"],
+      "unit": "giây",
+      "apply": "live",
+      "risk": "high",
+      "canEdit": true,
+      "lockable": false,
+      "readers": ["identity"],
+      "missingRequirements": [],
+      "version": 0,
+      "override": null,
+      "lockedBy": null
+    }
+  ]
 }
 ```
 
@@ -54,12 +88,24 @@ Authorization: Bearer <access-token>
 
 ```json
 {
-  "schools":[{"id":"64e7df32-b3d1-4b68-8c4c-b84afd564ebe","type":"school",
-    "name":"THPT Lý Tự Trọng","flags":["VIEW_SPACE","MODERATE_REPORTS"]}],
-  "groups":[],
-  "accounts":[{"id":"0993c23a-abc5-4107-8f25-ad9544975322","type":"school_page",
-    "name":"Trang trường","role":"editor"}],
-  "nextCursor":null
+  "schools": [
+    {
+      "id": "64e7df32-b3d1-4b68-8c4c-b84afd564ebe",
+      "type": "school",
+      "name": "THPT Lý Tự Trọng",
+      "flags": ["VIEW_SPACE", "MODERATE_REPORTS"]
+    }
+  ],
+  "groups": [],
+  "accounts": [
+    {
+      "id": "0993c23a-abc5-4107-8f25-ad9544975322",
+      "type": "school_page",
+      "name": "Trang trường",
+      "role": "editor"
+    }
+  ],
+  "nextCursor": null
 }
 ```
 
@@ -69,28 +115,28 @@ Người kiểm duyệt trường có thể nhận trường cùng các cờ ki�
 
 ## Khóa mới
 
-| Khóa | Mặc định | Phạm vi |
-|---|---|---|
-| `email.senderAddress` | `null`, dùng địa chỉ triển khai cũ | Hệ thống |
-| `email.notification.copy` | Tiêu đề và lời nhắc LTT Confession hiện có | Hệ thống |
-| `email.webhook.toleranceSeconds` | 300 giây | Hệ thống |
-| `email.notification.retryMs` | 1000 ms | Hệ thống |
-| `email.notification.pollMs` | 1000 ms | Hệ thống |
-| `email.notification.upstreamTimeoutMs` | 5000 ms | Hệ thống |
-| `email.security.bypassSuppression` | Tắt | Hệ thống |
-| `notification.push.vapidTtlSeconds` | 3600 giây | Hệ thống |
-| `notification.push.origins` | `null`, dùng danh sách triển khai cũ | Hệ thống |
-| `notification.push.contact` | `null`, dùng liên hệ triển khai cũ | Hệ thống |
-| `notification.push.sendTimeoutMs` | 5000 ms | Hệ thống |
-| `media.worker.sweepBatchSize` | 100 tài sản | Hệ thống |
-| `media.worker.expiredGraceMinutes` | 60 phút | Hệ thống |
-| `media.worker.retryMs` | 1000 ms | Hệ thống |
-| `media.worker.pollMs` | 1000 ms | Hệ thống |
-| `ops.settings.historyPageSize` | 25 bản ghi | Hệ thống |
-| `ops.settings.reconcileMs` | 30000 ms | Hệ thống |
-| `ops.serviceHttp.timeoutMs` | 5000 ms | Hệ thống |
-| `community.group.spaceNames` | Công khai, Thành viên, Thông báo | Hệ thống |
-| `community.group.rolePresets` | Mẫu vai trò hiện tại cho từng loại nhóm | Hệ thống |
+| Khóa                                   | Mặc định                                   | Phạm vi  |
+| -------------------------------------- | ------------------------------------------ | -------- |
+| `email.senderAddress`                  | `null`, dùng địa chỉ triển khai cũ         | Hệ thống |
+| `email.notification.copy`              | Tiêu đề và lời nhắc LTT Confession hiện có | Hệ thống |
+| `email.webhook.toleranceSeconds`       | 300 giây                                   | Hệ thống |
+| `email.notification.retryMs`           | 1000 ms                                    | Hệ thống |
+| `email.notification.pollMs`            | 1000 ms                                    | Hệ thống |
+| `email.notification.upstreamTimeoutMs` | 5000 ms                                    | Hệ thống |
+| `email.security.bypassSuppression`     | Tắt                                        | Hệ thống |
+| `notification.push.vapidTtlSeconds`    | 3600 giây                                  | Hệ thống |
+| `notification.push.origins`            | `null`, dùng danh sách triển khai cũ       | Hệ thống |
+| `notification.push.contact`            | `null`, dùng liên hệ triển khai cũ         | Hệ thống |
+| `notification.push.sendTimeoutMs`      | 5000 ms                                    | Hệ thống |
+| `media.worker.sweepBatchSize`          | 100 tài sản                                | Hệ thống |
+| `media.worker.expiredGraceMinutes`     | 60 phút                                    | Hệ thống |
+| `media.worker.retryMs`                 | 1000 ms                                    | Hệ thống |
+| `media.worker.pollMs`                  | 1000 ms                                    | Hệ thống |
+| `ops.settings.historyPageSize`         | 25 bản ghi                                 | Hệ thống |
+| `ops.settings.reconcileMs`             | 30000 ms                                   | Hệ thống |
+| `ops.serviceHttp.timeoutMs`            | 5000 ms                                    | Hệ thống |
+| `community.group.spaceNames`           | Công khai, Thành viên, Thông báo           | Hệ thống |
+| `community.group.rolePresets`          | Mẫu vai trò hiện tại cho từng loại nhóm    | Hệ thống |
 
 Mẫu vai trò chỉ áp dụng cho nhóm tạo sau khi đổi. Số vai trong mỗi mẫu phải nằm trong `community.role.maxPerGroup`.
 
@@ -98,18 +144,18 @@ Mười bốn khóa `notification.email.<loại>` hiện có thêm giá trị gh
 
 ## Rà soát dịch vụ và ngoại lệ
 
-| Service | Điểm cấu hình đã đối chiếu |
-|---|---|
-| Content | Feed, hashtag, tìm kiếm, làm tròn thời điểm ẩn danh, giới hạn bản xem trước |
-| Community | Hạn liên kết khách, giới hạn vai/thành viên, phân trang nhóm, danh sách host hồ sơ |
-| Gateway | Hạn theo IP/người dùng, cache quyền và hạn chờ proxy |
-| Identity | Hạn/quota mã mời, OTP, lưu trữ/xóa, Resend và thư giao dịch |
-| Notification | Giờ yên lặng, tốc độ/batch, cấu hình đích và hạn Web Push |
-| Campus | Thang điểm, bước chấm, làm tròn, độ trễ công bố và giới hạn bản đồ |
-| Media | Loại ảnh cho phép, kích thước, đăng ký tải và dọn tài sản |
-| Moderation | Hạn lưu bằng chứng, chu kỳ tác vụ và giới hạn hàng đợi |
-| Settings | Kích thước tệp nhập, cỡ trang history, phạm vi và kiểm toán |
-| Sample | Service mẫu, cấu hình kết nối và hợp đồng bản ghi |
+| Service      | Điểm cấu hình đã đối chiếu                                                         |
+| ------------ | ---------------------------------------------------------------------------------- |
+| Content      | Feed, hashtag, tìm kiếm, làm tròn thời điểm ẩn danh, giới hạn bản xem trước        |
+| Community    | Hạn liên kết khách, giới hạn vai/thành viên, phân trang nhóm, danh sách host hồ sơ |
+| Gateway      | Hạn theo IP/người dùng, cache quyền và hạn chờ proxy                               |
+| Identity     | Hạn/quota mã mời, OTP, lưu trữ/xóa, Resend và thư giao dịch                        |
+| Notification | Giờ yên lặng, tốc độ/batch, cấu hình đích và hạn Web Push                          |
+| Campus       | Thang điểm, bước chấm, làm tròn, độ trễ công bố và giới hạn bản đồ                 |
+| Media        | Loại ảnh cho phép, kích thước, đăng ký tải và dọn tài sản                          |
+| Moderation   | Hạn lưu bằng chứng, chu kỳ tác vụ và giới hạn hàng đợi                             |
+| Settings     | Kích thước tệp nhập, cỡ trang history, phạm vi và kiểm toán                        |
+| Sample       | Service mẫu, cấu hình kết nối và hợp đồng bản ghi                                  |
 
 - Thuật toán và kích thước khóa HMAC, SHA-256, ES256, P-256 là ràng buộc chữ ký và kiểm chứng giữa các bên.
 - UUID rỗng, cờ quyền bigint, bộ mã trạng thái HTTP, phiên bản hợp đồng, định dạng thời gian và cận số phiên bản DB là bất biến trao đổi/schema.
@@ -123,25 +169,25 @@ Mười bốn khóa `notification.email.<loại>` hiện có thêm giá trị gh
 
 Các khóa dưới đây dùng cấp hệ thống và áp dụng khi chạy. Cây và registry trả về nhãn, nhóm, kiểu, đơn vị và giới hạn của từng khóa.
 
-| Service | Khóa | Mặc định |
-|---|---|---|
-| Identity | `auth.hash.argon2Cost` | 65536 KiB, 3 lượt, 4 luồng. Áp dụng khi tạo bản băm mới. |
-| Identity | `auth.passwordReset.accountMaxRequests` | 1 yêu cầu mỗi địa chỉ trong `auth.passwordReset.resendSeconds` |
-| Identity | `identity.erasure.scanMultiplier` | Quét tối đa gấp 2 lần cỡ lô |
-| Identity | `email.notification.rateWindowSeconds` | 3600 giây cho `email.notification.maxPerHour` |
-| Identity | `email.webhook.maxRecipients` | 50 địa chỉ mỗi payload |
-| Gateway | `auth.session.revocationHeartbeatFloorMs`, `auth.session.revocationReconnectMs` | Sàn heartbeat 500 ms, chờ kết nối lại 5000 ms |
-| Gateway | `community.permissions.gatewayRefreshAttempts`, `email.webhook.maxBodyBytes` | 2 lần đọc quyền, 65536 byte mỗi webhook |
-| Community | `community.handle.creationAttempts` | 5 lần thử cấp handle |
-| Campus | `campus.review.nameBatchSize`, `campus.jobs.batchSize` | 500 tên công khai mỗi yêu cầu, 50 dòng mỗi lô bảo trì |
-| Media | `media.worker.blurhash` | Cạnh ảnh xem trước 32 px, lưới 4 × 3 |
-| Media | `media.worker.webp` | Chất lượng 80, alpha 100, mức nén 4 |
-| Media | `media.worker.native` | 1 luồng, 0 MiB, 0 tệp và 0 mục cache |
-| Moderation | `moderation.queue.urgentGuidance` | Lời nhắc liên hệ nhà trường khi có dấu hiệu tự hại hoặc nguy hiểm tới tính mạng |
-| Notification | `notification.push.rateWindowSeconds`, `notification.push.batchSize`, `notification.push.pollMs` | 3600 giây cho `notification.push.maxPerHour`, 50 thông báo mỗi lượt, 1000 ms giữa các lượt |
-| Notification | `notification.quietUtcOffsetMinutes` | 420 phút so với UTC, áp dụng cho email và push |
-| Notification | `notification.group.<loại>` | Bật các khóa `comment`, `reply`, `reaction`, `mention`, `follow`. Tắt `friendRequest`, `friendAccept`. |
-| Settings | `ops.settings.importMaxDepth`, `ops.settings.reconcileBatchSize` | 32 lớp YAML, 50 dòng mỗi lô đối soát KV |
+| Service      | Khóa                                                                                             | Mặc định                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Identity     | `auth.hash.argon2Cost`                                                                           | 65536 KiB, 3 lượt, 4 luồng. Áp dụng khi tạo bản băm mới.                                               |
+| Identity     | `auth.passwordReset.accountMaxRequests`                                                          | 1 yêu cầu mỗi địa chỉ trong `auth.passwordReset.resendSeconds`                                         |
+| Identity     | `identity.erasure.scanMultiplier`                                                                | Quét tối đa gấp 2 lần cỡ lô                                                                            |
+| Identity     | `email.notification.rateWindowSeconds`                                                           | 3600 giây cho `email.notification.maxPerHour`                                                          |
+| Identity     | `email.webhook.maxRecipients`                                                                    | 50 địa chỉ mỗi payload                                                                                 |
+| Gateway      | `auth.session.revocationHeartbeatFloorMs`, `auth.session.revocationReconnectMs`                  | Sàn heartbeat 500 ms, chờ kết nối lại 5000 ms                                                          |
+| Gateway      | `community.permissions.gatewayRefreshAttempts`, `email.webhook.maxBodyBytes`                     | 2 lần đọc quyền, 65536 byte mỗi webhook                                                                |
+| Community    | `community.handle.creationAttempts`                                                              | 5 lần thử cấp handle                                                                                   |
+| Campus       | `campus.review.nameBatchSize`, `campus.jobs.batchSize`                                           | 500 tên công khai mỗi yêu cầu, 50 dòng mỗi lô bảo trì                                                  |
+| Media        | `media.worker.blurhash`                                                                          | Cạnh ảnh xem trước 32 px, lưới 4 × 3                                                                   |
+| Media        | `media.worker.webp`                                                                              | Chất lượng 80, alpha 100, mức nén 4                                                                    |
+| Media        | `media.worker.native`                                                                            | 1 luồng, 0 MiB, 0 tệp và 0 mục cache                                                                   |
+| Moderation   | `moderation.queue.urgentGuidance`                                                                | Lời nhắc liên hệ nhà trường khi có dấu hiệu tự hại hoặc nguy hiểm tới tính mạng                        |
+| Notification | `notification.push.rateWindowSeconds`, `notification.push.batchSize`, `notification.push.pollMs` | 3600 giây cho `notification.push.maxPerHour`, 50 thông báo mỗi lượt, 1000 ms giữa các lượt             |
+| Notification | `notification.quietUtcOffsetMinutes`                                                             | 420 phút so với UTC, áp dụng cho email và push                                                         |
+| Notification | `notification.group.<loại>`                                                                      | Bật các khóa `comment`, `reply`, `reaction`, `mention`, `follow`. Tắt `friendRequest`, `friendAccept`. |
+| Settings     | `ops.settings.importMaxDepth`, `ops.settings.reconcileBatchSize`                                 | 32 lớp YAML, 50 dòng mỗi lô đối soát KV                                                                |
 
 Giá trị hiện hành của cửa sổ push cũng quyết định thời điểm dọn số liệu hạn mức. Khi kéo dài cửa sổ, hệ thống tích lũy dần các lượt mới vào cửa sổ dài hơn. Hạn theo ngày của Identity tính theo ngày UTC.
 
@@ -160,19 +206,21 @@ Danh sách có giá trị, số lần dùng và lý do theo từng file nằm tr
 - YAML 1.2 tắt alias, merge và tag tuỳ biến để bản xem trước có cách diễn giải duy nhất và tránh khuếch đại dữ liệu.
 - Mỗi thông báo quyết định giữ đối tượng và kết quả riêng. Cờ gộp áp dụng cho hoạt động tương tác được liệt kê phía trên.
 - Giá trị 0/1 để đếm vòng lặp, cờ trạng thái chưa tải, kết quả kiểm tra và vị trí đối số CLI biểu diễn trạng thái hoặc cấu trúc dữ liệu.
+- Realtime giữ mã đóng WebSocket và mã kết quả gửi của uWebSockets.js theo giao thức. Entropy vé, định dạng UUID thông báo và hệ số giây/KiB giữ tương thích với dữ liệu truyền và lưu.
 
 ### Biến môi trường triển khai
 
-| Biến | Lý do |
-|---|---|
-| `OUTBOX_BATCH_SIZE`, `OUTBOX_POLL_MS` | Điều phối hàng đợi phát sự kiện giữa các tiến trình. |
-| `CONSUMER_MAX_DELIVER`, `CONSUMER_RETRY_MS`, `WATCH_RETRY_MS` | Điều phối lượt gửi lại của consumer NATS và watcher mẫu. |
-| `DB_POOL_MAX`, `DB_POOL_MAX_WAITING`, `DB_POOL_TIMEOUT_MS`, `DB_POOL_IDLE_TIMEOUT_MS` | Tài nguyên và thời hạn kết nối PostgreSQL của từng tiến trình. |
-| `STARTUP_TIMEOUT_MS`, `SHUTDOWN_TIMEOUT_MS`, `SETTINGS_RECONCILE_MS` | Ngân sách vòng đời tiến trình và nhịp dự phòng khi Settings chưa đọc được DB. |
-| `APP_ENV`, `HTTP_HOST`, `HTTP_PORT`, `LOG_LEVEL`, `OTLP_TRACES_URL` | Chế độ vận hành, listener và quan sát theo môi trường. |
-| `*_ORIGIN`, `*_URL`, `NATS_*BUCKET*`, thông số object storage và phạm vi proxy tin cậy | Địa chỉ và cấu trúc tài nguyên dùng để kết nối hạ tầng. |
-| `CAMPUS_ENABLED`, `MEDIA_ERASURE_ENABLED`, `CONTENT_MODERATION_RELEASE_ENABLED` | Đăng ký consumer và bên tham gia xóa/xuất dữ liệu theo topology được cấp lúc triển khai. |
-| Giá trị dự phòng địa chỉ gửi và dữ liệu VAPID công khai từ T16a | Tương thích cấu hình triển khai cũ cho đến khi có giá trị registry. |
+| Biến                                                                                   | Lý do                                                                                    |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `OUTBOX_BATCH_SIZE`, `OUTBOX_POLL_MS`                                                  | Điều phối hàng đợi phát sự kiện giữa các tiến trình.                                     |
+| `CONSUMER_MAX_DELIVER`, `CONSUMER_RETRY_MS`, `WATCH_RETRY_MS`                          | Điều phối lượt gửi lại của consumer NATS và watcher mẫu.                                 |
+| `DB_POOL_MAX`, `DB_POOL_MAX_WAITING`, `DB_POOL_TIMEOUT_MS`, `DB_POOL_IDLE_TIMEOUT_MS`  | Tài nguyên và thời hạn kết nối PostgreSQL của từng tiến trình.                           |
+| `STARTUP_TIMEOUT_MS`, `SHUTDOWN_TIMEOUT_MS`, `SETTINGS_RECONCILE_MS`                   | Ngân sách vòng đời tiến trình và nhịp dự phòng khi Settings chưa đọc được DB.            |
+| `APP_ENV`, `HTTP_HOST`, `HTTP_PORT`, `LOG_LEVEL`, `OTLP_TRACES_URL`                    | Chế độ vận hành, listener và quan sát theo môi trường.                                   |
+| `WS_PORT`, `PUBLIC_ORIGIN`                                                             | Cổng WebSocket nội bộ và origin web do hạ tầng quản lý.                                  |
+| `*_ORIGIN`, `*_URL`, `NATS_*BUCKET*`, thông số object storage và phạm vi proxy tin cậy | Địa chỉ và cấu trúc tài nguyên dùng để kết nối hạ tầng.                                  |
+| `CAMPUS_ENABLED`, `MEDIA_ERASURE_ENABLED`, `CONTENT_MODERATION_RELEASE_ENABLED`        | Đăng ký consumer và bên tham gia xóa/xuất dữ liệu theo topology được cấp lúc triển khai. |
+| Giá trị dự phòng địa chỉ gửi và dữ liệu VAPID công khai từ T16a                        | Tương thích cấu hình triển khai cũ cho đến khi có giá trị registry.                      |
 
 CLI tác vụ dùng một kết nối DB trong tiến trình. Khóa mật mã, thông tin đăng nhập, token API và bí mật webhook nằm ở lớp môi trường bí mật.
 
@@ -197,7 +245,34 @@ Authorization: Bearer <access-token>
 ```
 
 ```json
-{"items":[{"layer":"config","actorId":"018f0000-0000-7000-8000-000000000002","requestId":"018f0000-0000-7000-8000-000000000003","key":"moderation.rules","version":1,"oldValue":null,"oldLocked":false,"override":{"value":[{"id":"spam","title":"Tin rác","description":"Không đăng lặp hoặc quảng cáo gây phiền.","order":0,"active":true}],"locked":false},"reason":"Cập nhật quy tắc của trường","changedAt":"2026-12-14T00:00:00Z"}],"nextCursor":null}
+{
+  "items": [
+    {
+      "layer": "config",
+      "actorId": "018f0000-0000-7000-8000-000000000002",
+      "requestId": "018f0000-0000-7000-8000-000000000003",
+      "key": "moderation.rules",
+      "version": 1,
+      "oldValue": null,
+      "oldLocked": false,
+      "override": {
+        "value": [
+          {
+            "id": "spam",
+            "title": "Tin rác",
+            "description": "Không đăng lặp hoặc quảng cáo gây phiền.",
+            "order": 0,
+            "active": true
+          }
+        ],
+        "locked": false
+      },
+      "reason": "Cập nhật quy tắc của trường",
+      "changedAt": "2026-12-14T00:00:00Z"
+    }
+  ],
+  "nextCursor": null
+}
 ```
 
 Quyền ghi và lịch sử dùng cùng scope của Settings. Xem [cách đọc và gửi mã quy tắc](moderation.md#quy-tắc-cộng-đồng).
@@ -218,5 +293,5 @@ Content-Type: application/json
 ```
 
 ```json
-{"version":1,"override":{"value":true,"locked":false}}
+{ "version": 1, "override": { "value": true, "locked": false } }
 ```

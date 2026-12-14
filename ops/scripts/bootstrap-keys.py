@@ -13,7 +13,7 @@ import tempfile
 directory = Path(sys.argv[1])
 public_file = Path(sys.argv[2])
 os.umask(0o077)
-roles = ("admin", "sample", "settings", "gateway", "identity", "content", "community", "moderation", "notification", "media", "campus", "messaging")
+roles = ("admin", "sample", "settings", "gateway", "identity", "content", "community", "moderation", "notification", "media", "campus", "messaging", "realtime")
 ed25519_private_prefix = bytes.fromhex("302e020100300506032b657004220420")
 ed25519_public_prefix = bytes.fromhex("302a300506032b6570032100")
 
@@ -110,6 +110,14 @@ def main():
     if sys.argv[3:] == ["--campus-jwk"]:
         print(json.dumps(jwk("campus")))
         return
+    if sys.argv[3:] == ["--realtime-only"]:
+        save(directory / "valkey_realtime", secrets.token_hex(32).encode())
+        jwk("realtime")
+        print(nkey("realtime"))
+        return
+    if sys.argv[3:] == ["--realtime-jwk"]:
+        print(json.dumps(jwk("realtime")))
+        return
     if sys.argv[3:] == ["--messaging-only"]:
         for kind in ("database", "migrate"):
             save(directory / f"messaging_{kind}", secrets.token_hex(32).encode())
@@ -145,14 +153,14 @@ def main():
         return
     passwords = ["pg_admin", "operator_token", "backup_cipher_pass", "repo_cipher_pass"]
     passwords += [f"{service}_{kind}" for service in ("sample", "settings", "identity", "content", "community", "moderation", "notification", "media", "campus", "messaging") for kind in ("database", "migrate")]
-    passwords += ["valkey_sample", "valkey_settings", "valkey_gateway"]
+    passwords += ["valkey_sample", "valkey_settings", "valkey_gateway", "valkey_realtime"]
     for name in passwords:
         save(directory / name, secrets.token_hex(32).encode())
     for name in ("auth_hash", "refresh_encryption", "mfa_encryption"):
         save(directory / f"identity_{name}_key", secrets.token_urlsafe(32).encode())
     save(directory / "content_cursor_key", secrets.token_urlsafe(32).encode())
     base_keys = [jwk(role) for role in ("jwt", "sample", "settings", "gateway")]
-    keys = {"keys": [*base_keys, jwk("moderation"), jwk("notification"), jwk("content"), jwk("campus"), jwk("messaging")]}
+    keys = {"keys": [*base_keys, jwk("moderation"), jwk("notification"), jwk("content"), jwk("campus"), jwk("messaging"), jwk("realtime")]}
     notification_vapid()
     encoded = (json.dumps(keys) + "\n").encode()
     jwks = json.loads(save(public_file, encoded))

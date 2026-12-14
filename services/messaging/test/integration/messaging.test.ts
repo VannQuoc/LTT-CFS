@@ -7,6 +7,7 @@ import { portOf, startPostgres } from '@ltt/testing';
 import { beforeAll, expect, it, vi } from 'vitest';
 import { ReceiptBuffer } from '../../src/application/receipt-buffer.js';
 import { MessagingStore } from '../../src/infrastructure/store.js';
+import { realtimeChanges } from '../../src/infrastructure/realtime.js';
 import {
   eraseMessagingUser,
   messagingExport,
@@ -39,6 +40,17 @@ beforeAll(async () => {
         ),
       ),
     );
+    await db.execute(
+      sql.raw(
+        await readFile(
+          new URL(
+            '../../src/db/migrations/0001_realtime_pts.sql',
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ),
+    );
     return () => cleanup.disposeAsync();
   } catch (error) {
     await cleanup.disposeAsync();
@@ -46,7 +58,7 @@ beforeAll(async () => {
   }
 }, 120_000);
 
-function fixture() {
+function fixture(profiles?: ConstructorParameters<typeof MessagingStore>[7]) {
   const actors = { alice: randomUUID(), bob: randomUUID(), cam: randomUUID() };
   const mode = { blocked: false, friends: true, allow: true };
   const reserve = vi.fn(async () => true);
@@ -74,6 +86,7 @@ function fixture() {
     reserve,
     async () => 'https://media.example.test/private',
     new ReceiptBuffer(() => now),
+    profiles,
   );
   const direct = () =>
     store.create(actors.alice, { type: 'direct', userId: actors.bob });
@@ -81,6 +94,59 @@ function fixture() {
     ({ kind: 'text', text: value, clientMessageId }) as const;
   return { ...actors, mode, reserve, store, direct, text, advance };
 }
+
+it('mở chat từ accountId và chỉ gắn hồ sơ vào đúng hội thoại', async () => {
+  const accountId = randomUUID();
+  const profile = {
+    accountId,
+    handle: 'bob',
+    displayName: 'Bob',
+    avatarMediaId: null,
+  };
+  let target = '';
+  let outsider = '';
+  const roster = vi.fn(async (_actor: string, userIds: string[]) =>
+    userIds.includes(target)
+      ? [
+          { userId: target, profile },
+          { userId: outsider, profile },
+        ]
+      : [],
+  );
+  const { alice, bob, cam, store } = fixture({
+    resolve: async (_actor, accounts) =>
+      accounts.includes(accountId) ? [target] : [],
+    roster,
+  });
+  target = bob;
+  outsider = cam;
+  const { id } = await store.create(alice, { type: 'direct', accountId });
+  const direct = await store.detail(alice, id);
+  expect(direct.peer).toEqual(profile);
+  expect(direct.participants).toEqual({ [bob]: profile });
+  await store.create(alice, {
+    type: 'group',
+    title: 'Nhóm',
+    accountIds: [accountId],
+  });
+  roster.mockClear();
+  const page = await store.list(alice, 10, undefined, false);
+  expect(page.items.find(({ type }) => type === 'group')?.members).toEqual([
+    profile,
+  ]);
+  expect(roster).toHaveBeenCalledExactlyOnceWith(
+    alice,
+    expect.arrayContaining([alice, bob]),
+  );
+  roster.mockRejectedValueOnce(new Error('Community chưa sẵn sàng.'));
+  expect((await store.detail(alice, id)).participants).toBeUndefined();
+  await expect(store.detail(cam, direct.id)).rejects.toMatchObject({
+    code: 'p1.not_found',
+  });
+  await expect(
+    store.create(alice, { type: 'direct', accountId: randomUUID() }),
+  ).rejects.toMatchObject({ code: 'p1.forbidden' });
+});
 
 it('cấp seq liên tục khi gửi đồng thời và trả cùng bản ghi khi gửi lại', async () => {
   const { store, alice, direct, text } = fixture();
@@ -101,6 +167,38 @@ it('cấp seq liên tục khi gửi đồng thời và trả cùng bản ghi khi
     WHERE envelope->>'entity_id' = ${id} AND subject = ${messagingSubjects.sent}`);
   expect(events).toHaveLength(4);
   expect(JSON.stringify(events)).not.toContain('Nội dung riêng');
+});
+
+it('đồng bộ pts theo từng người qua nhiều trang và yêu cầu tải lại khi mất lịch sử', async () => {
+  const { store, alice, bob, cam, direct, text } = fixture();
+  const { id } = await direct();
+  await Promise.all(
+    Array.from({ length: 5 }, (_, index) =>
+      store.send(alice, id, text(`riêng ${index}`)),
+    ),
+  );
+  const first = await realtimeChanges(db, bob, 0, 2);
+  expect(first).toMatchObject({ pts: 2, more: true, reset: false });
+  const next = await realtimeChanges(db, bob, first.pts, 10);
+  const frames = [...first.items, ...next.items];
+  expect(frames.map(({ pts }) => pts)).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(
+    frames.filter(({ type }) => type === 'msg.new').map(({ seq }) => seq),
+  ).toEqual([1, 2, 3, 4, 5]);
+  expect(JSON.stringify(frames)).not.toContain('riêng');
+  expect(await realtimeChanges(db, cam, 0, 10)).toMatchObject({
+    items: [],
+    pts: 0,
+  });
+  await db.execute(
+    sql`DELETE FROM messaging_user_events WHERE user_id = ${bob} AND pts = 3`,
+  );
+  expect(await realtimeChanges(db, bob, first.pts, 10)).toEqual({
+    items: [],
+    pts: 6,
+    reset: true,
+    more: false,
+  });
 });
 
 it('áp dụng quyền riêng tư, chặn hai chiều và giới hạn hộp yêu cầu', async () => {

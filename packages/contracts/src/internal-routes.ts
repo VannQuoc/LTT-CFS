@@ -1,5 +1,10 @@
 import { campusRoutes } from './campus-wire.js';
 import {
+  realtimeEventAudienceRoute,
+  realtimeRoutes,
+  realtimeTypingAudienceRoute,
+} from './realtime-wire.js';
+import {
   messagingNotificationRecipients,
   messagingRoutes,
 } from './messaging-wire.js';
@@ -101,6 +106,9 @@ export const internalRoutes = defineInternalRoutes([
   ...Object.values(communityRoutes),
   ...Object.values(campusRoutes),
   ...Object.values(messagingRoutes),
+  ...Object.values(realtimeRoutes),
+  realtimeEventAudienceRoute,
+  realtimeTypingAudienceRoute,
   messagingNotificationRecipients,
   guestPlaceRoute,
   ...Object.values(moderationContentRoutes),

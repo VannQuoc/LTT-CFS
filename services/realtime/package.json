@@ -1,0 +1,23 @@
+{
+  "name": "@ltt/realtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "start": "node dist/main.js",
+    "lint": "eslint src test && prettier --check src test package.json tsconfig.json tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --pool=threads",
+    "test:integration": "node --test --test-isolation=none test/native.smoke.mjs",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ltt/contracts": "workspace:*",
+    "@ltt/service-kit": "workspace:*",
+    "zod": "4.6.7",
+    "uWebSockets.js": "https://github.com/uNetworking/uWebSockets.js/archive/refs/tags/v20.72.0.tar.gz"
+  }
+}

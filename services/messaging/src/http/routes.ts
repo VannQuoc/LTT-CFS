@@ -4,6 +4,13 @@ import {
   messagingNotificationResult,
   messagingRoutes,
   p1Failure,
+  realtimeRoutes,
+  realtimeEventAudienceRoute,
+  realtimeEventAudienceInput,
+  realtimeEventAudience,
+  realtimeTypingAudienceRoute,
+  realtimeTypingAudienceInput,
+  realtimeUsers,
 } from '@ltt/contracts';
 import type {
   createAccessTokenVerifier,
@@ -11,6 +18,11 @@ import type {
   ServiceDefinition,
 } from '@ltt/service-kit';
 import type { z } from 'zod';
+import type { ServiceDatabase } from '@ltt/db-kit';
+import {
+  realtimeAudience,
+  realtimeChanges,
+} from '../infrastructure/realtime.js';
 import { MessagingFailure } from '../infrastructure/store.js';
 import type { MessagingStore } from '../infrastructure/store.js';
 
@@ -21,6 +33,8 @@ export function registerMessagingRoutes(
   verifyAccess: ReturnType<typeof createAccessTokenVerifier>,
   enabled: () => boolean,
   pageSize: () => number,
+  db: ServiceDatabase,
+  syncSize: () => number,
 ) {
   function register<P, Q, B, R>(
     route: {
@@ -115,6 +129,9 @@ export function registerMessagingRoutes(
   register(messagingRoutes.create, (store, actor, _, __, body) =>
     store.create(actor, body),
   );
+  register(messagingRoutes.detail, (store, actor, { conversationId }) =>
+    store.detail(actor, conversationId),
+  );
   register(
     messagingRoutes.messages,
     (store, actor, { conversationId }, query) =>
@@ -160,6 +177,57 @@ export function registerMessagingRoutes(
   register(messagingRoutes.leave, (store, actor, { conversationId }) =>
     store.leave(actor, conversationId),
   );
+  register(realtimeRoutes.sync, (_store, actor, _params, { since }) => {
+    const cursor = Number(since);
+    if (!Number.isSafeInteger(cursor))
+      throw new MessagingFailure('p1.invalid_request');
+    return realtimeChanges(db, actor, cursor, syncSize());
+  });
+  for (const route of [
+    realtimeEventAudienceRoute,
+    realtimeTypingAudienceRoute,
+  ]) {
+    server.route({
+      method: route.method,
+      url: route.path,
+      config: { permission: route.permission, logFailureContext: false },
+      async handler(request, reply) {
+        void reply.header('cache-control', 'no-store');
+        try {
+          const token = request.headers['x-service-token'];
+          if (
+            typeof token !== 'string' ||
+            (await verifyService(token, route)) !== 'realtime'
+          )
+            throw new MessagingFailure('p1.invalid_session');
+          if (route === realtimeEventAudienceRoute) {
+            const input = realtimeEventAudienceInput.safeParse(request.body);
+            if (!input.success)
+              throw new MessagingFailure('p1.invalid_request');
+            return realtimeEventAudience.parse(
+              await realtimeAudience(db, input.data.eventId),
+            );
+          }
+          const input = realtimeTypingAudienceInput.safeParse(request.body);
+          if (!input.success) throw new MessagingFailure('p1.invalid_request');
+          return realtimeUsers.parse(
+            await createStore(request.id).typingAudience(
+              input.data.actorId,
+              input.data.conversationId,
+            ),
+          );
+        } catch (error) {
+          const body = p1Failure(
+            error instanceof MessagingFailure ? error.code : 'p1.unavailable',
+          );
+          return reply
+            .code(body.status)
+            .type('application/problem+json')
+            .send(body);
+        }
+      },
+    });
+  }
   server.route({
     method: messagingNotificationRecipients.method,
     url: messagingNotificationRecipients.path,
@@ -172,11 +240,10 @@ export function registerMessagingRoutes(
       void reply.header('cache-control', 'no-store');
       try {
         const token = request.headers['x-service-token'];
-        if (
-          typeof token !== 'string' ||
-          (await verifyService(token, messagingNotificationRecipients)) !==
-            'notification'
-        )
+        const caller =
+          typeof token === 'string' &&
+          (await verifyService(token, messagingNotificationRecipients));
+        if (caller !== 'notification' && caller !== 'realtime')
           throw new MessagingFailure('p1.invalid_session');
         const query = messagingNotificationQuery.safeParse(request.query);
         if (!query.success) throw new MessagingFailure('p1.invalid_request');

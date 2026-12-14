@@ -159,6 +159,30 @@ export function createMessagingService(
           })
         ).url ?? undefined,
       receiptBuffer,
+      {
+        async resolve(actorId, accountIds) {
+          const { peers } = await call(
+            messagingPeersRoute,
+            messagingPeersResult,
+            { actorId, accountIds },
+          );
+          return peers
+            .filter((peer) => peer.accountId && peer.eligible && !peer.blocked)
+            .map(({ userId }) => userId);
+        },
+        async roster(actorId, userIds) {
+          const { peers } = await call(
+            messagingPeersRoute,
+            messagingPeersResult,
+            {
+              actorId,
+              userIds,
+              conversationRoster: true,
+            },
+          );
+          return peers.filter((peer) => peer.eligible && !peer.blocked);
+        },
+      },
     );
   }
 
@@ -176,11 +200,13 @@ export function createMessagingService(
         }),
         () => settings.get('release.messaging'),
         () => settings.get('messaging.conversation.limits').pageSize,
+        db,
+        () => settings.get('realtime.sync.pageSize'),
       );
     },
     async initialize() {
       await db.execute(
-        sql`SELECT 1 FROM conversations, conversation_members, messages, inbox, outbox LIMIT 0`,
+        sql`SELECT 1 FROM conversations, conversation_members, messages, inbox, outbox, messaging_pts, messaging_user_events LIMIT 0`,
       );
       connection = await open(true);
       keyFor = await openNatsServiceTokenKeys(connection);
@@ -242,6 +268,17 @@ export function createMessagingService(
       track(
         (async () => {
           while (!signal.aborted) {
+            await db
+              .execute(
+                sql`
+              DELETE FROM messaging_user_events WHERE (user_id, pts) IN (
+                SELECT user_id, pts FROM messaging_user_events
+                WHERE created_at < clock_timestamp() - make_interval(days => ${settings.get('retention.userEventDays')})
+                ORDER BY created_at LIMIT ${settings.get('messaging.receipt.flush').batchSize}
+              )
+            `,
+              )
+              .catch(failed);
             await maintenance
               .purgeRecall(
                 settings.get('retention.withdrawnContentDays'),

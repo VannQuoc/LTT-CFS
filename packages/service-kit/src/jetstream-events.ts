@@ -89,7 +89,7 @@ export async function runConsumer(
     maxDeliver: number;
     retryMs: number;
     failed: () => void;
-    handle: (event: EventEnvelope, subject: string) => Promise<void>;
+    handle: (event: EventEnvelope, subject: string) => Promise<void | number>;
   },
 ) {
   const messages = await consumer.consume({ max_messages: 1 });
@@ -110,7 +110,7 @@ export async function runConsumer(
           ...(traceparent && { traceparent }),
           ...(tracestate && { tracestate }),
         };
-        await traceMessage(
+        const deferMs = await traceMessage(
           `${options.name} process`,
           carrier,
           SpanKind.CONSUMER,
@@ -120,7 +120,8 @@ export async function runConsumer(
               message.subject,
             ),
         );
-        message.ack();
+        if (typeof deferMs === 'number' && deferMs > 0) message.nak(deferMs);
+        else message.ack();
       } catch {
         options.failed();
         if (message.info.deliveryCount < options.maxDeliver) {

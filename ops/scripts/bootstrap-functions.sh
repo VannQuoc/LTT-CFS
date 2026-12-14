@@ -33,10 +33,12 @@ database_url() {
 valkey_acl() {
   local service hash
   printf 'user default off\n'
-  for service in sample settings gateway; do
+  for service in sample settings gateway realtime; do
     hash=$(printf '%s' "$(<"$secrets/valkey_$service")" | sha256sum)
     if [[ $service == gateway ]]; then
       printf 'user gateway on #%s ~gateway:ratelimit:* -@all +ping +hello +client|setname +client|setinfo +info +eval +time +get +set\n' "${hash%% *}"
+    elif [[ $service == realtime ]]; then
+      printf 'user realtime on #%s ~realtime:* -@all +ping +hello +info +client|setname +client|setinfo +getdel +set +multi +exec +zadd +zcount +zremrangebyscore +pexpire\n' "${hash%% *}"
     else
       printf 'user %s on #%s ~%s:* -@all +ping +hello +client|setname +client|setinfo\n' "$service" "${hash%% *}" "$service"
     fi
@@ -94,6 +96,14 @@ install_campus_secrets() {
     if ! secret_exists "$name"; then
       docker secret create "$name" - < "$secrets/$name" >/dev/null
     fi
+  done
+}
+
+install_realtime_secrets() {
+  local name
+  for name in nats_realtime realtime_signing_key valkey_realtime; do
+    secret_file "$name"
+    secret_exists "$name" || docker secret create "$name" "$secrets/$name" >/dev/null
   done
 }
 
@@ -178,7 +188,7 @@ install_erasure_ledger_secrets() {
 install_secrets() {
   local name service
   hex_password pg_admin
-  for service in sample settings gateway; do
+  for service in sample settings gateway realtime; do
     hex_password "valkey_$service"
   done
   for service in sample settings identity; do
@@ -190,6 +200,7 @@ install_secrets() {
   install_moderation_secrets
   install_campus_secrets
   install_messaging_secrets
+  install_realtime_secrets
   install_notification_secrets
   install_erasure_ledger_secrets
   for name in identity_turnstile identity_google_client_secret identity_resend_api_key identity_resend_webhook_secret; do

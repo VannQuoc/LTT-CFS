@@ -11,12 +11,18 @@ const limit = z
 const conversation = z.strictObject({ conversationId: id });
 const message = conversation.extend({ messageId: id });
 
-export const messagingCreate = z.discriminatedUnion('type', [
+export const messagingCreate = z.union([
   z.strictObject({ type: z.literal('direct'), userId: id }),
+  z.strictObject({ type: z.literal('direct'), accountId: id }),
   z.strictObject({
     type: z.literal('group'),
     title: z.string().trim().min(1),
     userIds: z.array(id).min(1),
+  }),
+  z.strictObject({
+    type: z.literal('group'),
+    title: z.string().trim().min(1),
+    accountIds: z.array(id).min(1),
   }),
 ]);
 export const messagingSend = z.discriminatedUnion('kind', [
@@ -46,6 +52,12 @@ export const messagingPreferences = z
       archived !== undefined || mutedUntil !== undefined,
   );
 export const messagingDecision = z.strictObject({ accept: z.boolean() });
+export const messagingParticipant = z.strictObject({
+  accountId: id,
+  handle: z.string(),
+  displayName: z.string(),
+  avatarMediaId: id.nullable(),
+});
 export const messagingConversation = z.strictObject({
   id,
   type: z.enum(['direct', 'group']),
@@ -59,6 +71,9 @@ export const messagingConversation = z.strictObject({
   archived: z.boolean(),
   mutedUntil: time.nullable(),
   state: z.enum(['active', 'incoming', 'outgoing', 'left', 'rejected']),
+  peer: messagingParticipant.optional(),
+  members: z.array(messagingParticipant).optional(),
+  participants: z.record(id, messagingParticipant).optional(),
 });
 export const messagingItem = z.strictObject({
   id,
@@ -70,10 +85,14 @@ export const messagingItem = z.strictObject({
   mediaId: id.nullable(),
   createdAt: time,
 });
-export const messagingPeersInput = z.strictObject({
-  actorId: id,
-  userIds: z.array(id).min(1),
-});
+export const messagingPeersInput = z.union([
+  z.strictObject({
+    actorId: id,
+    userIds: z.array(id).min(1),
+    conversationRoster: z.literal(true).optional(),
+  }),
+  z.strictObject({ actorId: id, accountIds: z.array(id).min(1) }),
+]);
 export const messagingPeersResult = z.strictObject({
   peers: z.array(
     z.strictObject({
@@ -81,6 +100,8 @@ export const messagingPeersResult = z.strictObject({
       eligible: z.boolean(),
       blocked: z.boolean(),
       friends: z.boolean(),
+      accountId: id.optional(),
+      profile: messagingParticipant.optional(),
     }),
   ),
 });
@@ -96,7 +117,7 @@ export const messagingNotificationRecipients = {
   path: '/internal/v1/messaging/notification-recipients',
   target: 'messaging',
   permission: 'SERVICE',
-  callers: ['notification'],
+  callers: ['notification', 'realtime'],
 } as const;
 export const messagingNotificationQuery = z.strictObject({ messageId: id });
 export const messagingNotificationResult = z.strictObject({
@@ -125,6 +146,14 @@ function route<P, Q, B, R>(
   } as const;
 }
 export const messagingRoutes = {
+  detail: route(
+    'GET',
+    '/conversations/:conversationId',
+    conversation,
+    empty,
+    empty,
+    messagingConversation,
+  ),
   list: route(
     'GET',
     '/conversations',

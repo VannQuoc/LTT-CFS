@@ -60,6 +60,7 @@ export function createAuthRuntime(
       ['campus', options.CAMPUS_ORIGIN ?? 'http://campus:3000'],
       ['moderation', options.MODERATION_ORIGIN ?? 'http://moderation:3000'],
       ['messaging', options.MESSAGING_ORIGIN ?? 'http://messaging:3000'],
+      ['realtime', options.REALTIME_ORIGIN ?? 'http://realtime:3000'],
       ['settings', options.SETTINGS_ORIGIN ?? 'http://settings:3000'],
       ['content', options.CONTENT_ORIGIN ?? 'http://content:3000'],
       ['community', options.COMMUNITY_ORIGIN ?? 'http://community:3000'],

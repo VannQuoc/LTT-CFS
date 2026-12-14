@@ -105,6 +105,7 @@ describe('hợp đồng tài khoản Community', () => {
         definition === communityRoutes.campusReviewerNames;
       const moderationOnly = definition === communityRoutes.moderationCommand;
       const messagingOnly = definition === communityRoutes.messagingPeers;
+      const realtimeOnly = definition === communityRoutes.realtimePresence;
       const notificationRecipient =
         definition === communityRoutes.notificationRecipient;
       expect(
@@ -113,6 +114,7 @@ describe('hợp đồng tài khoản Community', () => {
       expect(internalRoutes.allows('community', definition, 'gateway')).toBe(
         !moderationOnly &&
           !messagingOnly &&
+          !realtimeOnly &&
           !notificationRecipient &&
           !mentionLookup &&
           !campusReviewerNames &&
@@ -128,6 +130,9 @@ describe('hợp đồng tài khoản Community', () => {
       expect(internalRoutes.allows('community', definition, 'messaging')).toBe(
         messagingOnly,
       );
+      expect(internalRoutes.allows('community', definition, 'realtime')).toBe(
+        realtimeOnly,
+      );
       const contentAllowed =
         definition === communityRoutes.permissionCheck ||
         definition === communityRoutes.managerPermission ||
@@ -142,6 +147,7 @@ describe('hợp đồng tài khoản Community', () => {
         contentAllowed ||
           moderationOnly ||
           messagingOnly ||
+          realtimeOnly ||
           campusReviewerNames ||
           definition === communityRoutes.guestProfilePreview
           ? 'SERVICE'

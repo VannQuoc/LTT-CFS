@@ -30,6 +30,7 @@ import {
   PgActivity,
 } from './infrastructure/pg-activity.js';
 import { CaseOutcome } from './infrastructure/case-outcome.js';
+import { OfflineMessage } from './infrastructure/offline-message.js';
 import { consumeNotifications } from './infrastructure/consume.js';
 import { registerNotificationRoutes } from './http/routes.js';
 import {
@@ -86,7 +87,10 @@ export function createNotificationService(
     settings.get('ops.serviceHttp.timeoutMs'),
   );
   const activityStore = new PgActivity(database);
-  const registry = new NotificationTypeRegistry([new CaseOutcome()]);
+  const registry = new NotificationTypeRegistry([
+    new CaseOutcome(),
+    new OfflineMessage(),
+  ]);
   let exportWorker: Promise<void> | undefined;
   const controller = new AbortController();
   let connection: Awaited<ReturnType<typeof open>> | undefined;

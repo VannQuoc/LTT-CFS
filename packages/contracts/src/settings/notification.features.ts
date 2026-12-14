@@ -92,6 +92,14 @@ export const notificationFeatures = defineFeatureSection(
       ['notification'],
       { failClosedValue: false },
     ),
+    'notification.push.message': toggle(
+      false,
+      'Push tin nhắn mới',
+      'Gửi tín hiệu khi có tin nhắn mới và người nhận đang ngoại tuyến.',
+      ['user'],
+      ['notification'],
+      { failClosedValue: false },
+    ),
     'notification.quietHours': {
       schema: notificationQuietHours,
       default: null,

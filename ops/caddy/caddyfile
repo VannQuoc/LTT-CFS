@@ -8,6 +8,18 @@ http://:8080 {
 	request_body {
 		max_size 1MB
 	}
+	@tunnelWs {
+		path /ws
+		remote_ip 10.213.19.0/24
+	}
+	handle @tunnelWs {
+		reverse_proxy realtime:3001 {
+			header_up X-Realtime-IP {http.request.header.CF-Connecting-IP}
+		}
+	}
+	handle /ws {
+		respond 403
+	}
 	@tunnelApi {
 		path /api/*
 		remote_ip 10.213.19.0/24

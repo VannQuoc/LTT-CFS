@@ -95,6 +95,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `identity` | `GET /internal/v1/admin/users` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `GET /internal/v1/admin/user-count` | `SYSTEM_ADMIN` | `gateway` |
 | `identity` | `POST /internal/v1/admin/users/:id/revoke-sessions` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `POST /internal/v1/community/realtime/presence` | `SERVICE` | `realtime` |
 | `community` | `POST /internal/v1/community/messaging/peers` | `SERVICE` | `messaging` |
 | `community` | `GET /internal/v1/community/search/accounts` | `OWN_SESSION` | `gateway` |
 | `community` | `GET /internal/v1/community/search/groups` | `OWN_SESSION` | `gateway` |
@@ -219,6 +220,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `campus` | `POST /internal/v1/campus/:schoolId/saved/:id/items` | `VIEW_SPACE` | `gateway` |
 | `campus` | `PUT /internal/v1/campus/:schoolId/saved/:id/items/:itemId` | `VIEW_SPACE` | `gateway` |
 | `campus` | `DELETE /internal/v1/campus/:schoolId/saved/:id/items/:itemId` | `VIEW_SPACE` | `gateway` |
+| `messaging` | `GET /internal/v1/messaging/conversations/:conversationId` | `OWN_SESSION` | `gateway` |
 | `messaging` | `GET /internal/v1/messaging/conversations` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/conversations` | `OWN_SESSION` | `gateway` |
 | `messaging` | `GET /internal/v1/messaging/conversations/:conversationId/messages` | `OWN_SESSION` | `gateway` |
@@ -230,7 +232,11 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `messaging` | `PATCH /internal/v1/messaging/conversations/:conversationId` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/request` | `OWN_SESSION` | `gateway` |
 | `messaging` | `POST /internal/v1/messaging/conversations/:conversationId/leave` | `OWN_SESSION` | `gateway` |
-| `messaging` | `GET /internal/v1/messaging/notification-recipients` | `SERVICE` | `notification` |
+| `realtime` | `POST /internal/v1/realtime/tickets` | `OWN_SESSION` | `gateway` |
+| `messaging` | `GET /internal/v1/messaging/realtime/sync` | `OWN_SESSION` | `gateway` |
+| `messaging` | `POST /internal/v1/messaging/realtime/event` | `SERVICE` | `realtime` |
+| `messaging` | `POST /internal/v1/messaging/realtime/typing` | `SERVICE` | `realtime` |
+| `messaging` | `GET /internal/v1/messaging/notification-recipients` | `SERVICE` | `notification`, `realtime` |
 | `campus` | `GET /internal/v1/campus/:schoolId/guest-places/:id` | `SERVICE` | `gateway` |
 | `content` | `POST /internal/holds` | `SERVICE` | `moderation` |
 | `content` | `POST /internal/holds/evidence` | `SERVICE` | `moderation` |

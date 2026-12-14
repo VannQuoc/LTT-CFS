@@ -106,6 +106,8 @@ jobs:
           npx -y pnpm@10.32.1 --filter @ltt/notification test:integration --reporter=dot
       - name: Valkey Gateway
         run: npx -y pnpm@10.32.1 --filter @ltt/gateway test:integration
+      - name: WebSocket Realtime
+        run: npx -y pnpm@10.32.1 --filter @ltt/realtime test:integration
 
   codeql:
     name: CodeQL JS/TS

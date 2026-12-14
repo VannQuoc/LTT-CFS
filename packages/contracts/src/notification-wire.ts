@@ -68,6 +68,11 @@ export const activityNoticeType = z.enum([
 export const notificationItem = z.discriminatedUnion('type', [
   z.strictObject({
     ...notificationFields,
+    type: z.literal('message'),
+    outcome: z.null(),
+  }),
+  z.strictObject({
+    ...notificationFields,
     type: z.literal('case_outcome'),
     outcome: moderationOutcome,
   }),

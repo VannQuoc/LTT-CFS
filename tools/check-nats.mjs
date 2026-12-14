@@ -292,9 +292,19 @@ async function verifyErasurePermissions(dial) {
     consumers: { 'messaging-user-erasure': [erased] },
     publishes: [messagingDone, ...messagingActivity],
   };
+  const offlineMessage = 'evt.realtime.message.offline.v1';
+  roles.realtime = {
+    consumers: {
+      'realtime-messaging': messagingActivity.filter(
+        (subject) => !subject.includes('.purged.'),
+      ),
+      'realtime-offline': [messagingMedia[0]],
+    },
+    publishes: [offlineMessage],
+  };
   roles.notification = {
     consumers: {
-      'notification-events': [erased, caseClosed],
+      'notification-events': [erased, caseClosed, offlineMessage],
       'notification-activity': [
         ...contentActivity,
         ...communityActivity,
@@ -323,7 +333,7 @@ async function verifyErasurePermissions(dial) {
   const exportCompleted = [];
   roles.identity.publishes.push(exportRequested);
   for (const [service, policy] of Object.entries(roles)) {
-    if (service === 'identity') continue;
+    if (service === 'identity' || service === 'realtime') continue;
     const completion = 'evt.' + service + '.user.export.completed.v1';
     exportCompleted.push(completion);
     policy.publishes.push(completion);
@@ -355,6 +365,7 @@ async function verifyErasurePermissions(dial) {
         exportRequested,
         ...exportCompleted,
         ...messagingActivity,
+        offlineMessage,
         ...contentActivity,
         audienceChanged,
         signupSchool,
@@ -410,6 +421,33 @@ async function verifyErasurePermissions(dial) {
       await connection.close();
     }
   }
+  const realtime = await dial('realtime');
+  const identity = await dial('identity');
+  try {
+    const userUpdate = 'rt.user.c38b0421-8027-43a0-b0d6-eeba3a228f42';
+    const sessionRevoked = 'evt.identity.session.revoked.v1';
+    for (const [sender, subject] of [
+      [realtime, userUpdate],
+      [identity, sessionRevoked],
+    ]) {
+      const incoming = realtime.subscribe(subject, { max: 1, timeout: 2000 });
+      await realtime.flush();
+      sender.publish(subject, '{}');
+      await sender.flush();
+      for await (const message of incoming)
+        assert.equal(message.subject, subject);
+    }
+    await assert.rejects(
+      identity.request(userUpdate, '{}', { timeout: 2000 }),
+      /permission/i,
+    );
+    await assert.rejects(
+      realtime.request(sessionRevoked, '{}', { timeout: 2000 }),
+      /permission/i,
+    );
+  } finally {
+    await Promise.all([realtime.close(), identity.close()]);
+  }
 }
 
 let networkCreated = false;
@@ -432,6 +470,7 @@ try {
     'media',
     'campus',
     'messaging',
+    'realtime',
   ]) {
     const pair = nkeys.createUser();
     const key = pair.getPublicKey();

@@ -52,7 +52,7 @@ export class PgNotifications {
           ORDER BY updated_at DESC LIMIT 1
         `);
         if (previous && !previous.current) continue;
-        await queueEmail(tx, recipientId, type);
+        if (type !== 'message') await queueEmail(tx, recipientId, type);
         if (previous?.in_window) {
           await tx.execute(sql`
             UPDATE notifications SET count = count + 1, updated_at = ${occurredAt}, outcome = ${outcome}, read_at = NULL, push_pending = ${pushPending}

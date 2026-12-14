@@ -29,6 +29,13 @@ export async function eraseMessagingUser(db: ServiceDatabase, event: unknown) {
       sql`DELETE FROM conversation_members WHERE user_id = ${userId}`,
     );
     await tx.execute(
+      sql`DELETE FROM messaging_user_events WHERE user_id = ${userId}`,
+    );
+    await tx.execute(sql`DELETE FROM messaging_pts WHERE user_id = ${userId}`);
+    await tx.execute(
+      sql`UPDATE messaging_user_events SET frame = frame - 'userId' WHERE frame->>'userId' = ${userId}`,
+    );
+    await tx.execute(
       sql`UPDATE messages SET sender_id = NULL, client_message_id = NULL WHERE sender_id = ${userId}`,
     );
     await tx.execute(sql`UPDATE conversations SET peer_low = NULL, peer_high = NULL

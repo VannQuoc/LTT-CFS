@@ -5,7 +5,7 @@ COPY packages/ packages/
 COPY services/ services/
 COPY ops/images/migrate.mjs ./
 ARG SERVICE
-RUN case "$SERVICE" in sample|settings|identity|content|community|moderation|notification|media|campus|messaging|gateway) ;; *) exit 1 ;; esac \
+RUN case "$SERVICE" in sample|settings|identity|content|community|moderation|notification|media|campus|messaging|realtime|gateway) ;; *) exit 1 ;; esac \
     && npx --yes pnpm@10.32.1 install --frozen-lockfile \
     && npx --yes pnpm@10.32.1 turbo run build --filter="@ltt/$SERVICE" \
     && npx --yes pnpm@10.32.1 --filter="@ltt/$SERVICE" deploy --prod --legacy /out \

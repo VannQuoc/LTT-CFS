@@ -271,7 +271,8 @@ export function createCommunityService(
         server,
         database,
         verifyService,
-        () => settings.get('messaging.conversation.limits').members,
+        () => settings.get('messaging.conversation.limits'),
+        () => settings.get('realtime.presence.maxSubscriptions'),
       );
       registerMentionLookup(server, database, verifyService, (userId) => {
         if (!userPreferences) throw new Error('Chưa kết nối uprefs.');

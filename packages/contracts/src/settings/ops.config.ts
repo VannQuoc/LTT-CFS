@@ -14,6 +14,7 @@ export const opsConfig = defineConfigSection('ops', 'Vận hành', {
       'notification',
       'settings',
       'messaging',
+      'realtime',
     ],
     { unit: 'ms' },
   ),

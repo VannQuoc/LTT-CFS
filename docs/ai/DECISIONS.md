@@ -477,3 +477,11 @@
 - **Vì sao**: Trình tự tin ổn định qua nhiều replica. Community sở hữu kiểm tra quan hệ. Messaging chỉ tiết lộ nội dung qua lượt đọc có quyền. Notification tra đối tượng nhận thông báo từ trạng thái mới nhất.
 - **Đừng đảo ngược khi**: Sự kiện và log giữ định danh cùng số thứ tự. Đọc ảnh kiểm quyền hội thoại và trạng thái thu hồi trước khi xin URL. Cấp consumer xóa/xuất và migration trước khi đưa Messaging vào manifest.
 - **Nguồn**: T20, Plan 3 §5.5–5.6, Plan 4 §5–6 và §14.7, D-060.
+
+## D-064 · Vé một lần, đồng bộ pts và tín hiệu ngoại tuyến
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Realtime dùng uWebSockets.js 20.72.0. Gateway xác thực người xin vé, Realtime xác thực phiên và đổi vé một lần trong Valkey. Messaging ghi `pts` theo từng người cùng giao dịch outbox. JetStream chuyển tín hiệu định danh đến các replica có người nhận và xử lý riêng yêu cầu push ngoại tuyến.
+- **Vì sao**: Client có thể đồng bộ sau khi đổi replica ngay cả khi tín hiệu trực tiếp bị mất. Presence đọc lease theo lô cho danh sách màn hình cục bộ. Notification dùng cùng cơ chế lựa chọn kênh, giới hạn và giờ yên lặng cho push.
+- **Đừng đảo ngược khi**: Truyền vé trong frame, kiểm tra quyền trước khi cấp audience và giữ nội dung tin trong tuyến HTTP của Messaging. Dùng mốc tải lại nếu quyền đọc hoặc lịch sử đồng bộ thay đổi.
+- **Nguồn**: T21, Plan 1, Plan 3 §5.6, Plan 4 §6, ADR-0002 và D-060.

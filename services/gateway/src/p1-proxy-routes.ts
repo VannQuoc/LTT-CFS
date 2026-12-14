@@ -49,6 +49,7 @@ import type {
   settingsHttpRoutes,
   moderationRoutes,
   messagingRoutes,
+  realtimeRoutes,
   campusRoutes,
   notificationRoutes,
   mediaRoutes,
@@ -64,7 +65,9 @@ type CommunityUpstream = Exclude<
 >;
 type ModerationUpstream =
   (typeof moderationRoutes)[keyof typeof moderationRoutes];
-type MessagingUpstream = (typeof messagingRoutes)[keyof typeof messagingRoutes];
+type MessagingUpstream =
+  | (typeof messagingRoutes)[keyof typeof messagingRoutes]
+  | (typeof realtimeRoutes)[keyof typeof realtimeRoutes];
 type NotificationUpstream =
   (typeof notificationRoutes)[keyof typeof notificationRoutes];
 type CampusUpstream = (typeof campusRoutes)[keyof typeof campusRoutes];

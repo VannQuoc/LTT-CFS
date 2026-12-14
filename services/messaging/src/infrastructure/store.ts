@@ -12,11 +12,13 @@ import type {
   messagingReceipt,
   P1ProblemCode,
   SettingValue,
+  messagingParticipant,
 } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type { z } from 'zod';
 import type { ReceiptBuffer } from '../application/receipt-buffer.js';
+import { appendRealtime } from './realtime.js';
 
 type Peer = {
   userId: string;
@@ -25,6 +27,7 @@ type Peer = {
   friends: boolean;
 };
 type Send = z.output<typeof messagingSend>;
+type Participant = z.output<typeof messagingParticipant>;
 type Preferences = z.output<typeof messagingPreferences>;
 type Receipt = z.output<typeof messagingReceipt>;
 type Policy = SettingValue<'messaging.conversation.limits'> & {
@@ -88,13 +91,20 @@ export async function emitMessaging(
     UPDATE conversations SET version = version + 1 WHERE id = ${id} RETURNING version::int
   `);
   requireValue(row, 'p1.not_found');
+  const eventId = randomUUID();
+  const eventPayload = messagingEventPayload.parse({
+    conversationId: id,
+    ...payload,
+  });
+  await appendRealtime(tx, eventId, subject, eventPayload);
   await enqueue(tx, {
     subject,
     envelope: {
-      event_id: randomUUID(),
+      event_id: eventId,
       entity_id: id,
       version: row.version,
-      payload: messagingEventPayload.parse({ conversationId: id, ...payload }),
+      payload: eventPayload,
+      occurred_at: new Date().toISOString(),
     },
     trace: {},
   });
@@ -124,6 +134,13 @@ export class MessagingStore {
     reserve: MessagingStore['reserve'],
     readImage: MessagingStore['readImage'],
     buffer: ReceiptBuffer,
+    privateProfiles?: {
+      resolve: (actor: string, accountIds: string[]) => Promise<string[]>;
+      roster: (
+        actor: string,
+        users: string[],
+      ) => Promise<{ userId: string; profile?: Participant | undefined }[]>;
+    },
   ) {
     this.db = db;
     this.policy = policy;
@@ -132,7 +149,17 @@ export class MessagingStore {
     this.reserve = reserve;
     this.readImage = readImage;
     this.buffer = buffer;
+    this.privateProfiles = privateProfiles;
   }
+  private readonly privateProfiles:
+    | {
+        resolve: (actor: string, accountIds: string[]) => Promise<string[]>;
+        roster: (
+          actor: string,
+          users: string[],
+        ) => Promise<{ userId: string; profile?: Participant | undefined }[]>;
+      }
+    | undefined;
 
   private async access(tx: DbSession, actor: string, id: string) {
     const [member] = await tx.execute<Access>(sql`
@@ -172,10 +199,30 @@ export class MessagingStore {
   }
 
   async create(actor: string, input: z.output<typeof messagingCreate>) {
-    const users = (
-      input.type === 'direct' ? [input.userId] : input.userIds
-    ).map((id) => id.toLowerCase());
+    const accounts =
+      'accountId' in input
+        ? [input.accountId]
+        : 'accountIds' in input
+          ? input.accountIds
+          : undefined;
+    const references =
+      accounts ??
+      ('userId' in input
+        ? [input.userId]
+        : 'userIds' in input
+          ? input.userIds
+          : []);
+    const normalized = references.map((id) => id.toLowerCase());
     const limits = this.policy();
+    requireValue(
+      normalized.length < limits.members &&
+        new Set(normalized).size === normalized.length,
+      'p1.invalid_request',
+    );
+    const users = accounts
+      ? await this.privateProfiles?.resolve(actor, normalized)
+      : normalized;
+    requireValue(users?.length === references.length, 'p1.forbidden');
     requireValue(
       users.length < limits.members &&
         new Set(users).size === users.length &&
@@ -249,6 +296,60 @@ export class MessagingStore {
     return messagingConversation.parse(row);
   }
 
+  private async enrich(
+    actor: string,
+    items: z.output<typeof messagingConversation>[],
+  ) {
+    if (!this.privateProfiles || !items.length) return items;
+    const rows = await this.db.execute<{
+      conversation_id: string;
+      user_id: string;
+    }>(sql`
+      SELECT member.conversation_id, member.user_id
+      FROM conversation_members viewer JOIN conversations c ON c.id = viewer.conversation_id
+      JOIN conversation_members member ON member.conversation_id = viewer.conversation_id
+      WHERE viewer.user_id = ${actor} AND viewer.state <> 'rejected'
+        AND viewer.conversation_id = ANY(${sql.param(items.map(({ id }) => id))}::uuid[])
+        AND member.state <> 'rejected'
+        AND (viewer.state <> 'incoming' OR c.type = 'direct' OR member.user_id = ${actor})
+        AND (viewer.left_at IS NULL OR member.joined_at <= viewer.left_at)
+      ORDER BY member.user_id
+    `);
+    const users = [...new Set(rows.map(({ user_id }) => user_id))];
+    if (!users.length) return items;
+    const roster = await this.privateProfiles
+      .roster(actor, users)
+      .catch(() => undefined);
+    if (!roster) return items;
+    const profiles = new Map(
+      roster.map(({ userId, profile }) => [userId, profile]),
+    );
+    const perConversation = new Map<string, Record<string, Participant>>();
+    for (const row of rows) {
+      const profile = profiles.get(row.user_id);
+      if (!profile) continue;
+      const participants = perConversation.get(row.conversation_id) ?? {};
+      participants[row.user_id] = profile;
+      perConversation.set(row.conversation_id, participants);
+    }
+    return items.map((item) => {
+      const participants = perConversation.get(item.id) ?? {};
+      const peer = item.peerId && participants[item.peerId];
+      return {
+        ...item,
+        participants,
+        ...(peer && { peer }),
+        ...(item.type === 'group' && { members: Object.values(participants) }),
+      };
+    });
+  }
+
+  async detail(actor: string, id: string) {
+    return (
+      await this.enrich(actor, [await this.conversation(this.db, actor, id)])
+    )[0]!;
+  }
+
   async list(
     actor: string,
     limit: number,
@@ -269,7 +370,10 @@ export class MessagingStore {
     const items = rows
       .slice(0, limit)
       .map((row) => messagingConversation.parse(row));
-    return { items, nextCursor: rows.length > limit ? items.at(-1)!.id : null };
+    return {
+      items: await this.enrich(actor, items),
+      nextCursor: rows.length > limit ? items.at(-1)!.id : null,
+    };
   }
 
   async messages(
@@ -572,6 +676,25 @@ export class MessagingStore {
       userIds: permitted
         .filter((peer) => peer.eligible && !peer.blocked)
         .map((peer) => peer.userId),
+    };
+  }
+
+  async typingAudience(actor: string, id: string) {
+    const access = await this.access(this.db, actor, id);
+    requireValue(access.state === 'active', 'p1.forbidden');
+    const rows = await this.db.execute<{ user_id: string }>(sql`
+      SELECT user_id FROM conversation_members WHERE conversation_id = ${id} AND state = 'active' AND user_id <> ${actor}
+    `);
+    const peers = rows.length
+      ? await this.lookup(
+          actor,
+          rows.map(({ user_id }) => user_id),
+        )
+      : [];
+    return {
+      userIds: peers
+        .filter(({ eligible, blocked }) => eligible && !blocked)
+        .map(({ userId }) => userId),
     };
   }
 }
