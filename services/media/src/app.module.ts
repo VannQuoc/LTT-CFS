@@ -20,6 +20,7 @@ import type { createLogger, ServiceDefinition } from '@ltt/service-kit';
 import { consumeMedia } from './infrastructure/events.js';
 import type { env } from './env.js';
 import { registerMediaRoutes } from './http/routes.js';
+import { basemapStorage } from './infrastructure/basemap.js';
 import { cloudflare } from './infrastructure/cdn.js';
 import { consumerName, PgMedia } from './infrastructure/pg-media.js';
 import { storyVideoPolicy } from './infrastructure/story-video-policy.js';
@@ -113,9 +114,12 @@ export function createMediaService(
         (school) =>
           settings.get('campus.timetable.maxFileMB', { school }) * 1024 * 1024,
         (school) =>
-          settings.get('campus.map.maxBasemapMB', { school }) * 1024 * 1024,
-        (school) =>
           settings.get('campus.timetable.downloadSeconds', { school }),
+        basemapStorage(stores.public, options.MEDIA_PUBLIC_ORIGIN, {
+          uploadSeconds: () => settings.get('media.upload.ticketSeconds'),
+          maxFileBytes: () =>
+            settings.get('media.basemap.maxFileMB') * 1024 * 1024,
+        }),
       );
     },
     async initialize() {

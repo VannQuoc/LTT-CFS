@@ -284,6 +284,46 @@ let viewport = {
   east: school.lng + 0.01,
   north: school.lat + 0.008,
 };
+// Nền bản đồ tạo trong trang quản trị: bản đang chờ thành "sẵn sàng" sau vài
+// giây để thử luồng theo dõi; URL trỏ về nền mẫu nếu có.
+type FixtureBuild = {
+  id: string;
+  bounds: typeof viewport;
+  maxZoom: number;
+  status: 'queued' | 'running' | 'ready' | 'failed';
+  failure: string | null;
+  tileCount: number | null;
+  bytes: number | null;
+  source: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  tilesUrl: string | null;
+  assetsUrl: string | null;
+};
+const builds: FixtureBuild[] = [];
+let activeBuild: string | null = null;
+function advanceBuilds() {
+  const now = Date.now();
+  for (const build of builds) {
+    const age = now - Date.parse(build.createdAt);
+    if (build.status === 'queued' && age > 1500) build.status = 'running';
+    if (build.status === 'running' && age > 5000) {
+      const base = fixtureBasemapBase || 'https://cdn.example/basemap/demo';
+      Object.assign(build, {
+        status: 'ready',
+        tileCount: 1_240,
+        bytes: 3_400_000,
+        source: 'https://build.protomaps.com/20261213.pmtiles',
+        finishedAt: new Date().toISOString(),
+        tilesUrl: base + '/tiles.pmtiles',
+        assetsUrl: base,
+      });
+    }
+  }
+}
+function buildView(build: FixtureBuild) {
+  return { ...build, active: build.id === activeBuild };
+}
 // Một đề xuất mẫu để màn duyệt quán có dữ liệu ngay khi mở.
 const pending: {
   id: string;
@@ -373,23 +413,73 @@ export function fakeCampus(
       myReview: mine ? publicReview(mine, viewer) : null,
     });
   }
-  if (route === '/map')
+  if (route === '/map') {
+    advanceBuilds();
+    const active = builds.find(({ id }) => id === activeBuild);
+    const tiles =
+      active?.tilesUrl ??
+      (fixtureBasemapBase ? fixtureBasemapBase + '/tiles.pmtiles' : '');
     return Response.json({
       viewport,
       categories,
       labels: [],
       scoreScale,
-      ...(fixtureBasemapBase
-        ? {
-            basemap: {
-              tilesUrl: fixtureBasemapBase + '/tiles.pmtiles',
-              assetsUrl: fixtureBasemapBase,
-              maxZoom: 19,
-              focusZoom: 17,
-            },
-          }
-        : {}),
+      basemap: {
+        tilesUrl: tiles,
+        assetsUrl: active?.assetsUrl ?? fixtureBasemapBase ?? '',
+        maxZoom: 19,
+        focusZoom: 17,
+      },
     });
+  }
+  if (route === '/map/basemaps' && method === 'GET') {
+    advanceBuilds();
+    return Response.json(
+      [...builds].reverse().map((build) => buildView(build)),
+    );
+  }
+  if (route === '/map/basemaps' && method === 'POST') {
+    if (
+      builds.some(({ status }) => status === 'queued' || status === 'running')
+    )
+      return Response.json({ code: 'p1.conflict' }, { status: 409 });
+    const input = body as { bounds: typeof viewport; maxZoom: number };
+    const build: FixtureBuild = {
+      id: uuid(900 + builds.length),
+      bounds: input.bounds,
+      maxZoom: input.maxZoom,
+      status: 'queued',
+      failure: null,
+      tileCount: null,
+      bytes: null,
+      source: null,
+      createdAt: new Date().toISOString(),
+      finishedAt: null,
+      tilesUrl: null,
+      assetsUrl: null,
+    };
+    builds.push(build);
+    return Response.json(buildView(build));
+  }
+  if (route === '/map/basemap' && method === 'PUT') {
+    const { buildId } = body as { buildId: string | null };
+    if (
+      buildId &&
+      !builds.some(({ id, status }) => id === buildId && status === 'ready')
+    )
+      return notFound();
+    activeBuild = buildId;
+    return Response.json({ ok: true });
+  }
+  const basemapBuild = /^\/map\/basemaps\/([^/]+)$/u.exec(route);
+  if (basemapBuild && method === 'DELETE') {
+    const index = builds.findIndex(({ id }) => id === basemapBuild[1]);
+    if (index < 0) return notFound();
+    if (activeBuild === basemapBuild[1] || builds[index]!.status === 'running')
+      return Response.json({ code: 'p1.conflict' }, { status: 409 });
+    builds.splice(index, 1);
+    return Response.json({ ok: true });
+  }
   if (route === '/places/search' && method === 'POST') {
     const filter = body as {
       categoryId?: string;

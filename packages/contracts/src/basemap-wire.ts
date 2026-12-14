@@ -1,31 +1,11 @@
 import { z } from 'zod';
-import { campusBasemap, campusPlaceDraft } from './campus-wire.js';
+import { campusPlaceDraft } from './campus-wire.js';
 
 const id = z.uuid();
 const school = z.strictObject({ schoolId: id });
 const item = school.extend({ id });
 const empty = z.strictObject({});
 const ok = z.strictObject({ ok: z.literal(true) });
-export const basemapUploadInput = school.extend({
-  ownerId: id,
-  bytes: z.int().positive(),
-});
-export const basemapCompleteInput = school.extend({ ownerId: id, id });
-export const basemapUpload = z.strictObject({
-  id,
-  url: z.url(),
-  expiresAt: z.iso.datetime(),
-  headers: z.record(z.string(), z.string()),
-});
-export const basemapComplete = z.strictObject({
-  tilesUrl: z.url({ protocol: /^https$/u }),
-});
-const basemapVersion = z.strictObject({
-  id,
-  basemap: campusBasemap,
-  active: z.boolean(),
-  createdAt: z.iso.datetime(),
-});
 function route<
   P extends z.ZodType,
   Q extends z.ZodType,
@@ -54,45 +34,6 @@ function route<
 }
 const page = z.strictObject({ before: id.optional() });
 export const basemapRoutes = {
-  ticket: route(
-    'POST',
-    '/basemaps/uploads',
-    school,
-    empty,
-    z.strictObject({ bytes: z.int().positive() }),
-    basemapUpload,
-  ),
-  complete: route(
-    'POST',
-    '/basemaps/uploads/:id/complete',
-    item,
-    empty,
-    z
-      .strictObject({
-        assetsUrl: campusBasemap.shape.assetsUrl.refine(Boolean),
-        maxZoom: campusBasemap.shape.maxZoom,
-        focusZoom: campusBasemap.shape.focusZoom,
-      })
-      .refine((value) => value.focusZoom <= value.maxZoom),
-    basemapVersion,
-  ),
-  history: route(
-    'GET',
-    '/basemaps',
-    school,
-    page,
-    empty,
-    z.strictObject({ items: z.array(basemapVersion) }),
-  ),
-  activate: route(
-    'PUT',
-    '/basemaps/:id/active',
-    item,
-    empty,
-    empty,
-    basemapVersion,
-  ),
-  reset: route('PUT', '/basemaps/default', school, empty, empty, ok),
   createPlace: route(
     'POST',
     '/places',
@@ -123,6 +64,8 @@ export const basemapRoutes = {
           actorId: id.nullable(),
           targetId: id,
           action: z.string(),
+          previousBuildId: id.nullable().optional(),
+          buildId: id.nullable().optional(),
           createdAt: z.iso.datetime(),
         }),
       ),

@@ -7,7 +7,6 @@ import type { SettingValue } from '@ltt/contracts';
 import type { VideoLimits } from './video.js';
 import type { ImageType } from './images.js';
 import type { Cdn } from './cdn.js';
-import { pmtilesHeaderBytes, pmtilesMime, validPmtiles } from './pmtiles.js';
 
 type Variant = {
   suffix: number;
@@ -53,8 +52,7 @@ type Storage = Pick<
   | 'deleteObject'
   | 'copyObject'
   | 'readStream'
-> &
-  Partial<Pick<ObjectStore, 'getObjectPrefix'>>;
+>;
 export type Job = {
   id: string;
   asset_id: string;
@@ -367,96 +365,6 @@ export class PgMedia {
       return { accepted: true };
     });
   }
-  async basemapTicket(school: string, owner: string, bytes: number) {
-    if (bytes < pmtilesHeaderBytes) throw new MediaError('p1.invalid_request');
-    const id = randomUUID();
-    const seconds = this.settings.uploadSeconds();
-    const expiresAt = new Date(Date.now() + seconds * 1000).toISOString();
-    const url = await this.stores.public.presignPut(
-      `uploads/basemap/${id}.pmtiles`,
-      bytes,
-      pmtilesMime,
-      seconds,
-    );
-    await this.db.transaction(async (tx) => {
-      await this.lockOwner(tx, owner);
-      const [erased] = await tx.execute(
-        sql`SELECT 1 FROM erased_media_owners WHERE owner_account_id = ${owner}`,
-      );
-      if (erased) throw new MediaError('p1.not_found');
-      await tx.execute(
-        sql`INSERT INTO basemap_uploads(id,school_id,owner_id,bytes,expires_at) VALUES (${id},${school},${owner},${bytes},${expiresAt})`,
-      );
-    });
-    return { id, url, expiresAt, headers: { 'content-type': pmtilesMime } };
-  }
-  async completeBasemap(school: string, owner: string, id: string) {
-    const staging = `uploads/basemap/${id}.pmtiles`;
-    const tilesUrl = await this.db.transaction(async (tx) => {
-      const [row] = await tx.execute<{
-        bytes: string;
-        expired: boolean;
-        url: string | null;
-      }>(sql`
-        SELECT bytes, expires_at <= statement_timestamp() AS expired, published_url AS url
-        FROM basemap_uploads WHERE id = ${id} AND school_id = ${school} AND owner_id = ${owner} FOR UPDATE`);
-      if (!row || (!row.url && row.expired))
-        throw new MediaError('p1.not_found');
-      if (row.url) return row.url;
-      const store = this.stores.public;
-      const signal = this.signal();
-      const head = await store.headObject(staging, signal);
-      if (
-        !head?.etag ||
-        head.size !== Number(row.bytes) ||
-        head.type !== pmtilesMime ||
-        !store.getObjectPrefix
-      )
-        throw new MediaError('p1.invalid_request');
-      const prefix = await store.getObjectPrefix(
-        staging,
-        pmtilesHeaderBytes,
-        head.etag,
-        signal,
-      );
-      if (!validPmtiles(prefix, head.size))
-        throw new MediaError('p1.invalid_request');
-      const final = `basemap/${school}/${id}/tiles.pmtiles`;
-      await store.copyObject(
-        this.buckets.public,
-        staging,
-        final,
-        signal,
-        head.etag,
-      );
-      const url = new URL(final, this.baseUrl).href;
-      await tx.execute(
-        sql`UPDATE basemap_uploads SET published_url = ${url} WHERE id = ${id}`,
-      );
-      return url;
-    });
-    // Phiếu PUT còn hạn có thể ghi lại staging, nên worker dọn sau khi phiếu hết hạn.
-    return { tilesUrl };
-  }
-
-  async sweepBasemaps(tx: DbSession) {
-    const rows = await tx.execute<{ id: string; published: boolean }>(sql`
-      SELECT id, published_url IS NOT NULL AS published FROM basemap_uploads
-      WHERE cleanup_pending AND expires_at <= statement_timestamp()
-      ORDER BY expires_at LIMIT ${this.settings.sweepBatchSize()} FOR UPDATE SKIP LOCKED`);
-    for (const row of rows) {
-      await this.stores.public.deleteObject(
-        `uploads/basemap/${row.id}.pmtiles`,
-        this.signal(),
-      );
-      await tx.execute(
-        row.published
-          ? sql`UPDATE basemap_uploads SET cleanup_pending = false WHERE id = ${row.id}`
-          : sql`DELETE FROM basemap_uploads WHERE id = ${row.id}`,
-      );
-    }
-  }
-
   async timetableDownload(id: string, seconds: number) {
     const [asset] = await this.db
       .execute<Asset>(sql`SELECT * FROM media_assets WHERE id = ${id}
@@ -779,9 +687,6 @@ export class PgMedia {
     await this.db.transaction(async (tx) => {
       if (!(await recordInbox(tx, consumerName, eventId))) return;
       await this.lockOwner(tx, owner);
-      await tx.execute(
-        sql`UPDATE basemap_uploads SET owner_id = NULL WHERE owner_id = ${owner}`,
-      );
       await tx.execute(
         sql`INSERT INTO erased_media_owners VALUES (${owner}) ON CONFLICT DO NOTHING`,
       );

@@ -1,5 +1,4 @@
 export const pmtilesHeaderBytes = 127;
-export const pmtilesMime = 'application/vnd.pmtiles';
 
 export function validPmtiles(bytes: Uint8Array, size: number) {
   if (bytes.byteLength !== pmtilesHeaderBytes || !Number.isSafeInteger(size))

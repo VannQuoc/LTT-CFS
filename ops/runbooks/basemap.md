@@ -2,9 +2,20 @@
 
 Bản đồ quán ăn dùng MapLibre GL đọc một file PMTiles (dữ liệu OpenStreetMap của vùng quanh trường) cùng font và sprite, tất cả đặt trên bucket R2 công khai. Trình duyệt không gọi máy chủ bản đồ bên thứ ba nào, nên vùng người dùng đang xem không lộ ra ngoài. Quán, đánh giá và ảnh vẫn nằm ở Campus; nền bản đồ chỉ là lớp hình bên dưới.
 
-Khi `campus.map.basemap` còn để trống, web chỉ hiện danh sách quán và ô nhập toạ độ.
+Khi chưa có bản nào đang bật và `campus.map.basemap` còn để trống, web chỉ hiện danh sách quán và ô nhập toạ độ.
 
-## 1. Tạo bộ nền bản đồ
+## 0. Cách chính: tạo ngay trong trang quản trị
+
+1. Làm bước 2 bên dưới (CORS và cache của bucket công khai) một lần.
+2. Vào Quản trị → Quán và bản đồ → trường → mục "Nền bản đồ". Chọn vùng (quanh một điểm với bán kính 2 đến 5 km, bốn cạnh, hoặc khung bản đồ đang thấy), chọn mức chi tiết rồi bấm "Tạo nền bản đồ".
+3. Campus tự lấy bản dựng OpenStreetMap mới nhất của Protomaps, font, sprite và tải lên bucket ở `basemap/<schoolId>/<buildId>/` qua URL do Media cấp. Thường xong dưới một phút; trạng thái tự cập nhật.
+4. Bấm "Xem trước" để kiểm, rồi "Bật". Muốn quay lui thì bật bản cũ hoặc bấm "Tắt".
+
+Nguồn dữ liệu, font, giới hạn số ô, số bản giữ lại nằm ở Cài đặt → `campus.map.build` (cấp nền tảng); dung lượng mỗi file ở `media.basemap.maxFileMB`. Campus cần ra Internet tới `build.protomaps.com` và `raw.githubusercontent.com` (mạng `app` của Swarm không phải mạng nội bộ nên đã đi được). Bản dựng lỗi ghi mã lỗi, trang quản trị dịch sang lời.
+
+Các bước 1, 3, 4 dưới đây là cách dự phòng bằng tay khi máy chủ không ra được Internet.
+
+## 1. Tạo bộ nền bản đồ (dự phòng)
 
 Chạy trên máy có Node 26 và Internet (không cần Docker, không cần khoá nào):
 
@@ -22,10 +33,10 @@ node tools/basemap/build.mjs --name ltt --center <vĩ độ>,<kinh độ> --radi
 1. CORS: Cloudflare → R2 → bucket công khai → Settings → CORS policy, dán [public-cors.json](../r2/public-cors.json). Nếu bucket đã có quy tắc thì thêm phần tử này vào mảng. Thiếu CORS thì bản đồ báo "Chưa tải được bản đồ".
 2. Cache ở Cloudflare: mặc định Cloudflare không cache đuôi `.pmtiles` và `.pbf`. Tạo Cache Rule cho tên miền CDN của media với điều kiện đường dẫn bắt đầu bằng `/basemap/`, chọn "Eligible for cache" và giữ TTL theo header gốc. Có cache thì bản đồ mở dưới 3 giây trên 4G (tiêu chí P4).
 
-Quản trị trường có thể tải và kích hoạt PMTiles theo [API nền bản đồ](../../docs/api/basemap-admin.md). Quy tắc PUT trong CORS cho phép trình duyệt gửi lên URL ký của Media. Giữ bộ font và sprite tại `assetsUrl`. Cache áp dụng cho đường dẫn phiên bản `/basemap/`; đường dẫn tạm `/uploads/basemap/` được Media dọn khi hết hạn.
+Xem [lịch sử kích hoạt và nhật ký quản trị](../../docs/api/basemap-admin.md) để tìm ID bản dựng cần quay lui.
 3. Tạo một R2 API token "Object Read & Write" chỉ cho bucket công khai để tải lên. Không dùng lại khoá của service media.
 
-## 3. Tải lên
+## 3. Tải lên (dự phòng)
 
 Dùng [rclone](https://rclone.org/) (Windows: `winget install Rclone.Rclone`). Tạo remote một lần bằng `rclone config`: kiểu `s3`, provider `Cloudflare`, nhập Access Key, Secret và endpoint `https://<account-id>.r2.cloudflarestorage.com`. Rồi chạy:
 
@@ -44,7 +55,7 @@ curl -sI -H "Origin: https://lttcfs.xyz" -H "Range: bytes=0-126" \
   https://<tên-miền-cdn>/basemap/ltt-20261214/tiles.pmtiles
 ```
 
-## 4. Bật trên web
+## 4. Bật trên web (dự phòng)
 
 Trang quản trị → Cài đặt → Tiện ích học đường → Bản đồ → **Nền bản đồ** (`campus.map.basemap`), đặt ở cấp nền tảng hoặc riêng từng trường:
 

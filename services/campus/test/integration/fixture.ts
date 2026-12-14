@@ -33,11 +33,12 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
   if (postgis) await db.execute(sql`CREATE EXTENSION postgis`);
   const files = [
     '0000_campus.sql',
+    '0003_basemaps.sql',
     ...(postgis ? ['0001_places.sql', '0002_search.sql'] : []),
-    '0003_timetable.sql',
-    '0004_school_news.sql',
-    '0005_basemap_management.sql',
-    ...(postgis ? ['0006_place_archive.sql'] : []),
+    '0004_timetable.sql',
+    '0005_school_news.sql',
+    '0006_map_audit.sql',
+    ...(postgis ? ['0007_place_archive.sql'] : []),
   ];
   for (const name of files)
     await db.execute(
@@ -67,6 +68,7 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
     [admin, permissionSets.all],
     [mod, studentBits | permissionBit.MODERATE_PLACES],
   ]);
+  const purged: string[] = [];
   const auth: ReturnType<typeof createUpstream> = {
     verifyService: async (token: string) => token,
     permissions: async (id: string, place: string) => {
@@ -80,6 +82,16 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
       return { userId, bits };
     },
     reservePhotos: async () => {},
+    basemapUploads: async ({ schoolId, buildId, files }) => ({
+      baseUrl: `https://cdn.example/basemap/${schoolId}/${buildId}`,
+      uploads: files.map((file) => ({
+        path: file.path,
+        url: `https://r2.example/${file.path}`,
+      })),
+    }),
+    basemapDelete: async (schoolId, buildId) => {
+      purged.push(`${schoolId}/${buildId}`);
+    },
     loadPhotos: async () => [],
     classes: async ({ schoolId, actorId, classId, roster }) => ({
       classes:
@@ -95,15 +107,6 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
     saveTimetableOriginal: async () => ({ accepted: true }),
     downloadTimetable: async () => ({
       url: 'https://bucket.example/private.csv',
-    }),
-    basemapTicket: async () => ({
-      id: randomUUID(),
-      url: 'https://bucket.example/upload',
-      expiresAt: new Date().toISOString(),
-      headers: {},
-    }),
-    completeBasemap: async ({ id }) => ({
-      tilesUrl: `https://cdn.example/basemap/${id}/tiles.pmtiles`,
     }),
     reviewerNames: async (_school, ids) =>
       new Map(ids.map((id) => [id, 'Tên công khai'])),
@@ -179,5 +182,6 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
     admin,
     mod,
     lines,
+    purged,
   };
 }

@@ -519,7 +519,16 @@
 - **Đừng đảo ngược khi**: Chưa có nguồn tiles tự host khác. Không thêm Google Maps hay tile server công khai vào style. Nếu số D trùng với nhánh backend khi gộp thì đổi số, giữ nội dung.
 - **Nguồn**: Plan 2 §5, Plan 5 P4 (bản đồ ≤ 3 s trên 4G), docs/api/campus.md, ops/runbooks/basemap.md, maplibre-gl 6.22.0, pmtiles 4.5.0, @protomaps/basemaps 5.7.2, go-pmtiles 1.31.2.
 
-## D-069 · Story, ảnh xem một lần và thời hạn đọc nội dung
+## D-069 · Campus tự tạo nền bản đồ theo vùng admin chọn, Media chỉ cấp URL tải lên
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Admin trường (`MANAGE_CAMPUS_DATA`) tạo nền bản đồ ở mục "Nền bản đồ" của trang `/admin/school/[schoolId]/places`. Campus lưu yêu cầu ở `basemap_builds`, tiến trình nền nhận từng bản (`FOR UPDATE SKIP LOCKED`, `lease` chống lượt chạy treo ghi đè), đọc bản dựng Protomaps mới nhất bằng thư viện `pmtiles` qua HTTP Range, tự ghi PMTiles v3 (`infrastructure/pmtiles.ts`: gzip, khử trùng, run length, thư mục lá khi gốc quá 16 KiB), lấy font và sprite rồi PUT thẳng lên bucket công khai bằng URL do Media cấp (`/internal/v1/media/basemap/uploads`, chỉ Campus gọi, đúng thư mục `basemap/<school>/<build>/`, `If-None-Match: *`). `school_basemaps` giữ bản đang bật; `GET /map` dùng URL của bản đó thay cho `campus.map.basemap`. Nguồn, font, giới hạn ô, số bản giữ lại ở `campus.map.build` (cấp nền tảng), dung lượng file ở `media.basemap.maxFileMB`. `tools/basemap/build.mjs` giữ làm đường dự phòng.
+- **Vì sao**: Chủ dự án chọn "máy chủ tự tạo theo vùng chọn" để tự làm hết trong trang quản trị, không cần chạy script. Khoá bucket chỉ ở Media, nên Campus chỉ xin URL ký sẵn; dữ liệu bản đồ không đi qua Media. Tự ghi PMTiles vì thư viện `pmtiles` chỉ đọc, còn go-pmtiles là CLI, không nên đưa binary vào image service.
+- **Đừng đảo ngược khi**: Không để Campus giữ khoá bucket; không cho trình duyệt học sinh gọi máy chủ bản đồ bên thứ ba. Nếu số D trùng với nhánh khác khi gộp thì đổi số, giữ nội dung.
+- **Nguồn**: docs/api/campus.md, ops/runbooks/basemap.md, đặc tả PMTiles v3, pmtiles 4.5.0.
+- **Bổ sung (T42m)**: Lưu lịch sử kích hoạt theo trường và nhật ký chỉnh bản đồ. Quay lui bằng cách kích hoạt lại ID bản dựng còn giữ. Khi tắt bản dựng, dùng nền mặc định từ registry. Campus xác minh header PMTiles trước khi tải lên.
+
+## D-070 · Story, ảnh xem một lần và thời hạn đọc nội dung
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: Story dùng bản ghi có hạn của Content, dải riêng và quyền người xem riêng. Media-worker chuyển mã MP4 bất đồng bộ. Ảnh xem một lần chỉ mở trong hội thoại trực tiếp đã chấp nhận và ghi nhận phiên mở đầu tiên. Moderation giữ bản chụp media độc lập giữa lúc xem và lúc dọn.
@@ -527,7 +536,7 @@
 - **Đừng đảo ngược khi**: Tách điều kiện đọc đúng hạn khỏi tác vụ xoá. Gửi DM tương tác qua quyền Messaging hiện có. Mốc giờ trên bài ẩn danh giữ cùng quy tắc không tiết lộ giờ đăng chính xác.
 - **Nguồn**: T30, Plan 2 §8.6, Plan 3 §5.4, §5.11, §5.17 và D-060.
 
-## D-070 · Thời khoá biểu theo lớp, phiên bản theo ngày hiệu lực
+## D-071 · Thời khoá biểu theo lớp, phiên bản theo ngày hiệu lực
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: Campus nhận lưới, CSV UTF-8 và XLSX theo mẫu trường. Media giữ file gốc riêng. Duyệt đề xuất trong Campus trước khi công bố lịch. Community xác nhận thành viên lớp. Thông báo chỉ mang ID.
@@ -535,7 +544,7 @@
 - **Đừng đảo ngược khi**: Giữ bản gốc riêng và xoá liên kết tác giả theo luồng xoá tài khoản. Kiểm cấu trúc ZIP, dung lượng giải nén, công thức và liên kết ngoài trong worker trước khi đọc nội dung XLSX. Nâng Media trước khi bật XLSX.
 - **Nguồn**: T40 và T40b, Plan 2 §8.7, Plan 3 §5.10–5.11, docs/api/timetable.md, [read-excel-file 9.3.27](https://www.npmjs.com/package/read-excel-file/v/9.3.27).
 
-## D-071 · Tin trường và nguồn thu thập do trường cấu hình
+## D-072 · Tin trường và nguồn thu thập do trường cấu hình
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: Campus quản lý tin chính thức và tin thu thập, xác minh quyền quản lý tài khoản trường qua Community. Bộ tải dùng HTTPS, kiểm tra robots.txt, giới hạn theo origin, cố định địa chỉ DNS công khai và bỏ chuyển hướng. Tin thu thập mặc định qua duyệt.
@@ -543,15 +552,7 @@
 - **Đừng đảo ngược khi**: Giữ kiểm tra địa chỉ ở lúc kết nối và giới hạn dung lượng phản hồi khi mở rộng kiểu nguồn.
 - **Nguồn**: T41, RFC 9309, docs/api/school-news.md.
 
-## D-072 · Nền bản đồ PMTiles có lịch sử theo trường
-
-- **Ngày**: 2026-12-14
-- **Quyết định**: Media cấp URL tải tạm thời, kiểm tra header và phạm vi PMTiles v3 rồi sao chép theo ETag vào đường dẫn công khai riêng của phiên bản. Campus ghi lịch sử kích hoạt và nhật ký chỉnh bản đồ. Quản trị có thể kích hoạt lại bản trước hoặc dùng nền từ registry.
-- **Vì sao**: Đường dẫn phiên bản hỗ trợ cache CDN và quay lui. Giữ kho tài sản tự host theo D-068.
-- **Đừng đảo ngược khi**: Không dùng URL staging để phục vụ bản đồ, giữ điều kiện ETag khi sao chép.
-- **Nguồn**: T42, D-068, PMTiles v3, docs/api/basemap-admin.md.
-
-## D-073 · Bỏ FFmpeg phía server ở giai đoạn đầu
+## D-074 · Bỏ FFmpeg phía server ở giai đoạn đầu
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: Chủ dự án bỏ FFmpeg khỏi image Media giai đoạn đầu. Trình duyệt nén MP4 H.264/AAC, bỏ metadata và tạo poster riêng trước khi tải. Media-worker kiểm tra cấu trúc và giới hạn MP4 bằng JavaScript, còn Sharp xử lý ảnh poster. Từ chối các hộp hoặc khoá GPS, XMP hay metadata người dùng nhận diện được.

@@ -88,6 +88,60 @@ export const campusBasemap = z
   })
   .refine((b) => b.focusZoom <= b.maxZoom)
   .refine((b) => (b.tilesUrl === '') === (b.assetsUrl === ''));
+// Nguồn để Campus tự tạo nền bản đồ (cấu hình nền tảng `campus.map.build`).
+const sourceUrl = z.url({ protocol: /^https$/u });
+export const campusBasemapBuildConfig = z
+  .strictObject({
+    sourceUrl: sourceUrl.refine((value) => value.includes('{date}')),
+    lookbackDays: z.int().min(0).max(30),
+    assetsUrl: sourceUrl.refine((value) => !value.endsWith('/')),
+    fontStacks: z
+      .array(z.string().regex(/^[A-Za-z0-9 ]+$/u))
+      .min(1)
+      .max(8),
+    glyphRanges: z
+      .array(z.string().regex(/^\d+-\d+$/u))
+      .min(1)
+      .max(32),
+    flavors: z
+      .array(z.enum(['light', 'dark', 'white', 'grayscale', 'black']))
+      .min(1),
+    maxZoom: z.int().min(10).max(15),
+    maxTiles: z.int().min(1).max(100_000),
+    concurrency: z.int().min(1).max(32),
+    timeoutSeconds: z.int().min(5).max(300),
+    pollSeconds: z.int().min(1).max(600),
+    staleMinutes: z.int().min(5).max(1440),
+    keepBuilds: z.int().min(1).max(50),
+  })
+  .refine((c) => new Set(c.fontStacks).size === c.fontStacks.length)
+  .refine((c) => new Set(c.glyphRanges).size === c.glyphRanges.length)
+  .refine((c) => new Set(c.flavors).size === c.flavors.length);
+export const campusBasemapBuildInput = z.strictObject({
+  bounds: campusBounds,
+  maxZoom: z.int().min(10).max(15),
+});
+export const campusBasemapBuildStatus = z.enum([
+  'queued',
+  'running',
+  'ready',
+  'failed',
+]);
+export const campusBasemapBuild = z.strictObject({
+  id: uuid,
+  bounds: campusBounds,
+  maxZoom: z.int(),
+  status: campusBasemapBuildStatus,
+  failure: z.string().nullable(),
+  tileCount: z.int().nonnegative().nullable(),
+  bytes: z.int().nonnegative().nullable(),
+  source: z.string().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  finishedAt: z.iso.datetime({ offset: true }).nullable(),
+  active: z.boolean(),
+  tilesUrl: z.string().nullable(),
+  assetsUrl: z.string().nullable(),
+});
 export const campusPlaceScorePolicy = z.strictObject({
   step: z.int().positive(),
   aggregate: z.literal('arithmetic_mean'),
@@ -286,6 +340,42 @@ export const campusRoutes = {
     school,
     empty,
     campusBounds,
+    ok,
+  ),
+  basemapBuilds: route(
+    'GET',
+    '/map/basemaps',
+    admin,
+    school,
+    empty,
+    empty,
+    z.array(campusBasemapBuild),
+  ),
+  createBasemapBuild: route(
+    'POST',
+    '/map/basemaps',
+    admin,
+    school,
+    empty,
+    campusBasemapBuildInput,
+    campusBasemapBuild,
+  ),
+  activateBasemap: route(
+    'PUT',
+    '/map/basemap',
+    admin,
+    school,
+    empty,
+    z.strictObject({ buildId: uuid.nullable() }),
+    ok,
+  ),
+  deleteBasemapBuild: route(
+    'DELETE',
+    '/map/basemaps/:id',
+    admin,
+    target,
+    empty,
+    empty,
     ok,
   ),
   createCategory: route(

@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: T30d — tuyến giới hạn video story cho web.
+- **Issue**: T42m — hợp nhất main vào PR #50.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Trả giới hạn đang dùng của bộ kiểm tra MP4 và cờ video theo trường cho phiên đăng nhập.
-- **Tiêu chí xong**: Gateway chỉ lấy trường từ phiên, phiếu và worker áp dụng cùng phạm vi, API cache riêng và có ví dụ.
-- **Đã xong**: T30c ở 3043376. T30d chưa commit. Media/Gateway đạt 84 ca unit, Media đạt 8 ca tích hợp. Turbo lint/typecheck/build đạt 13 tác vụ, kiểm tra kiến trúc và bảng tuyến đạt.
-- **Còn lại**: Chạy migration Media 0002 trước API/worker mới. Web dùng tuyến mới trước khi xin phiếu, nén MP4 và gửi poster.
-- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/media test:integration` với PostgreSQL thử nghiệm.
-- **Cập nhật**: 2026-12-14 22:38 +07:00
+- **Mục tiêu**: Giữ mô hình nền bản đồ và giao diện quản trị của main, bổ sung lịch sử, quay lui và audit của T42.
+- **Tiêu chí xong**: Hết marker xung đột, migration main nguyên vẹn, bảng tuyến và lockfile sinh lại, kiểm tra phần bị ảnh hưởng.
+- **Đã xong**: Xử lý 12 tệp xung đột trong working tree. Giữ `basemap_builds` và `school_basemaps`, kiểm header trước khi tải, ghi lịch sử vào audit. Turbo lint/typecheck/build đạt; unit 187 ca, web admin 13 ca, tích hợp Campus/Media 15 ca đạt sau khi chạy riêng ca XLSX. Kiến trúc, hợp đồng, bảng tuyến, stack và kit đạt.
+- **Còn lại**: Chủ dự án stage và commit merge. Hai ca PostGIS chưa chạy vì PostgreSQL cục bộ thiếu extension.
+- **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/campus test:integration` với PostGIS.
+- **Cập nhật**: 2026-12-15 01:22 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {
   pmtilesHeaderBytes,
   validPmtiles,
-} from '../src/infrastructure/pmtiles.js';
+} from '../src/infrastructure/pmtiles-validation.js';
 
 it('kiểm tra magic, loại tile và các vùng trong header PMTiles', () => {
   const header = Buffer.alloc(pmtilesHeaderBytes);

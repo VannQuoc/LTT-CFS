@@ -6,7 +6,7 @@
 - Áp dụng vòng đời bucket riêng tư theo [lifecycle.json](../r2/lifecycle.json). Cấu hình CORS cho origin ứng dụng và PUT với `Content-Type`, `Content-Length`, `If-None-Match`. Trình duyệt tự đặt `Content-Length` theo blob. Client gửi hai header còn lại.
 - Nạp khoá R2 có quyền đọc, ghi, sao chép và xoá trong hai bucket vào `r2_access_key_id` và `r2_secret_access_key`. Nạp token Cloudflare có quyền Cache Purge trên zone của tên miền CDN vào `cloudflare_media_token`. Đặt các tệp trong `/etc/ltt/bootstrap-secrets/` với quyền theo [runbook bootstrap](bootstrap.md).
 - Tạo `/etc/ltt/media.env` do root sở hữu với `R2_ENDPOINT`, `MEDIA_PRIVATE_BUCKET`, `MEDIA_PUBLIC_BUCKET`, `MEDIA_PUBLIC_ORIGIN` và `CLOUDFLARE_MEDIA_ZONE`. API và worker dùng chung các giá trị này.
-- Khoá `safety.scanner.enabled` ở mức hệ thống thành `false` trước khi mở tải ảnh. Nếu bật quét khi mô hình chưa sẵn sàng, ảnh nhận trạng thái `failed` và bị chặn phát hành. Media-worker kiểm tra MP4 do trình duyệt nén và xử lý ảnh poster qua Sharp. Image hiện tại giữ ngân sách 200 MB theo D-073.
+- Khoá `safety.scanner.enabled` ở mức hệ thống thành `false` trước khi mở tải ảnh. Nếu bật quét khi mô hình chưa sẵn sàng, ảnh nhận trạng thái `failed` và bị chặn phát hành. Media-worker kiểm tra MP4 do trình duyệt nén và xử lý ảnh poster qua Sharp. Image hiện tại giữ ngân sách 200 MB theo D-074.
 - Kiểm tra cấu hình cache CDN. Khi đổi phạm vi, Media đổi khoá ảnh và xếp lịch xoá bản cũ. Worker thử lại việc xoá object và xoá cache nếu một bước thất bại.
 
 ## Phát hành

@@ -5,7 +5,6 @@ import {
   timetableJsonCeiling,
   schoolNewsRoutes,
   basemapRoutes,
-  campusBasemap,
   guestPlaceParams,
   guestPlacePreview,
   guestPlaceRoute,
@@ -23,6 +22,7 @@ import type { z } from 'zod';
 import { validScores, publicationTime } from '../domain/privacy.js';
 import { CampusFailure, requireCampus } from '../application/failure.js';
 import { schoolMap } from '../infrastructure/map.js';
+import { countTiles } from '../infrastructure/pmtiles.js';
 import { places } from '../infrastructure/places.js';
 import { saved, withUser } from '../infrastructure/private-data.js';
 import { teachers } from '../infrastructure/teachers.js';
@@ -54,6 +54,7 @@ export function registerCampusRoutes(
   const teacher = teachers(db);
   const place = places(db);
   const map = schoolMap(db);
+  const builds = basemaps(db);
   const lists = saved(db);
   const placeScale = (school: string) => ({
     ...settings.get('campus.review.scale', { school }),
@@ -548,52 +549,46 @@ export function registerCampusRoutes(
     );
     return publicReview(review, await namesFor(c.school, [review]));
   });
-  const layers = basemaps(db);
-  register(basemapRoutes.ticket, placeFlag, (c, _p, _q, b) =>
-    auth.basemapTicket({ schoolId: c.school, ownerId: c.user, bytes: b.bytes }),
+  register(campusRoutes.map, placeFlag, async (c) => {
+    const basemap = settings.get('campus.map.basemap', { school: c.school });
+    // Bản nền trường tự tạo và đang bật thắng URL nhập tay trong cài đặt.
+    const active = await builds.active(c.school);
+    return {
+      ...(await map.get(c.school, c.limits.page)),
+      scoreScale: placeScale(c.school),
+      basemap: active ? { ...basemap, ...active } : basemap,
+    };
+  });
+  register(campusRoutes.basemapBuilds, placeFlag, (c) =>
+    builds.list(c.school, c.limits.page),
   );
-  register(basemapRoutes.complete, placeFlag, (c, p, _q, b) =>
-    c.tx(async (tx) => {
-      const { tilesUrl } = await auth.completeBasemap({
-        schoolId: c.school,
-        ownerId: c.user,
-        id: p.id,
-      });
-      return layers.record(
-        tx,
-        c.school,
-        c.user,
-        p.id,
-        campusBasemap.parse({ ...b, tilesUrl }),
-      );
-    }),
-  );
-  register(basemapRoutes.history, placeFlag, async (c, _p, q) => ({
-    items: await layers.history(c.school, q.before, c.limits.page),
-  }));
-  register(basemapRoutes.activate, placeFlag, (c, p) =>
-    c.tx((tx) => layers.activate(tx, c.school, c.user, p.id)),
-  );
-  register(basemapRoutes.reset, placeFlag, (c) =>
-    c.tx((tx) => layers.activate(tx, c.school, c.user)),
-  );
-  register(basemapRoutes.audit, placeFlag, async (c, _p, q) => ({
-    items: await layers.audit(c.school, q.before, c.limits.page),
-  }));
-  register(campusRoutes.map, placeFlag, async (c) => ({
-    ...(await map.get(c.school, c.limits.page)),
-    scoreScale: placeScale(c.school),
-    basemap:
-      (await layers.current(c.school)) ??
-      settings.get('campus.map.basemap', { school: c.school }),
-  }));
-  register(campusRoutes.viewport, placeFlag, (c, _p, _q, b) =>
-    c.tx(async (tx) => {
+  register(campusRoutes.createBasemapBuild, placeFlag, (c, _p, _q, b) => {
+    const config = settings.get('campus.map.build');
+    requireCampus(
+      b.maxZoom <= config.maxZoom &&
+        countTiles(b.bounds, 0, b.maxZoom) <= config.maxTiles,
+      'p1.invalid_request',
+    );
+    return builds.create(c.school, b, c.user);
+  });
+  register(campusRoutes.activateBasemap, placeFlag, async (c, _p, _q, b) => {
+    await builds.activate(c.school, b.buildId, c.user);
+    return ok;
+  });
+  register(campusRoutes.deleteBasemapBuild, placeFlag, async (c, p) => {
+    await builds.remove(c.school, p.id, auth.basemapDelete, c.user);
+    return ok;
+  });
+  register(campusRoutes.viewport, placeFlag, async (c, _p, _q, b) => {
+    return c.tx(async (tx) => {
       await map.viewport(c.school, b, tx);
       await auditMap(tx, c.school, c.user, c.school, 'viewport.update');
       return ok;
-    }),
-  );
+    });
+  });
+  register(basemapRoutes.audit, placeFlag, async (c, _p, q) => ({
+    items: await builds.audit(c.school, q.before, c.limits.page),
+  }));
   register(campusRoutes.createCategory, placeFlag, (c, _p, _q, b) => {
     for (const value of Object.values(b)) length(value, c.limits.name);
     return c.tx(async (tx) => {

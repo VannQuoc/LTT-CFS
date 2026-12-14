@@ -30,6 +30,14 @@ const mediaSection = defineConfigSection('media', 'Ảnh và media', {
     'Chỉ cấp phiếu cho các loại ảnh được cấu hình.',
     ['media'],
   ),
+  'media.basemap.maxFileMB': config(
+    z.int().min(1).max(512),
+    128,
+    'Dung lượng tối đa mỗi file nền bản đồ',
+    'Giới hạn mỗi file (PMTiles, font, sprite) Campus được tải lên khi tạo nền bản đồ.',
+    ['media'],
+    { unit: 'MB' },
+  ),
   'media.upload.maxImageMB': config(
     z.int().min(1).max(25),
     10,

@@ -1,6 +1,9 @@
 import type { z } from 'zod';
 import {
   mediaAccepted,
+  mediaBasemapDeleteInput,
+  mediaBasemapUploadInput,
+  mediaBasemapUploadResult,
   campusMediaTarget,
   mediaEvidenceInput,
   mediaEvidenceResult,
@@ -20,10 +23,6 @@ import {
   timetableOriginalInput,
   timetableOriginalRead,
   timetableJsonCeiling,
-  basemapUpload,
-  basemapComplete,
-  basemapUploadInput,
-  basemapCompleteInput,
   p1Failure,
 } from '@ltt/contracts';
 import type {
@@ -33,6 +32,7 @@ import type {
 } from '@ltt/service-kit';
 import { MediaError } from '../infrastructure/pg-media.js';
 import type { PgMedia } from '../infrastructure/pg-media.js';
+import type { BasemapStorage } from '../infrastructure/basemap.js';
 
 export function registerMediaRoutes(
   server: Parameters<ServiceDefinition['routes']>[0],
@@ -40,8 +40,8 @@ export function registerMediaRoutes(
   verifyService: ReturnType<typeof createServiceTokenVerifier>,
   verifyAccess: ReturnType<typeof createAccessTokenVerifier>,
   timetableBytes?: (school: string) => number,
-  basemapBytes?: (school: string) => number,
   timetableSeconds?: (school: string) => number,
+  basemap?: BasemapStorage,
 ) {
   function register<P, B>(
     route: {
@@ -232,27 +232,6 @@ export function registerMediaRoutes(
     },
   );
   register(
-    mediaServiceRoutes.basemapUpload,
-    undefined,
-    basemapUploadInput,
-    async (_, __, body) => {
-      if (!basemapBytes || body.bytes > basemapBytes(body.schoolId))
-        throw new MediaError('p1.invalid_request');
-      return basemapUpload.parse(
-        await media.basemapTicket(body.schoolId, body.ownerId, body.bytes),
-      );
-    },
-  );
-  register(
-    mediaServiceRoutes.basemapComplete,
-    undefined,
-    basemapCompleteInput,
-    async (_, __, body) =>
-      basemapComplete.parse(
-        await media.completeBasemap(body.schoolId, body.ownerId, body.id),
-      ),
-  );
-  register(
     mediaServiceRoutes.timetableDownload,
     undefined,
     timetableOriginalRead,
@@ -326,4 +305,19 @@ export function registerMediaRoutes(
     async (_, __, body) =>
       mediaEvidenceResult.parse(await media.evidence(body.caseId)),
   );
+  if (basemap) {
+    register(
+      mediaServiceRoutes.basemapUploads,
+      undefined,
+      mediaBasemapUploadInput,
+      async (_, __, body) =>
+        mediaBasemapUploadResult.parse(await basemap.uploads(body)),
+    );
+    register(
+      mediaServiceRoutes.basemapDelete,
+      undefined,
+      mediaBasemapDeleteInput,
+      async (_, __, body) => mediaAccepted.parse(await basemap.remove(body)),
+    );
+  }
 }

@@ -6,6 +6,7 @@ const labels: Readonly<Record<string, string>> = {
   audit: 'Nhật ký',
   abuse: 'Chống lạm dụng',
   attachment: 'Tệp đính kèm',
+  basemap: 'Nền bản đồ',
   conversation: 'Hội thoại',
   email: 'Email',
   erasure: 'Xóa tài khoản',

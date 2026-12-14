@@ -13,6 +13,8 @@ import type {
 import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui';
 import { priceRange } from './format';
 import { basemapReady, CampusMap } from './map';
+import { BasemapAdmin } from './basemap-admin';
+import { BoundsFields } from './bounds-fields';
 import { placesKey } from './place-list';
 
 const contributionsKey = (schoolId: string) =>
@@ -43,7 +45,8 @@ export function CampusPlacesAdmin({ schoolId }: { schoolId: string }) {
         <h1>Quán và bản đồ</h1>
         <p>
           Đề xuất quán của học sinh chỉ hiện cho mọi người sau khi được duyệt.
-          Nền bản đồ đặt ở Cài đặt → Tiện ích học đường → Nền bản đồ.
+          Nền bản đồ tạo và bật ngay ở trang này; nguồn dữ liệu và giới hạn tạo
+          nền nằm ở Cài đặt → Tiện ích học đường → Bản đồ.
         </p>
       </header>
       {pending || map.isPending ? (
@@ -63,6 +66,7 @@ export function CampusPlacesAdmin({ schoolId }: { schoolId: string }) {
           {canReview && (
             <ContributionQueue schoolId={schoolId} map={map.data} />
           )}
+          {canMap && <BasemapAdmin schoolId={schoolId} map={map.data} />}
           {canMap && <ViewportEditor schoolId={schoolId} map={map.data} />}
           {!canReview && !canMap && (
             <EmptyState
@@ -265,7 +269,7 @@ function ViewportEditor({
           }
         />
       ) : (
-        <ViewportFields value={view} onChange={setView} />
+        <BoundsFields value={view} onChange={setView} />
       )}
       {view && (
         <p className="page-hint">
@@ -280,58 +284,5 @@ function ViewportEditor({
         Lưu vùng nhìn
       </Button>
     </section>
-  );
-}
-
-const sides = [
-  ['west', 'Tây (kinh độ nhỏ nhất)'],
-  ['south', 'Nam (vĩ độ nhỏ nhất)'],
-  ['east', 'Đông (kinh độ lớn nhất)'],
-  ['north', 'Bắc (vĩ độ lớn nhất)'],
-] as const;
-
-function ViewportFields({
-  value,
-  onChange,
-}: {
-  value: Viewport | null;
-  onChange: (value: Viewport | null) => void;
-}) {
-  const [text, setText] = useState(() =>
-    Object.fromEntries(
-      sides.map(([key]) => [key, value ? String(value[key]) : '']),
-    ),
-  );
-  function update(key: string, next: string) {
-    const all = { ...text, [key]: next };
-    setText(all);
-    const numbers = sides.map(([side]) => Number(all[side]));
-    const [west, south, east, north] = numbers as [
-      number,
-      number,
-      number,
-      number,
-    ];
-    const valid =
-      sides.every(([side]) => all[side]?.trim()) &&
-      numbers.every(Number.isFinite) &&
-      west < east &&
-      south < north;
-    onChange(valid ? { west, south, east, north } : null);
-  }
-  return (
-    <div className="field-pair">
-      {sides.map(([key, label]) => (
-        <label key={key} className="field">
-          <span className="field-label">{label}</span>
-          <input
-            className="field-input"
-            inputMode="decimal"
-            value={text[key]}
-            onChange={(event) => update(key, event.target.value)}
-          />
-        </label>
-      ))}
-    </div>
   );
 }

@@ -51,6 +51,17 @@ nội dung phiên bản báo cáo, không gồm tác giả.
  "assetsUrl":"https://media.example/basemap/ltt-20261214","maxZoom":19,"focusZoom":17}}
 ```
 
+Nền bản đồ còn tạo được ngay trong trang quản trị (quyền `MANAGE_CAMPUS_DATA`, có kiểm MFA nhân sự như các tuyến quản trị khác). `GET /map/basemaps` liệt kê bản dựng mới nhất trước. `POST /map/basemaps` nhận `{bounds, maxZoom}` (zoom 10 đến 15, không vượt `campus.map.build.maxZoom`, số ô từ zoom 0 không vượt `maxTiles`, nếu vượt trả 400) và trả bản dựng `queued`; mỗi trường chỉ có một bản đang chờ hoặc đang chạy, bản thứ hai trả 409. Tiến trình nền của Campus lấy bản dựng Protomaps mới nhất trong `lookbackDays` ngày, cắt vùng, ghi PMTiles v3, lấy font và sprite theo cấu hình rồi tải lên bucket công khai bằng URL PUT do Media cấp (`/internal/v1/media/basemap/uploads`, chỉ Campus gọi), ở `basemap/<schoolId>/<buildId>/`. `failure` là mã: `source_unavailable`, `source_unsupported`, `too_many_tiles`, `empty_area`, `assets_unavailable`, `upload_failed`, `timeout`, `internal`. `PUT /map/basemap` với `{buildId}` bật một bản `ready` (404 nếu chưa xong), `{buildId: null}` tắt. Khi có bản đang bật, `GET /map` dùng `tilesUrl` và `assetsUrl` của bản đó thay cho giá trị trong `campus.map.basemap` (vẫn giữ `maxZoom`, `focusZoom` của cấu hình). `DELETE /map/basemaps/:id` xoá file trên bucket rồi xoá bản dựng; bản đang bật hoặc đang chạy trả 409. Sau mỗi bản xong, Campus dọn bản cũ không bật vượt `keepBuilds`.
+
+```json
+{"id":"0193b2c0-7d1e-7000-8000-000000000001","bounds":{"west":105.756,"south":10.007,"east":105.811,"north":10.061},
+ "maxZoom":15,"status":"ready","failure":null,"tileCount":1240,"bytes":3400000,
+ "source":"https://build.protomaps.com/20261213.pmtiles","createdAt":"2026-12-14T06:29:00.000Z",
+ "finishedAt":"2026-12-14T06:29:41.000Z","active":true,
+ "tilesUrl":"https://media.example/basemap/<schoolId>/<buildId>/tiles.pmtiles",
+ "assetsUrl":"https://media.example/basemap/<schoolId>/<buildId>"}
+```
+
 `GET /map` và `GET /places/:id` thêm `scoreScale`. `min` và `max` lấy từ `campus.review.scale`, các trường còn lại lấy từ `campus.places.ratingPolicy`. Điểm gửi là số nguyên cách `min` một bội của `step`. Điểm tổng là tổng điểm chia số đánh giá, làm tròn nửa lên tới `decimals` chữ số thập phân. Khi ít hơn `minReviewCount`, `rating` là `null` và quán không khớp bộ lọc `minRating`. Quy tắc này áp dụng cho chi tiết, tìm kiếm và xem trước. Ví dụ phần điểm trong phản hồi chi tiết.
 
 ```json

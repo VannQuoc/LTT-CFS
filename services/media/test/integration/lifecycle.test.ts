@@ -28,18 +28,7 @@ beforeAll(async () => {
     sql.raw(
       await readFile(
         new URL(
-          '../../src/db/migrations/0001_basemap_uploads.sql',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
-    ),
-  );
-  await database.execute(
-    sql.raw(
-      await readFile(
-        new URL(
-          '../../src/db/migrations/0002_story_video_scope.sql',
+          '../../src/db/migrations/0001_story_video_scope.sql',
           import.meta.url,
         ),
         'utf8',

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { campusBasemap, campusPlaceScorePolicy } from '../campus-wire.js';
+import {
+  campusBasemap,
+  campusBasemapBuildConfig,
+  campusPlaceScorePolicy,
+} from '../campus-wire.js';
 import {
   timetableFileMiBCeiling,
   timetableTemplate,
@@ -200,13 +204,31 @@ export const campusConfig = defineConfigSection(
       ['campus'],
       school,
     ),
-    'campus.map.maxBasemapMB': config(
-      z.int().min(1).max(1024),
-      128,
-      'Dung lượng bản đồ nền',
-      'Giới hạn tải lên một tệp PMTiles.',
-      ['media', 'campus'],
-      { scopes: ['platform', 'school'], unit: 'MiB' },
+    'campus.map.build': config(
+      campusBasemapBuildConfig,
+      {
+        sourceUrl: 'https://build.protomaps.com/{date}.pmtiles',
+        lookbackDays: 7,
+        assetsUrl:
+          'https://raw.githubusercontent.com/protomaps/basemaps-assets/main',
+        fontStacks: [
+          'Noto Sans Regular',
+          'Noto Sans Medium',
+          'Noto Sans Italic',
+        ],
+        glyphRanges: ['0-255', '256-511', '768-1023', '7680-7935', '8192-8447'],
+        flavors: ['light', 'dark'],
+        maxZoom: 15,
+        maxTiles: 20_000,
+        concurrency: 8,
+        timeoutSeconds: 30,
+        pollSeconds: 10,
+        staleMinutes: 30,
+        keepBuilds: 5,
+      },
+      'Tạo nền bản đồ',
+      'Nguồn dữ liệu OpenStreetMap, font và giới hạn khi trường tự tạo nền bản đồ trong trang quản trị.',
+      ['campus'],
     ),
     'campus.jobs.batchSize': config(
       z.int().min(1).max(1000),

@@ -3,7 +3,7 @@
     "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
     "literals": {
       "ExpressionStatement: limit 0": 1,
-      "ExpressionStatement: 1000": 1
+      "ExpressionStatement: 1000": 2
     }
   },
   "services/campus/src/domain/privacy.ts": {
@@ -27,10 +27,75 @@
       "ExpressionStatement: 3": 1
     }
   },
+  "services/campus/src/infrastructure/basemap-build.ts": {
+    "reason": "Mã trạng thái HTTP (206 Range, 404 dải glyph thiếu), hệ số đổi giây và ngày sang mili giây, độ dài chuỗi ngày YYYYMMDD và số file tối đa mỗi lần xin URL đúng giới hạn hợp đồng mediaBasemapUploadInput.",
+    "literals": {
+      "IfStatement: 206": 1,
+      "ReturnStatement: 10": 1,
+      "timeout: 1000": 3,
+      "date: 86400000": 1,
+      "IfStatement: 404": 1,
+      "batch: 64": 1,
+      "signal: 1000": 1
+    }
+  },
+  "services/campus/src/infrastructure/basemaps.ts": {
+    "reason": "LIMIT 1 kiểm tra tồn tại bản dựng đang chờ và nhận đúng một bản dựng mỗi lượt.",
+    "literals": {
+      "rollbackTarget: limit 1": 1,
+      "[busy]: limit 1": 1,
+      "[row]: limit 1": 1
+    }
+  },
   "services/campus/src/infrastructure/map.ts": {
     "reason": "LIMIT 1 kiểm tra tồn tại bản ghi hạn mức.",
     "literals": {
       "[used]: limit 1": 1
+    }
+  },
+  "services/campus/src/infrastructure/pmtiles.ts": {
+    "reason": "Hằng số của đặc tả PMTiles v3 (vị trí trường trong header 127 byte, giới hạn thư mục gốc 16 KiB, varint), công thức chiếu Web Mercator và cách chia thư mục lá như go-pmtiles.",
+    "literals": {
+      "maxLatitude: 85.0511287798066": 1,
+      "n: 2": 2,
+      "ReturnStatement: 180": 1,
+      "ReturnStatement: 360": 1,
+      "rad: 180": 1,
+      "y: 2": 1,
+      "WhileStatement: 0x80": 1,
+      "ExpressionStatement: 0x80": 3,
+      "headerBytes: 127": 1,
+      "ForStatement: 4096": 1,
+      "ForStatement: 1.2": 1,
+      "{ root, leaves }: 16384": 1,
+      "ExpressionStatement: 7": 1,
+      "ExpressionStatement: 3": 1,
+      "ExpressionStatement: 8": 1,
+      "ExpressionStatement: 16": 1,
+      "ExpressionStatement: 24": 1,
+      "ExpressionStatement: 32": 1,
+      "ExpressionStatement: 40": 1,
+      "ExpressionStatement: 48": 1,
+      "ExpressionStatement: 56": 1,
+      "ExpressionStatement: 64": 1,
+      "ExpressionStatement: 72": 1,
+      "ExpressionStatement: 80": 1,
+      "ExpressionStatement: 88": 1,
+      "ExpressionStatement: 96": 1,
+      "ExpressionStatement: 97": 1,
+      "ExpressionStatement: 2": 4,
+      "ExpressionStatement: 98": 1,
+      "ExpressionStatement: 99": 1,
+      "ExpressionStatement: 100": 1,
+      "ExpressionStatement: 101": 1,
+      "e7: 1e7": 1,
+      "ExpressionStatement: 102": 1,
+      "ExpressionStatement: 106": 1,
+      "ExpressionStatement: 110": 1,
+      "ExpressionStatement: 114": 1,
+      "ExpressionStatement: 118": 1,
+      "ExpressionStatement: 119": 1,
+      "ExpressionStatement: 123": 1
     }
   },
   "services/campus/src/infrastructure/news-fetch.ts": {
@@ -739,7 +804,8 @@
       "maxBytes: 1024": 2,
       "signedSeconds: 60": 1,
       "pixels: 1000000": 1,
-      "ExpressionStatement: 1024": 4,
+      "ExpressionStatement: 1024": 2,
+      "maxFileBytes: 1024": 2,
       "ExpressionStatement: limit 0": 1,
       "ExpressionStatement: 1000": 1
     }
@@ -758,30 +824,11 @@
   "services/media/src/infrastructure/pg-media.ts": {
     "reason": "Vị trí cấu trúc ID đối tượng và hệ số đổi đơn vị thời gian. He so doi giay sang mili giay.",
     "literals": {
-      "cap: 1000": 1,
-      "expiresAt: 1000": 2,
       "mediaKey: 16": 1,
+      "expiresAt: 1000": 1,
+      "seconds: 1000": 1,
       "ReturnStatement: 1000": 1,
-      "seconds: 1000": 1
-    }
-  },
-  "services/media/src/infrastructure/pmtiles.ts": {
-    "reason": "Dinh dang header, ma loai tile va gioi han root directory cua PMTiles v3.",
-    "literals": {
-      "IfStatement: 16384n": 1,
-      "IfStatement: 3": 1,
-      "IfStatement: 7": 2,
-      "pmtilesHeaderBytes: 127": 1,
-      "present: 0n": 1,
-      "ReturnStatement: 100": 1,
-      "ReturnStatement: 101": 2,
-      "ReturnStatement: 31": 1,
-      "ReturnStatement: 99": 1,
-      "sections: 24": 1,
-      "sections: 40": 1,
-      "sections: 56": 1,
-      "sections: 8": 1,
-      "start: 8": 1
+      "cap: 1000": 1
     }
   },
   "services/media/src/infrastructure/video.ts": {
@@ -1178,6 +1225,25 @@
     "literals": {
       "maxBytes: 1024": 2,
       "timeoutMs: 1000": 1
+    }
+  },
+  "services/campus/src/infrastructure/pmtiles-validation.ts": {
+    "reason": "Dinh dang header, ma loai tile va gioi han root directory cua PMTiles v3.",
+    "literals": {
+      "pmtilesHeaderBytes: 127": 1,
+      "IfStatement: 7": 2,
+      "IfStatement: 3": 1,
+      "sections: 8": 1,
+      "sections: 24": 1,
+      "sections: 40": 1,
+      "sections: 56": 1,
+      "start: 8": 1,
+      "IfStatement: 16384n": 1,
+      "present: 0n": 1,
+      "ReturnStatement: 100": 1,
+      "ReturnStatement: 101": 2,
+      "ReturnStatement: 31": 1,
+      "ReturnStatement: 99": 1
     }
   }
 }
