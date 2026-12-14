@@ -1,4 +1,4 @@
-import { assetStatus } from './campus-fixtures';
+import { assetStatus, fixtureUpload } from './campus-fixtures';
 import { fixtureStoryMessage, strangers } from './messaging-fixtures';
 import type { FixturePerson } from './messaging-fixtures';
 
@@ -14,6 +14,8 @@ type Story = {
   author: FixturePerson;
   mediaId: string;
   url: string;
+  video?: boolean;
+  posterUrl?: string;
   audience: Audience;
   overlay?: Overlay;
   createdAt: string;
@@ -114,6 +116,7 @@ function item(story: Story, viewer: string) {
     expiresAt: story.expiresAt,
     seen: story.seenBy.has(viewer),
     author: story.author,
+    mediaType: story.video ? 'video' : 'image',
   };
 }
 
@@ -163,13 +166,24 @@ export function fakeStories(
   }
   if (rest.length === 0 && method === 'POST') {
     const mediaId = String(body.mediaId);
+    const upload = fixtureUpload(mediaId);
+    const poster =
+      typeof body.posterMediaId === 'string'
+        ? fixtureUpload(body.posterMediaId)
+        : null;
+    if (upload?.video && !poster) return failure(400, 'p1.invalid_request');
     const createdAt = new Date().toISOString();
     const story: Story = {
       id: id(),
       authorUser: viewer,
       author: me,
       mediaId,
-      url: assetStatus(mediaId)?.variants[0]?.url ?? portrait(200, 'Story mới'),
+      url:
+        upload?.url ??
+        assetStatus(mediaId)?.variants[0]?.url ??
+        portrait(200, 'Story mới'),
+      video: upload?.video,
+      posterUrl: poster?.url,
       audience:
         body.audience === 'close_friends' ? 'close_friends' : 'everyone',
       overlay: body.overlay as Overlay | undefined,
@@ -217,7 +231,10 @@ export function fakeStories(
   if (action === '' && method === 'GET')
     return Response.json(item(story, viewer));
   if (action === 'media' && method === 'GET')
-    return Response.json({ url: story.url });
+    return Response.json({
+      url: story.url,
+      posterUrl: story.posterUrl ?? null,
+    });
   if (action === 'views' && method === 'POST') {
     if (!story.seenBy.has(viewer) && story.authorUser !== viewer)
       story.views.push({ userId: viewer, viewedAt: new Date().toISOString() });

@@ -31,15 +31,15 @@
 - **Cập nhật**: 2026-12-13 01:55 +07:00
 
 ## claude/project-thread-touma6
-- **Issue**: Yêu cầu của chủ dự án (frontend trong lúc Codex làm backend). Đã merge PR #40 đến #47.
+- **Issue**: Yêu cầu của chủ dự án: web tự nén video story vì server bỏ FFmpeg (D-073 backend). Đã merge PR #40 đến #48.
 - **Agent**: claude
 - **Trạng thái**: chờ review
-- **Mục tiêu**: Giao diện T30: story (dải, trình xem, tạo, người đã xem, bạn thân, trả lời qua tin nhắn), ảnh xem một lần trong tin nhắn, bài tự xoá.
-- **Tiêu chí xong**: Dải story và mục Story ẩn khi tính năng tắt; trình xem đủ cử chỉ và phím; tạo story ảnh hoặc video có chữ phủ và người xem; tác giả xem danh sách người đã xem; trả lời và thả cảm xúc thành tin nhắn; gửi và mở ảnh xem một lần; chọn mức tự xoá khi đăng bài. Trường mới đều tùy chọn.
-- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử. Web lint, typecheck, test (133), `next build`, `test:arch` đạt; Playwright 390/1440 sáng/tối: 0 lỗi JS, 0 tràn ngang.
-- **Còn lại**: Nghiệm thu với backend thật khi T30 merge; backend thêm `author`, `profile`, `accounts`/`accountIds`, `mediaType`, `viewOnceState` và số giờ tự xoá công khai (đã đề xuất); vòng story trên avatar hồ sơ; cảnh báo nội dung nhạy cảm trước story.
-- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`.
-- **Cập nhật**: 2026-12-14 11:40 +07:00
+- **Mục tiêu**: Video story nén ngay trên trình duyệt thành MP4 H.264 + AAC-LC sạch metadata theo giới hạn quản trị, poster tải riêng, trình xem dùng `posterUrl`.
+- **Tiêu chí xong**: Chọn MP4, MOV hoặc WebM thì nén, thu nhỏ, giới hạn fps, cắt độ dài, bitrate vừa dung lượng; MP4 chỉ có `ftyp`, `moov`, `mdat`; story gửi `posterMediaId`; giới hạn đọc từ `GET /api/media/story-video-options`, thiếu thì chỉ nhận ảnh.
+- **Đã xong**: Toàn bộ tiêu chí với dữ liệu thử (D-074). Web lint, typecheck, test (148), `next build` đạt; Playwright 390 sáng và 1440 tối: nén WebM 18 giây thành MP4 606×1080 14,95 giây có poster, đăng và xem lại, 0 lỗi JS.
+- **Còn lại**: Backend thêm tuyến `story-video-options` (đã đề xuất); nghiệm thu với Media thật; thử trên iPhone Safari và Android Chrome (âm thanh AAC).
+- **Lệnh tiếp tục**: PowerShell `$env:NEXT_PUBLIC_LTT_FIXTURES='1'` rồi `npx -y pnpm@10.32.1 --filter @ltt/web dev`, đăng nhập `ban@example.test`, mở `/stories/new`.
+- **Cập nhật**: 2026-12-15 00:20 +07:00
 
 ## chore/web/design-lab
 - **Issue**: Brief cục bộ của chủ dự án (chọn hướng giao diện trước khi làm lại `apps/web`).

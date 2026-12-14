@@ -531,7 +531,7 @@
 ## D-070 · Story, ảnh xem một lần và thời hạn đọc nội dung
 
 - **Ngày**: 2026-12-14
-- **Quyết định**: Story dùng bản ghi có hạn của Content, dải riêng và quyền người xem riêng. Media-worker chuyển mã MP4 bất đồng bộ. Ảnh xem một lần chỉ mở trong hội thoại trực tiếp đã chấp nhận và ghi nhận phiên mở đầu tiên. Moderation giữ bản chụp media độc lập giữa lúc xem và lúc dọn.
+- **Quyết định**: Story dùng bản ghi có hạn của Content, dải riêng và quyền người xem riêng. Media-worker kiểm tra MP4 do trình duyệt đã nén (D-073). Ảnh xem một lần chỉ mở trong hội thoại trực tiếp đã chấp nhận và ghi nhận phiên mở đầu tiên. Moderation giữ bản chụp media độc lập giữa lúc xem và lúc dọn.
 - **Vì sao**: Story dùng lại khoá và giao dịch giữ bằng chứng của bài viết. Dải story đọc tập lượt xem PostgreSQL theo lô. Ảnh tạm luôn dùng kho riêng và hạn URL ký bị chặn theo hạn nội dung.
 - **Đừng đảo ngược khi**: Tách điều kiện đọc đúng hạn khỏi tác vụ xoá. Gửi DM tương tác qua quyền Messaging hiện có. Mốc giờ trên bài ẩn danh giữ cùng quy tắc không tiết lộ giờ đăng chính xác.
 - **Nguồn**: T30, Plan 2 §8.6, Plan 3 §5.4, §5.11, §5.17 và D-060.
@@ -552,10 +552,18 @@
 - **Đừng đảo ngược khi**: Giữ kiểm tra địa chỉ ở lúc kết nối và giới hạn dung lượng phản hồi khi mở rộng kiểu nguồn.
 - **Nguồn**: T41, RFC 9309, docs/api/school-news.md.
 
-## D-074 · Bỏ FFmpeg phía server ở giai đoạn đầu
+## D-073 · Bỏ FFmpeg phía server ở giai đoạn đầu
 
 - **Ngày**: 2026-12-14
 - **Quyết định**: Chủ dự án bỏ FFmpeg khỏi image Media giai đoạn đầu. Trình duyệt nén MP4 H.264/AAC, bỏ metadata và tạo poster riêng trước khi tải. Media-worker kiểm tra cấu trúc và giới hạn MP4 bằng JavaScript, còn Sharp xử lý ảnh poster. Từ chối các hộp hoặc khoá GPS, XMP hay metadata người dùng nhận diện được.
 - **Vì sao**: FFmpeg làm image Media vượt ngân sách 200 MB ở PR #50. Giữ hồ sơ máy M nhẹ. Điện thoại yếu có thể nén lâu hơn. Server chỉ phát hiện được các dạng GPS mà bộ kiểm tra nhận diện, nên phía gửi vẫn phải bỏ metadata khi mã hoá.
 - **Đừng đảo ngược khi**: Cân nhắc lại khi tăng quy mô, chuyển hồ sơ L hoặc cần chuyển mã hay quét video phía server. Đưa FFmpeg vào image `media-worker` riêng theo Plan 1, với ngân sách dung lượng riêng do chủ dự án duyệt.
 - **Nguồn**: T30c, quyết định chủ dự án ngày 2026-12-14, Plan 1 mục Media, docs/api/stories.md, [danh mục hộp ISO-BMFF](https://mp4ra.org/registered-types/boxes) và [mã codec](https://mp4ra.org/registered-types/codecs).
+
+## D-074 · Web tự nén video story bằng WebCodecs (mediabunny) và tải poster riêng
+
+- **Ngày**: 2026-12-14
+- **Quyết định**: Khi chọn video ở `/stories/new`, web tải `mediabunny` (chỉ lúc đó, `import()` động), giải mã từng khung, xoay và thu nhỏ để cạnh dài không quá giới hạn, bỏ bớt khung để không quá fps tối đa, cắt phần quá độ dài, rồi mã hoá lại H.264 (`avc1`) + AAC-LC vào MP4 thường (`ftyp`, `moov`, `mdat`, `fastStart: 'in-memory'`). Không chép thẻ, tên track, ngôn ngữ hay metadata nào nên không có `udta`, `meta`, GPS, XMP. Khung đầu thành poster JPEG, tải với purpose `story` như ảnh; story gửi `mediaId` + `posterMediaId`. Bitrate lấy phần nhỏ hơn của giới hạn trung bình và dung lượng tệp (có hệ số an toàn), quá nặng thì nén lại tối đa hai lần với bitrate thấp hơn. Trình duyệt không mã hoá được AAC (Firefox, Chrome trên Linux) thì bỏ tiếng và báo người dùng. Giới hạn đọc từ `GET /api/media/story-video-options` (đề xuất cho backend); thiếu tuyến, `enabled` sai hoặc thiếu trường thì chỉ cho đăng ảnh.
+- **Vì sao**: D-073 bỏ FFmpeg phía server; server chỉ kiểm tra. WebCodecs dùng bộ mã hoá phần cứng của điện thoại nên nhanh và không phải tải hàng chục MB như ffmpeg.wasm. Dùng pipeline mức thấp (`CanvasSink` → `VideoSampleSource`) thay cho `Conversion` vì `Conversion` chép tên track gốc vào `trak/udta/name`.
+- **Đừng đảo ngược khi**: Server vẫn chưa nén video. Không chuyển sang `Conversion` nếu nó còn chép metadata. Hệ số an toàn bitrate, chu kỳ khung khoá 2 giây và 96 kbit/s cho tiếng là thông số của bộ nén, không phải tham số vận hành. Nếu số D trùng với nhánh khác khi gộp thì đổi số, giữ nội dung.
+- **Nguồn**: docs/api/stories.md (nhánh backend, D-073), mediabunny 1.66.7 (mã nguồn `isobmff-boxes.js`, `conversion.js`).
