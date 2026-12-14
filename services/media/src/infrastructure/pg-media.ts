@@ -12,7 +12,7 @@ type Variant = {
   suffix: number;
   width: number;
   height: number;
-  extension?: 'mp4' | 'csv';
+  extension?: 'mp4' | 'csv' | 'xlsx';
 };
 type Location = {
   pool_id: 'private' | 'public';
@@ -307,12 +307,17 @@ export class PgMedia {
     return { url: variants.at(-1)?.url ?? null };
   }
 
-  async saveTimetable(owner: string, target: string, csv: string) {
+  async saveTimetable(
+    owner: string,
+    target: string,
+    content: Buffer,
+    extension: 'csv' | 'xlsx',
+  ) {
     const variant = {
       suffix: 0,
       width: 0,
       height: 0,
-      extension: 'csv' as const,
+      extension,
     };
     const root = `timetables/${target}`;
     return this.db.transaction(async (tx) => {
@@ -323,8 +328,13 @@ export class PgMedia {
       if (erased) throw new MediaError('p1.not_found');
       await this.stores.private.putObject(
         filename(root, variant),
-        Buffer.from(csv),
-        { contentType: 'text/csv; charset=utf-8' },
+        content,
+        {
+          contentType:
+            extension === 'csv'
+              ? 'text/csv; charset=utf-8'
+              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
         this.signal(),
       );
       await tx.execute(sql`INSERT INTO media_assets (id, owner_account_id, purpose, target_id, pool_id, object_key, status, variants, published_at)
@@ -427,12 +437,17 @@ export class PgMedia {
     const [asset] = await this.db
       .execute<Asset>(sql`SELECT * FROM media_assets WHERE id = ${id}
       AND purpose = 'timetable' AND pool_id = 'private' AND status = 'ready'`);
-    if (!asset?.variants[0]) throw new MediaError('p1.not_found');
+    const variant = asset?.variants[0];
+    if (
+      !asset ||
+      (variant?.extension !== 'csv' && variant?.extension !== 'xlsx')
+    )
+      throw new MediaError('p1.not_found');
     return {
       url: await this.stores.private.presignGet(
-        filename(asset.object_key, asset.variants[0]),
+        filename(asset.object_key, variant),
         seconds,
-        'thoi-khoa-bieu.csv',
+        `thoi-khoa-bieu.${variant.extension}`,
       ),
     };
   }

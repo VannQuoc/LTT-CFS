@@ -5,6 +5,7 @@ const empty = z.strictObject({});
 const school = z.strictObject({ schoolId: id });
 const classroom = school.extend({ classId: id });
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u);
+export const timetableXlsxBase64 = z.base64().min(1);
 export const timetableFileMiBCeiling = 4;
 // Sáu byte cho mỗi ký tự thoát JSON và phần bao quanh nội dung.
 export const timetableJsonCeiling =
@@ -36,6 +37,7 @@ export const timetableDraft = z.union([
     lessons: z.array(timetableLesson).min(1),
   }),
   z.strictObject({ effectiveFrom: z.iso.date(), csv: z.string().min(1) }),
+  z.strictObject({ effectiveFrom: z.iso.date(), xlsx: timetableXlsxBase64 }),
 ]);
 export const timetableVersion = z.strictObject({
   id,
@@ -187,11 +189,14 @@ export const campusClassesResult = z.strictObject({
   ),
   recipients: z.array(id).optional(),
 });
-export const timetableOriginalInput = school.extend({
+const timetableOriginalOwner = school.extend({
   ownerId: id,
   targetId: id,
-  csv: z.string(),
 });
+export const timetableOriginalInput = z.union([
+  timetableOriginalOwner.extend({ csv: z.string() }),
+  timetableOriginalOwner.extend({ xlsx: timetableXlsxBase64 }),
+]);
 export const timetableOriginalRead = z.strictObject({
   targetId: id,
   schoolId: id,

@@ -99,6 +99,15 @@ export function readTimetableCsv(
   }
   requireCampus(!quoted, 'p1.invalid_request');
   pushLine();
+  return readTimetableRows(table, template, rows, length);
+}
+
+export function readTimetableRows(
+  table: string[][],
+  template: Template,
+  rows: number,
+  length: number,
+) {
   const [header, ...body] = table;
   const names = Object.values(template);
   requireCampus(

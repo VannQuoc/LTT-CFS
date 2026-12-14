@@ -16,8 +16,8 @@
   "services/campus/src/http/routes.ts": {
     "reason": "Mã trạng thái HTTP và vị trí trường cố định trong hợp đồng tuyến. Chuyen don vi MiB sang byte.",
     "literals": {
-      "lessons: 1024": 2,
-      "ReturnStatement: 304": 1
+      "ReturnStatement: 304": 1,
+      "bytes: 1024": 2
     }
   },
   "services/campus/src/import-teachers.ts": {
@@ -1037,6 +1037,59 @@
       "ThrowStatement: 409": 4,
       "IfStatement: 2147483647": 1,
       "ThrowStatement: 404": 1
+    }
+  },
+  "services/campus/src/infrastructure/timetable-xlsx.ts": {
+    "reason": "Hệ số chuyển đơn vị và cách ghi giờ HH:mm.",
+    "literals": {
+      "minuteCount: 24": 1,
+      "minuteCount: 60": 1,
+      "twoDigits: 2": 1,
+      "ReturnStatement: 60": 2,
+      "maxExpanded: 1024": 2
+    }
+  },
+  "services/campus/src/infrastructure/timetable-xlsx-worker.ts": {
+    "reason": "Chữ ký, cờ, bố cục ZIP/OOXML và chỉ số nhóm biểu thức.",
+    "literals": {
+      "end: 0x06054b50": 1,
+      "endBytes: 22": 1,
+      "central: 0x02014b50": 1,
+      "centralBytes: 46": 1,
+      "local: 0x04034b50": 1,
+      "localBytes: 30": 1,
+      "descriptor: 0x08074b50": 1,
+      "descriptorBytes: 12": 1,
+      "deflate: 8": 1,
+      "allowedFlags: 0x80e": 1,
+      "ExpressionStatement: 20": 1,
+      "entries: 10": 1,
+      "entries: 16": 1,
+      "ExpressionStatement: 4": 5,
+      "ExpressionStatement: 6": 2,
+      "ExpressionStatement: 8": 3,
+      "ExpressionStatement: 12": 1,
+      "flags: 8": 1,
+      "flags: 10": 1,
+      "crc: 16": 1,
+      "crc: 20": 1,
+      "crc: 24": 1,
+      "length: 28": 1,
+      "length: 30": 1,
+      "start: 42": 1,
+      "next: 32": 1,
+      "ExpressionStatement: 34": 1,
+      "ExpressionStatement: 26": 1,
+      "localName: 28": 1,
+      "ExpressionStatement: 0x000a": 1,
+      "ExpressionStatement: 0x5455": 1,
+      "ExpressionStatement: 2": 2,
+      "IfStatement: 8": 1,
+      "IfStatement: 4": 1,
+      "ExpressionStatement: 14": 1,
+      "ExpressionStatement: 18": 1,
+      "ExpressionStatement: 22": 1,
+      "ExpressionStatement: 3": 1
     }
   }
 }

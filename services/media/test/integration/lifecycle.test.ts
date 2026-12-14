@@ -140,6 +140,31 @@ function fixture() {
   return { buckets, stores, purge, media, failed, run, owner, ticket, upload };
 }
 
+it('giữ nguyên bản XLSX trong kho riêng và ký tải dưới dạng tệp đính kèm', async () => {
+  const { media, owner, buckets, stores } = fixture();
+  const sign = vi.spyOn(stores.private, 'presignGet');
+  const id = randomUUID();
+  const bytes = Buffer.from('du-lieu-goc');
+  const put = vi.spyOn(stores.private, 'putObject');
+  await expect(media.saveTimetable(owner, id, bytes, 'xlsx')).resolves.toEqual({
+    accepted: true,
+  });
+  expect(put).toHaveBeenCalledWith(
+    expect.stringMatching(/\.xlsx$/u),
+    bytes,
+    {
+      contentType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    },
+    expect.any(AbortSignal),
+  );
+  const [key] = put.mock.calls[0]!;
+  expect(Buffer.from(buckets.private.get(key)!)).toEqual(bytes);
+  expect(buckets.public.has(key)).toBe(false);
+  await media.timetableDownload(id, 60);
+  expect(sign).toHaveBeenCalledWith(key, 60, 'thoi-khoa-bieu.xlsx');
+});
+
 it('từ chối phiếu của chủ khác và sai dung lượng, ghi ETag đúng một lần', async () => {
   const { media, owner, ticket, buckets, run } = fixture();
   const { id, key } = await ticket();

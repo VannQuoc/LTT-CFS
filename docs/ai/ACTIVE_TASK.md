@@ -53,15 +53,15 @@
 - **Cập nhật**: 2026-12-07 04:10 +07:00
 
 ## claude/project-thread-jvl8wf
-- **Issue**: Backend T30b và P4 T40–T42, tiếp nối PR #45.
+- **Issue**: T40b — nhập thời khoá biểu từ XLSX.
 - **Agent**: codex
 - **Trạng thái**: đang làm
-- **Mục tiêu**: Hoàn thiện DTO story, thời khoá biểu, tin trường và quản trị bản đồ.
-- **Tiêu chí xong**: DTO tương thích triển khai lệch phiên bản, kiểm thử quyền và phiên bản lịch, duyệt tin, nhật ký và quay lui nền bản đồ.
-- **Đã xong**: T30 là fa00727, tích hợp main tại 2387e76. T30b và T40–T42 nằm trong worktree. Turbo đạt 46 tác vụ, lượt lint/typecheck/build sau các chỉnh sửa cuối đạt 19 tác vụ. 47 ca tích hợp cục bộ đạt, 9 ca liên quan chạy lại đạt. Cây quản trị web đạt 13 ca, Settings đạt 38 ca tích hợp sau khi bổ sung DB fixture còn thiếu. NATS native, kiến trúc và bảng tuyến nội bộ đạt.
-- **Còn lại**: Nghiệm thu PostGIS, PMTiles trên R2 và crawler với nguồn trường trong môi trường thử. Nhập lịch dùng CSV UTF-8 trong khi chờ lựa chọn thư viện XLSX.
+- **Mục tiêu**: Bổ sung XLSX, dùng chung mẫu CSV và giữ bản gốc riêng tư.
+- **Tiêu chí xong**: Kiểm mẫu, giới hạn kích thước và dòng, từ chối công thức, liên kết ngoài và ZIP hỏng, chạy đọc trong worker có ngân sách.
+- **Đã xong**: T30b và T40–T42 ở 349b5b3. T40b chưa commit, ghim read-excel-file 9.3.27 và cập nhật D-070. Turbo đạt 13 tác vụ, Campus unit 10 ca, Campus/Media tích hợp cục bộ 14 ca, cây quản trị web 13 ca.
+- **Còn lại**: Hai ca PostGIS dừng ở bước dựng fixture vì PostgreSQL cục bộ thiếu extension. Nâng Media trước khi bật XLSX. Nghiệm thu PMTiles trên R2 và crawler nguồn trường vẫn thuộc T41–T42.
 - **Lệnh tiếp tục**: `npx -y pnpm@10.32.1 --filter @ltt/campus test:integration` sau khi build, với Docker và PostGIS.
-- **Cập nhật**: 2026-12-14 20:49 +07:00
+- **Cập nhật**: 2026-12-14 21:35 +07:00
 ## feat/content/t13-feed-admin
 - **Issue**: T11.13 và lát cắt T13 theo `docs/api/p1-slice.md`.
 - **Agent**: codex

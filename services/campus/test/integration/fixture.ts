@@ -113,6 +113,7 @@ export async function fixture(cleanup: AsyncDisposableStack, postgis = false) {
       (key === 'release.campus' ||
       key === 'campus.timetable.enabled' ||
       key === 'campus.timetable.csvEnabled' ||
+      key === 'campus.timetable.xlsxEnabled' ||
       key === 'campus.news.enabled'
         ? true
         : settingsRegistry[key].default) as never,

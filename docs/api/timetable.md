@@ -4,7 +4,7 @@ Các đường dẫn dưới đây bắt đầu bằng `/api/v1/campus/{schoolId
 
 ## Gửi lịch
 
-`GET /template` trả tên sáu cột của trường. `POST /classes/{classId}/contributions` nhận lưới hoặc CSV UTF-8 xuất từ Excel.
+`GET /template` trả tên sáu cột của trường. `POST /classes/{classId}/contributions` nhận lưới, CSV UTF-8 hoặc XLSX.
 
 ```json
 {"effectiveFrom":"2026-12-21","lessons":[{"day":1,"period":1,"subject":"Toán","start":"07:00","end":"07:45","room":"A1"}]}
@@ -16,6 +16,14 @@ Dạng CSV dùng cùng đường dẫn với body sau.
 {"effectiveFrom":"2026-12-21","csv":"Thứ,Tiết,Môn,Bắt đầu,Kết thúc,Phòng\n1,1,Toán,07:00,07:45,A1"}
 ```
 
+XLSX dùng cùng đường dẫn khi trường bật `campus.timetable.xlsxEnabled`. Đọc tệp thành chuỗi Base64 chuẩn, giữ dấu đệm và bỏ tiền tố `data:`.
+
+```json
+{"effectiveFrom":"2026-12-21","xlsx":"<Base64 của tệp .xlsx>"}
+```
+
+Tệp XLSX có một trang tính, sáu cột theo mẫu trường và hàng đầu chứa tên cột. Nhập giờ dạng giờ Excel hoặc chuỗi `HH:mm`. Chỉ dùng giá trị ô. Công thức, liên kết ngoài, macro, đối tượng nhúng và tệp mã hoá bị từ chối. `campus.timetable.maxFileMB` và `campus.timetable.maxLessons` áp dụng cho cả CSV và XLSX. `campus.timetable.xlsxBudget` giới hạn kích thước sau giải nén, số phần ZIP, thời gian, heap và số worker đồng thời; hết chỗ xử lý trả `p1.unavailable`.
+
 Phản hồi gồm `id`, `classId`, `effectiveFrom`, `lessons`, `status: "pending"` và `hasOriginal`. Ngày 1 là thứ Hai. Mỗi tiết có giờ bắt đầu trước giờ kết thúc và các tiết trong cùng ngày không được chồng giờ. Mẫu, dấu phân cách, kích thước và số tiết cấu hình qua registry.
 
 ## Duyệt và đọc lịch
@@ -24,4 +32,4 @@ Phản hồi gồm `id`, `classId`, `effectiveFrom`, `lessons`, `status: "pendin
 
 `GET /me?date=2026-12-21` trả `items` theo lớp của người dùng. `GET /classes/{classId}?date=2026-12-21` trả một lịch, ví dụ `{"version":null,"today":[],"next":null}`. Khi có lịch, `version` chứa `id`, `classId`, `effectiveFrom`, `lessons`; `next` chứa `date` và `lesson`. `GET /classes/{classId}/versions?before=2026-12-21` đọc lịch sử.
 
-`GET /versions/{id}/original` kiểm quyền đọc lớp và trả HTTP 303 với `Location` là URL ký ngắn hạn. `GET /contributions/{id}/original` phục vụ người duyệt. Media lưu bản CSV trong kho riêng và trả dưới dạng tệp đính kèm.
+`GET /versions/{id}/original` kiểm quyền đọc lớp và trả HTTP 303 với `Location` là URL ký ngắn hạn. `GET /contributions/{id}/original` phục vụ người duyệt. Media giữ nguyên byte của CSV hoặc XLSX trong kho riêng và trả đúng phần mở rộng dưới dạng tệp đính kèm. Khi triển khai lệch phiên bản, nâng Media trước khi bật XLSX ở Campus.

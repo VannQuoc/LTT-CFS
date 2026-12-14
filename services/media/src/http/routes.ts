@@ -175,12 +175,25 @@ export function registerMediaRoutes(
     undefined,
     timetableOriginalInput,
     async (_, __, body) => {
-      if (
-        !timetableBytes ||
-        Buffer.byteLength(body.csv) > timetableBytes(body.schoolId)
-      )
+      const size =
+        'csv' in body
+          ? Buffer.byteLength(body.csv)
+          : Buffer.byteLength(body.xlsx, 'base64');
+      if (!timetableBytes || size > timetableBytes(body.schoolId))
         throw new MediaError('p1.invalid_request');
-      return media.saveTimetable(body.ownerId, body.targetId, body.csv);
+      return 'csv' in body
+        ? media.saveTimetable(
+            body.ownerId,
+            body.targetId,
+            Buffer.from(body.csv),
+            'csv',
+          )
+        : media.saveTimetable(
+            body.ownerId,
+            body.targetId,
+            Buffer.from(body.xlsx, 'base64'),
+            'xlsx',
+          );
     },
   );
   register(

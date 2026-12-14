@@ -29,9 +29,11 @@ import { teachers } from '../infrastructure/teachers.js';
 import {
   checkedLessons,
   readTimetableCsv,
+  readTimetableRows,
   schoolClock,
   timetables,
 } from '../infrastructure/timetable.js';
+import { createTimetableXlsxReader } from '../infrastructure/timetable-xlsx.js';
 import { schoolNews } from '../infrastructure/school-news.js';
 import { auditMap, basemaps } from '../infrastructure/basemaps.js';
 import type { createUpstream } from '../infrastructure/upstream.js';
@@ -238,6 +240,7 @@ export function registerCampusRoutes(
   }
   const timetableFlag = 'campus.timetable.enabled';
   const schedules = timetables(db);
+  const readXlsx = createTimetableXlsxReader();
   const classAccess = async (
     c: Context,
     classId: string,
@@ -300,22 +303,44 @@ export function registerCampusRoutes(
     const scope = { school: c.school };
     const rows = settings.get('campus.timetable.maxLessons', scope);
     const length = settings.get('campus.timetable.fieldLength', scope);
-    if ('csv' in b)
+    const original =
+      'csv' in b ? { csv: b.csv } : 'xlsx' in b ? { xlsx: b.xlsx } : undefined;
+    let lessons;
+    if ('lessons' in b) {
+      lessons = checkedLessons(b.lessons, rows, length);
+    } else {
+      const format = 'csv' in b ? 'csv' : 'xlsx';
       requireCampus(
-        settings.get('campus.timetable.csvEnabled', scope),
+        settings.get(`campus.timetable.${format}Enabled`, scope),
         'p1.forbidden',
       );
-    const lessons =
-      'csv' in b
-        ? readTimetableCsv(
-            b.csv,
-            settings.get('campus.timetable.delimiter', scope),
-            settings.get('campus.timetable.template', scope),
-            settings.get('campus.timetable.maxFileMB', scope) * 1024 * 1024,
-            rows,
-            length,
-          )
-        : checkedLessons(b.lessons, rows, length);
+      const template = settings.get('campus.timetable.template', scope);
+      const bytes =
+        settings.get('campus.timetable.maxFileMB', scope) * 1024 * 1024;
+      lessons =
+        'csv' in b
+          ? readTimetableCsv(
+              b.csv,
+              settings.get('campus.timetable.delimiter', scope),
+              template,
+              bytes,
+              rows,
+              length,
+            )
+          : readTimetableRows(
+              await readXlsx(
+                b.xlsx,
+                bytes,
+                rows,
+                length,
+                template,
+                settings.get('campus.timetable.xlsxBudget'),
+              ),
+              template,
+              rows,
+              length,
+            );
+    }
     return c.tx((tx) =>
       schedules.submit(
         tx,
@@ -323,13 +348,13 @@ export function registerCampusRoutes(
         p.classId,
         c.user,
         { effectiveFrom: b.effectiveFrom, lessons },
-        'csv' in b
+        original
           ? async (targetId) => {
               const result = await auth.saveTimetableOriginal({
                 schoolId: c.school,
                 ownerId: c.user,
                 targetId,
-                csv: b.csv,
+                ...original,
               });
               requireCampus(result.accepted, 'p1.unavailable');
             }

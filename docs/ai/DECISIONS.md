@@ -530,10 +530,10 @@
 ## D-070 · Thời khoá biểu theo lớp, phiên bản theo ngày hiệu lực
 
 - **Ngày**: 2026-12-14
-- **Quyết định**: Campus nhận lưới hoặc CSV UTF-8 xuất theo mẫu trường và giữ CSV gốc riêng qua Media. Duyệt đề xuất trong Campus trước khi công bố lịch. Community xác nhận thành viên lớp. Thông báo chỉ mang ID.
-- **Vì sao**: Repo chưa có thư viện đọc XLSX. CSV dùng chung bước kiểm tra với nhập lưới. Ngày hiệu lực cho phép công bố trước mà lịch hiện hành vẫn đúng.
-- **Đừng đảo ngược khi**: Giữ bản gốc riêng và xoá liên kết tác giả theo luồng xoá tài khoản. Đọc XLSX cần lựa chọn thư viện được chủ dự án duyệt.
-- **Nguồn**: T40, Plan 2 §8.7, Plan 3 §5.9, docs/api/timetable.md.
+- **Quyết định**: Campus nhận lưới, CSV UTF-8 và XLSX theo mẫu trường. Media giữ file gốc riêng. Duyệt đề xuất trong Campus trước khi công bố lịch. Community xác nhận thành viên lớp. Thông báo chỉ mang ID.
+- **Vì sao**: CSV và XLSX dùng chung bước kiểm tra tên cột, kiểu giá trị và tiết trùng. Chủ dự án duyệt `read-excel-file` 9.3.27 (MIT) cho T40b. Ngày hiệu lực cho phép công bố trước mà lịch hiện hành vẫn đúng.
+- **Đừng đảo ngược khi**: Giữ bản gốc riêng và xoá liên kết tác giả theo luồng xoá tài khoản. Kiểm cấu trúc ZIP, dung lượng giải nén, công thức và liên kết ngoài trong worker trước khi đọc nội dung XLSX. Nâng Media trước khi bật XLSX.
+- **Nguồn**: T40 và T40b, Plan 2 §8.7, Plan 3 §5.10–5.11, docs/api/timetable.md, [read-excel-file 9.3.27](https://www.npmjs.com/package/read-excel-file/v/9.3.27).
 
 ## D-071 · Tin trường và nguồn thu thập do trường cấu hình
 

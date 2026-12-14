@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { sql } from '@ltt/db-kit';
 import {
@@ -6,6 +7,35 @@ import {
   exportProjection,
 } from '../../src/infrastructure/private-data.js';
 import { fixture } from './fixture.js';
+
+it('gửi bản Excel hợp lệ vào hàng chờ, bác mẫu sai và giữ cờ có bản gốc', async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const f = await fixture(cleanup);
+  for (const [name, status] of [
+    ['template', 400],
+    ['valid', 200],
+  ] as const) {
+    const file = await readFile(
+      new URL(`../fixtures/timetable-${name}.xlsx`, import.meta.url),
+    );
+    const result = await f.request(
+      'POST',
+      `/timetable/classes/${f.classroom}/contributions`,
+      f.student,
+      {
+        effectiveFrom: '2026-12-21',
+        xlsx: file.toString('base64'),
+      },
+    );
+    expect(result.statusCode).toBe(status);
+    if (status === 200)
+      expect(result.json()).toMatchObject({
+        hasOriginal: true,
+        status: 'pending',
+        lessons: [{ subject: 'Toán' }, { subject: 'Văn' }],
+      });
+  }
+});
 
 it('nhập CSV mẫu, từ chối sai cột, duyệt hoặc bác và chọn phiên bản theo ngày', async () => {
   await using cleanup = new AsyncDisposableStack();
