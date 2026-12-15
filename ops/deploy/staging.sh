@@ -173,7 +173,7 @@ if [[ -n $CAMPUS_IMAGE ]]; then
   deploy_stack_file "$ops/stack/campus.yml"
   wait_healthy campus
 fi
-agent seed v0.0.1
+# Seed kiểm tra mọi image của bản nền, nên bật Realtime và Messaging trước khi seed.
 if [[ -n $REALTIME_IMAGE ]]; then
   deploy_stack_file "$ops/stack/realtime.yml"
   wait_healthy realtime
@@ -182,6 +182,7 @@ if [[ -n $MESSAGING_IMAGE ]]; then
   deploy_stack_file "$ops/stack/messaging.yml"
   wait_healthy messaging
 fi
+agent seed v0.0.1
 agent seed v0.0.1
 if [[ -z $CAMPUS_IMAGE ]]; then
   candidate_campus=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("campus", ""))')
