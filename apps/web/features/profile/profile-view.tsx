@@ -32,7 +32,7 @@ function ProfileSkeleton() {
   );
 }
 
-/** Ảnh bìa (nếu có) và avatar đè lên mép dưới, kiểu hồ sơ Discord. */
+/** Ảnh bìa và avatar lớn đè lên mép dưới, kiểu hồ sơ Discord (màn `profile` của bản mẫu). */
 function ProfileHero({
   name,
   avatarId,
@@ -45,14 +45,13 @@ function ProfileHero({
   const avatar = useMediaImage(avatarId, 320);
   const banner = useMediaImage(bannerId, 1080);
   return (
-    <div className="profile-hero" data-banner={bannerId ? '' : undefined}>
-      {bannerId && (
-        <div className="profile-banner">
-          {banner && <img src={banner} alt="" />}
-        </div>
-      )}
+    <div className="profile-hero" data-banner="">
+      {/* Chưa có ảnh bìa thì dùng nền màu giấy note mặc định như bản mẫu. */}
+      <div className="profile-banner" data-default={bannerId ? undefined : ''}>
+        {banner && <img src={banner} alt="" />}
+      </div>
       <span className="profile-avatar-ring">
-        <Avatar size="lg" name={name} src={avatar} />
+        <Avatar size="xl" name={name} src={avatar} />
       </span>
     </div>
   );

@@ -664,23 +664,23 @@
 
 .segmented {
   display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius-full);
+  padding: 4px;
+  border-radius: 14px;
   background: var(--color-bg-subtle);
 }
 
 .segmented button {
   min-height: 38px;
   padding-inline: var(--space-16);
-  border-radius: var(--radius-full);
+  border-radius: 10px;
   color: var(--color-fg-muted);
   font: 600 var(--text-13) / 1 var(--font-heading);
 }
 
 .segmented button[aria-checked='true'] {
-  background: var(--color-bg);
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
-  box-shadow: 0 0 0 1px var(--color-border);
+  box-shadow: 0 2px 8px -2px rgb(60 40 10 / 0.25);
 }
 
 .compose-note {
@@ -690,9 +690,16 @@
   gap: var(--space-8);
   margin-top: var(--space-8);
   padding: var(--space-24) var(--space-20) var(--space-12);
-  border-radius: var(--radius-card);
+  border-radius: 6px 22px 22px 22px;
   background: var(--color-cfs-1);
   color: var(--color-cfs-1-fg);
+  box-shadow: var(--shadow-card);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .compose-note {
+    rotate: -0.8deg;
+  }
 }
 
 .compose-note-label {
@@ -705,7 +712,7 @@
   resize: vertical;
   background: transparent;
   color: inherit;
-  font: 400 var(--text-20) / 1.45 var(--font-hand);
+  font: 400 1.4375rem / 1.32 var(--font-hand);
 }
 
 .compose-note textarea::placeholder {
@@ -999,6 +1006,26 @@
   background: var(--color-bg-subtle);
 }
 
+.profile-hero .profile-banner {
+  margin: calc(var(--space-12) * -1) calc(var(--space-16) * -1) 0;
+  border-radius: 0;
+}
+
+.profile-banner[data-default] {
+  background:
+    radial-gradient(
+      circle at 20% 30%,
+      var(--color-cfs-6) 0 18%,
+      transparent 19%
+    ),
+    radial-gradient(
+      circle at 78% 60%,
+      var(--color-cfs-2) 0 14%,
+      transparent 15%
+    ),
+    linear-gradient(120deg, var(--color-cfs-4), var(--color-cfs-1));
+}
+
 .profile-banner img {
   width: 100%;
   height: 100%;
@@ -1012,9 +1039,9 @@
 }
 
 .profile-hero[data-banner] .profile-avatar-ring {
-  margin-top: -32px;
-  margin-inline-start: var(--space-16);
-  border: 4px solid var(--color-bg);
+  margin-top: -48px;
+  margin-inline-start: var(--space-12);
+  border: 5px solid var(--color-bg);
 }
 
 .profile-images {
@@ -1098,9 +1125,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Số liệu dàn đều một hàng, kẻ trên dưới như bản mẫu. */
 .profile-counts {
-  display: flex;
-  gap: var(--space-24);
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-self: stretch;
+  padding-block: var(--space-12);
+  border-block: 1px solid var(--color-border);
+  text-align: center;
 }
 
 .profile-counts div {
@@ -1110,7 +1143,7 @@
 
 .profile-counts dt {
   color: var(--color-fg-muted);
-  font-size: var(--text-13);
+  font-size: var(--text-12);
 }
 
 .profile-counts dd {
@@ -1136,9 +1169,9 @@
   place-items: center;
   inline-size: 36px;
   block-size: 36px;
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
 }
 
@@ -1368,11 +1401,17 @@
 
 .field-textarea {
   min-height: 96px;
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-subtle);
+  padding: var(--space-12) 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
+}
+
+.field-textarea:focus {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
 
 .field-textarea[aria-invalid='true'] {
@@ -1459,7 +1498,8 @@
 
 /* 1024 px trở lên: thanh trái có chữ */
 /* Campus: thầy cô, quán ăn */
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+.chip[aria-checked='true'] {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -2709,6 +2749,11 @@ a.chat-row:hover {
 
   .page {
     padding: var(--space-16) var(--space-24) var(--space-48);
+  }
+
+  .profile-hero .profile-banner {
+    margin: 0;
+    border-radius: var(--radius-card);
   }
 
   .shortcut-grid,

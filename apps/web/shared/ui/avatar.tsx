@@ -7,6 +7,7 @@ const sizes = {
   sm: 'size-8 text-[length:var(--text-13)]',
   md: 'size-10 text-[length:var(--text-15)]',
   lg: 'size-16 text-[length:var(--text-20)]',
+  xl: 'size-24 text-[length:var(--text-28)]',
 } as const;
 
 export type AvatarProps = {
