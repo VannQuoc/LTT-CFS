@@ -4,10 +4,11 @@ import { cn } from './cn';
 import { initials as toInitials } from './initials';
 
 const sizes = {
-  sm: 'size-8 text-[length:var(--text-13)]',
-  md: 'size-10 text-[length:var(--text-15)]',
-  lg: 'size-16 text-[length:var(--text-20)]',
-  xl: 'size-24 text-[length:var(--text-28)]',
+  // Cỡ và chữ theo `.av` của bản mẫu cfs: chữ cái nhỏ, nhẹ, không lấn nền.
+  sm: 'size-7 text-[10px]',
+  md: 'size-10 text-[13px]',
+  lg: 'size-14 text-[14px]',
+  xl: 'size-24 text-[32px]',
 } as const;
 
 export type AvatarProps = {
@@ -36,7 +37,7 @@ export function Avatar(props: AvatarProps) {
     <span className={cn('relative inline-flex shrink-0', sizes[size])}>
       <span
         className={cn(
-          'inline-flex size-full items-center justify-center overflow-hidden rounded-full font-heading font-semibold',
+          'inline-flex size-full items-center justify-center overflow-hidden rounded-full font-heading leading-none font-semibold',
           props.anonymous || props.src
             ? 'bg-bg-subtle text-fg-muted'
             : 'avatar-tint',

@@ -41,6 +41,13 @@ const trailing: NavItem[] = [
 ];
 const meMatch = ['/me', '/u/', '/saved', '/settings'];
 
+/** Tab gốc có tên trên thanh đầu thay cho wordmark, như các màn của bản mẫu cfs. */
+const topbarTitles: Record<string, string> = {
+  '/me': 'Tôi',
+  '/messages': 'Tin nhắn',
+  '/notifications': 'Thông báo',
+};
+
 function isActive(pathname: string, match: string[]) {
   return match.some(
     (prefix) =>
@@ -80,6 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     (account.status === 'ready' && account.account.displayName) || 'Tôi';
   const meActive = isActive(pathname, meMatch);
   const notificationsActive = isActive(pathname, ['/notifications']);
+  const title = topbarTitles[pathname];
 
   return (
     <div className="app-shell">
@@ -87,14 +95,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         Bỏ qua điều hướng
       </a>
       <header className="app-topbar">
-        <BrandLink href="/feed" />
+        {title ? (
+          <p className="app-topbar-title" aria-hidden="true">
+            {title}
+          </p>
+        ) : (
+          <BrandLink href="/feed" />
+        )}
         <div className="app-topbar-actions">
           <ProgressLink
             href="/search"
             className="icon-control"
             aria-label="Tìm kiếm"
           >
-            <MagnifyingGlassIcon size={24} aria-hidden="true" />
+            <MagnifyingGlassIcon size={22} aria-hidden="true" />
           </ProgressLink>
           <NotificationBell
             className="icon-control"

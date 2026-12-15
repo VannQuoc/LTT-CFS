@@ -1,8 +1,9 @@
 'use client';
 
-import { PencilSimpleIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { p1Client } from '@/features/auth';
 import { ShareButton } from '@/features/engagement';
 import { PostList } from '@/features/feed';
@@ -58,6 +59,7 @@ function ProfileHero({
 }
 
 export function ProfileView({ handle }: { handle: string }) {
+  const router = useRouter();
   const me = useMyProfile();
   const profile = useQuery({
     queryKey: ['profile', 'handle', handle],
@@ -110,6 +112,22 @@ export function ProfileView({ handle }: { handle: string }) {
   const typeLabel = typeLabels[data.type];
   return (
     <main className="page" aria-labelledby="profile-name">
+      <div className="page-bar">
+        <button
+          type="button"
+          className="icon-control"
+          aria-label="Quay lại"
+          onClick={() =>
+            window.history.length > 1 ? router.back() : router.push('/feed')
+          }
+        >
+          <ArrowLeftIcon size={22} aria-hidden="true" />
+        </button>
+        <p className="page-bar-title" aria-hidden="true">
+          <span className="page-bar-kicker">Trang cá nhân</span>
+          {data.displayName}
+        </p>
+      </div>
       <section className="profile-header">
         <ProfileHero
           name={data.displayName}

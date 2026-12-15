@@ -1,6 +1,5 @@
 'use client';
 
-import { PencilSimpleLineIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { p1Client } from '@/features/auth';
@@ -28,10 +27,6 @@ export function Feed() {
         Trang chủ
       </h1>
       <StoryStrip />
-      <Link href="/compose?type=confession" className="note-prompt">
-        <span>Có điều gì muốn nói mà chưa dám?</span>
-        <PencilSimpleLineIcon size={20} aria-hidden="true" />
-      </Link>
       <nav className="tabs" aria-label="Lọc bảng tin">
         {tabs.map((item) => (
           <Link

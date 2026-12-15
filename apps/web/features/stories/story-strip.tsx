@@ -67,7 +67,7 @@ export function StoryStrip() {
       <ul className="story-strip" aria-busy="true" aria-label="Đang tải story">
         {[0, 1, 2, 3].map((key) => (
           <li key={key} className="story-ring">
-            <Skeleton className="size-16 rounded-full" />
+            <Skeleton className="size-14 rounded-full" />
             <Skeleton className="h-3 w-12" />
           </li>
         ))}

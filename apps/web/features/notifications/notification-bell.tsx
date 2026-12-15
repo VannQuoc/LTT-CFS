@@ -31,7 +31,7 @@ export function NotificationBell({
     >
       <span className="bell-mark">
         <BellIcon
-          size={24}
+          size={label ? 24 : 22}
           weight={active ? 'fill' : 'regular'}
           aria-hidden="true"
         />
