@@ -90,21 +90,37 @@ if (process.argv.includes('p1')) {
   const saved = await request(prefsPath, { method: 'GET', headers });
   assert.equal(saved.status, 200);
   assert.deepEqual(await saved.json(), preference);
-  const post = await request('/api/content/posts', {
+  // Confession ẩn danh cần đúng một trường (D-053); tài khoản staging chưa vào trường nào.
+  const anonymous = await request('/api/content/posts', {
     body: { body: ' Bài staging ', anonymous: true },
+    headers,
+  });
+  assert.equal(anonymous.status, 403);
+  const post = await request('/api/content/posts', {
+    body: { body: ' Bài staging ', anonymous: false },
     headers,
   });
   assert.equal(post.status, 201);
   const item = await post.json();
-  assert.equal(item.author, null);
+  assert.notEqual(item.author, null);
   assert.equal(item.mine, true);
   assert.equal(item.body, 'Bài staging');
-  const feed = await request('/api/content/feed?limit=1', { method: 'GET', headers });
+  const feed = await request('/api/content/feed?limit=1', {
+    method: 'GET',
+    headers,
+  });
   assert.equal(feed.status, 200);
-  assert.deepEqual((await feed.json()).items, [item]);
-  const forbidden = await request('/api/admin/stats', { method: 'GET', headers });
+  // Dòng feed có thêm cờ đã lưu của người xem; phản hồi tạo bài thì không.
+  assert.deepEqual((await feed.json()).items, [{ ...item, saved: false }]);
+  const forbidden = await request('/api/admin/stats', {
+    method: 'GET',
+    headers,
+  });
   assert.equal(forbidden.status, 403);
-  const removed = await request('/api/content/posts/' + item.id, { method: 'DELETE', headers });
+  const removed = await request('/api/content/posts/' + item.id, {
+    method: 'DELETE',
+    headers,
+  });
   assert.equal(removed.status, 204);
 }
 const revoked = await request('sessions/' + items[0].sessionId, {

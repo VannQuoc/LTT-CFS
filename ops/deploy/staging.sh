@@ -216,6 +216,22 @@ if [[ -z $NOTIFICATION_IMAGE ]]; then
     wait_healthy notification
   fi
 fi
+if [[ -z $MESSAGING_IMAGE ]]; then
+  candidate_messaging=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("messaging", ""))')
+  if [[ -n $candidate_messaging ]]; then
+    stage_messaging
+    agent provision-messaging-schema v0.0.5 --messaging-profile m
+    MESSAGING_IMAGE="$candidate_messaging" deploy_stack_file "$ops/stack/messaging.yml"
+    wait_healthy messaging
+  fi
+fi
+# Realtime không có database; giống provision-realtime, tạo service với 0 replica để agent rollout.
+if [[ -z $REALTIME_IMAGE ]]; then
+  candidate_realtime=$(agent verify v0.0.5 | python3 -c 'import json,sys; print(json.load(sys.stdin)["images"].get("realtime", ""))')
+  if [[ -n $candidate_realtime ]]; then
+    REALTIME_IMAGE="$candidate_realtime" REALTIME_REPLICAS=0 deploy_stack_file "$ops/stack/realtime.yml"
+  fi
+fi
 
 # Exercise the current P0 write path through PostgreSQL, outbox and JetStream.
 record=01900000-0000-7000-8000-000000000002
@@ -309,12 +325,22 @@ if [[ -n ${candidate_content:-$CONTENT_IMAGE} ]]; then
 fi
 if [[ -n ${candidate_community:-$COMMUNITY_IMAGE} ]]; then
   wait_healthy community
-  community_seed() {
-    docker exec "$(task_container community)" node dist/seed-cli.js --school-name 'Trường staging' \
-      --school-handle staging_school --confession-handle staging_cfs
+  community_memory() {
+    local pid path
+    pid=$(docker inspect --format '{{.State.Pid}}' "$(task_container community)")
+    path=$(sed -n 's/^0:://p' "/proc/$pid/cgroup")
+    printf 'community %s: current %s, peak %s\n' "$1" \
+      "$(<"/sys/fs/cgroup$path/memory.current")" "$(<"/sys/fs/cgroup$path/memory.peak")" >&2
   }
+  # seed-cli chạy chung cgroup với Community: giới hạn heap để không đẩy service chạm trần RAM.
+  community_seed() {
+    docker exec -e NODE_OPTIONS=--max-old-space-size=48 "$(task_container community)" node dist/seed-cli.js \
+      --school-name 'Trường staging' --school-handle staging_school --confession-handle staging_cfs
+  }
+  community_memory 'before seed'
   [[ $(community_seed) == 'Đã tạo: 5, đã có: 0.' ]]
   [[ $(community_seed) == 'Đã tạo: 0, đã có: 5.' ]]
+  community_memory 'after seed'
 fi
 docker run --rm --network ltt_data --mount "type=bind,src=$here/staging-k6.js,dst=/staging-k6.js,readonly" \
   grafana/k6:1.4.2 run /staging-k6.js

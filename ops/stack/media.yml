@@ -24,7 +24,7 @@ services:
       HTTP_PORT: '3000'
       LOG_LEVEL: info
       OTLP_TRACES_URL: http://alloy:4318/v1/traces
-      SHUTDOWN_TIMEOUT_MS: '30000'
+      SHUTDOWN_TIMEOUT_MS: '20000'
       STARTUP_TIMEOUT_MS: '5000'
       NODE_OPTIONS: "--max-old-space-size=${APP_NODE_HEAP:?profile required}"
       DATABASE_URL_FILE: /run/secrets/media_database_url
