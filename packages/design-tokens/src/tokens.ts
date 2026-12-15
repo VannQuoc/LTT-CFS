@@ -4,22 +4,30 @@
 export type Mode = 'light' | 'dark';
 type Pair = Readonly<Record<Mode, string>>;
 
-/** Màu ngữ nghĩa, đúng bảng Plan 2 §3.1 (thương hiệu "Xanh đồng phục"). */
+/**
+ * Màu ngữ nghĩa theo hướng `cfs` của design lab (chủ dự án chốt 15/12/2026): nền giấy sổ ấm,
+ * chữ mực nâu, thẻ trắng ngà; chế độ tối xanh rêu. Xanh đồng phục vẫn là màu nhấn.
+ */
 export const colors = {
-  bg: { light: '#FFFFFF', dark: '#101012' },
-  'bg-subtle': { light: '#F4F4F6', dark: '#1A1A1D' },
-  'bg-elevated': { light: '#FFFFFF', dark: '#1F1F23' },
-  fg: { light: '#121214', dark: '#F1F1F3' },
-  'fg-muted': { light: '#686873', dark: '#9B9BA5' },
-  border: { light: '#E4E4E8', dark: '#2B2B30' },
-  accent: { light: '#2350D8', dark: '#7EA2FF' },
+  bg: { light: '#F6EFE1', dark: '#1C2320' },
+  'bg-subtle': { light: '#EFE5D1', dark: '#151B18' },
+  'bg-elevated': { light: '#FFFDF8', dark: '#242D29' },
+  fg: { light: '#2B2620', dark: '#ECEFE6' },
+  'fg-muted': { light: '#6B604F', dark: '#A3B3A8' },
+  border: { light: '#E3D7C1', dark: '#34403A' },
+  'border-strong': { light: '#D3C4A8', dark: '#45534C' },
+  accent: { light: '#2F5FD0', dark: '#8FB6FF' },
   'accent-ink': { light: '#1F47C2', dark: '#9BB7FF' },
   'on-accent': { light: '#FFFFFF', dark: '#061336' },
-  like: { light: '#C8235E', dark: '#FF6B9E' },
-  danger: { light: '#C42B2B', dark: '#FF7B72' },
+  /** Điểm nhấn phụ: chấm thông báo, nút + hai lớp, chữ "đang hot". */
+  pop: { light: '#B42626', dark: '#FF9B85' },
+  like: { light: '#B01F53', dark: '#FF6B9E' },
+  danger: { light: '#B42626', dark: '#FF7B72' },
   'on-danger': { light: '#FFFFFF', dark: '#1A0505' },
-  success: { light: '#18794A', dark: '#46C97F' },
-  warning: { light: '#8F5A00', dark: '#F0B341' },
+  success: { light: '#146A41', dark: '#6FD39B' },
+  warning: { light: '#7F5000', dark: '#F0B341' },
+  /** Nền chọn/hover nhạt của màu nhấn. */
+  'accent-soft': { light: '#E9EFFF', dark: '#24324A' },
 } as const satisfies Record<string, Pair>;
 
 type AccentPreset = { accent: Pair; 'accent-ink': Pair; 'on-accent': Pair };
@@ -67,23 +75,23 @@ export const textSizeScales = { sm: 0.9, md: 1, lg: 1.125 } as const;
  */
 export const confessionColors = {
   'cfs-1': {
-    bg: { light: '#FFE3D3', dark: '#3A2117' },
+    bg: { light: '#FFD9C2', dark: '#4A3A33' },
     fg: { light: '#4A1D0A', dark: '#FFD9C7' },
   },
   'cfs-2': {
-    bg: { light: '#E1ECFF', dark: '#17253F' },
+    bg: { light: '#CFE3FF', dark: '#2F3E52' },
     fg: { light: '#0F2550', dark: '#D6E4FF' },
   },
   'cfs-3': {
-    bg: { light: '#E2F4E6', dark: '#15301F' },
+    bg: { light: '#CDEEDD', dark: '#2E4A3D' },
     fg: { light: '#0E3B1E', dark: '#CFEFD8' },
   },
   'cfs-4': {
-    bg: { light: '#EEE4FF', dark: '#2A1D42' },
+    bg: { light: '#E3D6FF', dark: '#3E3755' },
     fg: { light: '#2E1460', dark: '#E7DAFF' },
   },
   'cfs-5': {
-    bg: { light: '#FFF0C2', dark: '#3A3014' },
+    bg: { light: '#FFF1A6', dark: '#4A4630' },
     fg: { light: '#4A3500', dark: '#FFEDB3' },
   },
   'cfs-6': {
@@ -106,9 +114,9 @@ export const space = [4, 8, 12, 16, 20, 24, 32, 40, 48] as const;
 /** Bo góc (Plan 2 §3.4). */
 export const radius = {
   sm: '6px',
-  md: '10px',
-  card: '12px',
-  lg: '16px',
+  md: '14px',
+  card: '20px',
+  lg: '26px',
   full: '9999px',
 } as const;
 
@@ -121,7 +129,7 @@ export const fontWeight = [400, 500, 600, 700] as const;
 /** Bộ font theo vai trò (Plan 2 §3.2, chốt 02/12/2026). */
 export const fonts = {
   heading: '"Lexend", "Lexend Fallback", system-ui, sans-serif',
-  body: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif',
+  body: '"Lexend", "Lexend Fallback", system-ui, sans-serif',
   rounded: 'ui-rounded, "Nunito", system-ui, sans-serif',
   hand: '"Patrick Hand", system-ui, sans-serif',
   feature: '"Fraunces", "Lexend", serif',
@@ -130,14 +138,19 @@ export const fonts = {
 /** Chuyển động (Plan 2 §3.5). */
 export const motion = { fast: '120ms', base: '200ms' } as const;
 
-/** Bóng chỉ cho lớp nổi, 2 mức (Plan 2 §2 mục 3, §3.4). */
+/** Bóng: `card` cho thẻ trên nền giấy (hướng `cfs`), 1 và 2 cho lớp nổi. */
 export const shadow = {
+  card: {
+    light:
+      '0 1px 0 rgb(60 40 10 / 0.05), 0 12px 26px -16px rgb(60 40 10 / 0.38)',
+    dark: '0 14px 28px -16px rgb(0 0 0 / 0.75)',
+  },
   1: {
-    light: '0 4px 12px rgb(18 18 20 / 0.10)',
+    light: '0 4px 12px rgb(60 40 10 / 0.12)',
     dark: '0 4px 12px rgb(0 0 0 / 0.45)',
   },
   2: {
-    light: '0 12px 32px rgb(18 18 20 / 0.16)',
+    light: '0 12px 32px rgb(60 40 10 / 0.18)',
     dark: '0 12px 32px rgb(0 0 0 / 0.60)',
   },
 } as const satisfies Record<string, Pair>;

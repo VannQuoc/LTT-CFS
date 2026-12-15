@@ -15,6 +15,20 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-15 19:40 +07:00 · claude · feat/web/cfs-redesign
+- **Task**: Chủ dự án báo app chưa giống bản mẫu (story avatar to, thô). Sửa theo số đo của bản mẫu.
+- **Đã làm**: avatar 28/40/56/96 px chữ nhỏ; story 66 px; tab vạch ngắn; thẻ bài, hàng thao tác lưới; bỏ ô gợi confession; tên màn trên thanh đầu cho Tôi/Tin nhắn/Thông báo; `BackBar` dùng chung, trang con đưa nút quay lại lên thanh đầu; soạn bài đưa thanh Huỷ/Gửi lên thanh đầu; Khám phá có ô tìm và nhóm hàng; thẻ campus, ô tìm, ô nhập bỏ viền; chip chọn nền mực. SHA 2bcde14.
+- **Kiểm tra**: `turbo run lint typecheck test --filter=@ltt/web` đạt; Playwright 18 trang × 390/1440 × sáng/tối: 0 lỗi JS, 0 tràn ngang; ảnh so sánh 6 màn gửi chủ dự án.
+- **Tiếp theo**: chờ chủ dự án chỉ màn còn lệch.
+
+## 2026-12-15 19:10 +07:00 · claude · feat/web/cfs-redesign
+- **Task**: Làm lại `apps/web` theo bản mẫu `cfs` của design lab. Chủ dự án hỏi vì sao v0.3.2 vẫn dùng giao diện cũ.
+- **Đã làm**: token giấy sổ/mực, xanh rêu khi tối, note theo bản mẫu, thêm `border-strong`, `pop`, `accent-soft`, `shadow-card`; nút mực `.btn-ink`, ô nhập bo 16 px, avatar pastel theo tên, wordmark tròn, nút + hai lớp, thanh trái có mục đang mở nổi; thẻ bài và confession theo bản mẫu; đăng nhập/đăng ký dạng thẻ; landing mới; hồ sơ có bìa mặc định, avatar 96 px; soạn bài. SHA cc56afb, 1efd78b, a3f0b2c, 2d9b21e. PR 57 (nháp).
+- **Kiểm tra**: `pnpm turbo run lint typecheck test --filter=@ltt/web --filter=@ltt/design-tokens` đạt; Playwright với dữ liệu thử: 20 trang × 390/1440 × sáng/tối, 0 lỗi JS, 0 tràn ngang.
+- **Quyết định**: bỏ quy tắc "khung phẳng, không bóng card" của Plan 2 §2, thay bằng bóng mềm theo bản mẫu (ghi ở `docs/frontend/visual-language.md` §2).
+- **Tiếp theo**: mục Tôi đủ như bản mẫu, lịch học trên bảng tin, tin nhắn, Khám phá con. Chạy: `NEXT_PUBLIC_LTT_FIXTURES=1 npx next dev -p 3100` trong `apps/web`.
+- **Rủi ro**: chưa có Google đăng nhập, Lưu bút, Radio, XP ở backend nên các phần đó chưa có trên app.
+
 ## 2026-12-15 00:20 +07:00 · claude · claude/project-thread-touma6
 - **Task**: Nén video story trên trình duyệt sau khi backend bỏ FFmpeg (D-073).
 - **Đã làm**: thêm `mediabunny` 1.66.7 (chủ dự án duyệt); `features/stories/video.ts` nén bằng WebCodecs, `video-plan.ts` tính kích thước, fps, bitrate; composer nén ngay khi chọn, hiện tiến độ, tải poster rồi video, gửi `posterMediaId`; trình xem dùng `posterUrl`; client đọc `story-video-options`; dữ liệu thử giữ tệp đã tải để xem lại; D-074.
@@ -226,16 +240,3 @@
 - **Kiểm tra**: Turbo 19/19 với pnpm 10.32.1 từ cache, PostgreSQL 18.4 tích hợp Identity 35/35, ACL và áp lại durable giữ vị trí ACK trên NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack tĩnh, kit, ai-docs và ShellCheck đạt. Unit service-kit 32/32. Docker gặp EPERM, Python 18/19 vì lỗi `ssh-keygen`.
 - **Quyết định**: D-042 bổ sung B2 COMPLIANCE, 120 ngày mặc định. Tra API `@aws-sdk/client-s3` bằng Context7 và ghim bản stable `3.1185.0` theo npm registry. Context7 trả tài liệu hiện hành vì chưa có chỉ mục riêng cho phiên bản này. Đối chiếu tài liệu API S3 của Backblaze về đường dẫn và Object Lock.
 - **Tiếp theo**: Review, kiểm Swarm trên CI, cấp kho B2 và chạy diễn tập thật. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ trực tiếp.
-
-## 2026-12-05 04:11 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T11.15b xoá tài khoản xuyên service.
-- **Đã làm**: Migration và consumer Content, Community, Identity. Báo hoàn tất qua outbox, phát lại có giới hạn, ACL JetStream, script `apply-nats` và runbook. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo 32/32, PostgreSQL 18.4 đạt 105/105, ma trận ACL và áp lại consumer giữ vị trí ACK đạt với NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack, ShellCheck và kit đạt. Docker gặp EPERM, Python đạt 18/19 do lỗi công cụ ký SSH.
-- **Quyết định**: D-043 ghi UUID nil, thứ tự chuyển chủ, giữ kiểm toán, danh sách service báo hoàn tất và cách cập nhật ACL.
-- **Tiếp theo**: Review T11.15b, chạy Docker/Swarm trên CI và thực hiện T11.15c sau khi duyệt đầu vào B2. Script bàn giao gặp `spawnSync git EPERM`, đã ghi bộ nhớ thủ công.
-
-## 2026-12-05 03:52 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: Sửa ba nhận xét review T11.15a.
-- **Đã làm**: Cho phép đặt lại mật khẩu khi chờ xoá, giới hạn giao dịch của job ở hai lần kích thước lô, thêm test hồi quy và cập nhật D-042 cùng tài liệu API. Thay đổi chưa commit trên `8812f10`.
-- **Kiểm tra**: Turbo lint, typecheck, test và build đạt 24/24 với bộ lọc Identity và các phụ thuộc, Gateway, Contracts. Identity unit đạt 30/30, tích hợp đạt 33/33 trên PostgreSQL 18.4 cục bộ với fixture thay phần khởi động Docker. Dùng pnpm 10.32.1 từ cache vì npx gặp EPERM. Kiểm tra định dạng bộ nhớ đạt.
-- **Tiếp theo**: Review bản sửa T11.15a. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ bằng lệnh trực tiếp.

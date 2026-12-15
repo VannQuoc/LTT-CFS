@@ -1,50 +1,60 @@
-import { ArrowLeftIcon, MaskHappyIcon } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
 import { useLocalFixtures } from '@/shared/config/env';
 import { ProgressLink } from '@/shared/ui/progress-link';
-import { PublicHeader } from '@/shared/ui/public-header';
 
+const copy = {
+  login: { title: 'Chào mừng trở lại', lead: 'Đăng nhập để vào trường mình.' },
+  register: {
+    title: 'Vào trường mình',
+    lead: 'Tạo tài khoản cho học sinh và cựu học sinh Lý Tự Trọng.',
+  },
+} as const;
+
+/**
+ * Khung đăng nhập và đăng ký theo bản mẫu `cfs` (màn `auth`): một thẻ giữa màn,
+ * dấu LTT, công tắc hai mục chuyển giữa đăng nhập và đăng ký.
+ */
 export function AuthShell({
-  title,
+  mode,
   children,
   footer,
 }: {
-  title: string;
+  mode: 'login' | 'register';
   children: ReactNode;
   footer?: ReactNode;
 }) {
   return (
-    <>
-      <PublicHeader />
-      <main className="auth-layout">
-        <aside className="auth-aside">
-          <p className="school-name">THPT Lý Tự Trọng</p>
-          <p className="auth-aside-title">
-            Chuyện tụi mình
-            <br />
-            sau giờ tan học.
-          </p>
-          <p>
-            <MaskHappyIcon size={24} aria-hidden="true" /> Bạn có thể gửi
-            confession mà không hiện tên.
-          </p>
-        </aside>
-        <section className="auth-panel" aria-labelledby="auth-title">
-          <ProgressLink className="quiet-link auth-back" href="/">
-            <ArrowLeftIcon size={16} aria-hidden="true" /> Trang chủ
+    <main className="auth-layout">
+      <section className="auth-panel" aria-labelledby="auth-title">
+        <ProgressLink href="/" className="auth-mark" aria-label="Trang chủ">
+          LTT
+        </ProgressLink>
+        <h1 id="auth-title">{copy[mode].title}</h1>
+        <p className="auth-lead">{copy[mode].lead}</p>
+        <nav className="auth-switch" aria-label="Chọn đăng nhập hoặc đăng ký">
+          <ProgressLink
+            href="/login"
+            aria-current={mode === 'login' ? 'page' : undefined}
+          >
+            Đăng nhập
           </ProgressLink>
-          <h1 id="auth-title">{title}</h1>
-          {useLocalFixtures && (
-            <p className="fixture-banner">
-              Dữ liệu thử. Dùng ban@example.test hoặc admin@example.test với mật
-              khẩu thử hợp lệ.
-            </p>
-          )}
-          {children}
-          {footer && <footer className="auth-footer">{footer}</footer>}
-        </section>
-      </main>
-    </>
+          <ProgressLink
+            href="/register"
+            aria-current={mode === 'register' ? 'page' : undefined}
+          >
+            Đăng ký
+          </ProgressLink>
+        </nav>
+        {useLocalFixtures && (
+          <p className="fixture-banner">
+            Dữ liệu thử. Dùng ban@example.test hoặc admin@example.test với mật
+            khẩu thử hợp lệ.
+          </p>
+        )}
+        {children}
+        {footer && <footer className="auth-footer">{footer}</footer>}
+      </section>
+    </main>
   );
 }
 

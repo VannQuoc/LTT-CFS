@@ -1,10 +1,12 @@
 'use client';
 
-import { PencilSimpleLineIcon } from '@phosphor-icons/react';
+import { HashIcon, PencilSimpleLineIcon } from '@phosphor-icons/react';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { p1Client } from '@/features/auth';
 import type { PostItem } from '@/shared/api/p1-client';
+import { useMyProfile } from '@/features/profile';
 import { StoryStrip } from '@/features/stories';
 import { Button } from '@/shared/ui';
 import { PostList } from './post-list';
@@ -17,6 +19,38 @@ type Tab = (typeof tabs)[number]['id'];
 
 const onlyConfessions = (item: PostItem) => item.anonymous;
 
+/**
+ * Hashtag đang được nhắc trong trường, cuộn ngang dưới story. Chỉ hiện khi chưa có
+ * cột phải (dưới 1280 px); cột phải đã có cùng danh sách.
+ */
+function TrendingStrip() {
+  const profile = useMyProfile();
+  const schoolId = profile.data?.schoolId ?? null;
+  const trending = useQuery({
+    queryKey: ['hashtags', 'trending', schoolId],
+    queryFn: ({ signal }) => p1Client.trendingHashtags(schoolId!, signal),
+    enabled: schoolId !== null,
+    staleTime: 5 * 60_000,
+  });
+  const tags = trending.data ?? [];
+  if (tags.length === 0) return null;
+  return (
+    <nav className="trend-strip" aria-label="Đang được nhắc tới">
+      <span className="trend-strip-label">Đang được nhắc</span>
+      <ol>
+        {tags.slice(0, 8).map((tag) => (
+          <li key={tag.key}>
+            <Link href={'/tag/' + encodeURIComponent(tag.key)} className="chip">
+              <HashIcon size={14} aria-hidden="true" />
+              {tag.display}
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 export function Feed() {
   const params = useSearchParams();
   const tab: Tab =
@@ -28,10 +62,7 @@ export function Feed() {
         Trang chủ
       </h1>
       <StoryStrip />
-      <Link href="/compose?type=confession" className="note-prompt">
-        <span>Có điều gì muốn nói mà chưa dám?</span>
-        <PencilSimpleLineIcon size={20} aria-hidden="true" />
-      </Link>
+      <TrendingStrip />
       <nav className="tabs" aria-label="Lọc bảng tin">
         {tabs.map((item) => (
           <Link
@@ -45,6 +76,13 @@ export function Feed() {
           </Link>
         ))}
       </nav>
+      {tab === 'confessions' && (
+        <Link href="/compose?type=confession" className="note-prompt">
+          <span className="note-tape" aria-hidden="true" />
+          <span>Có điều gì muốn nói mà chưa dám?</span>
+          <PencilSimpleLineIcon size={22} aria-hidden="true" />
+        </Link>
+      )}
       <PostList
         queryKey={['posts', 'feed']}
         fetchPage={p1Client.feed}

@@ -37,6 +37,7 @@ export function ShareButton({
   label = 'Chia sẻ',
   className = 'action-btn',
   children,
+  labelled = false,
 }: {
   path: string;
   title: string;
@@ -44,6 +45,8 @@ export function ShareButton({
   label?: string;
   className?: string;
   children?: React.ReactNode;
+  /** Giữ `label` làm tên của nút dù có children (children chỉ để trang trí). */
+  labelled?: boolean;
 }) {
   async function share() {
     const pending = makeLink(path, target);
@@ -96,7 +99,7 @@ export function ShareButton({
     <button
       type="button"
       className={className}
-      aria-label={children ? undefined : label}
+      aria-label={children && !labelled ? undefined : label}
       onClick={() => void share()}
     >
       <ShareFatIcon size={20} aria-hidden="true" />

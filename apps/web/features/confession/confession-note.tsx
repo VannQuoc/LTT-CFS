@@ -1,4 +1,5 @@
 import { confessionColorFor } from '@ltt/design-tokens';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
 import { RichText } from '@/shared/ui/rich-text';
 
@@ -48,10 +49,22 @@ export function ConfessionNote({
     >
       <span className="note-tape" aria-hidden="true" />
       <header className="note-heading">
-        <Heading className="note-title">
-          {number === undefined ? 'Confession' : '#CFS ' + number}
-        </Heading>
-        {meta && <span className="note-meta">{meta}</span>}
+        {/* Dấu bút chì thay avatar: confession không có người viết hiển thị. */}
+        <span className="note-mark" aria-hidden="true">
+          <PencilSimpleIcon size={16} weight="bold" />
+        </span>
+        <span className="note-who">
+          <Heading className="note-title">
+            {number === undefined ? (
+              'Confession'
+            ) : (
+              <>
+                Confession <span className="note-number">#{number}</span>
+              </>
+            )}
+          </Heading>
+          {meta && <span className="note-meta">{meta}</span>}
+        </span>
         {menu && <span className="note-menu">{menu}</span>}
       </header>
       <RichText

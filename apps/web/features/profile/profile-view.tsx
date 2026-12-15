@@ -1,8 +1,9 @@
 'use client';
 
-import { PencilSimpleIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { p1Client } from '@/features/auth';
 import { ShareButton } from '@/features/engagement';
 import { PostList } from '@/features/feed';
@@ -32,7 +33,7 @@ function ProfileSkeleton() {
   );
 }
 
-/** Ảnh bìa (nếu có) và avatar đè lên mép dưới, kiểu hồ sơ Discord. */
+/** Ảnh bìa và avatar lớn đè lên mép dưới, kiểu hồ sơ Discord (màn `profile` của bản mẫu). */
 function ProfileHero({
   name,
   avatarId,
@@ -45,20 +46,20 @@ function ProfileHero({
   const avatar = useMediaImage(avatarId, 320);
   const banner = useMediaImage(bannerId, 1080);
   return (
-    <div className="profile-hero" data-banner={bannerId ? '' : undefined}>
-      {bannerId && (
-        <div className="profile-banner">
-          {banner && <img src={banner} alt="" />}
-        </div>
-      )}
+    <div className="profile-hero" data-banner="">
+      {/* Chưa có ảnh bìa thì dùng nền màu giấy note mặc định như bản mẫu. */}
+      <div className="profile-banner" data-default={bannerId ? undefined : ''}>
+        {banner && <img src={banner} alt="" />}
+      </div>
       <span className="profile-avatar-ring">
-        <Avatar size="lg" name={name} src={avatar} />
+        <Avatar size="xl" name={name} src={avatar} />
       </span>
     </div>
   );
 }
 
 export function ProfileView({ handle }: { handle: string }) {
+  const router = useRouter();
   const me = useMyProfile();
   const profile = useQuery({
     queryKey: ['profile', 'handle', handle],
@@ -111,6 +112,22 @@ export function ProfileView({ handle }: { handle: string }) {
   const typeLabel = typeLabels[data.type];
   return (
     <main className="page" aria-labelledby="profile-name">
+      <div className="page-bar">
+        <button
+          type="button"
+          className="icon-control"
+          aria-label="Quay lại"
+          onClick={() =>
+            window.history.length > 1 ? router.back() : router.push('/feed')
+          }
+        >
+          <ArrowLeftIcon size={22} aria-hidden="true" />
+        </button>
+        <p className="page-bar-title" aria-hidden="true">
+          <span className="page-bar-kicker">Trang cá nhân</span>
+          {data.displayName}
+        </p>
+      </div>
       <section className="profile-header">
         <ProfileHero
           name={data.displayName}

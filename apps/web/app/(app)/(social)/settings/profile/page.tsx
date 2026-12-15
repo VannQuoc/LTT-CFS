@@ -1,16 +1,13 @@
 import type { Metadata } from 'next';
 import { ProfileForm } from '@/features/profile';
+import { BackBar } from '@/shared/ui/back-bar';
 
 export const metadata: Metadata = { title: 'Sửa hồ sơ' };
 
 export default function ProfileSettingsPage() {
   return (
     <main className="page" aria-labelledby="profile-settings-title">
-      <div className="page-bar">
-        <h1 id="profile-settings-title" className="page-title">
-          Sửa hồ sơ
-        </h1>
-      </div>
+      <BackBar id="profile-settings-title" kicker="Tôi" title="Sửa hồ sơ" />
       <ProfileForm />
     </main>
   );

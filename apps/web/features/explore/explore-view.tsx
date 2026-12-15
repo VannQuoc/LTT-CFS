@@ -2,6 +2,7 @@
 
 import {
   BookmarkSimpleIcon,
+  CaretRightIcon,
   ChalkboardTeacherIcon,
   ForkKnifeIcon,
   HashIcon,
@@ -15,36 +16,50 @@ import { p1Client } from '@/features/auth';
 import { useMyProfile } from '@/features/profile';
 import { Skeleton } from '@/shared/ui';
 
-const tiles: { href: string; label: string; hint: string; icon: Icon }[] = [
+type Tile = { href: string; label: string; hint: string; icon: Icon };
+
+const groups: { title: string; icon: Icon; tiles: Tile[] }[] = [
   {
-    href: '/teachers',
-    label: 'Thầy cô',
-    hint: 'Đánh giá cách dạy, có thể ẩn danh',
+    title: 'Học tập',
     icon: ChalkboardTeacherIcon,
+    tiles: [
+      {
+        href: '/teachers',
+        label: 'Đánh giá thầy cô',
+        hint: 'Cách dạy, cách chấm, có thể ẩn danh',
+        icon: ChalkboardTeacherIcon,
+      },
+    ],
   },
   {
-    href: '/food',
-    label: 'Ăn gì quanh trường',
-    hint: 'Quán, giá, giờ mở cửa',
+    title: 'Ăn uống & quanh trường',
     icon: ForkKnifeIcon,
+    tiles: [
+      {
+        href: '/food',
+        label: 'Ăn gì quanh trường',
+        hint: 'Quán, giá, giờ mở cửa',
+        icon: ForkKnifeIcon,
+      },
+    ],
   },
   {
-    href: '/lists',
-    label: 'Danh sách của tôi',
-    hint: 'Thầy cô, quán, ghim đã lưu',
+    title: 'Của bạn',
     icon: ListBulletsIcon,
-  },
-  {
-    href: '/search',
-    label: 'Tìm kiếm',
-    hint: 'Người, bài viết, hashtag',
-    icon: MagnifyingGlassIcon,
-  },
-  {
-    href: '/saved',
-    label: 'Đã lưu',
-    hint: 'Bài bạn muốn đọc lại',
-    icon: BookmarkSimpleIcon,
+    tiles: [
+      {
+        href: '/lists',
+        label: 'Danh sách của tôi',
+        hint: 'Thầy cô, quán, ghim đã lưu',
+        icon: ListBulletsIcon,
+      },
+      {
+        href: '/saved',
+        label: 'Đã lưu',
+        hint: 'Bài bạn muốn đọc lại',
+        icon: BookmarkSimpleIcon,
+      },
+    ],
   },
 ];
 
@@ -69,21 +84,43 @@ export function ExploreView() {
           Khám phá
         </h1>
       </div>
-      <ul className="tile-grid">
-        {tiles.map(({ href, label, hint, icon: TileIcon }) => (
-          <li key={href}>
-            <Link href={href} className="tile">
-              <span className="shortcut-icon">
-                <TileIcon size={22} aria-hidden="true" />
-              </span>
-              <strong>{label}</strong>
-              <span>{hint}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <Link href="/search" className="search-entry">
+        <MagnifyingGlassIcon size={20} aria-hidden="true" />
+        <span>Tìm bài, bạn bè, quán, thầy cô…</span>
+      </Link>
+      {groups.map((group) => (
+        <section key={group.title} className="explore-group">
+          <h2 className="explore-group-title">
+            <group.icon size={18} aria-hidden="true" />
+            {group.title}
+          </h2>
+          <ul className="tile-grid">
+            {group.tiles.map(({ href, label, hint, icon: TileIcon }) => (
+              <li key={href}>
+                <Link href={href} className="tile">
+                  <span className="shortcut-icon">
+                    <TileIcon size={22} aria-hidden="true" />
+                  </span>
+                  <span className="tile-text">
+                    <strong>{label}</strong>
+                    <span>{hint}</span>
+                  </span>
+                  <CaretRightIcon
+                    size={18}
+                    className="tile-chev"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
-      <h2 className="section-title">Hashtag tuần này</h2>
+      <h2 className="explore-group-title">
+        <HashIcon size={18} aria-hidden="true" />
+        Hashtag tuần này
+      </h2>
       {schoolId === null ? (
         <p className="aside-muted">
           Khai báo trường trong{' '}

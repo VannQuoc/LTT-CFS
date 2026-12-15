@@ -4,7 +4,7 @@ import { Fraunces, Lexend, Nunito, Patrick_Hand } from 'next/font/google';
 // Trình duyệt chỉ tải họ chữ đang áp dụng cho nội dung.
 export const lexend = Lexend({
   subsets: ['latin', 'vietnamese'],
-  weight: ['500', '600', '700'],
+  weight: ['400', '500', '600', '700'],
   display: 'swap',
   preload: false,
   variable: '--font-lexend',

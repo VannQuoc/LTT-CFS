@@ -19,6 +19,18 @@
 > - **Cập nhật**: 2026-12-02 14:30 +07:00
 > ```
 
+
+## feat/web/cfs-redesign
+- **Issue**: PR 57 (chủ dự án yêu cầu trong thread, không có issue riêng)
+- **Agent**: claude
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Giao diện `apps/web` khớp bản mẫu `prototypes/design-lab/concepts/cfs`.
+- **Tiêu chí xong**: mỗi màn có trong app đặt cạnh bản mẫu ở 390 px không lệch cỡ, bố cục, màu; 0 lỗi JS, 0 tràn ngang ở 390/1440 sáng/tối; lint, typecheck, test đạt.
+- **Đã xong**: token và khung (cc56afb), thẻ bài, đăng nhập, landing (1efd78b), hồ sơ, soạn bài (a3f0b2c), khớp số đo story, avatar, tab, thanh đầu, Khám phá, thẻ campus (2bcde14).
+- **Còn lại**: chờ chủ dự án chỉ màn còn lệch; màn tin nhắn, chi tiết thầy cô/quán, sửa hồ sơ chưa so kỹ; lịch học, tab Đang theo dõi, XP chờ backend.
+- **Lệnh tiếp tục**: trong `apps/web`: `NEXT_PUBLIC_LTT_FIXTURES=1 npx next dev -p 3100`; so sánh bằng `.playwright-mcp/shot.js` (bản mẫu chạy ở cổng 4600).
+- **Cập nhật**: 2026-12-15 19:40 +07:00
+
 ## claude/project-thread-1qmgm0
 - **Issue**: Yêu cầu của chủ dự án ngày 12/12/2026 (tiếp sau PR #44 đã merge): màn hàng đợi kiểm duyệt cho mod. Chưa có issue riêng.
 - **Agent**: claude

@@ -1,5 +1,6 @@
 /* Khung app hướng `cfs` (docs/frontend/navigation.md, visual-language.md).
-   Chỉ dùng token; khung phẳng, viền 1 px; bóng chỉ cho lớp nổi (Plan 2 §2). */
+   Chỉ dùng token. Nền giấy sổ, thẻ trắng ngà có bóng mềm `--shadow-card` như bản mẫu design lab
+   (`prototypes/design-lab/concepts/cfs`), chủ dự án chốt hướng này ngày 15/12/2026. */
 
 .skip-link {
   position: fixed;
@@ -29,10 +30,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 56px;
+  min-height: 58px;
   padding: var(--space-4) var(--space-8) var(--space-4) var(--space-16);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg);
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  backdrop-filter: blur(14px);
 }
 
 .app-nav {
@@ -45,7 +46,8 @@
   padding: var(--space-4) var(--space-4)
     calc(var(--space-4) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
-  background: var(--color-bg);
+  background: color-mix(in srgb, var(--color-bg-elevated) 94%, transparent);
+  backdrop-filter: blur(16px);
 }
 
 .app-nav .app-nav-brand,
@@ -64,7 +66,7 @@
   min-height: 52px;
   border-radius: var(--radius-md);
   color: var(--color-fg-muted);
-  font: 500 var(--text-12) / 1.2 var(--font-heading);
+  font: 500 10.5px / 1.2 var(--font-heading);
 }
 
 .nav-link:hover {
@@ -76,7 +78,7 @@
 }
 
 .nav-link[aria-current='page'] .nav-label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .nav-create .nav-label {
@@ -90,16 +92,55 @@
 .nav-create-mark {
   display: grid;
   place-items: center;
-  inline-size: 52px;
-  block-size: 36px;
-  border-radius: var(--radius-md);
+  inline-size: 50px;
+  block-size: 32px;
+  border-radius: 10px;
   background: var(--color-fg);
   color: var(--color-bg);
+  /* Hai lớp màu lệch hai bên như nút + của bản mẫu. */
+  box-shadow:
+    -4px 0 0 var(--color-accent),
+    4px 0 0 var(--color-pop);
   transition: transform var(--duration-fast);
 }
 
 .nav-create:active .nav-create-mark {
   transform: scale(0.94);
+}
+
+/* Nút chính: nền mực, bóng lệch màu nhấn; nhấn thì lún xuống (shared/ui/button.tsx). */
+.btn-ink {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  box-shadow: 3px 3px 0 var(--color-accent);
+}
+
+.btn-ink:not(:disabled):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--color-accent);
+}
+
+.btn-ink:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--color-accent);
+}
+
+/* Avatar chữ: nền pastel theo sắc độ của tên (shared/ui/avatar.tsx). */
+.avatar-tint {
+  background: hsl(var(--av-h) 70% 86%);
+  color: hsl(var(--av-h) 45% 25%);
+}
+
+:root[data-theme='dark'] .avatar-tint {
+  background: hsl(var(--av-h) 25% 30%);
+  color: hsl(var(--av-h) 70% 88%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .avatar-tint {
+    background: hsl(var(--av-h) 25% 30%);
+    color: hsl(var(--av-h) 70% 88%);
+  }
 }
 
 .app-main {
@@ -146,8 +187,23 @@
 }
 
 .page-bar-title {
+  display: flex;
   flex: 1;
-  font-size: var(--text-17);
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  font: 600 18px / 1.25 var(--font-heading);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-bar-kicker {
+  color: var(--color-fg-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.1;
 }
 
 .page-title {
@@ -160,9 +216,95 @@
   font-size: var(--text-13);
 }
 
+/* Nhãn mục nhỏ, chữ nhạt như `.sec-t` của bản mẫu. */
 .section-title {
-  margin-top: var(--space-8);
-  font-size: var(--text-17);
+  margin: var(--space-4) 2px calc(var(--space-8) * -1);
+  color: var(--color-fg-muted);
+  font: 600 14px / 1.3 var(--font-heading);
+}
+
+.app-topbar-title {
+  font: 600 18px / 1.25 var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+/* Màn có tên trên thanh đầu: tiêu đề trong trang chỉ còn cho trình đọc màn hình,
+   nút của thanh tiêu đề (chế độ tối, đánh dấu đã đọc) nằm trên thanh đầu. */
+@media (max-width: 1023.98px) {
+  .page-bar:has(> .page-title) {
+    position: fixed;
+    z-index: 11;
+    top: 0;
+    right: 100px;
+    min-height: 58px;
+  }
+
+  /* Trang con: nút quay lại và tên trang thay wordmark trên thanh đầu (`.top.sub`). */
+  .page-bar:has(> .page-bar-title) {
+    position: fixed;
+    z-index: 11;
+    top: 0;
+    right: 0;
+    left: 0;
+    min-height: 58px;
+    padding-inline: 6px 12px;
+  }
+
+  .app-shell:has(.page-bar-title) .app-topbar > *,
+  .app-shell:has(.compose-bar) .app-topbar > * {
+    visibility: hidden;
+  }
+
+  /* Soạn bài: thanh Huỷ / loại bài / Đăng nằm ở chỗ thanh đầu như bản mẫu. */
+  .compose-bar {
+    position: fixed;
+    z-index: 11;
+    top: 0;
+    right: 0;
+    left: 0;
+    min-height: 58px;
+    padding-inline: 6px 12px;
+  }
+
+  .page-bar > .page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Ô tìm kiếm đầu trang Khám phá. */
+.search-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding-inline: 14px;
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
+  color: var(--color-fg-muted);
+}
+
+.explore-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.explore-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+  font: 600 var(--text-15) / 1.3 var(--font-heading);
+}
+
+.explore-group-title svg {
+  color: var(--color-fg-muted);
 }
 
 .rich-link {
@@ -176,58 +318,246 @@
 }
 
 /* Lối vào confession và tab */
+/* Lời mời viết confession ở tab Confession (`.cfs-prompt` của bản mẫu). */
 .note-prompt {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-12);
-  min-height: 64px;
-  margin-top: var(--space-8);
-  padding: var(--space-16) var(--space-20);
-  border-radius: var(--radius-card);
+  margin-top: var(--space-4);
+  padding: 18px var(--space-16) 14px;
+  border-radius: 6px var(--radius-card) var(--radius-card) var(--radius-card);
   background: var(--color-cfs-5);
   color: var(--color-cfs-5-fg);
-  font: 400 var(--text-20) / 1.3 var(--font-hand);
+  box-shadow: var(--shadow-card);
+  font: 400 1.3125rem / 1.3 var(--font-hand);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .note-prompt {
+    rotate: -0.8deg;
+    transition: rotate 300ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .note-prompt:hover {
+    rotate: 0deg;
+  }
+}
+
+/* Hashtag đang được nhắc, cuộn ngang dưới story (cột phải thay thế từ 1280 px). */
+.trend-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-inline: calc(var(--space-16) * -1);
+  padding-inline: var(--space-16);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.trend-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.trend-strip-label {
+  flex: none;
+  color: var(--color-fg-muted);
+  font-size: 12.5px;
+}
+
+.trend-strip ol {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.trend-strip .chip {
+  min-height: 32px;
+  padding-inline: 11px;
+  font-size: 13px;
+}
+
+@media (min-width: 1280px) {
+  .trend-strip {
+    display: none;
+  }
+}
+
+/* Dòng tóm tắt cảm xúc và bình luận (`.sumrow` của bản mẫu). */
+.sum-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: 4px 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 12.5px;
+}
+
+.sum-row + .actions-row {
+  border-top: 0;
+}
+
+.sum-reactions,
+.sum-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.8;
+}
+
+.post-card .sum-reactions,
+.post-card .sum-comments {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+
+.sum-comments:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rx-stack {
+  display: inline-flex;
+}
+
+.rx-stack span {
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-elevated);
+  box-shadow: 0 0 0 2px var(--color-bg-elevated);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.rx-stack span + span {
+  margin-inline-start: -6px;
+}
+
+/* Nút thao tác: màn hẹp hiện số, rộng hơn hiện chữ vì số đã ở dòng tóm tắt. */
+.act-label {
+  display: none;
+  white-space: nowrap;
+}
+
+@media (min-width: 480px) {
+  .actions-row .act-count {
+    display: none;
+  }
+
+  .actions-row .act-label {
+    display: inline;
+  }
+}
+
+/* Bài vừa tải dán lên bảng như tờ note (`@keyframes stick` của bản mẫu), chỉ vài bài đầu. */
+@media (prefers-reduced-motion: no-preference) {
+  .post-list > :is(.post-card, .confession-note):nth-child(-n + 5) {
+    animation: card-stick 600ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  .post-list > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .post-list > :nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  .post-list > :nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  .post-list > :nth-child(5) {
+    animation-delay: 240ms;
+  }
+}
+
+@keyframes card-stick {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(1.04);
+  }
+}
+
+/* Tab chia đều, vạch chọn ngắn 36 px ở giữa như `.ftabs` của bản mẫu. */
 .tabs {
   display: flex;
-  gap: var(--space-4);
+  gap: 20px;
+  padding-inline: 2px;
   border-bottom: 1px solid var(--color-border);
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: var(--space-4);
   min-height: 44px;
-  padding-inline: var(--space-12);
-  border-bottom: 2px solid transparent;
   color: var(--color-fg-muted);
-  font: 600 var(--text-15) / 1 var(--font-heading);
+  font: 600 14.5px / 1 var(--font-heading);
   white-space: nowrap;
+  transition: color var(--duration-base);
 }
 
 .tab[aria-current='page'] {
-  border-bottom-color: var(--color-fg);
   color: var(--color-fg);
+}
+
+.tab[aria-current='page']::after {
+  position: absolute;
+  inset: auto 0 0;
+  block-size: 3px;
+  border-radius: 3px;
+  background: var(--color-fg);
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab[aria-current='page']::after {
+    animation: tab-grow 350ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+}
+
+@keyframes tab-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .tab[aria-current='page']::after {
+    inset: auto 30% 0;
+  }
 }
 
 /* Danh sách bài */
 .post-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-16);
+  gap: var(--space-12);
 }
 
 .post-skeleton {
   display: flex;
   gap: var(--space-12);
   padding: var(--space-16);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .list-more,
@@ -241,30 +571,49 @@
 
 /* Bài có tên */
 .post-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-12);
-  padding: var(--space-16) var(--space-16) var(--space-8);
-  border: 1px solid var(--color-border);
+  display: block;
+  padding: 14px var(--space-16) 6px;
   border-radius: var(--radius-card);
-  background: var(--color-bg);
-}
-
-.card-main {
-  min-width: 0;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .card-heading,
 .note-heading {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--space-8);
+  column-gap: 10px;
   min-height: 24px;
 }
 
+.card-who,
+.note-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.note-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+
+.note-number {
+  font-family: var(--font-hand);
+  font-size: var(--text-15);
+  font-weight: 400;
+}
+
 .card-author {
-  font: 600 var(--text-15) / 1.3 var(--font-heading);
+  font: 700 14.5px / 1.3 var(--font-heading);
 }
 
 .card-meta,
@@ -273,13 +622,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8);
-  font-size: var(--text-13);
+  font-size: 12.5px;
   opacity: 0.8;
 }
 
 .card-meta {
   color: var(--color-fg-muted);
   opacity: 1;
+}
+
+.meta-topic {
+  font-weight: 600;
+}
+
+.meta-topic::after {
+  margin-inline-start: var(--space-8);
+  content: '·';
 }
 
 .meta-audience,
@@ -291,25 +649,36 @@
 
 .card-menu,
 .note-menu {
-  margin-inline-start: auto;
+  /* Vùng chạm vẫn 44 px nhưng không đẩy cao đầu thẻ (nút … 32 px của bản mẫu). */
+  margin-block: -6px;
+  margin-inline: auto -8px;
+}
+
+/* Thân bài cách đầu thẻ 10 px, cách dòng tóm tắt 8 px như `.txt` của bản mẫu. */
+.card-body,
+.note-body {
+  margin: 10px 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .card-body {
-  margin-top: var(--space-4);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  font-size: var(--text-15);
+  line-height: 1.55;
+}
+
+.post-list > .confession-note {
+  margin-top: 0;
 }
 
 /* Confession giấy note (F03, visual-language §4) */
 .confession-note {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+  display: block;
   margin-top: var(--space-8);
-  padding: var(--space-20) var(--space-20) var(--space-8);
-  border-radius: var(--radius-card);
-  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  padding: 18px var(--space-16) 6px;
+  border-radius: 6px var(--radius-card) var(--radius-card) var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -329,17 +698,20 @@
   block-size: 20px;
   translate: -50% 0;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  background: color-mix(in srgb, var(--color-bg-elevated) 60%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
 .note-title {
-  font: 600 var(--text-13) / 1.3 var(--font-heading);
-  letter-spacing: 0.02em;
+  font: 500 var(--text-13) / 1.3 var(--font-heading);
+}
+
+.note-title .note-number {
+  line-height: 1;
 }
 
 .note-body {
-  font: 400 var(--text-20) / 1.4 var(--font-hand);
+  font: 400 1.3125rem / 1.32 var(--font-hand);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -364,30 +736,48 @@
 }
 
 /* Hàng thao tác */
+/* Bốn thao tác dàn đều một hàng, có đường kẻ mảnh phía trên như bản mẫu. */
 .actions-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr auto;
   align-items: center;
-  gap: var(--space-4);
-  margin: var(--space-4) calc(var(--space-8) * -1) 0;
+  padding: 2px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.actions-row:not(:has(> :nth-child(4))) {
+  grid-template-columns: 1.3fr 1fr auto;
 }
 
 .actions-end {
   display: inline-flex;
-  margin-inline-start: auto;
+}
+
+/* Mỗi nút chiếm trọn cột của nó, chữ và biểu tượng ở giữa như `.acts` của bản mẫu. */
+.actions-row > * {
+  min-width: 0;
+}
+
+.reaction {
+  display: flex;
+}
+
+.reaction > .action-btn {
+  flex: 1;
 }
 
 .action-btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: 6px;
   min-width: 44px;
-  min-height: 44px;
+  min-height: 40px;
   justify-content: center;
   padding-inline: var(--space-8);
-  border-radius: var(--radius-full);
+  border-radius: 12px;
   color: var(--color-fg-muted);
-  font-size: var(--text-13);
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   touch-action: manipulation;
   user-select: none;
   -webkit-touch-callout: none;
@@ -476,11 +866,10 @@
   inset: calc(100% + var(--space-4)) 0 auto auto;
   min-width: 180px;
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-elevated);
   color: var(--color-fg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 
 .item-menu-popover button {
@@ -491,6 +880,10 @@
   gap: var(--space-8);
   padding-inline: var(--space-8);
   border-radius: var(--radius-sm);
+  color: var(--color-fg);
+}
+
+.item-menu-popover button.is-danger {
   color: var(--color-danger);
 }
 
@@ -544,9 +937,10 @@
   gap: var(--space-12);
   min-height: 64px;
   padding: var(--space-12);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   text-align: left;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .sheet-option:hover {
@@ -575,7 +969,6 @@
 
 .sheet-option-text span,
 .choice span span,
-.tile span:last-child,
 .me-card-text span,
 .manage-card span span,
 .person-row span span {
@@ -598,25 +991,29 @@
   gap: var(--space-8);
 }
 
+.compose-bar > button:first-child {
+  color: var(--color-fg-muted);
+}
+
 .segmented {
   display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius-full);
+  padding: 4px;
+  border-radius: 14px;
   background: var(--color-bg-subtle);
 }
 
 .segmented button {
   min-height: 38px;
   padding-inline: var(--space-16);
-  border-radius: var(--radius-full);
+  border-radius: 10px;
   color: var(--color-fg-muted);
   font: 600 var(--text-13) / 1 var(--font-heading);
 }
 
 .segmented button[aria-checked='true'] {
-  background: var(--color-bg);
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
-  box-shadow: 0 0 0 1px var(--color-border);
+  box-shadow: 0 2px 8px -2px rgb(60 40 10 / 0.25);
 }
 
 .compose-note {
@@ -626,9 +1023,16 @@
   gap: var(--space-8);
   margin-top: var(--space-8);
   padding: var(--space-24) var(--space-20) var(--space-12);
-  border-radius: var(--radius-card);
+  border-radius: 6px 22px 22px 22px;
   background: var(--color-cfs-1);
   color: var(--color-cfs-1-fg);
+  box-shadow: var(--shadow-card);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .compose-note {
+    rotate: -0.8deg;
+  }
 }
 
 .compose-note-label {
@@ -641,7 +1045,7 @@
   resize: vertical;
   background: transparent;
   color: inherit;
-  font: 400 var(--text-20) / 1.45 var(--font-hand);
+  font: 400 1.4375rem / 1.32 var(--font-hand);
 }
 
 .compose-note textarea::placeholder {
@@ -664,8 +1068,9 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-12);
   padding: var(--space-16);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .compose-post:focus-within {
@@ -715,9 +1120,10 @@
 .choice-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   overflow: hidden;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .choice {
@@ -783,7 +1189,7 @@
   flex-direction: column;
   gap: var(--space-8);
   padding: var(--space-12);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius-card);
 }
 
@@ -935,6 +1341,26 @@
   background: var(--color-bg-subtle);
 }
 
+.profile-hero .profile-banner {
+  margin: calc(var(--space-12) * -1) calc(var(--space-16) * -1) 0;
+  border-radius: 0;
+}
+
+.profile-banner[data-default] {
+  background:
+    radial-gradient(
+      circle at 20% 30%,
+      var(--color-cfs-6) 0 18%,
+      transparent 19%
+    ),
+    radial-gradient(
+      circle at 78% 60%,
+      var(--color-cfs-2) 0 14%,
+      transparent 15%
+    ),
+    linear-gradient(120deg, var(--color-cfs-4), var(--color-cfs-1));
+}
+
 .profile-banner img {
   width: 100%;
   height: 100%;
@@ -948,9 +1374,9 @@
 }
 
 .profile-hero[data-banner] .profile-avatar-ring {
-  margin-top: -32px;
-  margin-inline-start: var(--space-16);
-  border: 4px solid var(--color-bg);
+  margin-top: -48px;
+  margin-inline-start: var(--space-12);
+  border: 5px solid var(--color-bg);
 }
 
 .profile-images {
@@ -1012,7 +1438,8 @@
 }
 
 .profile-name {
-  font: 800 var(--text-28) / 1.2 var(--font-rounded);
+  font: 700 22px / 1.25 var(--font-heading);
+  letter-spacing: -0.02em;
 }
 
 .profile-handle {
@@ -1020,6 +1447,7 @@
   align-items: center;
   gap: var(--space-8);
   color: var(--color-fg-muted);
+  font-size: var(--text-13);
 }
 
 .profile-type {
@@ -1034,9 +1462,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Số liệu dàn đều một hàng, kẻ trên dưới như bản mẫu. */
 .profile-counts {
-  display: flex;
-  gap: var(--space-24);
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-self: stretch;
+  padding-block: var(--space-12);
+  border-block: 1px solid var(--color-border);
+  text-align: center;
 }
 
 .profile-counts div {
@@ -1046,7 +1480,7 @@
 
 .profile-counts dt {
   color: var(--color-fg-muted);
-  font-size: var(--text-13);
+  font-size: var(--text-12);
 }
 
 .profile-counts dd {
@@ -1072,9 +1506,9 @@
   place-items: center;
   inline-size: 36px;
   block-size: 36px;
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
 }
 
@@ -1089,8 +1523,9 @@
   align-items: center;
   gap: var(--space-12);
   padding: var(--space-16);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .me-card-text,
@@ -1102,12 +1537,22 @@
 }
 
 .me-card-text strong {
-  font: 700 var(--text-20) / 1.25 var(--font-heading);
+  font: 600 var(--text-17) / 1.3 var(--font-heading);
+}
+
+/* Mũi tên trong vòng tròn như nút chuyển acc của bản mẫu. */
+.me-card > svg {
+  box-sizing: content-box;
+  flex: none;
+  padding: 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
 }
 
 .manage-card {
   background: var(--color-fg);
   color: var(--color-bg);
+  box-shadow: 4px 4px 0 var(--color-accent);
 }
 
 .manage-card span span {
@@ -1128,11 +1573,54 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-8);
-  min-height: 88px;
   padding: var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  font: 600 var(--text-15) / 1.3 var(--font-heading);
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
+  font: 600 14px / 1.3 var(--font-heading);
+}
+
+/* Khám phá: mỗi lối vào là một hàng (`.xt` của bản mẫu). */
+.tile-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 560px) {
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.tile .shortcut-icon {
+  inline-size: 44px;
+  block-size: 44px;
+  flex: none;
+  border-radius: 13px;
+}
+
+.tile-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14.5px;
+}
+
+.tile-text span {
+  color: var(--color-fg-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.tile-chev {
+  flex: none;
+  color: var(--color-fg-muted);
 }
 
 .shortcut:hover,
@@ -1146,16 +1634,39 @@
 .shortcut-icon {
   display: grid;
   place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-subtle);
-  color: var(--color-accent-ink);
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 11px;
+  background: var(--color-cfs-4);
+  color: var(--color-cfs-4-fg);
+}
+
+/* Mỗi lối tắt một màu giấy note, xoay vòng như bản mẫu. */
+:where(.shortcut-grid, .tile-grid) > :nth-child(6n + 2) .shortcut-icon {
+  background: var(--color-cfs-5);
+  color: var(--color-cfs-5-fg);
+}
+:where(.shortcut-grid, .tile-grid) > :nth-child(6n + 3) .shortcut-icon {
+  background: var(--color-cfs-2);
+  color: var(--color-cfs-2-fg);
+}
+:where(.shortcut-grid, .tile-grid) > :nth-child(6n + 4) .shortcut-icon {
+  background: var(--color-cfs-1);
+  color: var(--color-cfs-1-fg);
+}
+:where(.shortcut-grid, .tile-grid) > :nth-child(6n + 5) .shortcut-icon {
+  background: var(--color-cfs-3);
+  color: var(--color-cfs-3-fg);
+}
+:where(.shortcut-grid, .tile-grid) > :nth-child(6n + 6) .shortcut-icon {
+  background: var(--color-cfs-6);
+  color: var(--color-cfs-6-fg);
 }
 
 .menu-group {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-radius: 18px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
@@ -1191,11 +1702,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: 40px;
-  padding-inline: var(--space-12);
-  border: 1px solid var(--color-border);
+  min-height: 36px;
+  padding-inline: 13px;
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius-full);
-  font-weight: 600;
+  background: var(--color-bg-elevated);
+  font-size: 13.5px;
+  white-space: nowrap;
+  font-weight: 500;
 }
 
 .chip-count,
@@ -1211,14 +1725,16 @@
   align-items: center;
   gap: var(--space-8);
   min-height: 48px;
-  padding-inline: var(--space-12) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-subtle);
+  padding-inline: 14px var(--space-4);
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .search-box:focus-within {
-  border-color: var(--color-accent);
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 2px var(--color-accent);
 }
 
 .search-box input {
@@ -1276,11 +1792,17 @@
 
 .field-textarea {
   min-height: 96px;
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-subtle);
+  padding: var(--space-12) 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
+}
+
+.field-textarea:focus {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
 
 .field-textarea[aria-invalid='true'] {
@@ -1302,8 +1824,9 @@
   flex-direction: column;
   gap: var(--space-8);
   padding: var(--space-16);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .aside-card h2 {
@@ -1366,10 +1889,12 @@
 
 /* 1024 px trở lên: thanh trái có chữ */
 /* Campus: thầy cô, quán ăn */
-.chip[aria-pressed='true'] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+/* Chip đang chọn nền mực như `.chip.on` của bản mẫu. */
+.chip[aria-pressed='true'],
+.chip[aria-checked='true'] {
+  border-color: var(--color-fg);
+  background: var(--color-fg);
+  color: var(--color-bg);
 }
 
 .filter-row {
@@ -1438,9 +1963,10 @@
   align-items: center;
   gap: var(--space-12);
   min-height: 64px;
-  padding: var(--space-12);
-  border: 1px solid var(--color-border);
+  padding: 14px var(--space-16);
   border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .item-row:hover {
@@ -1452,16 +1978,17 @@
   color: var(--color-fg-muted);
 }
 
+/* Ô chữ vuông bo góc như thẻ thầy cô và quán của bản mẫu. */
 .item-avatar {
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  border-radius: var(--radius-full);
-  background: var(--color-cfs-1);
-  color: var(--color-cfs-1-fg);
-  font: 700 var(--text-15) / 1 var(--font-heading);
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 14px;
+  background: var(--color-cfs-4);
+  color: var(--color-cfs-4-fg);
+  font: 600 var(--text-15) / 1 var(--font-heading);
 }
 
 .item-avatar.is-food {
@@ -1534,8 +2061,9 @@
   flex-direction: column;
   gap: var(--space-16);
   padding: var(--space-16);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .detail-head {
@@ -1619,8 +2147,9 @@
   flex-direction: column;
   gap: var(--space-8);
   padding: var(--space-12);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 
 .review-head {
@@ -1694,9 +2223,9 @@
 .field-input {
   min-height: 44px;
   padding-inline: var(--space-12);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
 }
 
@@ -2220,9 +2749,9 @@ a.chat-row:hover {
   min-height: 44px;
   max-height: 160px;
   padding: 10px var(--space-16);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   border-radius: 22px;
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-elevated);
   color: var(--color-fg);
   field-sizing: content;
   resize: none;
@@ -2389,7 +2918,7 @@ a.chat-row:hover {
 .pref-select {
   min-height: 44px;
   padding-inline: var(--space-12);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-fg);
@@ -2540,6 +3069,8 @@ a.chat-row:hover {
     padding: var(--space-16) var(--space-12);
     border-top: 0;
     border-inline-end: 1px solid var(--color-border);
+    background: var(--color-bg);
+    backdrop-filter: none;
   }
 
   .app-nav .app-nav-brand {
@@ -2562,18 +3093,34 @@ a.chat-row:hover {
     font-size: var(--text-15);
   }
 
+  .nav-link {
+    border-radius: var(--radius-md);
+  }
+
   .nav-link:hover {
     background: var(--color-bg-subtle);
+  }
+
+  /* Mục đang mở nổi lên thành thẻ trắng ngà như thanh trái của bản mẫu. */
+  .nav-link[aria-current='page'] {
+    background: var(--color-bg-elevated);
+    box-shadow: var(--shadow-card);
   }
 
   .nav-create {
     order: 2;
     margin-top: var(--space-16);
     justify-content: center;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-md);
     background: var(--color-fg);
     color: var(--color-bg);
-    font-weight: 700;
+    box-shadow: 3px 3px 0 var(--color-accent);
+    font-weight: 600;
+  }
+
+  .nav-create:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--color-accent);
   }
 
   .nav-create .nav-label {
@@ -2588,16 +3135,21 @@ a.chat-row:hover {
     block-size: auto;
     background: transparent;
     color: inherit;
+    box-shadow: none;
   }
 
   .app-main {
     width: 100%;
     min-height: 100dvh;
-    border-inline-end: 1px solid var(--color-border);
   }
 
   .page {
     padding: var(--space-16) var(--space-24) var(--space-48);
+  }
+
+  .profile-hero .profile-banner {
+    margin: 0;
+    border-radius: var(--radius-card);
   }
 
   .shortcut-grid,
