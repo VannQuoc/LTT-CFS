@@ -14,7 +14,7 @@
   - `color.note.{1..6}` nền giấy note và `color.note.ink` chữ trên note, mỗi màu có bản sáng và tối đạt AA.
   - `color.paper` nền "giấy sổ" cho lưu bút; `color.radio.*` cho skin radio (nền tối, điểm neon).
   - `color.medal.{bronze,silver,gold}` cho thành tựu.
-- Khung app phẳng: không gradient, không bóng card, viền 1 px token `border` (Plan 2 §2). Bản mẫu có bóng nhẹ ở note và podium: khi làm thật thay bằng viền hoặc lệch nhẹ góc, trừ khi Q06 chốt khác.
+- Bảng màu và bề mặt theo bản mẫu `cfs` (chủ dự án chốt ngày 15/12/2026): nền giấy sổ `bg`, thẻ trắng ngà `bg-elevated` có bóng mềm `shadow-card`, không viền; nút chính nền mực `fg` có bóng lệch màu nhấn (lớp `.btn-ink`). Chỗ này thay quy tắc "khung phẳng, không bóng card" của Plan 2 §2. Ảnh bìa mặc định của hồ sơ được dùng gradient nhẹ từ màu note.
 
 ## 3. Font
 
