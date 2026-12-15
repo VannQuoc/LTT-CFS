@@ -3,15 +3,17 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from './cn';
 
 const variants = {
-  primary: 'bg-accent text-on-accent hover:opacity-90',
-  secondary: 'border border-border bg-bg text-fg hover:bg-bg-subtle',
+  // Nút mực có bóng lệch màu nhấn như bản mẫu design lab (lớp .btn-ink ở app/app.css).
+  primary: 'btn-ink',
+  secondary:
+    'border-[1.5px] border-border-strong bg-transparent text-fg hover:border-fg',
   ghost: 'bg-transparent text-accent-ink hover:bg-bg-subtle',
   danger: 'bg-danger text-on-danger hover:opacity-90',
 } as const;
 
 const sizes = {
-  sm: 'min-h-11 gap-1 px-3 text-[length:var(--text-13)] rounded-sm',
-  md: 'min-h-11 gap-2 px-4 text-[length:var(--text-15)] rounded-full',
+  sm: 'min-h-11 gap-1 px-3.5 text-[length:var(--text-13)] rounded-[11px]',
+  md: 'min-h-11 gap-2 px-[18px] text-[length:var(--text-15)] rounded-md',
 } as const;
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -43,7 +45,7 @@ export function Button({
       disabled={disabled || pending}
       aria-busy={pending || undefined}
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-[opacity,background-color] duration-[var(--duration-fast)] disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center font-semibold transition-[opacity,background-color,border-color,transform,box-shadow] duration-[var(--duration-fast)] disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         sizes[size],
         className,

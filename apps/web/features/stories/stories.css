@@ -24,22 +24,22 @@
 .story-ring-frame {
   position: relative;
   display: inline-flex;
-  padding: 5px;
+  padding: 3px;
   border-radius: var(--radius-full);
-  background: var(--color-border);
+  background: var(--color-border-strong);
 }
 
 .story-ring[data-unseen] .story-ring-frame {
   background: conic-gradient(
     var(--color-accent),
-    var(--color-like),
+    var(--color-pop),
     var(--color-warning),
     var(--color-accent)
   );
 }
 
 .story-ring-frame > span:first-child {
-  box-shadow: 0 0 0 2px var(--color-bg);
+  box-shadow: 0 0 0 3px var(--color-bg);
   border-radius: var(--radius-full);
 }
 

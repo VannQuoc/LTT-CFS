@@ -34,7 +34,7 @@ export function Input({
         aria-invalid={error ? true : undefined}
         aria-describedby={note ? noteId : undefined}
         className={cn(
-          'min-h-11 min-w-0 rounded-sm border bg-bg-subtle px-3 text-[length:var(--text-15)] text-fg placeholder:text-fg-muted',
+          'min-h-[52px] min-w-0 rounded-[16px] border-[1.5px] bg-bg-elevated px-3.5 text-[length:var(--text-15)] text-fg transition-[border-color,box-shadow] placeholder:text-fg-muted focus:border-accent focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-accent)_16%,transparent)] focus:outline-none',
           error ? 'border-danger' : 'border-border',
           className,
         )}
