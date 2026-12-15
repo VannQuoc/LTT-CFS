@@ -3,7 +3,6 @@
 import { HashIcon, PencilSimpleLineIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { p1Client } from '@/features/auth';
 import type { PostItem } from '@/shared/api/p1-client';
@@ -64,15 +63,7 @@ export function Feed() {
       </h1>
       <StoryStrip />
       <TrendingStrip />
-      <nav
-        className="tabs tabs-sliding"
-        aria-label="Lọc bảng tin"
-        style={
-          {
-            '--at': tabs.findIndex((item) => item.id === tab),
-          } as CSSProperties
-        }
-      >
+      <nav className="tabs" aria-label="Lọc bảng tin">
         {tabs.map((item) => (
           <Link
             key={item.id}
@@ -84,7 +75,6 @@ export function Feed() {
             {item.label}
           </Link>
         ))}
-        <span className="tabs-ink" aria-hidden="true" />
       </nav>
       {tab === 'confessions' && (
         <Link href="/compose?type=confession" className="note-prompt">

@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { useRef } from 'react';
 import { ConfessionNote } from '@/features/confession';
-import { PostActions } from '@/features/engagement';
+import { PostActions, ShareButton } from '@/features/engagement';
 import { PostCard } from '@/features/post';
 import type { PostAudience, PostItem } from '@/shared/api/p1-client';
 import { fullTime, relativeTime, timeLeft } from '@/shared/lib/time';
@@ -58,12 +58,19 @@ function Meta({ item }: { item: PostItem }) {
   );
 }
 
-function OwnerMenu({
+/** Menu "…" có trên mọi bài như bản mẫu: chép liên kết, và xoá nếu là bài của mình. */
+function ItemMenu({
   label,
   onDelete,
+  path,
+  shareTitle,
+  postId,
 }: {
   label: string;
-  onDelete: () => void;
+  onDelete?: () => void;
+  path: string;
+  shareTitle: string;
+  postId: string;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   return (
@@ -86,15 +93,26 @@ function OwnerMenu({
         <DotsThreeIcon size={20} weight="bold" aria-hidden="true" />
       </summary>
       <div className="item-menu-popover">
-        <button
-          type="button"
-          onClick={() => {
-            if (details.current) details.current.open = false;
-            onDelete();
-          }}
+        <ShareButton
+          path={path}
+          title={shareTitle}
+          target={{ kind: 'post', id: postId }}
+          className=""
         >
-          <TrashIcon size={18} aria-hidden="true" /> {label}
-        </button>
+          Chép liên kết
+        </ShareButton>
+        {onDelete && (
+          <button
+            type="button"
+            className="is-danger"
+            onClick={() => {
+              if (details.current) details.current.open = false;
+              onDelete();
+            }}
+          >
+            <TrashIcon size={18} aria-hidden="true" /> {label}
+          </button>
+        )}
       </div>
     </details>
   );
@@ -116,26 +134,27 @@ export function FeedItem({
   showComments?: boolean;
 }) {
   const anchor = 'post-' + item.id;
-  const menu =
-    item.mine && onDelete ? (
-      <OwnerMenu
-        label={item.anonymous ? 'Xoá confession' : 'Xoá bài'}
-        onDelete={() => onDelete(item)}
-      />
-    ) : undefined;
+  const shareTitle = item.anonymous
+    ? item.confessionNumber
+      ? '#CFS ' + item.confessionNumber
+      : 'Confession'
+    : 'Bài viết trên LTT CFS';
+  const menu = (
+    <ItemMenu
+      label={item.anonymous ? 'Xoá confession' : 'Xoá bài'}
+      onDelete={item.mine && onDelete ? () => onDelete(item) : undefined}
+      path={'/p/' + encodeURIComponent(item.id)}
+      shareTitle={shareTitle}
+      postId={item.id}
+    />
+  );
   const actions = (
     <PostActions
       postId={item.id}
       commentCount={item.commentCount}
       saved={item.saved}
       showComments={showComments}
-      shareTitle={
-        item.anonymous
-          ? item.confessionNumber
-            ? '#CFS ' + item.confessionNumber
-            : 'Confession'
-          : 'Bài viết trên LTT CFS'
-      }
+      shareTitle={shareTitle}
     />
   );
 

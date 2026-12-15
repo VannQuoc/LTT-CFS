@@ -345,40 +345,6 @@
   }
 }
 
-/* Vạch chọn trượt giữa các tab bảng tin. */
-.tabs-sliding {
-  position: relative;
-}
-
-.tabs-sliding .tab::after {
-  display: none;
-}
-
-.tabs-ink {
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  display: flex;
-  justify-content: center;
-  inline-size: 25%;
-  block-size: 3px;
-  translate: calc(var(--at) * 100%) 0;
-  pointer-events: none;
-}
-
-.tabs-ink::after {
-  inline-size: 36px;
-  border-radius: 3px;
-  background: var(--color-fg);
-  content: '';
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tabs-ink {
-    transition: translate 450ms cubic-bezier(0.3, 1.4, 0.5, 1);
-  }
-}
-
 /* Hashtag đang được nhắc, cuộn ngang dưới story (cột phải thay thế từ 1280 px). */
 .trend-strip {
   display: flex;
@@ -423,8 +389,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  min-height: 28px;
-  padding-bottom: 6px;
+  padding: 4px 0 8px;
   border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
   font-size: 12.5px;
 }
@@ -520,9 +485,9 @@
 
 /* Tab chia đều, vạch chọn ngắn 36 px ở giữa như `.ftabs` của bản mẫu. */
 .tabs {
-  display: grid;
-  grid-auto-columns: minmax(max-content, 25%);
-  grid-auto-flow: column;
+  display: flex;
+  gap: 20px;
+  padding-inline: 2px;
   border-bottom: 1px solid var(--color-border);
   overflow-x: auto;
   scrollbar-width: none;
@@ -533,11 +498,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   gap: var(--space-4);
   min-height: 44px;
-  padding-inline: var(--space-12);
   color: var(--color-fg-muted);
-  font: 600 13.5px / 1 var(--font-heading);
+  font: 600 14.5px / 1 var(--font-heading);
   white-space: nowrap;
   transition: color var(--duration-base);
 }
@@ -548,13 +513,35 @@
 
 .tab[aria-current='page']::after {
   position: absolute;
-  inset: auto auto -1px 50%;
-  inline-size: 36px;
+  inset: auto 0 0;
   block-size: 3px;
-  translate: -50% 0;
   border-radius: 3px;
   background: var(--color-fg);
   content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab[aria-current='page']::after {
+    animation: tab-grow 350ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+}
+
+@keyframes tab-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .tab[aria-current='page']::after {
+    inset: auto 30% 0;
+  }
 }
 
 /* Danh sách bài */
@@ -584,9 +571,7 @@
 
 /* Bài có tên */
 .post-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+  display: block;
   padding: 14px var(--space-16) 6px;
   border-radius: var(--radius-card);
   background: var(--color-bg-elevated);
@@ -628,7 +613,7 @@
 }
 
 .card-author {
-  font: 600 14.5px / 1.3 var(--font-heading);
+  font: 700 14.5px / 1.3 var(--font-heading);
 }
 
 .card-meta,
@@ -664,21 +649,32 @@
 
 .card-menu,
 .note-menu {
-  margin-inline-start: auto;
+  /* Vùng chạm vẫn 44 px nhưng không đẩy cao đầu thẻ (nút … 32 px của bản mẫu). */
+  margin-block: -6px;
+  margin-inline: auto -8px;
+}
+
+/* Thân bài cách đầu thẻ 10 px, cách dòng tóm tắt 8 px như `.txt` của bản mẫu. */
+.card-body,
+.note-body {
+  margin: 10px 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .card-body {
   font-size: var(--text-15);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.post-list > .confession-note {
+  margin-top: 0;
 }
 
 /* Confession giấy note (F03, visual-language §4) */
 .confession-note {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+  display: block;
   margin-top: var(--space-8);
   padding: 18px var(--space-16) 6px;
   border-radius: 6px var(--radius-card) var(--radius-card) var(--radius-card);
@@ -708,6 +704,10 @@
 
 .note-title {
   font: 500 var(--text-13) / 1.3 var(--font-heading);
+}
+
+.note-title .note-number {
+  line-height: 1;
 }
 
 .note-body {
@@ -741,8 +741,7 @@
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr auto;
   align-items: center;
-  margin: var(--space-4) calc(var(--space-8) * -1) 0;
-  padding-top: 2px;
+  padding: 2px 0;
   border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 }
 
@@ -754,14 +753,27 @@
   display: inline-flex;
 }
 
+/* Mỗi nút chiếm trọn cột của nó, chữ và biểu tượng ở giữa như `.acts` của bản mẫu. */
+.actions-row > * {
+  min-width: 0;
+}
+
+.reaction {
+  display: flex;
+}
+
+.reaction > .action-btn {
+  flex: 1;
+}
+
 .action-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 44px;
-  min-height: 44px;
+  min-height: 40px;
   justify-content: center;
-  padding-inline: var(--space-12);
+  padding-inline: var(--space-8);
   border-radius: 12px;
   color: var(--color-fg-muted);
   font-size: 13.5px;
@@ -854,11 +866,10 @@
   inset: calc(100% + var(--space-4)) 0 auto auto;
   min-width: 180px;
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-elevated);
   color: var(--color-fg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 
 .item-menu-popover button {
@@ -869,6 +880,10 @@
   gap: var(--space-8);
   padding-inline: var(--space-8);
   border-radius: var(--radius-sm);
+  color: var(--color-fg);
+}
+
+.item-menu-popover button.is-danger {
   color: var(--color-danger);
 }
 
