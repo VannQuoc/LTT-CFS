@@ -21,10 +21,13 @@ Trạng thái trước khi nâng (đã kiểm `deploy.sh status` ngày 15/12/202
    ```
 
 2. Merge PR manifest, ký commit merge thành `v0.3.0` và đẩy tag theo [runbook phát hành](release.md#ký-phát-hành). Timer đang tắt nên agent chưa tự deploy.
-3. Trên VPS, lấy checkout tin cậy tại tag `v0.3.0` (kiểm `git verify-tag`), rồi cập nhật agent:
+3. Trên VPS, lấy checkout tin cậy tại tag ở `/opt/ltt/src` (root sở hữu, tài khoản `deploy` đọc được; thư mục home không dùng được vì script gọi agent bằng tài khoản `deploy`), kiểm chữ ký bằng agent rồi cập nhật agent:
 
    ```sh
+   sudo git clone --branch v0.3.0 https://github.com/VannQuoc/LTT-CFS.git /opt/ltt/src
+   cd /opt/ltt/src
    sudo install -m 0644 ops/deploy/release.py ops/deploy/deploy.sh /opt/ltt/ops/deploy/
+   sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh verify v0.3.0
    ```
 
 ## C. Secret và cấu hình trên VPS
@@ -38,6 +41,7 @@ Trạng thái trước khi nâng (đã kiểm `deploy.sh status` ngày 15/12/202
 Thay `m` bằng `l` nếu máy là hồ sơ L.
 
 ```sh
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-content v0.3.0 m
 sudo --preserve-env=SSH_CONNECTION bash ops/scripts/apply-nats v0.3.0
 sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-community v0.3.0 m
 sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-moderation v0.3.0 m
@@ -52,7 +56,20 @@ Sau `provision-community`, seed trường và hai trang chính thức theo bư�
 
 Mỗi script dừng với thông báo tiếng Việt nếu thiếu điều kiện. Sửa điều kiện rồi chạy lại cùng lệnh. Các script chạy lại an toàn.
 
+`provision-content` gắn hai khoá mà Content bản mới bắt buộc (`content_signing_key`, `content_cursor_key`) vào service đang chạy.
+
+## D2. Gắn cấu hình mới cho service đã chạy từ v0.2.0
+
+Deploy agent chỉ đổi image và giữ nguyên env, secret của service đang chạy. Staging dựng mới từ stack nên không thấy bước này. Settings bản mới bắt buộc khoá ký nội bộ (thiếu thì rollout hỏng ngay ở Settings). Gateway cần địa chỉ các service mới để chuyển tiếp API. Bản đang chạy bỏ qua biến mới nên làm trước deploy an toàn.
+
+```sh
+sudo docker service update --detach=false --secret-add source=settings_signing_key,target=settings_signing_key --env-add SERVICE_SIGNING_KEY_FILE=/run/secrets/settings_signing_key ltt_settings
+sudo docker service update --detach=false --env-add CAMPUS_ORIGIN=http://campus:3000 --env-add MODERATION_ORIGIN=http://moderation:3000 --env-add NOTIFICATION_ORIGIN=http://notification:3000 --env-add MEDIA_ORIGIN=http://media:3000 ltt_gateway
+```
+
 ## E. Deploy và bật timer
+
+Lần nâng ngày 15/12/2026 thiếu bước D2: `v0.3.0` hỏng ở Settings, agent quay lui về `v0.2.0` sau khi migration đã chạy. Agent không nhận lại số phiên bản đã thử, nên bản sửa là `v0.3.1` cùng image, với `source_schema` bằng `target_schema` của `v0.3.0` và không có migration. Thay `v0.3.0` bằng `v0.3.1` trong lệnh deploy.
 
 ```sh
 sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh deploy v0.3.0
