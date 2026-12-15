@@ -146,7 +146,12 @@ export function ReactionButton({ postId }: { postId: string }) {
             aria-hidden="true"
           />
         )}
-        {summary.total > 0 && <span>{summary.total}</span>}
+        {summary.total > 0 && (
+          <span className="act-count">{summary.total}</span>
+        )}
+        <span className="act-label" aria-hidden="true">
+          {current?.label ?? 'Thích'}
+        </span>
       </button>
       {open && (
         <div

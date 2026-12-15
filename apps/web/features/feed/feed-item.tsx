@@ -31,8 +31,11 @@ function AudienceIcon({ kind }: { kind: PostAudience['kind'] }) {
 }
 
 function Meta({ item }: { item: PostItem }) {
+  // Confession lấy hashtag đầu tiên làm chủ đề, như "Crush · 5 phút" của bản mẫu.
+  const topic = item.anonymous ? item.hashtags?.[0] : undefined;
   return (
     <>
+      {topic && <span className="meta-topic">#{topic.display}</span>}
       <time dateTime={item.createdAt} title={fullTime(item.createdAt)}>
         {relativeTime(item.createdAt)}
       </time>
