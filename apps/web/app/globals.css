@@ -2,6 +2,7 @@
 @import '@ltt/design-tokens/tokens.css';
 @import './redesign.css';
 @import './app.css';
+@import './landing.css';
 @import '../features/appearance/appearance.css';
 @import '../features/admin/admin.css';
 @import '../features/stories/stories.css';

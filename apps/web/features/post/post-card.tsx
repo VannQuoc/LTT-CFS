@@ -26,21 +26,22 @@ export function PostCard({
 }) {
   return (
     <article className="post-card" id={id} tabIndex={id ? -1 : undefined}>
-      <Avatar name={displayName} />
-      <div className="card-main">
-        <header className="card-heading">
+      {/* Đầu thẻ như bản mẫu: avatar, tên và dòng phụ xếp chồng, menu bên phải. */}
+      <header className="card-heading">
+        <Avatar name={displayName} />
+        <span className="card-who">
           <Heading className="card-author">{displayName}</Heading>
           {meta && <span className="card-meta">{meta}</span>}
-          {menu && <span className="card-menu">{menu}</span>}
-        </header>
-        <RichText
-          text={body}
-          hashtags={hashtags}
-          mentions={mentions}
-          className="card-body"
-        />
-        {actions}
-      </div>
+        </span>
+        {menu && <span className="card-menu">{menu}</span>}
+      </header>
+      <RichText
+        text={body}
+        hashtags={hashtags}
+        mentions={mentions}
+        className="card-body"
+      />
+      {actions}
     </article>
   );
 }
