@@ -32,7 +32,7 @@ Trạng thái trước khi nâng (đã kiểm `deploy.sh status` ngày 15/12/202
 
 ## C. Secret và cấu hình trên VPS
 
-1. Nhật ký xoá B2: `sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-erasure-ledger <file-key-id> <file-app-key>` ([erasure.md](erasure.md)).
+1. Nhật ký xoá B2 (**bắt buộc**: Identity với `APP_ENV=production` không khởi động nếu thiếu kho này): `sudo --preserve-env=SSH_CONNECTION bash ops/scripts/provision-erasure-ledger <file-key-id> <file-app-key>` ([erasure.md](erasure.md)).
 2. Media: đặt `r2_access_key_id`, `r2_secret_access_key`, `cloudflare_media_token` trong `/etc/ltt/bootstrap-secrets/` (root, `0600`) và tạo `/etc/ltt/media.env` ([media.md](media.md)).
 3. Tạo Swarm secret `campus_export_store` và `messaging_export_store` (JSON theo [data-export.md](data-export.md)), nhập qua stdin, không để giá trị trong lịch sử shell.
 
@@ -64,12 +64,13 @@ Deploy agent chỉ đổi image và giữ nguyên env, secret của service đan
 
 ```sh
 sudo docker service update --detach=false --secret-add source=settings_signing_key,target=settings_signing_key --env-add SERVICE_SIGNING_KEY_FILE=/run/secrets/settings_signing_key ltt_settings
+sudo docker service update --detach=false --env-add MEDIA_ORIGIN=http://media:3000 --env-add CONTENT_MODERATION_RELEASE_ENABLED=true ltt_content
 sudo docker service update --detach=false --env-add CAMPUS_ORIGIN=http://campus:3000 --env-add MODERATION_ORIGIN=http://moderation:3000 --env-add NOTIFICATION_ORIGIN=http://notification:3000 --env-add MEDIA_ORIGIN=http://media:3000 ltt_gateway
 ```
 
 ## E. Deploy và bật timer
 
-Lần nâng ngày 15/12/2026 thiếu bước D2: `v0.3.0` hỏng ở Settings, agent quay lui về `v0.2.0` sau khi migration đã chạy. Agent không nhận lại số phiên bản đã thử, nên bản sửa là `v0.3.1` cùng image, với `source_schema` bằng `target_schema` của `v0.3.0` và không có migration. Thay `v0.3.0` bằng `v0.3.1` trong lệnh deploy.
+Lần nâng ngày 15/12/2026 thiếu bước D2: `v0.3.0` hỏng ở Settings, agent quay lui về `v0.2.0` sau khi migration đã chạy. Agent không nhận lại số phiên bản đã thử, nên bản sửa là `v0.3.1` cùng image, với `source_schema` bằng `target_schema` của `v0.3.0` và không có migration. `v0.3.1` lại hỏng ở Identity vì chưa cấp kho nhật ký xoá B2 (bước C1), nên bản chạy được là `v0.3.2`, vẫn cùng image và schema. Thay `v0.3.0` bằng `v0.3.2` trong lệnh deploy.
 
 ```sh
 sudo -H -u deploy bash /opt/ltt/ops/deploy/deploy.sh deploy v0.3.0
