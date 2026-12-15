@@ -15,6 +15,12 @@
 > - **Rủi ro**: (nếu có) giả định chưa kiểm chứng, chỗ dễ sai
 > ```
 
+## 2026-12-15 19:40 +07:00 · claude · feat/web/cfs-redesign
+- **Task**: Chủ dự án báo app chưa giống bản mẫu (story avatar to, thô). Sửa theo số đo của bản mẫu.
+- **Đã làm**: avatar 28/40/56/96 px chữ nhỏ; story 66 px; tab vạch ngắn; thẻ bài, hàng thao tác lưới; bỏ ô gợi confession; tên màn trên thanh đầu cho Tôi/Tin nhắn/Thông báo; `BackBar` dùng chung, trang con đưa nút quay lại lên thanh đầu; soạn bài đưa thanh Huỷ/Gửi lên thanh đầu; Khám phá có ô tìm và nhóm hàng; thẻ campus, ô tìm, ô nhập bỏ viền; chip chọn nền mực. SHA 2bcde14.
+- **Kiểm tra**: `turbo run lint typecheck test --filter=@ltt/web` đạt; Playwright 18 trang × 390/1440 × sáng/tối: 0 lỗi JS, 0 tràn ngang; ảnh so sánh 6 màn gửi chủ dự án.
+- **Tiếp theo**: chờ chủ dự án chỉ màn còn lệch.
+
 ## 2026-12-15 19:10 +07:00 · claude · feat/web/cfs-redesign
 - **Task**: Làm lại `apps/web` theo bản mẫu `cfs` của design lab. Chủ dự án hỏi vì sao v0.3.2 vẫn dùng giao diện cũ.
 - **Đã làm**: token giấy sổ/mực, xanh rêu khi tối, note theo bản mẫu, thêm `border-strong`, `pop`, `accent-soft`, `shadow-card`; nút mực `.btn-ink`, ô nhập bo 16 px, avatar pastel theo tên, wordmark tròn, nút + hai lớp, thanh trái có mục đang mở nổi; thẻ bài và confession theo bản mẫu; đăng nhập/đăng ký dạng thẻ; landing mới; hồ sơ có bìa mặc định, avatar 96 px; soạn bài. SHA cc56afb, 1efd78b, a3f0b2c, 2d9b21e. PR 57 (nháp).
@@ -234,10 +240,3 @@
 - **Kiểm tra**: Turbo 19/19 với pnpm 10.32.1 từ cache, PostgreSQL 18.4 tích hợp Identity 35/35, ACL và áp lại durable giữ vị trí ACK trên NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack tĩnh, kit, ai-docs và ShellCheck đạt. Unit service-kit 32/32. Docker gặp EPERM, Python 18/19 vì lỗi `ssh-keygen`.
 - **Quyết định**: D-042 bổ sung B2 COMPLIANCE, 120 ngày mặc định. Tra API `@aws-sdk/client-s3` bằng Context7 và ghim bản stable `3.1185.0` theo npm registry. Context7 trả tài liệu hiện hành vì chưa có chỉ mục riêng cho phiên bản này. Đối chiếu tài liệu API S3 của Backblaze về đường dẫn và Object Lock.
 - **Tiếp theo**: Review, kiểm Swarm trên CI, cấp kho B2 và chạy diễn tập thật. Script bàn giao gặp `spawnSync git EPERM`, đã cập nhật bộ nhớ trực tiếp.
-
-## 2026-12-05 04:11 +07:00 · codex · claude/project-thread-jvl8wf
-- **Task**: T11.15b xoá tài khoản xuyên service.
-- **Đã làm**: Migration và consumer Content, Community, Identity. Báo hoàn tất qua outbox, phát lại có giới hạn, ACL JetStream, script `apply-nats` và runbook. Thay đổi chưa commit.
-- **Kiểm tra**: Turbo 32/32, PostgreSQL 18.4 đạt 105/105, ma trận ACL và áp lại consumer giữ vị trí ACK đạt với NATS 2.12.4 cục bộ. Kiến trúc, contracts, ma trận nội bộ, stack, ShellCheck và kit đạt. Docker gặp EPERM, Python đạt 18/19 do lỗi công cụ ký SSH.
-- **Quyết định**: D-043 ghi UUID nil, thứ tự chuyển chủ, giữ kiểm toán, danh sách service báo hoàn tất và cách cập nhật ACL.
-- **Tiếp theo**: Review T11.15b, chạy Docker/Swarm trên CI và thực hiện T11.15c sau khi duyệt đầu vào B2. Script bàn giao gặp `spawnSync git EPERM`, đã ghi bộ nhớ thủ công.
