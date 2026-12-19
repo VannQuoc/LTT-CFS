@@ -5,6 +5,7 @@ import {
   p1Failure,
   p1Routes,
   identityGatewayRoutes,
+  academicRoutes,
 } from '@ltt/contracts';
 import {
   createLogger,
@@ -122,6 +123,92 @@ describe('Gateway chuyển tiếp Community', () => {
     await context.app.close();
   });
 
+  it('công khai tối thiểu danh sách lớp và chỉ phiên đọc/đổi thông tin của mình', async () => {
+    context.fetcher.mockResolvedValueOnce(
+      Response.json({
+        items: [{ id, name: '10A1', grade: 10 }],
+        nextCursor: null,
+      }),
+    );
+    const classes = await context.app.server.inject({
+      url: academicRoutes.classes.publicPath.replace(':schoolId', id),
+    });
+    expect(classes.statusCode).toBe(200);
+    const [input, init] = context.fetcher.mock.calls[0]!;
+    expect(new Request(input, init).headers.get('authorization')).toBeNull();
+    expect(
+      (await context.app.server.inject({ url: academicRoutes.me.publicPath }))
+        .statusCode,
+    ).toBe(401);
+    context.fetcher.mockResolvedValueOnce(
+      Response.json({ grade: 10, cohort: 'K61', class: null }),
+    );
+    expect(
+      (
+        await context.app.server.inject({
+          url: academicRoutes.me.publicPath,
+          headers,
+        })
+      ).json(),
+    ).toEqual({ grade: 10, cohort: 'K61', class: null });
+    context.fetcher.mockResolvedValueOnce(
+      Response.json({
+        grade: 10,
+        cohort: 'K61',
+        class: null,
+        pendingClassId: id,
+      }),
+    );
+    expect(
+      (
+        await context.app.server.inject({
+          method: 'PUT',
+          url: academicRoutes.change.publicPath,
+          headers,
+          payload: { schoolId: id, classId: id },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await context.app.server.inject({
+          method: 'PUT',
+          url: academicRoutes.change.publicPath,
+          headers,
+          payload: { schoolId: id, classId: id, userId },
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+
+  it('identity/me thêm học vấn từ Community và vẫn tương thích khi Community chưa triển khai', async () => {
+    const base = { id: userId, displayName: 'Bạn', systemAdmin: false };
+    context.fetcher
+      .mockResolvedValueOnce(Response.json(base))
+      .mockResolvedValueOnce(
+        Response.json({ grade: 10, cohort: 'K61', class: null }),
+      );
+    const enriched = await context.app.server.inject({
+      url: '/api/identity/me',
+      headers,
+    });
+    expect(enriched.statusCode).toBe(200);
+    expect(enriched.json()).toMatchObject({
+      grade: 10,
+      cohort: 'K61',
+      class: null,
+    });
+    context.fetcher
+      .mockResolvedValueOnce(Response.json(base))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const skew = await context.app.server.inject({
+      url: '/api/identity/me',
+      headers,
+    });
+    expect(skew.statusCode).toBe(200);
+    expect(skew.json()).not.toHaveProperty('grade');
+  });
+
   it('mở bản xem trước không phiên, giữ noindex và không chuyển token phiên', async () => {
     const token = 'a'.repeat(43);
     context.fetcher
@@ -174,6 +261,12 @@ describe('Gateway chuyển tiếp Community', () => {
 
   it('đăng ký đúng một lần mỗi tuyến phiên và quản trị, giữ tuyến SERVICE nội bộ', () => {
     const expected = [];
+    for (const route of Object.values(academicRoutes))
+      expected.push({
+        method: route.method,
+        path: route.publicPath,
+        permission: route.permission,
+      });
     for (const [key, route] of Object.entries(communityRoutes)) {
       const publicPath = route.path.replace('/internal/v1/', '/api/');
       if (route.permission === 'SERVICE') {

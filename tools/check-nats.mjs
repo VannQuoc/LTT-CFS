@@ -210,6 +210,7 @@ async function verifyErasurePermissions(dial) {
   ];
   const audienceChanged = 'evt.community.audience.changed.v1';
   const signupSchool = 'evt.identity.signup.school-granted.v1';
+  const studentVerified = 'evt.identity.student.verified.v1';
   const communityActivity = [
     'evt.community.follow.created.v1',
     'evt.community.friend.requested.v1',
@@ -254,7 +255,7 @@ async function verifyErasurePermissions(dial) {
         ],
         'identity-erasure-ledger': [logged],
       },
-      publishes: [erased, logged, signupSchool],
+      publishes: [erased, logged, signupSchool, studentVerified],
     },
     content: {
       consumers: {
@@ -272,7 +273,7 @@ async function verifyErasurePermissions(dial) {
     community: {
       consumers: {
         'community-user-erasure': [erased],
-        'community-signup-school': [signupSchool],
+        'community-signup-school': [signupSchool, studentVerified],
       },
       publishes: [communityDone, audienceChanged, ...communityActivity],
     },
@@ -373,6 +374,7 @@ async function verifyErasurePermissions(dial) {
         ...contentActivity,
         audienceChanged,
         signupSchool,
+        studentVerified,
         ...communityActivity,
         ...moderationActivity,
         ...campusActivity,

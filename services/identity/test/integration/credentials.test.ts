@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { identitySignupSchoolGranted } from '@ltt/contracts';
+import {
+  identitySignupSchoolGranted,
+  identityStudentVerified,
+} from '@ltt/contracts';
 import { openPostgres, sql } from '@ltt/db-kit';
 import { portOf, startPostgres } from '@ltt/testing';
 import { expect, it } from 'vitest';
@@ -31,6 +34,7 @@ it('giới hạn mã theo người và trường, dùng đúng một lần cùng
     '0006_user_directory.sql',
     '0016_signup_invites.sql',
     '0019_signup_school_grants.sql',
+    '0021_academic.sql',
   ])
     await db.execute(
       sql.raw(
@@ -128,12 +132,18 @@ it('giới hạn mã theo người và trường, dùng đúng một lần cùng
       'hash',
       undefined,
       invitation.code,
+      { schoolName: 'Trường', grade: 10, className: '10A1' },
     );
     if (!userId) throw new Error('Thiếu tài khoản.');
     const events = () =>
       db.execute(sql`SELECT envelope->'payload' AS payload FROM outbox
       WHERE subject = ${identitySignupSchoolGranted} AND envelope->>'entity_id' = ${userId}`);
     expect(await events()).toEqual([]);
+    expect(
+      await db.execute(
+        sql`SELECT 1 FROM outbox WHERE subject = ${identityStudentVerified} AND envelope->>'entity_id' = ${userId}`,
+      ),
+    ).toEqual([]);
     const otp = await otps.issue(email, userId, {
       ttlMinutes: 5,
       resendSeconds: 60,
@@ -142,6 +152,23 @@ it('giới hạn mã theo người và trường, dùng đúng một lần cùng
     if (!otp) throw new Error('Thiếu OTP.');
     expect(await otps.confirm(email, otp.code, 5)).toBe(true);
     expect(await otps.confirm(email, otp.code, 5)).toBe(false);
+    expect(
+      await db.execute(
+        sql`SELECT envelope->'payload' AS payload FROM outbox WHERE subject = ${identityStudentVerified} AND envelope->>'entity_id' = ${userId}`,
+      ),
+    ).toEqual([
+      {
+        payload: {
+          userId,
+          academic: { schoolName: 'Trường', grade: 10, className: '10A1' },
+        },
+      },
+    ]);
+    expect(
+      await db.execute(
+        sql`SELECT registration_academic FROM users WHERE id=${userId}`,
+      ),
+    ).toEqual([{ registration_academic: null }]);
     expect(await events()).toEqual(
       grants ? [{ payload: { userId, schoolId, issuerId: issuer } }] : [],
     );
@@ -172,6 +199,14 @@ it('chỉ tạo một tài khoản khi hai yêu cầu đăng ký cùng email ch�
     import.meta.url,
   );
   await db.execute(sql.raw(await readFile(directory, 'utf8')));
+  await db.execute(
+    sql.raw(
+      await readFile(
+        new URL('../../src/db/migrations/0021_academic.sql', import.meta.url),
+        'utf8',
+      ),
+    ),
+  );
   const accounts = new PasswordAccounts(
     new PgCredentials(db),
     new Argon2Passwords({

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { SettingDefinition } from './registry.js';
 
 const labels: Readonly<Record<string, string>> = {
+  academic: 'Khối, khoá và lớp',
   api: 'API',
   audit: 'Nhật ký',
   abuse: 'Chống lạm dụng',

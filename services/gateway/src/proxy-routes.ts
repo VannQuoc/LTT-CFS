@@ -639,7 +639,7 @@ export function registerProxyRoutes(
     return reply.code(204).send();
   });
 
-  registerP1Proxies(expose);
+  registerP1Proxies(expose, call);
   registerGuestProxies(expose, call);
   registerCommunityProxies(expose, call);
   registerSettingsProxies(expose);

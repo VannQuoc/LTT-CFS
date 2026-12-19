@@ -7,6 +7,8 @@ import {
 import {
   identitySignupSchoolGranted,
   identitySignupSchoolGrant,
+  identityStudentVerified,
+  studentVerifiedPayload,
 } from '@ltt/contracts';
 import { enqueue, sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
@@ -124,6 +126,28 @@ export class PgEmailOtps implements EmailOtpStore {
       await tx.execute(
         sql`UPDATE users SET email_verified_at = clock_timestamp() WHERE id = ${user.id}`,
       );
+      const [selection] = await tx.execute<{
+        academic: unknown;
+      }>(sql`SELECT registration_academic AS academic
+        FROM users WHERE id = ${user.id}`);
+      if (selection?.academic) {
+        await enqueue(tx, {
+          subject: identityStudentVerified,
+          envelope: {
+            event_id: randomUUID(),
+            entity_id: user.id,
+            version: 1,
+            payload: studentVerifiedPayload.parse({
+              userId: user.id,
+              academic: selection.academic,
+            }),
+          },
+          trace: {},
+        });
+        await tx.execute(
+          sql`UPDATE users SET registration_academic = NULL WHERE id = ${user.id}`,
+        );
+      }
       const [grant] = await tx.execute<{
         schoolId: string;
         issuerId: string;

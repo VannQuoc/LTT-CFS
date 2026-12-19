@@ -1,4 +1,12 @@
 {
+  "services/community/src/modules/groups/infrastructure/academic.ts": {
+    "reason": "LIMIT 1 chọn trường cho bản ghi học sinh đơn nhất; LIMIT 2 phát hiện tên lớp mơ hồ, không phải kích thước trang. Interval 1 day đổi số ngày chờ trong settings sang đơn vị PostgreSQL.",
+    "literals": {
+      "[school]: limit 1": 1,
+      "candidates: limit 2": 1,
+      "rejected: interval '1 day'": 1
+    }
+  },
   "services/campus/src/app.module.ts": {
     "reason": "LIMIT 0 kiểm tra schema lúc khởi động, các literal khác đổi đơn vị thời gian hoặc ghi trạng thái nội bộ.",
     "literals": {

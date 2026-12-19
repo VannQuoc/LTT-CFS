@@ -11,6 +11,67 @@ export const communityConfig = defineConfigSection(
   'community',
   'Tài khoản và hồ sơ',
   {
+    'community.academic.yearStart': config(
+      z
+        .strictObject({
+          month: z.int().min(1).max(12),
+          day: z.int().min(1).max(31),
+        })
+        .refine(
+          (value) =>
+            value.day <= new Date(Date.UTC(2000, value.month, 0)).getUTCDate(),
+          'Ngày không hợp lệ trong tháng.',
+        ),
+      { month: 9, day: 1 },
+      'Ranh giới năm học',
+      'Tháng và ngày bắt đầu năm học để tính khoá khi chọn khối.',
+      ['community'],
+      { scopes: ['platform', 'school'] },
+    ),
+    'community.academic.cohortBaseYear': config(
+      z.int().min(1900).max(2100),
+      1968,
+      'Năm gốc tính khoá',
+      'Khoá bằng năm tốt nghiệp trừ năm gốc.',
+      ['community'],
+      { scopes: ['platform', 'school'] },
+    ),
+    'community.academic.graduatingGrade': config(
+      z.int().min(10).max(12),
+      12,
+      'Khối tốt nghiệp',
+      'Khối cuối cấp dùng khi suy ra năm tốt nghiệp.',
+      ['community'],
+      { scopes: ['platform', 'school'] },
+    ),
+    'community.academic.joinPolicy': config(
+      z.enum(['automatic', 'approval']),
+      'approval',
+      'Duyệt lựa chọn lớp',
+      'Tự vào lớp hoặc gửi yêu cầu cho người kiểm duyệt lớp. Tư cách thành viên trường vẫn bắt buộc.',
+      ['community'],
+      { scopes: ['platform', 'school'] },
+    ),
+    'community.academic.classListLimit': config(
+      z.int().min(1).max(500),
+      100,
+      'Số lớp mỗi trang',
+      'Giới hạn danh sách lớp công khai phục vụ đăng ký.',
+      ['community'],
+      { scopes: ['platform', 'school'] },
+    ),
+    'community.academic.gradePrefixes': config(
+      z.strictObject({
+        '10': z.array(z.string().min(1).max(30)).min(1).max(10),
+        '11': z.array(z.string().min(1).max(30)).min(1).max(10),
+        '12': z.array(z.string().min(1).max(30)).min(1).max(10),
+      }),
+      { '10': ['10'], '11': ['11'], '12': ['12'] },
+      'Tiền tố tên lớp theo khối',
+      'Xác định khối lớp từ đầu tên lớp hiện có.',
+      ['community'],
+      { scopes: ['platform', 'school'] },
+    ),
     'community.group.defaultDiscoverability': config(
       groupDiscoverability,
       'hidden',

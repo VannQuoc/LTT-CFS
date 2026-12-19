@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { eventEnvelope } from './events.js';
+import { academicChoice } from './academic-wire.js';
 import type { InternalRouteDefinition } from './internal-routes.js';
 
 const email = z.string().trim().min(1).max(254);
@@ -21,6 +22,7 @@ export const signupInviteItem = z.strictObject({
 export const maxAccessTokenTtlSeconds = 600;
 
 export const identityRegistration = z.strictObject({
+  ...academicChoice.shape,
   email,
   password,
   displayName: z.string().trim().min(1),
@@ -38,9 +40,11 @@ export const identityLogin = z.strictObject({
 });
 
 // Gateway derives source from trusted transport metadata before forwarding.
-export const identityInternalRegistration = identityRegistration.extend({
-  source,
-});
+export const identityInternalRegistration = identityRegistration
+  .extend({
+    source,
+  })
+  .refine((value) => !(value.classId && value.className));
 export const identityInternalLogin = identityLogin.extend({ source });
 export const identityInternalRefresh = z.strictObject({ refreshToken });
 export const identityAccess = z.strictObject({

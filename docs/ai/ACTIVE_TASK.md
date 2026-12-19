@@ -1,15 +1,16 @@
 # ACTIVE_TASK — việc đang làm theo từng nhánh
 
 ## claude/launch-hardening-1797687393
-- **Issue**: H1–H2, chẩn đoán khởi động và nâng cấu hình service lõi.
+- **Issue**: A1–A3, API cho frontend PR #57.
 - **Agent**: codex
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Nêu nguyên nhân khởi động an toàn và phát hiện env/secret thiếu trước deploy.
-- **Tiêu chí xong**: Lỗi từng giai đoạn có kiểm thử; upgrade-core kiểm tra và bổ sung lặp an toàn; tài liệu triển khai cập nhật.
-- **Đã xong**: H1 dùng EnvError cho OIDC và nhật ký xoá; bootstrap báo giai đoạn, loại và mã lỗi an toàn. H2 có wrapper upgrade-core, lõi Python stdlib, kiểm secret trước khi bổ sung, giữ env đã có, bỏ cờ release quản lý. Thêm rehearsal staging và cập nhật hai runbook. Unit Service-kit/Identity 79 ca, Python ops 30 ca đạt; lint/typecheck, bash -n, kiến trúc và stack đạt.
-- **Còn lại**: Chạy ca staging Swarm mới trên CI có Docker. Thay đổi chưa commit để Claude xử lý.
-- **Lệnh tiếp tục**: Chạy workflow staging trên runner Docker; dùng `bash ops/scripts/upgrade-core <tag> m --check` tại VPS qua SSH Tailscale trước deploy.
-- **Cập nhật**: 2026-12-19 20:45 +07:00
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Feed theo dõi; khối/lớp/khoá và quyền riêng tư; đọc media theo lô.
+- **Tiêu chí xong**: Contracts thêm tương thích, không lộ tác giả ẩn danh; unit và tích hợp các service sửa đạt; tài liệu API cập nhật.
+- **Đã xong**: A1 lấy quan hệ theo lô, loại tuyệt đối bài ẩn danh, giữ quyền/chặn/tắt tiếng và cursor riêng. A2 thêm lựa chọn lớp sau xác minh, duyệt/tự vào theo settings, khối/khoá và quyền riêng tư, đổi lớp, erasure/export. A3 batch asset một lookup, bỏ id không có quyền. Thêm 3 migration, registry, NATS, Gateway và docs API/internal-calls. Lint/typecheck/test/build 6 package đạt (618 unit); tích hợp 5 service đạt 155 ca; contracts:check, test:arch, check-stack đạt.
+- **Còn lại**: Claude review kỹ ẩn danh A1, quyền riêng tư/lớp và sự kiện xác minh A2, quyền media A3 rồi commit. Chưa xác nhận trên Docker: máy không có CLI; tích hợp đã chạy bằng PostgreSQL 18.4/NATS 2.12.4 cục bộ và Memurai. Không sửa apps/web, không thêm dependency, không commit.
+- **Lệnh tiếp tục**: Xem diff và log node_modules/.cache/a1-a3-*.log; trên CI Docker chạy test:integration của community/content/identity/media/gateway trước khi merge.
+- **Cập nhật**: 2026-12-19 21:25 +07:00
+
 
 > Mỗi nhánh đang làm có **một mục** `## <tên-nhánh>`. Agent chỉ sửa mục của nhánh mình, cập nhật mỗi lần `handoff-end`.
 > Khi PR chuyển sang chờ review, chuyển nội dung vào mô tả PR và xoá mục. Hai nhánh song song không đụng mục của nhau;

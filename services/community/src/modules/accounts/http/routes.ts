@@ -55,6 +55,7 @@ export function registerAccountRoutes(
   options: CommunityRouteAuth & {
     accounts: Accounts;
     profiles?: Pick<PgProfiles, 'read' | 'postTarget'>;
+    academics?: { read(user: string): Promise<object> };
     limits(): AccountLimits;
   },
 ) {
@@ -78,7 +79,10 @@ export function registerAccountRoutes(
   }
 
   route(communityRoutes.myAccount, async (actor) =>
-    myAccount.parse(await accounts.getOrCreateMine(actor, limits().reserved)),
+    myAccount.parse({
+      ...(await accounts.getOrCreateMine(actor, limits().reserved)),
+      ...(await options.academics?.read(actor)),
+    }),
   );
   route(communityRoutes.updateMyAccount, async (actor, request) => {
     const profile = input(updateMyAccount, request.body);

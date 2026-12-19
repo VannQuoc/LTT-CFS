@@ -1,16 +1,42 @@
-import { eventEnvelope, identitySignupSchoolGrant } from '@ltt/contracts';
+import {
+  eventEnvelope,
+  identitySignupSchoolGrant,
+  studentVerifiedPayload,
+} from '@ltt/contracts';
 import { recordInbox, sql } from '@ltt/db-kit';
-import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
+import type { ServiceDatabase } from '@ltt/db-kit';
+
+import type { Academics } from './academic.js';
+import { lockSignupSchoolUser } from './signup-school-lock.js';
 
 export const signupSchoolConsumer = 'community-signup-school';
 
-export function lockSignupSchoolUser(tx: DbSession, userId: string) {
-  return tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtextextended(${'community.signup-school:' + userId}, 0))`,
-  );
-}
+export { lockSignupSchoolUser } from './signup-school-lock.js';
 
-export async function grantSignupSchool(db: ServiceDatabase, event: unknown) {
+export async function grantSignupSchool(
+  db: ServiceDatabase,
+  event: unknown,
+  academics?: Academics,
+) {
+  const academic = eventEnvelope
+    .extend({ payload: studentVerifiedPayload })
+    .safeParse(event);
+  if (academic.success) {
+    if (academic.data.entity_id !== academic.data.payload.userId)
+      throw new Error('Sai định danh học sinh.');
+    await db.transaction(async (tx) => {
+      if (
+        !(await recordInbox(tx, signupSchoolConsumer, academic.data.event_id))
+      )
+        return;
+      await academics?.remember(
+        tx,
+        academic.data.payload.userId,
+        academic.data.payload.academic,
+      );
+    });
+    return;
+  }
   const {
     event_id: eventId,
     entity_id: entityId,
@@ -42,5 +68,6 @@ export async function grantSignupSchool(db: ServiceDatabase, event: unknown) {
       UPDATE join_requests SET status = 'approved', decided_at = clock_timestamp()
       WHERE group_id = ${schoolId} AND user_id = ${userId} AND status = 'pending'
     `);
+    await academics?.sync(tx, userId);
   });
 }

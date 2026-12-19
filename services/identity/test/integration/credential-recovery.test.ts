@@ -54,6 +54,7 @@ beforeAll(async () => {
     '0003_refresh_rotation',
     '0004_email_verification',
     '0019_signup_school_grants',
+    '0021_academic',
   ]) {
     const path = new URL(
       `../../src/db/migrations/${name}.sql`,

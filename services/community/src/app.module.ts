@@ -1,3 +1,5 @@
+import { Academics } from './modules/groups/infrastructure/academic.js';
+import { registerAcademicRoutes } from './modules/groups/http/academic-routes.js';
 import { runExportParticipant } from '@ltt/service-kit';
 import { exportProjection } from './export-projection.js';
 import { randomBytes } from 'node:crypto';
@@ -82,6 +84,9 @@ export function createCommunityService(
       warn: (event) => logger.log('warn', event),
     },
   );
+  const academics = new Academics(database, (key, scope) =>
+    settings.get(key, scope),
+  );
   let consumer: Promise<void> | undefined;
   let signupSchoolWorker: Promise<void> | undefined;
   let connection: Awaited<ReturnType<typeof open>> | undefined;
@@ -128,6 +133,11 @@ export function createCommunityService(
         issuer: 'identity',
         audience: 'ltt',
       });
+      registerAcademicRoutes(
+        server,
+        { verifyService, verifyAccess },
+        academics,
+      );
       const accounts = new Accounts(
         new PgAccounts(database),
         () => generateHandle(randomBytes),
@@ -146,13 +156,26 @@ export function createCommunityService(
           const socialLinks = links.schema.safeParse(
             preferences?.['privacy.socialLinksVisibility'] ?? links.default,
           );
+          const schoolInfo = settingsRegistry['privacy.schoolInfoVisibility'];
+          const showCohort = settingsRegistry['privacy.showCohort'];
+          const cohort = showCohort.schema.safeParse(
+            preferences?.['privacy.showCohort'] ?? showCohort.default,
+          );
+          const academicVisibility = schoolInfo.schema.safeParse(
+            preferences?.['privacy.schoolInfoVisibility'] ?? schoolInfo.default,
+          );
           if (visibility.success && socialLinks.success)
             return {
               visibility: visibility.data,
               socialLinks: socialLinks.data,
+              cohort: cohort.success ? cohort.data : showCohort.failClosedValue,
+              schoolInfo: academicVisibility.success
+                ? academicVisibility.data
+                : 'self',
             };
         },
         () => settings.get('profile.socialLinks'),
+        (user) => academics.read(user),
       );
       registerGuestShares(
         server,
@@ -163,6 +186,7 @@ export function createCommunityService(
       );
       registerAccountRoutes(server, {
         accounts,
+        academics,
         profiles,
         verifyService,
         verifyAccess,
@@ -183,16 +207,22 @@ export function createCommunityService(
         }),
       });
       const groups = new Groups(
-        new PgGroups(database, () => ({
-          names: settings.get('community.group.spaceNames'),
-          roles: settings.get('community.group.rolePresets'),
-          discovery: {
-            discoverability: settings.get(
-              'community.group.defaultDiscoverability',
-            ),
-            joinPolicy: settings.get('community.group.defaultJoinPolicy'),
+        new PgGroups(
+          database,
+          () => ({
+            names: settings.get('community.group.spaceNames'),
+            roles: settings.get('community.group.rolePresets'),
+            discovery: {
+              discoverability: settings.get(
+                'community.group.defaultDiscoverability',
+              ),
+              joinPolicy: settings.get('community.group.defaultJoinPolicy'),
+            },
+          }),
+          async (tx, user, group) => {
+            await academics.sync(tx, user, group);
           },
-        })),
+        ),
         settings,
         async (actor) => {
           const account = await accounts.getOrCreateMine(
@@ -246,7 +276,9 @@ export function createCommunityService(
         new PgPermissionSnapshots(database),
         verifyService,
       );
-      const audience = new PgAudience(database);
+      const audience = new PgAudience(database, () =>
+        settings.get('feed.followingAuthorsLimit'),
+      );
       registerAudienceRoutes(server, audience, verifyService);
       registerSearchRoutes(
         communityRoute(server, { verifyService, verifyAccess }),
@@ -331,7 +363,7 @@ export function createCommunityService(
         maxDeliver: options.CONSUMER_MAX_DELIVER,
         retryMs: options.CONSUMER_RETRY_MS,
         failed,
-        handle: (event) => grantSignupSchool(database, event),
+        handle: (event) => grantSignupSchool(database, event, academics),
       }).catch(() => {
         workerStopped = true;
         failed();

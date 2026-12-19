@@ -560,6 +560,46 @@ export function registerCommunityProxies(
   expose: ExposeRoute,
   call: ReturnType<typeof createInternalHttp>,
 ) {
+  for (const route of Object.values(wire.academicRoutes)) {
+    expose(
+      {
+        path: route.publicPath,
+        target: route.target,
+        method: route.method,
+        route,
+        ...(route.permission === 'PUBLIC' && { guest: true }),
+      },
+      async (_request, reply, send) => {
+        const response = await send();
+        return response.ok
+          ? reply.send(route.result.parse(await response.json()))
+          : reply;
+      },
+      true,
+      (request) => {
+        const params = route.params.safeParse(request.params ?? {});
+        const query = route.query.safeParse(request.query ?? {});
+        const body = route.body.safeParse(request.body ?? {});
+        if (
+          !params.success ||
+          !query.success ||
+          !body.success ||
+          (route.method === 'GET' && request.body !== undefined)
+        )
+          return;
+        return {
+          params: params.data,
+          query: Object.fromEntries(
+            Object.entries(query.data).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[1] === 'string',
+            ),
+          ),
+          ...(route.method === 'PUT' && { body: body.data }),
+        };
+      },
+    );
+  }
   for (const key of Object.keys(proxyRoutes) as PublicRouteKey[]) {
     const proxy: ProxyRoute = proxyRoutes[key];
     const route = routes[key];

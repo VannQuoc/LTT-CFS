@@ -1,6 +1,7 @@
 import { sql } from '@ltt/db-kit';
 
 export const exportProjection = (user: string) => ({
+  academic: sql`SELECT selection, grade, cohort, school_id, class_id FROM student_profiles WHERE user_id = ${user}`,
   profile: sql`
     SELECT id, handle, display_name, bio, school_id, status, created_at, updated_at
     FROM accounts

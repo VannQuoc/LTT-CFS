@@ -11,6 +11,27 @@ const credentials = {
 };
 const policy = { minLength: 8, maxBytes: 512 };
 
+it('chuyển lựa chọn khối/lớp vào kho tạo tài khoản, không cấp tư cách lớp ở Identity', async () => {
+  const { accounts, store } = fixture();
+  expect(
+    await accounts.register(
+      { ...credentials, schoolName: 'Trường', grade: 10, className: '10A1' },
+      policy,
+    ),
+  ).toEqual({ ok: true, userId: 'test-user' });
+  expect(store.create).toHaveBeenCalledWith(
+    'demo@example.test',
+    expect.any(String),
+    'Tên hiển thị',
+    {
+      schoolName: 'Trường',
+      grade: 10,
+      className: '10A1',
+      classId: undefined,
+    },
+  );
+});
+
 function fixture() {
   const users = new Map<string, string>();
   const store = {

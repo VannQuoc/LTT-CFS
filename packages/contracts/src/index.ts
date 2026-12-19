@@ -5,6 +5,7 @@ export * from './story-wire.js';
 export * from './timetable-wire.js';
 export * from './school-news-wire.js';
 export * from './basemap-wire.js';
+export * from './academic-wire.js';
 export * from './settings-wire.js';
 export * from './settings-api.js';
 export * from './events.js';

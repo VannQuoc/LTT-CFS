@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { academicFields } from './academic-wire.js';
 import {
   managementPaths,
   managementRoutes,
@@ -54,6 +55,7 @@ export const accountItem = z.strictObject({
   schoolId: z.uuid().nullable(),
 });
 export const profileItem = accountItem.extend({
+  ...academicFields,
   socialLinks: profileSocialLinks.optional(),
   ...profileMedia.shape,
 });
@@ -67,6 +69,7 @@ export const profilePostTargetQuery = z.union([
 ]);
 export const myAccount = accountItem
   .extend({
+    ...academicFields,
     handleChangedAt: z.iso.datetime({ offset: true }).nullable(),
     socialLinks: profileSocialLinks.optional(),
     ...profileMedia.shape,
@@ -378,6 +381,9 @@ export const audienceKeys = z.strictObject({
     .max(maxAudienceKeys),
 });
 export const audienceDetails = audienceKeys.extend({
+  followingAccountIds: z.array(z.uuid()).optional(),
+  followingUserIds: z.array(z.uuid()).optional(),
+  mutedAccountIds: z.array(z.uuid()).optional(),
   revision: z.number().int().nonnegative(),
   blockedUserIds: z.array(z.uuid()),
   spaces: z.array(z.uuid()),

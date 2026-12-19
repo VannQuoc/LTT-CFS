@@ -9,6 +9,17 @@ export const privacyFeatures = defineFeatureSection(
   'privacy',
   'Quyền riêng tư',
   {
+    'privacy.schoolInfoVisibility': {
+      schema: z.enum(['self', 'school', 'public']),
+      default: 'self',
+      label: 'Hiển thị khối, khoá và lớp',
+      description: 'Chọn ai được xem thông tin học sinh trên hồ sơ.',
+      scopes: ['user'],
+      readers: ['community'],
+      apply: 'live',
+      risk: 'normal',
+      failClosedValue: 'self',
+    },
     'privacy.allowMentions': {
       schema: personAudience,
       default: 'everyone',
