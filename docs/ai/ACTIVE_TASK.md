@@ -20,6 +20,17 @@
 > ```
 
 
+## feat/web/following-academic
+- **Issue**: chủ dự án yêu cầu 19/12; dùng API mới của backend ở PR 58 (nhánh claude/launch-hardening-1797687393); merge sau PR 58 và PR 59
+- **Agent**: claude
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Web dùng các API A1 (feed scope=following), A2 (khối, khoá, lớp), A3 (đọc ảnh theo lô).
+- **Tiêu chí xong**: lint, typecheck, test đạt (152 test); trang chạy được với dữ liệu thử; các phần mới ẩn hoặc quay về cách cũ khi server chưa có API.
+- **Đã xong**: đọc ảnh theo lô (28541d9), tab Đang theo dõi và lớp trên hồ sơ (c81797b), mục Lớp của bạn và chọn khối khi đăng ký (ab7de1b).
+- **Còn lại**: nhãn hot, lượt xem hồ sơ, lưu bút, màu hồ sơ khi backend xong (mục 4–7).
+- **Lệnh tiếp tục**: trong `apps/web`: `NEXT_PUBLIC_LTT_FIXTURES=1 npx next dev -p 3100`.
+- **Cập nhật**: 2026-12-19 21:40 +07:00
+
 ## feat/web/core-ready
 - **Issue**: chủ dự án yêu cầu trong thread ngày 19/12 (đưa giao diện mới vào bản phát hành tiếp, đủ tính năng lõi cho nhóm nhỏ dùng thử)
 - **Agent**: claude
