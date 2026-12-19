@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  CalendarBlankIcon,
   BookmarkSimpleIcon,
   CaretRightIcon,
   ChalkboardTeacherIcon,
@@ -23,6 +24,12 @@ const groups: { title: string; icon: Icon; tiles: Tile[] }[] = [
     title: 'Học tập',
     icon: ChalkboardTeacherIcon,
     tiles: [
+      {
+        href: '/timetable',
+        label: 'Thời khoá biểu',
+        hint: 'Tiết tiếp theo và lịch cả tuần',
+        icon: CalendarBlankIcon,
+      },
       {
         href: '/teachers',
         label: 'Đánh giá thầy cô',

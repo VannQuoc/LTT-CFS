@@ -7,6 +7,7 @@ import {
   fakeMedia,
   fixtureStorageHost,
   guestPlace,
+  seedAsset,
   storeFixtureUpload,
 } from './campus-fixtures';
 import { fakeMessaging, strangers } from './messaging-fixtures';
@@ -190,6 +191,12 @@ const posts: AdminPost[] = Array.from({ length: 24 }, (_, index) => {
     status: index % 11 === 10 ? 'hidden' : 'visible',
     commentCount: index % 3 === 0 ? 2 : 0,
     ...entities(body),
+    // Vài bài có ảnh để thử bố cục một, hai và năm ảnh.
+    ...(index === 2 && { mediaIds: [seedAsset(32)] }),
+    ...(index === 5 && { mediaIds: [seedAsset(200), seedAsset(150)] }),
+    ...(index === 8 && {
+      mediaIds: [10, 60, 110, 260, 310].map((hue) => seedAsset(hue)),
+    }),
   } as const;
   return index % 2
     ? {
@@ -536,6 +543,20 @@ export function fakeGateway(
     return resolveGuest(decodeURIComponent(path.slice(guestPath.length)));
   if (path === '/api/v1/auth/register')
     return new Response(null, { status: 202 });
+  if (path === '/api/v1/auth/password-reset')
+    return Response.json({ accepted: true }, { status: 202 });
+  if (path === '/api/v1/auth/password-reset/confirm')
+    return JSON.parse(String(init?.body)).token === 'expired'
+      ? Response.json(
+          {
+            type: 'about:blank',
+            title: 'Invalid reset token',
+            status: 400,
+            code: 'identity.invalid_reset_token',
+          },
+          { status: 400 },
+        )
+      : new Response(null, { status: 204 });
   if (path === '/api/v1/auth/login' || path === '/api/v1/auth/refresh') {
     const account = path.endsWith('/login')
       ? (accounts.find(
@@ -671,7 +692,7 @@ export function fakeGateway(
   if (path === '/api/community/me/management-scopes')
     return Response.json(managementScopes[active.id]);
   if (path === '/api/content/posts' && method === 'POST') {
-    const { body, anonymous, audience, expiry } = JSON.parse(
+    const { body, anonymous, audience, expiry, mediaIds } = JSON.parse(
       String(init?.body),
     ) as CreatePost;
     // Mặc định của `content.post.expiryHours` (T30).
@@ -692,6 +713,7 @@ export function fakeGateway(
       status: 'visible',
       commentCount: 0,
       ...(audience && { audience }),
+      ...(mediaIds?.length && { mediaIds }),
       ...(expiry && {
         expiresAt: new Date(
           Date.now() + expiryHours[expiry] * 3_600_000,

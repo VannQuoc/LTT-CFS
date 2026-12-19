@@ -49,6 +49,19 @@ export const loginFormSchema = identityLogin
     password: z.string().min(1, message.passwordRequired),
   });
 
+export const forgotFormSchema = z.object({ email: z.email(message.email) });
+export const resetFormSchema = z
+  .object({
+    password: registerFormSchema.shape.password,
+    confirm: z.string(),
+  })
+  .refine((value) => value.password === value.confirm, {
+    path: ['confirm'],
+    message: 'Hai mật khẩu chưa giống nhau.',
+  });
+
+export type ForgotForm = z.output<typeof forgotFormSchema>;
+export type ResetForm = z.output<typeof resetFormSchema>;
 export type RegisterFormInput = z.input<typeof registerFormSchema>;
 export type RegisterForm = z.output<typeof registerFormSchema>;
 export type LoginForm = z.output<typeof loginFormSchema>;

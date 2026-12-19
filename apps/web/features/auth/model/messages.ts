@@ -19,6 +19,8 @@ export function failureMessage(failure: AuthFailure): string {
     case 'identity.hash_busy':
     case 'identity.unavailable':
       return `Hệ thống đang bận. Thử lại sau ${waitText(failure.retryAfterSeconds)}.`;
+    case 'identity.invalid_reset_token':
+      return 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã dùng rồi. Xin liên kết mới nhé.';
     case 'identity.invalid_session':
       return 'Phiên đăng nhập đã hết hạn. Bạn đăng nhập lại nhé.';
     case 'identity.session_not_found':

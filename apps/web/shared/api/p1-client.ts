@@ -37,6 +37,8 @@ const postFields = {
   audience: audience.optional(),
   hashtags: z.array(hashtag).optional(),
   mentions: z.array(mention).optional(),
+  /** Ảnh đính kèm (ID Media), theo thứ tự người đăng chọn. */
+  mediaIds: z.array(z.string()).optional(),
   /** Trạng thái đã lưu theo người xem (T13d); thiếu khi server cũ hơn. */
   saved: z.boolean().optional(),
   /** Bài tự xoá (T30): mốc hết hạn; bài ẩn danh có thể không trả. */
@@ -217,6 +219,8 @@ export type CreatePost = {
   body: string;
   anonymous: boolean;
   audience?: PostAudience;
+  /** Ảnh đã tải xong (trạng thái `ready`), tối đa 10. */
+  mediaIds?: string[];
   /** Bài tự xoá (T30); số giờ của từng mức do registry quy định. */
   expiry?: PostExpiry;
 };

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { p1Client } from '@/features/auth';
+import { NextLessonBar, SchoolNews, useSchoolNews } from '@/features/campus';
 import type { PostItem } from '@/shared/api/p1-client';
 import { useMyProfile } from '@/features/profile';
 import { StoryStrip } from '@/features/stories';
@@ -14,6 +15,7 @@ import { PostList } from './post-list';
 const tabs = [
   { id: 'for-you', label: 'Dành cho bạn' },
   { id: 'confessions', label: 'Confession' },
+  { id: 'news', label: 'Tin trường' },
 ] as const;
 type Tab = (typeof tabs)[number]['id'];
 
@@ -53,8 +55,11 @@ function TrendingStrip() {
 
 export function Feed() {
   const params = useSearchParams();
-  const tab: Tab =
-    params.get('tab') === 'confessions' ? 'confessions' : 'for-you';
+  const news = useSchoolNews();
+  const asked = tabs.find((item) => item.id === params.get('tab'))?.id;
+  // Tab Tin trường chỉ có khi trường đã mở tin trường.
+  const shown = tabs.filter((item) => item.id !== 'news' || news.available);
+  const tab: Tab = shown.some((item) => item.id === asked) ? asked! : 'for-you';
 
   return (
     <main className="page" aria-labelledby="feed-title">
@@ -63,8 +68,9 @@ export function Feed() {
       </h1>
       <StoryStrip />
       <TrendingStrip />
+      <NextLessonBar />
       <nav className="tabs" aria-label="Lọc bảng tin">
-        {tabs.map((item) => (
+        {shown.map((item) => (
           <Link
             key={item.id}
             href={item.id === 'for-you' ? '/feed' : '/feed?tab=' + item.id}
@@ -83,33 +89,39 @@ export function Feed() {
           <PencilSimpleLineIcon size={22} aria-hidden="true" />
         </Link>
       )}
-      <PostList
-        queryKey={['posts', 'feed']}
-        fetchPage={p1Client.feed}
-        label={tab === 'confessions' ? 'Confession' : 'Bài viết mới'}
-        filter={tab === 'confessions' ? onlyConfessions : undefined}
-        empty={
-          tab === 'confessions'
-            ? {
-                title: 'Chưa có confession nào',
-                description: 'Gửi confession đầu tiên, tên bạn sẽ được ẩn.',
-                action: (
-                  <Button asChild variant="secondary">
-                    <Link href="/compose?type=confession">Viết confession</Link>
-                  </Button>
-                ),
-              }
-            : {
-                title: 'Bảng tin chưa có bài viết',
-                description: 'Bắt đầu câu chuyện bằng nút + ở thanh dưới.',
-                action: (
-                  <Button asChild variant="secondary">
-                    <Link href="/compose">Viết bài</Link>
-                  </Button>
-                ),
-              }
-        }
-      />
+      {tab === 'news' ? (
+        <SchoolNews />
+      ) : (
+        <PostList
+          queryKey={['posts', 'feed']}
+          fetchPage={p1Client.feed}
+          label={tab === 'confessions' ? 'Confession' : 'Bài viết mới'}
+          filter={tab === 'confessions' ? onlyConfessions : undefined}
+          empty={
+            tab === 'confessions'
+              ? {
+                  title: 'Chưa có confession nào',
+                  description: 'Gửi confession đầu tiên, tên bạn sẽ được ẩn.',
+                  action: (
+                    <Button asChild variant="secondary">
+                      <Link href="/compose?type=confession">
+                        Viết confession
+                      </Link>
+                    </Button>
+                  ),
+                }
+              : {
+                  title: 'Bảng tin chưa có bài viết',
+                  description: 'Bắt đầu câu chuyện bằng nút + ở thanh dưới.',
+                  action: (
+                    <Button asChild variant="secondary">
+                      <Link href="/compose">Viết bài</Link>
+                    </Button>
+                  ),
+                }
+          }
+        />
+      )}
     </main>
   );
 }
