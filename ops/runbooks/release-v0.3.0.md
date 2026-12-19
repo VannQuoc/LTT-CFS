@@ -60,12 +60,12 @@ Mỗi script dừng với thông báo tiếng Việt nếu thiếu điều kiệ
 
 ## D2. Gắn cấu hình mới cho service đã chạy từ v0.2.0
 
-Deploy agent chỉ đổi image và giữ nguyên env, secret của service đang chạy. Staging dựng mới từ stack nên không thấy bước này. Settings bản mới bắt buộc khoá ký nội bộ (thiếu thì rollout hỏng ngay ở Settings). Gateway cần địa chỉ các service mới để chuyển tiếp API. Bản đang chạy bỏ qua biến mới nên làm trước deploy an toàn.
+Deploy agent giữ env và secret khi đổi image. Dùng `upgrade-core` từ checkout tin cậy để kiểm tra Settings, Gateway, Content và các service lõi còn lại trước deploy. Xem [quy trình kiểm tra cấu hình](release.md#bí-mật-và-nâng-cấu-hình-stack). Cấp secret được báo thiếu theo runbook tương ứng, đặc biệt nhật ký xoá B2 cho Identity.
 
 ```sh
-sudo docker service update --detach=false --secret-add source=settings_signing_key,target=settings_signing_key --env-add SERVICE_SIGNING_KEY_FILE=/run/secrets/settings_signing_key ltt_settings
-sudo docker service update --detach=false --env-add MEDIA_ORIGIN=http://media:3000 --env-add CONTENT_MODERATION_RELEASE_ENABLED=true ltt_content
-sudo docker service update --detach=false --env-add CAMPUS_ORIGIN=http://campus:3000 --env-add MODERATION_ORIGIN=http://moderation:3000 --env-add NOTIFICATION_ORIGIN=http://notification:3000 --env-add MEDIA_ORIGIN=http://media:3000 ltt_gateway
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/upgrade-core v0.3.0 m --check
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/upgrade-core v0.3.0 m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/upgrade-core v0.3.0 m --check
 ```
 
 ## E. Deploy và bật timer

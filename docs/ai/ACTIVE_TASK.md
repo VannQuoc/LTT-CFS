@@ -1,5 +1,16 @@
 # ACTIVE_TASK — việc đang làm theo từng nhánh
 
+## claude/launch-hardening-1797687393
+- **Issue**: H1–H2, chẩn đoán khởi động và nâng cấu hình service lõi.
+- **Agent**: codex
+- **Trạng thái**: đang làm
+- **Mục tiêu**: Nêu nguyên nhân khởi động an toàn và phát hiện env/secret thiếu trước deploy.
+- **Tiêu chí xong**: Lỗi từng giai đoạn có kiểm thử; upgrade-core kiểm tra và bổ sung lặp an toàn; tài liệu triển khai cập nhật.
+- **Đã xong**: H1 dùng EnvError cho OIDC và nhật ký xoá; bootstrap báo giai đoạn, loại và mã lỗi an toàn. H2 có wrapper upgrade-core, lõi Python stdlib, kiểm secret trước khi bổ sung, giữ env đã có, bỏ cờ release quản lý. Thêm rehearsal staging và cập nhật hai runbook. Unit Service-kit/Identity 79 ca, Python ops 30 ca đạt; lint/typecheck, bash -n, kiến trúc và stack đạt.
+- **Còn lại**: Chạy ca staging Swarm mới trên CI có Docker. Thay đổi chưa commit để Claude xử lý.
+- **Lệnh tiếp tục**: Chạy workflow staging trên runner Docker; dùng `bash ops/scripts/upgrade-core <tag> m --check` tại VPS qua SSH Tailscale trước deploy.
+- **Cập nhật**: 2026-12-19 20:45 +07:00
+
 > Mỗi nhánh đang làm có **một mục** `## <tên-nhánh>`. Agent chỉ sửa mục của nhánh mình, cập nhật mỗi lần `handoff-end`.
 > Khi PR chuyển sang chờ review, chuyển nội dung vào mô tả PR và xoá mục. Hai nhánh song song không đụng mục của nhau;
 > xung đột khi rebase thì chạy `node tools/agent-kit/ai-docs.mjs resolve`. Định dạng do `ai-docs.mjs check` kiểm tra.

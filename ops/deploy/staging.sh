@@ -265,6 +265,22 @@ print(data["probe_alias"], data["probe_image"])
 ' "$selection")
 docker pull "$alias" >/dev/null
 docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$alias" | grep -Fx "$overwritten"
+# Kiểm tra sửa lệch env trên service nền. NODE_OPTIONS có thể bỏ trong lúc thử
+# mà service vẫn khởi động. Runner không có SSH Tailscale nên gọi đúng lõi Python
+# sau khi agent đã xác minh chữ ký; wrapper production giữ yêu cầu SSH và flock.
+agent verify v0.0.5 >/dev/null
+touch "$work/upgrade-bootstrap.env"
+docker service update --detach=false --env-rm NODE_OPTIONS ltt_sample >/dev/null
+upgrade_core=(python3 -B "$here/upgrade_core.py"
+  --stack "$ops/stack/docker-stack.yml" --stack "$ops/stack/content.yml"
+  --bootstrap "$work/upgrade-bootstrap.env")
+if upgrade_log=$("${upgrade_core[@]}" --check 2>&1); then
+  fail 'upgrade-core chưa phát hiện NODE_OPTIONS bị thiếu trên Sample.'
+fi
+grep -F 'sample: thiếu env NODE_OPTIONS.' <<< "$upgrade_log" >/dev/null ||
+  fail 'upgrade-core từ chối vì nguyên nhân khác thiếu NODE_OPTIONS.'
+"${upgrade_core[@]}"
+"${upgrade_core[@]}" --check
 docker run -d --name ltt-staging-availability --network ltt_data "$SAMPLE_IMAGE" \
   node --input-type=module -e '
     import { setTimeout } from "node:timers/promises";
