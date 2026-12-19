@@ -13,6 +13,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { p1Client, useAccount, useActingAccount } from '@/features/auth';
+import { ImagePicker, useImageUpload } from '@/features/media';
 import { useMyProfile } from '@/features/profile';
 import { P1Error } from '@/shared/api/p1-client';
 import type { PostExpiry } from '@/shared/api/p1-client';
@@ -22,6 +23,8 @@ import type { AudienceIcon, Kind } from './audience';
 
 /** Giới hạn hiển thị bộ đếm; server vẫn kiểm theo khoá config của Content. */
 const maxChars = 2000;
+/** Trần của hợp đồng (`mediaAssetIds`); server có thể giới hạn chặt hơn. */
+const maxImages = 10;
 const draftKey = (kind: Kind) => 'ltt-compose-draft-' + kind;
 const icons: Record<AudienceIcon, Icon> = {
   public: GlobeHemisphereEastIcon,
@@ -80,6 +83,7 @@ export function ComposeForm() {
     post: 'public',
   });
   const [expiry, setExpiry] = useState<PostExpiry | null>(null);
+  const images = useImageUpload('post', maxImages);
   const [state, setState] = useState<'idle' | 'pending' | 'slow'>('idle');
   const sending = useRef(false);
   const fieldId = useId();
@@ -131,7 +135,7 @@ export function ComposeForm() {
   }
 
   async function submit() {
-    if (sending.current || !length || tooLong) return;
+    if (sending.current || !length || tooLong || images.busy) return;
     sending.current = true;
     setState('pending');
     const slow = window.setTimeout(() => setState('slow'), 4000);
@@ -141,6 +145,7 @@ export function ComposeForm() {
           body: draft.trim(),
           anonymous: confession,
           audience: buildAudience(),
+          ...(images.readyIds.length ? { mediaIds: images.readyIds } : {}),
           ...(expiry ? { expiry } : {}),
         },
         actAs?.id,
@@ -148,6 +153,7 @@ export function ComposeForm() {
       writeDraft(kind, '');
       setDrafts((previous) => ({ ...previous, [kind]: '' }));
       setExpiry(null);
+      for (const item of images.items) images.remove(item.key);
       void client.invalidateQueries({ queryKey: ['posts'] });
       toast(confession ? 'Đã gửi confession.' : 'Đã đăng bài viết.', {
         action: {
@@ -199,7 +205,11 @@ export function ComposeForm() {
             </button>
           ))}
         </div>
-        <Button type="submit" pending={pending} disabled={!length || tooLong}>
+        <Button
+          type="submit"
+          pending={pending}
+          disabled={!length || tooLong || images.busy}
+        >
           {state === 'slow'
             ? 'Mạng chậm…'
             : pending
@@ -261,6 +271,10 @@ export function ComposeForm() {
           </div>
         </div>
       )}
+
+      <div className="compose-images">
+        <ImagePicker label="Ảnh" upload={images} max={maxImages} />
+      </div>
 
       {!confession && accounts.length > 0 && (
         <fieldset className="compose-section" disabled={pending}>

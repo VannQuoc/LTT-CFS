@@ -17,6 +17,8 @@ export type ConfessionNoteProps = {
   meta?: ReactNode;
   menu?: ReactNode;
   actions?: ReactNode;
+  /** Ảnh đính kèm, nằm dưới thân note. */
+  media?: ReactNode;
   /** Cắt thân note ở bảng tin; trang chi tiết hiện đủ. */
   clamp?: boolean;
   headingLevel?: 'h2' | 'h3';
@@ -31,6 +33,7 @@ export function ConfessionNote({
   meta,
   menu,
   actions,
+  media,
   clamp = false,
   headingLevel: Heading = 'h2',
   id,
@@ -72,6 +75,7 @@ export function ConfessionNote({
         hashtags={hashtags}
         className={clamp ? 'note-body is-clamped' : 'note-body'}
       />
+      {media}
       {actions && <footer className="note-actions">{actions}</footer>}
     </article>
   );

@@ -11,6 +11,7 @@ export function PostCard({
   mentions,
   menu,
   actions,
+  media,
   headingLevel: Heading = 'h2',
   id,
 }: {
@@ -21,6 +22,8 @@ export function PostCard({
   mentions?: readonly { handle: string; tokens: readonly string[] }[];
   menu?: ReactNode;
   actions?: ReactNode;
+  /** Ảnh đính kèm, nằm giữa thân bài và dòng tóm tắt. */
+  media?: ReactNode;
   headingLevel?: 'h2' | 'h3';
   id?: string;
 }) {
@@ -41,6 +44,7 @@ export function PostCard({
         mentions={mentions}
         className="card-body"
       />
+      {media}
       {actions}
     </article>
   );

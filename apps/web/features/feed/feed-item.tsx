@@ -11,6 +11,7 @@ import {
 import { useRef } from 'react';
 import { ConfessionNote } from '@/features/confession';
 import { PostActions, ShareButton } from '@/features/engagement';
+import { PostMedia } from '@/features/media';
 import { PostCard } from '@/features/post';
 import type { PostAudience, PostItem } from '@/shared/api/p1-client';
 import { fullTime, relativeTime, timeLeft } from '@/shared/lib/time';
@@ -158,6 +159,10 @@ export function FeedItem({
     />
   );
 
+  const media = item.mediaIds?.length ? (
+    <PostMedia ids={item.mediaIds} />
+  ) : undefined;
+
   if (item.anonymous)
     return (
       <ConfessionNote
@@ -169,6 +174,7 @@ export function FeedItem({
         meta={<Meta item={item} />}
         menu={menu}
         actions={actions}
+        media={media}
         clamp={clamp}
         headingLevel={headingLevel}
       />
@@ -183,6 +189,7 @@ export function FeedItem({
       meta={<Meta item={item} />}
       menu={menu}
       actions={actions}
+      media={media}
       headingLevel={headingLevel}
     />
   );

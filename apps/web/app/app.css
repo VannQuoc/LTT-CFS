@@ -3270,3 +3270,70 @@ button.chat-once {
   right: var(--space-12);
   color: #fff;
 }
+
+/* Ảnh đính kèm của bài: một ảnh trọn khung, hai đến bốn ảnh xếp lưới vuông. */
+.post-media {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 10px;
+  overflow: hidden;
+  border-radius: 14px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.post-media[data-count='1'] {
+  grid-template-columns: 1fr;
+}
+
+.post-media-tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.post-media[data-count='1'] .post-media-tile {
+  aspect-ratio: auto;
+  max-height: 520px;
+}
+
+.post-media[data-count='3'] .post-media-tile:first-child {
+  grid-row: span 2;
+  aspect-ratio: auto;
+}
+
+.post-media-tile img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.post-media[data-count='1'] img {
+  max-height: 520px;
+  block-size: auto;
+}
+
+.post-media-wait {
+  display: block;
+  min-block-size: 160px;
+}
+
+.post-media-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--color-fg) 55%, transparent);
+  color: var(--color-bg);
+  font: 600 22px / 1 var(--font-heading);
+}
+
+.confession-note .post-media {
+  rotate: 0.4deg;
+  box-shadow: var(--shadow-card);
+}
+
+.compose-images {
+  margin-top: var(--space-4);
+}
