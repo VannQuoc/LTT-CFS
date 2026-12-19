@@ -394,6 +394,17 @@ export function fakeCampus(
   const notFound = () =>
     Response.json({ code: 'p1.not_found' }, { status: 404 });
 
+  // Đặt `localStorage['ltt-fixture-timetable'] = 'off'` để thử khi trường chưa mở lịch học.
+  if (route === '/timetable/me' && method === 'GET') {
+    if (localStorage.getItem('ltt-fixture-timetable') === 'off')
+      return notFound();
+    return Response.json(fixtureTimetable(new Date()));
+  }
+  if (route === '/news' && method === 'GET') {
+    if (localStorage.getItem('ltt-fixture-news') === 'off') return notFound();
+    return Response.json({ items: query.get('after') ? [] : schoolNews });
+  }
+
   if (route === '/teachers' && method === 'GET') {
     const name = (query.get('name') ?? '').toLowerCase();
     const subject = query.get('subject');
@@ -669,3 +680,99 @@ export function fakeCampus(
   }
   return notFound();
 }
+
+// Lịch học mẫu của lớp 11A3: sáng 5 tiết 45 phút, nghỉ giữa tiết 5 phút, ra chơi sau tiết 3.
+const periodStarts = ['07:00', '07:50', '08:40', '09:45', '10:35'];
+const subjectsByDay: Record<number, string[]> = {
+  1: ['Chào cờ', 'Toán', 'Toán', 'Văn', 'Anh'],
+  2: ['Lý', 'Hoá', 'Hoá', 'Sinh', 'Sử'],
+  3: ['Văn', 'Văn', 'Toán', 'Thể dục', 'Tin'],
+  4: ['Anh', 'Anh', 'Lý', 'Địa', 'GDCD'],
+  5: ['Toán', 'Hoá', 'Văn', 'Lý', 'Sinh hoạt'],
+  6: ['Công nghệ', 'Toán', 'Anh', 'Quốc phòng'],
+};
+const pad = (value: number) => String(value).padStart(2, '0');
+const addMinutes = (time: string, minutes: number) => {
+  const [h, m] = time.split(':').map(Number) as [number, number];
+  const total = h * 60 + m + minutes;
+  return pad(Math.floor(total / 60)) + ':' + pad(total % 60);
+};
+const fixtureLessons = Object.entries(subjectsByDay).flatMap(([day, list]) =>
+  list.map((subject, index) => ({
+    day: Number(day),
+    period: index + 1,
+    subject,
+    start: periodStarts[index]!,
+    end: addMinutes(periodStarts[index]!, 45),
+    room: 'P.' + (301 + index),
+  })),
+);
+const isoDay = (date: Date) => ((date.getDay() + 6) % 7) + 1;
+const localDate = (date: Date) =>
+  date.getFullYear() +
+  '-' +
+  pad(date.getMonth() + 1) +
+  '-' +
+  pad(date.getDate());
+
+function fixtureTimetable(now: Date) {
+  const clock = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  const today = fixtureLessons.filter((lesson) => lesson.day === isoDay(now));
+  let next: { date: string; lesson: (typeof fixtureLessons)[number] } | null =
+    null;
+  for (let offset = 0; offset < 8 && !next; offset += 1) {
+    const day = new Date(now.getTime() + offset * 86_400_000);
+    const lesson = fixtureLessons.find(
+      (item) => item.day === isoDay(day) && (offset > 0 || item.start > clock),
+    );
+    if (lesson) next = { date: localDate(day), lesson };
+  }
+  return {
+    items: [
+      {
+        classId: '01948800-0000-7000-8000-00000000a011',
+        name: '11A3',
+        version: {
+          id: '01948800-0000-7000-8000-00000000b001',
+          classId: '01948800-0000-7000-8000-00000000a011',
+          effectiveFrom: '2026-09-05',
+          lessons: fixtureLessons,
+        },
+        today,
+        next,
+      },
+    ],
+  };
+}
+
+const schoolNews = [
+  {
+    title: 'Lịch thi học kỳ I năm học 2026–2027',
+    summary:
+      'Khối 10, 11, 12 thi tập trung từ 28/12 đến 03/01. Học sinh xem phòng thi trên bảng tin tầng 1 từ thứ Sáu.',
+    hours: 3,
+    source: 'Trang trường',
+  },
+  {
+    title: 'Hội thao chào mừng ngày 22/12',
+    summary:
+      'Các lớp đăng ký kéo co, bóng đá và nhảy bao bố với giáo viên chủ nhiệm trước thứ Tư tuần sau.',
+    hours: 26,
+    source: 'Đoàn trường',
+  },
+  {
+    title: 'Thông báo nghỉ học chiều thứ Bảy',
+    summary:
+      'Trường tổ chức họp phụ huynh nên toàn trường nghỉ học buổi chiều. Buổi sáng học bình thường.',
+    hours: 52,
+    source: 'Trang trường',
+  },
+].map((item, index) => ({
+  id: '01948800-0000-7000-8000-00000000e00' + (index + 1),
+  title: item.title,
+  summary: item.summary,
+  url: index === 0 ? 'https://example.test/lich-thi' : null,
+  publishedAt: new Date(Date.now() - item.hours * 3_600_000).toISOString(),
+  source: item.source,
+  accountId: null,
+}));

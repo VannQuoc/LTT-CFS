@@ -3337,3 +3337,406 @@ button.chat-once {
 .compose-images {
   margin-top: var(--space-4);
 }
+
+/* Thẻ tiết tiếp theo ở đầu bảng tin (`.nextbar` của bản mẫu). */
+.next-lesson {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--color-cfs-2);
+  color: var(--color-cfs-2-fg);
+}
+
+.next-lesson-ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--radius-full);
+  background: conic-gradient(
+    var(--color-accent) calc(var(--p) * 1turn),
+    color-mix(in srgb, var(--color-accent) 18%, transparent) 0
+  );
+}
+
+.next-lesson-ring b {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-full);
+  background: var(--color-cfs-2);
+  font: 600 12px / 1 var(--font-heading);
+}
+
+.next-lesson-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.next-lesson-text strong {
+  font: 600 14px / 1.3 var(--font-heading);
+}
+
+.next-lesson-text span {
+  overflow: hidden;
+  font-size: 12.5px;
+  opacity: 0.75;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Trang thời khoá biểu. */
+.timetable {
+  display: grid;
+  gap: var(--space-16);
+}
+
+/* Bảng cả tuần cuộn ngang bên trong, không kéo rộng trang. */
+.timetable > * {
+  min-width: 0;
+}
+
+.now-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--color-cfs-2);
+  color: var(--color-cfs-2-fg);
+}
+
+.now-card-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  opacity: 0.75;
+}
+
+.now-card h2 {
+  margin: 4px 0 2px;
+  font: 700 30px / 1.15 var(--font-heading);
+  letter-spacing: -0.03em;
+}
+
+.now-card-muted {
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.now-card-count {
+  position: relative;
+  flex: none;
+  inline-size: 104px;
+  block-size: 104px;
+}
+
+.now-card-count svg {
+  inline-size: 100%;
+  block-size: 100%;
+  rotate: -90deg;
+}
+
+.now-card-count circle {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  stroke-width: 9;
+}
+
+.now-card-count circle.is-progress {
+  stroke: var(--color-accent);
+  stroke-dasharray: 327;
+  stroke-dashoffset: calc(327 * (1 - var(--p)));
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .now-card-count circle.is-progress {
+    animation: ring-fill 1.2s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes ring-fill {
+  from {
+    stroke-dashoffset: 327;
+  }
+}
+
+.now-card-count b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font: 700 30px / 1 var(--font-heading);
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+
+.now-card-count small {
+  font: 400 12px / 1.4 var(--font-body);
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+
+.day-tabs {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.day-tabs button {
+  position: relative;
+  min-height: 44px;
+  border-radius: 14px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
+  color: var(--color-fg-muted);
+  font-weight: 600;
+}
+
+.day-tabs button[aria-selected='true'] {
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+
+.day-tabs i {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  inline-size: 5px;
+  block-size: 5px;
+  translate: -50% 0;
+  border-radius: var(--radius-full);
+  background: var(--color-like);
+}
+
+.periods {
+  display: grid;
+}
+
+.period {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 18px 1fr;
+  align-items: center;
+  min-height: 64px;
+}
+
+.period::before {
+  position: absolute;
+  inset-block: 0;
+  left: 72px;
+  inline-size: 2px;
+  background: var(--color-border);
+  content: '';
+}
+
+.period:first-child::before {
+  top: 50%;
+}
+
+.period:last-child::before {
+  bottom: 50%;
+}
+
+.period-time {
+  display: grid;
+}
+
+.period-time b {
+  font-size: 13px;
+}
+
+.period-time em,
+.period-card em {
+  color: var(--color-fg-muted);
+  font-size: 12.5px;
+  font-style: normal;
+}
+
+.period-dot {
+  z-index: 1;
+  justify-self: center;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+}
+
+.period-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-left: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.period.is-done {
+  opacity: 0.5;
+}
+
+.period.is-now .period-dot {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  box-shadow: 0 0 0 5px
+    color-mix(in srgb, var(--color-success) 20%, transparent);
+}
+
+.period.is-now .period-card {
+  outline: 2px solid var(--color-success);
+}
+
+.period.is-next .period-dot {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.period.is-next .period-card {
+  background: var(--color-cfs-2);
+  color: var(--color-cfs-2-fg);
+}
+
+.period[data-empty] .period-card {
+  border: 1.5px dashed var(--color-border-strong);
+  background: none;
+  box-shadow: none;
+  color: var(--color-fg-muted);
+}
+
+.week {
+  border-radius: 18px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.week summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 48px;
+  padding: 0 var(--space-16);
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.week summary::-webkit-details-marker {
+  display: none;
+}
+
+.week-scroll {
+  overflow-x: auto;
+  padding: 0 12px 14px;
+}
+
+.week table {
+  inline-size: 100%;
+  min-width: 420px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.week th,
+.week td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: center;
+}
+
+.week th {
+  color: var(--color-fg-muted);
+  font-weight: 500;
+}
+
+.week .is-today {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-weight: 600;
+}
+
+.timetable-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  color: var(--color-fg-muted);
+  font-size: 13px;
+}
+
+.timetable-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Tin trường: thẻ thông báo, dấu loa thay avatar. */
+.news-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.news-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.news-card-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 12px;
+  background: var(--color-cfs-2);
+  color: var(--color-cfs-2-fg);
+}
+
+.news-card-who {
+  display: grid;
+  line-height: 1.3;
+}
+
+.news-card-who strong {
+  font: 700 14.5px / 1.3 var(--font-heading);
+}
+
+.news-card-who time {
+  color: var(--color-fg-muted);
+  font-size: 12.5px;
+}
+
+.news-card-title {
+  margin-top: 6px;
+  font: 700 17px / 1.35 var(--font-heading);
+}
+
+.news-card-body {
+  color: var(--color-fg);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.news-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: 40px;
+  color: var(--color-accent-ink);
+  font-weight: 600;
+}

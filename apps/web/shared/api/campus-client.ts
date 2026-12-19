@@ -154,6 +154,48 @@ const photo = z.object({
   ),
 });
 
+// Lịch học (packages/contracts timetable-wire.ts). `day` 1 là thứ Hai, 7 là Chủ nhật.
+const lesson = z.object({
+  day: z.int().min(1).max(7),
+  period: z.int().positive(),
+  subject: z.string(),
+  start: z.string(),
+  end: z.string(),
+  room: z.string().optional(),
+});
+const myTimetable = z.object({
+  items: z.array(
+    z.object({
+      classId: z.string(),
+      name: z.string(),
+      version: z
+        .object({
+          id: z.string(),
+          classId: z.string(),
+          effectiveFrom: z.string(),
+          lessons: z.array(lesson),
+        })
+        .nullable(),
+      today: z.array(lesson),
+      next: z.object({ date: z.string(), lesson }).nullable(),
+    }),
+  ),
+});
+// Tin trường (school-news-wire.ts): tin chính thức và tin lấy từ trang của trường.
+const newsItem = z.object({
+  id: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  url: z.string().nullable(),
+  publishedAt: z.string(),
+  source: z.string(),
+  accountId: z.string().nullable(),
+});
+
+export type Lesson = z.output<typeof lesson>;
+export type MyTimetable = z.output<typeof myTimetable>;
+export type ClassTimetable = MyTimetable['items'][number];
+export type NewsItem = z.output<typeof newsItem>;
 export type Teacher = z.output<typeof teacher>;
 export type TeacherReview = z.output<typeof teacherReview>;
 export type TeacherDetail = z.output<typeof teacherDetail>;
@@ -230,6 +272,18 @@ export function createCampusClient(
         base(schoolId) + '/teachers/' + segment(id) + '/my-review',
         teacherReview,
         json(body, 'PUT'),
+      ),
+    /** Lịch học của các lớp người xem đang ở; 404 khi trường chưa mở lịch học. */
+    myTimetable: (schoolId: string, date?: string, signal?: AbortSignal) =>
+      read(withQuery(base(schoolId) + '/timetable/me', { date }), myTimetable, {
+        signal,
+      }),
+    /** Tin trường mới nhất trước; `after` là ID tin cuối của trang trước. */
+    news: (schoolId: string, after?: string, signal?: AbortSignal) =>
+      read(
+        withQuery(base(schoolId) + '/news', { after }),
+        z.object({ items: z.array(newsItem) }),
+        { signal },
       ),
     map: (schoolId: string, signal?: AbortSignal) =>
       read(base(schoolId) + '/map', map, { signal }),

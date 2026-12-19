@@ -6,3 +6,5 @@ export { SuggestPlace } from './suggest-place-form';
 export { SavedLists } from './saved-lists';
 export { SavedListDetail } from './saved-list-detail';
 export { CampusPlacesAdmin } from './places-admin';
+export { NextLessonBar, TimetableView } from './timetable';
+export { SchoolNews, useSchoolNews } from './school-news';
