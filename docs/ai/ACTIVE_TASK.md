@@ -20,16 +20,16 @@
 > ```
 
 
-## feat/web/cfs-redesign
-- **Issue**: PR 57 (chủ dự án yêu cầu trong thread, không có issue riêng)
+## feat/web/core-ready
+- **Issue**: chủ dự án yêu cầu trong thread ngày 19/12 (đưa giao diện mới vào bản phát hành tiếp, đủ tính năng lõi cho nhóm nhỏ dùng thử)
 - **Agent**: claude
-- **Trạng thái**: đang làm
-- **Mục tiêu**: Giao diện `apps/web` khớp bản mẫu `prototypes/design-lab/concepts/cfs`.
-- **Tiêu chí xong**: mỗi màn có trong app đặt cạnh bản mẫu ở 390 px không lệch cỡ, bố cục, màu; 0 lỗi JS, 0 tràn ngang ở 390/1440 sáng/tối; lint, typecheck, test đạt.
-- **Đã xong**: token và khung (cc56afb), thẻ bài, đăng nhập, landing (1efd78b), hồ sơ, soạn bài (a3f0b2c), khớp số đo story, avatar, tab, thanh đầu, Khám phá, thẻ campus (2bcde14).
-- **Còn lại**: chờ chủ dự án chỉ màn còn lệch; màn tin nhắn, chi tiết thầy cô/quán, sửa hồ sơ chưa so kỹ; lịch học, tab Đang theo dõi, XP chờ backend.
-- **Lệnh tiếp tục**: trong `apps/web`: `NEXT_PUBLIC_LTT_FIXTURES=1 npx next dev -p 3100`; so sánh bằng `.playwright-mcp/shot.js` (bản mẫu chạy ở cổng 4600).
-- **Cập nhật**: 2026-12-15 19:40 +07:00
+- **Trạng thái**: chờ review
+- **Mục tiêu**: Giao diện cfs (đã merge ở PR 57) dùng được ngay với backend thật cho nhóm nhỏ: ảnh trong bài, lịch học, tin trường, quên mật khẩu.
+- **Tiêu chí xong**: lint, typecheck, test đạt; 0 lỗi JS, 0 tràn ngang ở 390/1440; tính năng Campus ẩn hẳn khi trường chưa bật (404).
+- **Đã xong**: ảnh trong bài (27d6f2d), thời khoá biểu và tin trường (f916a70), quên mật khẩu (188f413). Đã gửi luồng backend danh sách API còn thiếu: feed scope=following, khối/lớp lúc đăng ký, đọc nhiều asset một lần, nhãn hot, lượt xem hồ sơ, lưu bút, màu hồ sơ.
+- **Còn lại**: khi backend có từng mục thì thêm vào web (tab Đang theo dõi trước); xác minh email bằng mã OTP chưa có màn; chưa chạy với backend thật (máy không có Docker).
+- **Lệnh tiếp tục**: trong `apps/web`: `NEXT_PUBLIC_LTT_FIXTURES=1 npx next dev -p 3100`; bản mẫu: `node prototypes/design-lab/server.mjs` (cổng 4600).
+- **Cập nhật**: 2026-12-19 21:10 +07:00
 
 ## claude/project-thread-1qmgm0
 - **Issue**: Yêu cầu của chủ dự án ngày 12/12/2026 (tiếp sau PR #44 đã merge): màn hàng đợi kiểm duyệt cho mod. Chưa có issue riêng.
