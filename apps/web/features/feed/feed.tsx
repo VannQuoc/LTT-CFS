@@ -14,6 +14,7 @@ import { PostList } from './post-list';
 
 const tabs = [
   { id: 'for-you', label: 'Dành cho bạn' },
+  { id: 'following', label: 'Đang theo dõi' },
   { id: 'confessions', label: 'Confession' },
   { id: 'news', label: 'Tin trường' },
 ] as const;
@@ -91,8 +92,26 @@ export function Feed() {
       )}
       {tab === 'news' ? (
         <SchoolNews />
+      ) : tab === 'following' ? (
+        <PostList
+          key="following"
+          queryKey={['posts', 'feed', 'following']}
+          fetchPage={p1Client.followingFeed}
+          label="Bài của người bạn theo dõi"
+          empty={{
+            title: 'Chưa có bài từ người bạn theo dõi',
+            description:
+              'Theo dõi bạn bè hoặc trang của lớp, câu lạc bộ để thấy bài của họ ở đây. Confession không hiện ở tab này.',
+            action: (
+              <Button asChild variant="secondary">
+                <Link href="/search">Tìm bạn bè</Link>
+              </Button>
+            ),
+          }}
+        />
       ) : (
         <PostList
+          key="feed"
           queryKey={['posts', 'feed']}
           fetchPage={p1Client.feed}
           label={tab === 'confessions' ? 'Confession' : 'Bài viết mới'}

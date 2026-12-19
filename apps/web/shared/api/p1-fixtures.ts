@@ -51,6 +51,16 @@ const notes = [
 ];
 const schoolId = '01948800-0000-7000-8000-00000000a001';
 const classGroupId = '01948800-0000-7000-8000-00000000a011';
+const schoolClasses = [10, 11, 12].flatMap((grade) =>
+  [1, 2, 3, 4].map((index) => ({
+    id:
+      grade === 11 && index === 3
+        ? classGroupId
+        : '01948800-0000-7000-8000-0000000c' + grade + '0' + index,
+    name: grade + 'A' + index,
+    grade,
+  })),
+);
 const managedAccounts = [
   {
     id: '01948800-0000-7000-8000-00000000c001',
@@ -131,6 +141,9 @@ const profiles = new Map([
       bio: 'Lớp 11A3 · CLB Sách. Thích trà tắc và nhạc indie.',
       schoolId,
       handleChangedAt: null,
+      grade: 11,
+      cohort: 'K60',
+      class: { id: classGroupId, name: '11A3' },
       socialLinks: [
         {
           platform: 'instagram',
@@ -683,6 +696,21 @@ export function fakeGateway(
       ],
       nextCursor: null,
     });
+  if (path === '/api/content/feed' && query.get('scope') === 'following') {
+    // Mặc định đang theo dõi tài khoản đầu tiên để tab có dữ liệu.
+    const authors = new Set([accounts[0]!.id, ...following]);
+    return paginate(
+      posts
+        .filter(
+          (item) =>
+            item.status === 'visible' &&
+            !item.anonymous &&
+            authors.has(item.author!.id),
+        )
+        .map(withOwnership),
+      query.get('cursor'),
+    );
+  }
   if (path === '/api/content/feed') {
     return paginate(
       posts.filter(({ status }) => status === 'visible').map(withOwnership),
@@ -889,6 +917,33 @@ export function fakeGateway(
     localStorage.setItem(guestKey, JSON.stringify(shares));
     return noContent();
   }
+  if (path === '/api/community/me/academic') {
+    const profile = profiles.get(viewer) as
+      { grade?: number; cohort?: string; class?: unknown } | undefined;
+    if (method === 'PUT') {
+      const body = JSON.parse(String(init?.body)) as {
+        classId?: string;
+        className?: string;
+      };
+      const pick = schoolClasses.find(
+        (item) => item.id === body.classId || item.name === body.className,
+      );
+      if (!pick) return failure(400, 'p1.invalid_request');
+      return Response.json({
+        grade: profile?.grade ?? null,
+        cohort: profile?.cohort ?? null,
+        class: profile?.class ?? null,
+        pendingClassId: pick.id,
+      });
+    }
+    return Response.json({
+      grade: profile?.grade ?? null,
+      cohort: profile?.cohort ?? null,
+      class: profile?.class ?? null,
+    });
+  }
+  if (/^\/api\/community\/schools\/[^/]+\/classes$/u.test(path))
+    return Response.json({ items: schoolClasses, nextCursor: null });
   if (path === '/api/community/me/account') {
     const profile = profiles.get(viewer)!;
     if (method === 'PUT')
