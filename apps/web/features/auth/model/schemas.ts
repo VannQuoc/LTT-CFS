@@ -42,6 +42,11 @@ export const registerFormSchema = identityRegistration
         value ? (Number(value) as 10 | 11 | 12) : undefined,
       )
       .optional(),
+    // Chọn từ danh sách lớp của trường (khi server có danh sách trường mở đăng ký).
+    classId: z
+      .string()
+      .transform((value) => (value ? value : undefined))
+      .optional(),
     className: z
       .string()
       .trim()

@@ -279,11 +279,12 @@ export function createGatewayRequest(
   request: typeof fetch,
   accessToken: () => string | undefined,
 ) {
-  async function send(path: string, init: RequestInit = {}) {
+  /** `open`: đường công khai (cờ PUBLIC), gọi được khi chưa đăng nhập. */
+  async function send(path: string, init: RequestInit = {}, open = false) {
     const token = accessToken();
-    if (!token) throw new P1Error(401);
+    if (!token && !open) throw new P1Error(401);
     const headers = new Headers(init.headers);
-    headers.set('authorization', 'Bearer ' + token);
+    if (token) headers.set('authorization', 'Bearer ' + token);
     const response = await request('/api' + path, {
       ...init,
       headers,
@@ -301,8 +302,9 @@ export function createGatewayRequest(
     path: string,
     schema: z.ZodType<T>,
     init?: RequestInit,
+    open = false,
   ) {
-    const response = await send(path, init);
+    const response = await send(path, init, open);
     const parsed = schema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new P1Error(response.status, 'invalid_response');
     return parsed.data;
@@ -447,6 +449,16 @@ export function createP1Client(
     /** Chọn lớp: gửi một trong `classId`/`className`; mặc định phải chờ lớp duyệt. */
     changeAcademic: (body: AcademicChoice) =>
       read('/community/me/academic', academic, json(body, 'PUT')),
+    /** Trường đang mở đăng ký (Community A8, công khai). 404 khi chưa bật. */
+    signupSchools: (signal?: AbortSignal) =>
+      read(
+        '/community/schools/signup',
+        z.object({
+          items: z.array(z.object({ id: z.string(), name: z.string() })),
+        }),
+        { signal },
+        true,
+      ),
     schoolClasses: (schoolId: string, cursor?: string, signal?: AbortSignal) =>
       read(
         withQuery('/community/schools/' + segment(schoolId) + '/classes', {
@@ -457,6 +469,7 @@ export function createP1Client(
           nextCursor: z.string().nullable(),
         }),
         { signal },
+        true,
       ),
     myProfile: (signal?: AbortSignal) =>
       read('/community/me/account', myProfile, { signal }),

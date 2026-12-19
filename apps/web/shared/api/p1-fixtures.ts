@@ -583,6 +583,13 @@ export function fakeGateway(
       expiresInSeconds: 600,
     });
   }
+  // Hai đường công khai cho form đăng ký (Community A2, A8).
+  if (path === '/api/community/schools/signup')
+    return Response.json({
+      items: [{ id: schoolId, name: 'THPT Lý Tự Trọng' }],
+    });
+  if (/^\/api\/community\/schools\/[^/]+\/classes$/u.test(path))
+    return Response.json({ items: schoolClasses, nextCursor: null });
   if (
     !active ||
     headers.get('authorization') !== 'Bearer ' + makeToken(active.id)
@@ -942,8 +949,6 @@ export function fakeGateway(
       class: profile?.class ?? null,
     });
   }
-  if (/^\/api\/community\/schools\/[^/]+\/classes$/u.test(path))
-    return Response.json({ items: schoolClasses, nextCursor: null });
   if (path === '/api/community/me/account') {
     const profile = profiles.get(viewer)!;
     if (method === 'PUT')
