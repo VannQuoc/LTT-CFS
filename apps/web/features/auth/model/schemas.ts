@@ -35,6 +35,24 @@ export const registerFormSchema = identityRegistration
     displayName: z.string().trim().min(1, message.displayName).max(60),
     birthDate: z.iso.date(message.birthDate),
     schoolName: z.string().trim().min(1, message.schoolName).max(120),
+    // Khối và lớp (Community A2) đều tuỳ chọn; để trống thì không gửi lên.
+    grade: z
+      .enum(['', '10', '11', '12'])
+      .transform((value) =>
+        value ? (Number(value) as 10 | 11 | 12) : undefined,
+      )
+      .optional(),
+    // Chọn từ danh sách lớp của trường (khi server có danh sách trường mở đăng ký).
+    classId: z
+      .string()
+      .transform((value) => (value ? value : undefined))
+      .optional(),
+    className: z
+      .string()
+      .trim()
+      .max(100)
+      .transform((value) => (value ? value : undefined))
+      .optional(),
     phone: z
       .string()
       .trim()

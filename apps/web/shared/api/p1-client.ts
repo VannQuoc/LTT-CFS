@@ -110,7 +110,24 @@ const profile = z.object({
   // Ảnh hồ sơ (PR #45). Thiếu khi server cũ hơn.
   avatarMediaId: z.string().nullable().optional(),
   bannerMediaId: z.string().nullable().optional(),
+  // Khối, khoá, lớp (Community A2). Người khác chỉ nhận khi chủ hồ sơ cho phép.
+  grade: z.int().nullable().optional().catch(undefined),
+  cohort: z.string().nullable().optional().catch(undefined),
+  class: z
+    .object({ id: z.string(), name: z.string() })
+    .nullable()
+    .optional()
+    .catch(undefined),
 });
+// Khối, khoá, lớp của chính mình (Community A2, docs/api/community.md).
+const academicClass = z.object({ id: z.string(), name: z.string() });
+const academic = z.object({
+  grade: z.int().nullable(),
+  cohort: z.string().nullable(),
+  class: academicClass.nullable(),
+  pendingClassId: z.string().nullable().optional(),
+});
+const schoolClass = academicClass.extend({ grade: z.int().nullable() });
 const myProfile = profile.extend({
   handleChangedAt: z.iso.datetime({ offset: true }).nullable(),
 });
@@ -215,6 +232,14 @@ export type ShareTarget =
   | { kind: 'profile' | 'post'; id: string }
   | { kind: 'place'; id: string; schoolId: string };
 export { profile as profileSchema };
+export type Academic = z.output<typeof academic>;
+export type SchoolClass = z.output<typeof schoolClass>;
+export type AcademicChoice = {
+  schoolId: string;
+  grade?: 10 | 11 | 12;
+  classId?: string;
+  className?: string;
+};
 export type CreatePost = {
   body: string;
   anonymous: boolean;
@@ -254,11 +279,12 @@ export function createGatewayRequest(
   request: typeof fetch,
   accessToken: () => string | undefined,
 ) {
-  async function send(path: string, init: RequestInit = {}) {
+  /** `open`: đường công khai (cờ PUBLIC), gọi được khi chưa đăng nhập. */
+  async function send(path: string, init: RequestInit = {}, open = false) {
     const token = accessToken();
-    if (!token) throw new P1Error(401);
+    if (!token && !open) throw new P1Error(401);
     const headers = new Headers(init.headers);
-    headers.set('authorization', 'Bearer ' + token);
+    if (token) headers.set('authorization', 'Bearer ' + token);
     const response = await request('/api' + path, {
       ...init,
       headers,
@@ -276,8 +302,9 @@ export function createGatewayRequest(
     path: string,
     schema: z.ZodType<T>,
     init?: RequestInit,
+    open = false,
   ) {
-    const response = await send(path, init);
+    const response = await send(path, init, open);
     const parsed = schema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new P1Error(response.status, 'invalid_response');
     return parsed.data;
@@ -328,6 +355,12 @@ export function createP1Client(
     // Bài viết và confession
     feed: (cursor?: string, signal?: AbortSignal) =>
       page('/content/feed', post, cursor, {}, signal),
+    /**
+     * Bài có tên của người mình theo dõi và bạn bè (`scope=following`). Server luôn
+     * loại confession khỏi tab này để không suy ra được tác giả.
+     */
+    followingFeed: (cursor?: string, signal?: AbortSignal) =>
+      page('/content/feed', post, cursor, { scope: 'following' }, signal),
     post: (id: string, signal?: AbortSignal) =>
       read(postPath(id), post, { signal }),
     /** `actAs`: đăng thay một trang mình quản lý; chỉ cho bài không ẩn danh. */
@@ -410,6 +443,33 @@ export function createP1Client(
           nextCursor: z.string().nullable(),
         }),
         { signal },
+      ),
+    myAcademic: (signal?: AbortSignal) =>
+      read('/community/me/academic', academic, { signal }),
+    /** Chọn lớp: gửi một trong `classId`/`className`; mặc định phải chờ lớp duyệt. */
+    changeAcademic: (body: AcademicChoice) =>
+      read('/community/me/academic', academic, json(body, 'PUT')),
+    /** Trường đang mở đăng ký (Community A8, công khai). 404 khi chưa bật. */
+    signupSchools: (signal?: AbortSignal) =>
+      read(
+        '/community/schools/signup',
+        z.object({
+          items: z.array(z.object({ id: z.string(), name: z.string() })),
+        }),
+        { signal },
+        true,
+      ),
+    schoolClasses: (schoolId: string, cursor?: string, signal?: AbortSignal) =>
+      read(
+        withQuery('/community/schools/' + segment(schoolId) + '/classes', {
+          cursor,
+        }),
+        z.object({
+          items: z.array(schoolClass),
+          nextCursor: z.string().nullable(),
+        }),
+        { signal },
+        true,
       ),
     myProfile: (signal?: AbortSignal) =>
       read('/community/me/account', myProfile, { signal }),

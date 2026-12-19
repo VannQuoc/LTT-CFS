@@ -83,6 +83,16 @@ export function createMediaClient(
       }),
     asset: (id: string, signal?: AbortSignal) =>
       read(assetPath(id), asset, { signal }),
+    /**
+     * Đọc nhiều ảnh một lần (Media A3). Ảnh không tồn tại hay không được xem bị bỏ
+     * qua lặng lẽ, nên nơi gọi coi ảnh thiếu trong kết quả là không xem được.
+     */
+    assets: (ids: readonly string[], signal?: AbortSignal) =>
+      read(
+        '/media/assets?' + new URLSearchParams({ ids: ids.join(',') }),
+        z.object({ items: z.array(asset) }),
+        { signal },
+      ),
     storyVideoOptions: (signal?: AbortSignal) =>
       read('/media/story-video-options', storyVideoOptions, { signal }),
   };

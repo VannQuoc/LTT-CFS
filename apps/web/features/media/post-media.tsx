@@ -1,8 +1,8 @@
 'use client';
 
 import { useQueries } from '@tanstack/react-query';
-import { mediaClient } from '@/features/auth';
 import { cn } from '@/shared/ui';
+import { loadAsset } from './load-asset';
 import { pickVariant } from './use-media-image';
 
 /**
@@ -20,8 +20,7 @@ export function PostMedia({
   const assets = useQueries({
     queries: list.map((id) => ({
       queryKey: ['media', 'asset', id],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        mediaClient.asset(id, signal),
+      queryFn: () => loadAsset(id),
       staleTime: 5 * 60_000,
       retry: false,
     })),
