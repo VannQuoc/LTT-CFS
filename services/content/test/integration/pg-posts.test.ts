@@ -63,6 +63,7 @@ it('lập chỉ mục hashtag, tìm bài theo quyền và giữ mục lưu riên
     undefined,
     async (actor) => ({
       ...publicViewer,
+      followingUserIds: actor === viewer ? [owner] : [],
       keys:
         actor === owner || (actor === viewer && hasSchool)
           ? ['public', key]
@@ -101,6 +102,17 @@ it('lập chỉ mục hashtag, tìm bài theo quyền và giữ mục lưu riên
   await db.execute(
     sql`UPDATE posts SET created_at = now() - interval '2 days' WHERE id = ${old.id}`,
   );
+  const following = await posts.listFollowing(viewer, undefined, 10);
+  expect(following.map(({ post }) => post.id)).toEqual([named.id, old.id]);
+  expect(await posts.listFollowing(other, undefined, 10)).toEqual([]);
+  expect(
+    (await posts.listFollowing(viewer, following[0]!.position, 10)).map(
+      ({ post }) => post.id,
+    ),
+  ).toEqual([old.id]);
+  blocked = true;
+  expect(await posts.listFollowing(viewer, undefined, 10)).toEqual([]);
+  blocked = false;
   const tag = { kind: 'tag', key: 'de_thi' } as const;
   const saved = { kind: 'saved' } as const;
   const first = (await posts.listCollection(viewer, undefined, 1, tag))[0]!;

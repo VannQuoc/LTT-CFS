@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { academicFields } from './academic-wire.js';
 import { mediaAssetIds } from './media-wire.js';
 
 const dateTime = z.iso.datetime();
@@ -105,6 +106,7 @@ function page<T extends z.ZodType>(item: T) {
 export const feedPage = page(postItem);
 export const adminPostPage = page(adminPostItem);
 export const feedQuery = z.strictObject({
+  scope: z.enum(['for_you', 'following']).optional(),
   cursor: cursor.optional(),
   limit: z
     .string()
@@ -176,6 +178,7 @@ export const adminUserPage = page(
   }),
 );
 export const identityMe = postAuthor.extend({
+  ...academicFields,
   systemAdmin: z.boolean(),
   emailDeliveryIssue: z.literal(true).optional(),
 });

@@ -11,6 +11,11 @@ export class InvalidPostMedia extends Error {}
 export type PagePostWrite = { accountId: string; ownOnly: boolean };
 
 export interface PostStore {
+  listFollowing?(
+    actor: string,
+    cursor: PostPosition | undefined,
+    limit: number,
+  ): Promise<{ post: Post; position: PostPosition }[]>;
   create(
     actor: string,
     post: Draft,
@@ -65,11 +70,14 @@ export async function listPage(
   limit: number,
   status?: PostStatus,
   viewerScoped?: boolean,
+  scope?: 'for_you' | 'following',
 ) {
   const rows =
-    viewerScoped === undefined
-      ? await store.list(actor, cursor, limit + 1, status)
-      : await store.list(actor, cursor, limit + 1, status, viewerScoped);
+    scope === 'following'
+      ? ((await store.listFollowing?.(actor, cursor, limit + 1)) ?? [])
+      : viewerScoped === undefined
+        ? await store.list(actor, cursor, limit + 1, status)
+        : await store.list(actor, cursor, limit + 1, status, viewerScoped);
   const items = rows.slice(0, limit);
   const last = items.at(-1);
   return {
