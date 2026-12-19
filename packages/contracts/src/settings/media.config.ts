@@ -3,6 +3,13 @@ import { mediaType } from '../media-wire.js';
 import { config, defineConfigSection } from './registry.js';
 
 const mediaSection = defineConfigSection('media', 'Ảnh và media', {
+  'media.api.assetBatchLimit': config(
+    z.int().min(1).max(100),
+    20,
+    'Số media đọc mỗi lô',
+    'Số ID tối đa trong một lần đọc nhiều media.',
+    ['media'],
+  ),
   'media.upload.ticketSeconds': config(
     z.int().min(30).max(600),
     600,

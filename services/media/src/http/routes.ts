@@ -15,6 +15,7 @@ import {
   mediaPostInput,
   mediaProfileInput,
   mediaRoutes,
+  mediaAssetBatchQuery,
   mediaStoryVideoScope,
   mediaServiceRoutes,
   storyMediaTypesInput,
@@ -57,6 +58,7 @@ export function registerMediaRoutes(
       params: P,
       body: B,
       school?: string,
+      ids?: string[],
     ) => Promise<unknown>,
   ) {
     server.route({
@@ -104,11 +106,16 @@ export function registerMediaRoutes(
           route === mediaRoutes.ticket ||
           route === mediaRoutes.storyVideoOptions;
         const scope = mediaStoryVideoScope.safeParse(scoped ? query : {});
+        const batch =
+          route === mediaRoutes.assets
+            ? mediaAssetBatchQuery.safeParse(query)
+            : undefined;
         if (
           !input.success ||
           path?.success === false ||
           !scope.success ||
-          (!scoped && Object.keys(query).length > 0) ||
+          batch?.success === false ||
+          (!scoped && !batch && Object.keys(query).length > 0) ||
           (route.method === 'GET' && request.body !== undefined)
         )
           return failure('p1.invalid_request');
@@ -118,6 +125,7 @@ export function registerMediaRoutes(
             path?.data as P,
             input.data,
             scope.data.schoolId,
+            batch?.success ? batch.data.ids : undefined,
           );
           if (route === mediaRoutes.storyVideoOptions) {
             const seconds = media.settings.videoOptionsCacheSeconds?.();
@@ -133,6 +141,13 @@ export function registerMediaRoutes(
       },
     });
   }
+  register(
+    mediaRoutes.assets,
+    mediaRoutes.assets.params,
+    mediaRoutes.assets.body,
+    async (owner, _params, _body, _school, ids) =>
+      mediaRoutes.assets.result.parse(await media.assets(owner, ids!)),
+  );
   register(
     mediaRoutes.ticket,
     mediaRoutes.ticket.params,

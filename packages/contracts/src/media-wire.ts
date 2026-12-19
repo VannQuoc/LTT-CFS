@@ -94,6 +94,14 @@ const status = z.strictObject({
     }),
   ),
 });
+export const mediaAssetBatchQuery = z.strictObject({
+  ids: z
+    .string()
+    .min(1)
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.uuid()).min(1)),
+});
+
 function route<P, Q, B, R>(
   method: 'POST' | 'GET',
   suffix: string,
@@ -116,6 +124,14 @@ function route<P, Q, B, R>(
   } as const;
 }
 export const mediaRoutes = {
+  assets: route(
+    'GET',
+    '/assets',
+    empty,
+    mediaAssetBatchQuery,
+    empty,
+    z.strictObject({ items: z.array(status) }),
+  ),
   ticket: route(
     'POST',
     '/tickets',

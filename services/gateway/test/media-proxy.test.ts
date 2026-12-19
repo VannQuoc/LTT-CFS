@@ -86,6 +86,25 @@ it('Gateway mở đủ tuyến thông báo và kiểm tra phản hồi', async (
     });
     call.mockResolvedValueOnce(Response.json({ id, ownerId: randomUUID() }));
     expect((await app.server.inject(request)).statusCode).toBe(503);
+    call.mockResolvedValueOnce(Response.json({ items: [] }));
+    const batchRequest = {
+      ...request,
+      url: mediaRoutes.assets.publicPath + '?ids=' + id,
+    };
+    expect((await app.server.inject(batchRequest)).json()).toEqual({
+      items: [],
+    });
+    expect(call).toHaveBeenLastCalledWith(
+      'media',
+      mediaRoutes.assets,
+      expect.objectContaining({
+        query: { ids: id },
+        authorization: 'Bearer jwt',
+      }),
+    );
+    expect(
+      (await app.server.inject({ ...batchRequest, headers: {} })).statusCode,
+    ).toBe(401);
     const options = {
       ...request,
       url: mediaRoutes.storyVideoOptions.publicPath,

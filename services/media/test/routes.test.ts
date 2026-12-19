@@ -62,6 +62,7 @@ it('chỉ Gateway có phiên gọi API tải lên và chỉ Content gọi tuyế
   const media = {
     ticket,
     reserve,
+    assets: vi.fn(async () => ({ items: [] })),
     storyVideoOptions: PgMedia.prototype.storyVideoOptions,
     settings: {
       video: (scope?: string) => storyVideoPolicy(settings, scope),
@@ -92,6 +93,31 @@ it('chỉ Gateway có phiên gọi API tải lên và chỉ Content gọi tuyế
     createLogger('info', { write() {} }),
   );
   try {
+    const batch = '/internal/v1/media/assets?ids=' + id;
+    expect((await app.server.inject({ url: batch })).statusCode).toBe(401);
+    expect(
+      (
+        await app.server.inject({
+          url: batch,
+          headers: {
+            'x-service-token': 'gateway',
+            authorization: 'Bearer jwt',
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(media.assets).toHaveBeenCalledWith(owner, [id]);
+    expect(
+      (
+        await app.server.inject({
+          url: batch + '&ownerId=' + randomUUID(),
+          headers: {
+            'x-service-token': 'gateway',
+            authorization: 'Bearer jwt',
+          },
+        })
+      ).statusCode,
+    ).toBe(400);
     const payload = { purpose: 'post', bytes: 10, type: 'image/png' };
     const upload = {
       method: 'POST',
