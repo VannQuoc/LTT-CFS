@@ -2,6 +2,21 @@
 
 Mọi tuyến yêu cầu `Authorization: Bearer <access_token>`. Gateway áp dụng giới hạn theo IP và phiên như các tuyến API khác. Phản hồi dùng `Cache-Control: no-store`. Lỗi tham số dùng `p1.invalid_request` (400).
 
+## Bảng tin đang theo dõi (A1)
+
+```http
+GET /api/content/feed?scope=following&limit=20
+Authorization: Bearer <access_token>
+```
+
+```json
+{ "items": [], "nextCursor": null }
+```
+
+`scope` tuỳ chọn nhận `for_you` hoặc `following`; bỏ qua giữ bảng tin cũ. `following` lấy bài có tên của tài khoản đang theo dõi đã được duyệt và bạn bè, qua một lần lấy tập quan hệ nội bộ từ Community, không truy vấn theo từng bài. Vẫn áp dụng quyền không gian, trạng thái, hạn bài, chặn và tắt tiếng. Bài ẩn danh **luôn bị loại**, kể cả bài của chính mình; không dùng tab này để suy ra tác giả confession. Tài khoản ngừng hoạt động không thuộc tập tác giả. Con trỏ giữ nguyên định dạng, ràng buộc người xem và scope; không chuyển con trỏ giữa hai tab.
+
+`feed.followingAuthorsLimit` (platform, mặc định 10000) giới hạn số tác giả hợp nhất. Vượt giới hạn trả lỗi an toàn thay vì cắt danh sách âm thầm. Không có dữ liệu quan hệ hoặc Community chưa hỗ trợ trường mới thì tab trả rỗng; không thay bằng toàn bộ feed.
+
 ## Hashtag
 
 Khi tạo hoặc sửa bài, Content lấy `#` theo sau bởi chữ, số hoặc gạch dưới. Dạng hiển thị giữ lần viết đầu trong bài. Khoá dùng chữ thường và bỏ dấu, gồm cả `đ` → `d`. Thẻ dài quá 128 đơn vị UTF-16 được coi là chữ thường. Content lấy tối đa số khoá khác nhau theo `content.hashtag.maxPerPost` (mặc định 10).

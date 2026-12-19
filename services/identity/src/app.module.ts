@@ -4,6 +4,7 @@ import {
   identityExportRequested,
   identitySessionRevoked,
   identitySignupSchoolGranted,
+  identityStudentVerified,
   identityUserErased,
   p1Routes,
 } from '@ltt/contracts';
@@ -400,6 +401,7 @@ export function createIdentityService(
     identityUserErased,
     identityErasureLogged,
     identitySignupSchoolGranted,
+    identityStudentVerified,
   ]);
 
   async function repeat(interval: () => number, work: () => Promise<void>) {

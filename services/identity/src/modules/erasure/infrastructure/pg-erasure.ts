@@ -269,7 +269,7 @@ export class PgErasure {
     await tx.execute(sql`
       UPDATE users SET status = 'erased', email = ${`erased+${userId}@erased.invalid`},
         display_name = DEFAULT, email_verified_at = NULL, password_hash = NULL,
-        appearance_preferences = NULL, platform_admin = false
+          appearance_preferences = NULL, platform_admin = false, registration_academic = NULL
       WHERE id = ${userId}
     `);
     await tx.execute(sql`

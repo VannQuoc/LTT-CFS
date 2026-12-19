@@ -191,6 +191,9 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `community` | `DELETE /internal/v1/community/accounts/:id/managers/:userId` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/community/accounts/:id/owner` | `OWN_SESSION` | `gateway` |
 | `community` | `POST /internal/v1/admin/community/accounts` | `SYSTEM_ADMIN` | `gateway` |
+| `community` | `GET /internal/v1/community/schools/:schoolId/classes` | `PUBLIC` | `gateway` |
+| `community` | `GET /internal/v1/community/me/academic` | `OWN_SESSION` | `gateway` |
+| `community` | `PUT /internal/v1/community/me/academic` | `OWN_SESSION` | `gateway` |
 | `campus` | `GET /internal/v1/campus/:schoolId/search/places` | `VIEW_SPACE` | `gateway` |
 | `campus` | `GET /internal/v1/campus/:schoolId/teachers` | `VIEW_SPACE` | `gateway` |
 | `campus` | `GET /internal/v1/campus/:schoolId/teachers/:id` | `VIEW_SPACE` | `gateway` |
@@ -306,6 +309,7 @@ Cột bên gọi áp dụng cho token dịch vụ. Tuyến có cờ `SERVICE` ch
 | `notification` | `GET /internal/v1/notifications/unread` | `OWN_SESSION` | `gateway` |
 | `notification` | `POST /internal/v1/notifications/:id/read` | `OWN_SESSION` | `gateway` |
 | `notification` | `POST /internal/v1/notifications/read-all` | `OWN_SESSION` | `gateway` |
+| `media` | `GET /internal/v1/media/assets` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/tickets` | `OWN_SESSION` | `gateway` |
 | `media` | `POST /internal/v1/media/tickets/:id/complete` | `OWN_SESSION` | `gateway` |
 | `media` | `GET /internal/v1/media/assets/:id` | `OWN_SESSION` | `gateway` |

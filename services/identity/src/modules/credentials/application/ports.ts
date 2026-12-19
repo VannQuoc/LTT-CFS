@@ -3,17 +3,26 @@ export type VerifiedCredential = {
   credentialVersion: number;
 };
 
+export type RegistrationAcademic = {
+  schoolName: string;
+  grade?: number | undefined;
+  classId?: string | undefined;
+  className?: string | undefined;
+};
+
 export interface CredentialStore {
   create(
     email: string,
     passwordHash: string,
     displayName?: string,
+    academic?: RegistrationAcademic,
   ): Promise<string | undefined>;
   createWithInvite?(
     email: string,
     passwordHash: string,
     displayName: string | undefined,
     code: string,
+    academic?: RegistrationAcademic,
   ): Promise<string | undefined | null>;
   find(
     email: string,

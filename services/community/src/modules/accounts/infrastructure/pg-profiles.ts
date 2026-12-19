@@ -1,5 +1,7 @@
 import { sql } from '@ltt/db-kit';
 import type { ServiceDatabase } from '@ltt/db-kit';
+import type { academicState } from '@ltt/contracts';
+import type { z } from 'zod';
 import { AccountFailure } from '../application/accounts.js';
 import type {
   ProfileMedia,
@@ -10,6 +12,8 @@ import type {
 type Preferences = {
   visibility: 'public' | 'school' | 'followers';
   socialLinks: 'public' | 'signed_in' | 'self';
+  schoolInfo?: 'self' | 'school' | 'public';
+  cohort?: 'everyone' | 'school' | 'off';
 };
 
 export class PgProfiles {
@@ -19,11 +23,16 @@ export class PgProfiles {
   ) => Promise<Preferences | undefined>;
   private readonly showSocialLinks: () => boolean;
 
+  private readonly academic:
+    ((user: string) => Promise<z.infer<typeof academicState>>) | undefined;
+
   constructor(
     db: ServiceDatabase,
     preferences: (target: string) => Promise<Preferences | undefined>,
     showSocialLinks: () => boolean = () => true,
+    academic?: (user: string) => Promise<z.infer<typeof academicState>>,
   ) {
+    this.academic = academic;
     this.db = db;
     this.preferences = preferences;
     this.showSocialLinks = showSocialLinks;
@@ -83,7 +92,8 @@ export class PgProfiles {
     `);
     if (!row) throw new AccountFailure('p1.not_found');
     const { owner, sameSchool, follows, socialLinks, ...account } = row;
-    if (owner !== null && owner === viewer) return { ...account, socialLinks };
+    if (owner !== null && owner === viewer)
+      return { ...account, socialLinks, ...(await this.academic?.(owner)) };
     if (!owner && viewer) return account;
     const policy = owner && (await this.preferences(owner));
     if (
@@ -96,9 +106,22 @@ export class PgProfiles {
       this.showSocialLinks() &&
       (policy.socialLinks === 'public' ||
         (policy.socialLinks === 'signed_in' && viewer !== null));
+    const academic =
+      owner &&
+      (policy.schoolInfo === 'public' ||
+        (policy.schoolInfo === 'school' && sameSchool))
+        ? await this.academic?.(owner)
+        : undefined;
+    const showCohort =
+      policy.cohort === 'everyone' ||
+      (policy.cohort === 'school' && sameSchool);
     return {
       ...account,
       schoolId: null,
+      ...(academic && {
+        class: academic.class,
+        ...(showCohort && { grade: academic.grade, cohort: academic.cohort }),
+      }),
       ...(showLinks && {
         socialLinks: socialLinks.filter((link) => link.visible),
       }),

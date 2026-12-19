@@ -7,6 +7,7 @@ import type {
   PasswordGate,
   PasswordHasher,
   PasswordRequest,
+  RegistrationAcademic,
   VerifiedCredential,
 } from './ports.js';
 
@@ -43,7 +44,14 @@ export class PasswordAccounts {
   }
 
   async register(
-    input: Input & { displayName?: string; inviteCode?: string | undefined },
+    input: Input & {
+      displayName?: string;
+      inviteCode?: string | undefined;
+      grade?: RegistrationAcademic['grade'];
+      classId?: string | undefined;
+      className?: string | undefined;
+      schoolName?: string;
+    },
     policy: PasswordPolicy,
   ): Promise<
     | { ok: true; userId: string }
@@ -70,15 +78,30 @@ export class PasswordAccounts {
       if (!decision.ok) return decision;
 
       const passwordHash = await this.#hasher.hash(input.password);
+      const academic =
+        input.grade || input.classId || input.className
+          ? {
+              schoolName: input.schoolName ?? '',
+              grade: input.grade,
+              classId: input.classId,
+              className: input.className,
+            }
+          : undefined;
       const userId =
         input.inviteCode === undefined
-          ? await this.#store.create(email, passwordHash, input.displayName)
+          ? await this.#store.create(
+              email,
+              passwordHash,
+              input.displayName,
+              ...(academic ? [academic] : []),
+            )
           : this.#store.createWithInvite
             ? await this.#store.createWithInvite(
                 email,
                 passwordHash,
                 input.displayName,
                 input.inviteCode,
+                ...(academic ? [academic] : []),
               )
             : null;
       if (userId === null) return { ok: false, code: 'invalid_registration' };

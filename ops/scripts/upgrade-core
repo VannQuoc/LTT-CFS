@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ops=$(cd -- "$here/.." && pwd)
+# shellcheck source=ops/hosts/linux/common.sh
+source "$ops/hosts/linux/common.sh"
+# shellcheck source=ops/scripts/swarm-common.sh
+source "$here/swarm-common.sh"
+require_root
+require_tailnet_ssh
+
+tag=${1:-}
+profile=${2:-}
+[[ ($# -eq 2 || ($# -eq 3 && $3 == --check)) &&
+   $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $profile =~ ^[ml]$ ]] ||
+  fail 'Dùng: upgrade-core vX.Y.Z m|l [--check]'
+exec 9<>/var/lib/ltt/operation.lock
+flock 9
+# Xác minh bằng deploy khi đã giữ khoá, cùng quy trình với provision-*.
+runuser -u deploy -- python3 -B "$ops/deploy/release.py" verify "$tag" >/dev/null
+require_trusted_file /etc/ltt/bootstrap.env
+set -a
+# shellcheck source=ops/env/production.env
+source "$ops/env/production.env"
+# shellcheck source=/dev/null
+source "$ops/env/profile-$profile.env"
+set +a
+args=(--stack "$ops/stack/docker-stack.yml" --stack "$ops/stack/content.yml"
+      --bootstrap /etc/ltt/bootstrap.env)
+if [[ ${3:-} == --check ]]; then args+=(--check); fi
+python3 -B "$ops/deploy/upgrade_core.py" "${args[@]}"

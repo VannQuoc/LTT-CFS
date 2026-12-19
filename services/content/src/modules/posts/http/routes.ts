@@ -88,7 +88,9 @@ export function registerPostRoutes(
   route(p1Routes.feed, async (actor, request, reply) => {
     const query = feedQuery.safeParse(request.query);
     if (!query.success) return failure(reply, 'p1.invalid_request');
-    const cursor = cursors.decode(query.data.cursor, feedPurpose);
+    const purpose =
+      query.data.scope === 'following' ? 'feed.following.v1' : feedPurpose;
+    const cursor = cursors.decode(query.data.cursor, purpose);
     const { pageSize, maxPageSize } = limits();
     const limit = query.data.limit ?? Math.min(pageSize, maxPageSize);
     if (cursor === null || limit > maxPageSize)
@@ -100,9 +102,10 @@ export function registerPostRoutes(
       limit,
       'visible',
       placementLookup ? true : undefined,
+      query.data.scope,
     );
     return feedPage.parse({
-      nextCursor: cursors.encode(page.next, feedPurpose),
+      nextCursor: cursors.encode(page.next, purpose),
       items: page.items.map((post) => currentPostItem.parse(publicPost(post))),
     });
   });

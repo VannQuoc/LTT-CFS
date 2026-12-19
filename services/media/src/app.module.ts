@@ -66,6 +66,7 @@ export function createMediaService(
       imageTypes: () => settings.get('media.upload.imageTypes'),
       maxBytes: () => settings.get('media.upload.maxImageMB') * 1024 * 1024,
       signedSeconds: () => settings.get('media.signedUrlMinutes') * 60,
+      assetBatchLimit: () => settings.get('media.api.assetBatchLimit'),
       viewOnceSeconds: () => settings.get('media.viewOnce.signedSeconds'),
       storyTypeBatch: () => settings.get('content.story.maxPerAuthor'),
       orphanHours: () => settings.get('media.upload.orphanHours'),

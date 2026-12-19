@@ -1,5 +1,68 @@
 # API Community
 
+## Khối, khoá và lớp (A2)
+
+Danh sách tối thiểu cho form đăng ký không cần đăng nhập, chỉ trường/lớp đang hoạt động, không có thành viên hay chủ nhóm:
+
+```http
+GET /api/community/schools/01900000-0000-7000-8000-000000000001/classes
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "01900000-0000-7000-8000-000000000002",
+      "name": "10A1",
+      "grade": 10
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+Trang sau gửi `?cursor=<nextCursor>`. Tên không nhận diện được khối trả `grade:null`; không đoán khối khác. Trường không tồn tại/ngừng hoạt động trả danh sách rỗng.
+
+Đọc/đổi thông tin của chính mình dùng `OWN_SESSION`; không nhận `userId` từ client:
+
+```http
+GET /api/community/me/academic
+Authorization: Bearer <access_token>
+
+PUT /api/community/me/academic
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{"schoolId":"01900000-0000-7000-8000-000000000001","grade":10,"classId":"01900000-0000-7000-8000-000000000002"}
+```
+
+```json
+{
+  "grade": 10,
+  "cohort": "K61",
+  "class": null,
+  "pendingClassId": "01900000-0000-7000-8000-000000000002"
+}
+```
+
+PUT nhận **một** trong `classId`/`className`; `grade` tuỳ chọn, nếu gửi phải khớp khối của lớp. Chỉ thành viên trường đang hoạt động, không bị cấm/tạm hạn chế, được đổi lớp. Lớp phải cùng trường, đang hoạt động và tên xác định duy nhất. Sai lớp/khối trả `p1.invalid_request` (400); không có tư cách trường hay lớp chỉ-mời trả `p1.forbidden` (403). Không tự bỏ tư cách cấm trong lớp. GET trả cùng ba trường `grade`, `cohort`, `class`, không có `pendingClassId`.
+
+Chính sách mặc định là chờ duyệt: dùng hàng chờ tham gia nhóm hiện có, moderator có `APPROVE_JOIN_REQUESTS` duyệt. `pendingClassId` khác null báo đang chờ; lớp hiện tại chỉ đổi khi thực sự gia nhập. Khi được duyệt, gỡ tư cách lớp cũ do luồng này chọn (không gỡ vai trò chủ lớp), ghi lớp mới. Tự vào chỉ khi `community.academic.joinPolicy=automatic` **và** lớp có `joinPolicy=open`; lớp yêu cầu duyệt vẫn phải duyệt. Không sửa chính sách của lớp. Đổi lựa chọn huỷ yêu cầu lớp cũ còn chờ; vẫn áp dụng `community.join.rejectionLimit` và `community.join.cooldownDays`, vượt giới hạn trả `p1.conflict` (409).
+
+Các trường học sinh thêm tuỳ chọn vào hồ sơ bản thân và `/api/identity/me`. Người khác chỉ nhận thông tin khi `privacy.schoolInfoVisibility` cho phép (`self` mặc định, `school`, `public`), sau kiểm tra quyền xem hồ sơ/chặn. `privacy.showCohort` hiện có vẫn giới hạn thêm khối/khoá (`off` không trả hai trường này); lớp chỉ theo khoá mới. Bài ẩn danh không được gắn thông tin này.
+
+| Khoá settings                        | Phạm vi          | Mặc định / tác dụng                                      |
+| ------------------------------------ | ---------------- | -------------------------------------------------------- |
+| `community.academic.yearStart`       | platform, school | `{month:9,day:1}`; ranh giới theo giờ Việt Nam           |
+| `community.academic.cohortBaseYear`  | platform, school | `1968`; trừ khỏi năm tốt nghiệp                          |
+| `community.academic.graduatingGrade` | platform, school | `12`; khối tốt nghiệp                                    |
+| `community.academic.gradePrefixes`   | platform, school | `{"10":["10"],"11":["11"],"12":["12"]}`; tiền tố tên lớp |
+| `community.academic.joinPolicy`      | platform, school | `approval`; hoặc `automatic`                             |
+| `community.academic.classListLimit`  | platform, school | `100`; số lớp mỗi trang                                  |
+| `privacy.schoolInfoVisibility`       | user             | `self`; chọn quyền riêng tư trong settings               |
+
+Mọi khoá có metadata registry cho cây cài đặt. Khoá tính bằng `K(năm bắt đầu năm học + khối tốt nghiệp − khối hiện tại + 1 − năm gốc)`, ví dụ khối 10 năm học 2026–2027 là K61. Khoá đã tính được giữ khi cùng khối/trường, không tự đổi vào đầu năm; đổi khối/lớp mới tính lại. Dữ liệu và lựa chọn lớp có trong bản xuất, bị xoá khi xoá tài khoản; sự kiện xác minh đến muộn không khôi phục dữ liệu.
+
 ## Trường và nhóm của tôi
 
 `GET /api/community/me/memberships` yêu cầu access token và cờ `OWN_SESSION`. Gateway và Community lấy người xem từ phiên. Trang kế tiếp dùng `?after=<nextCursor>`, kích thước lấy từ `community.group.pageSize`. Ví dụ phản hồi `200`.

@@ -5,7 +5,10 @@
   "ack_wait": 30000000000,
   "max_deliver": -1,
   "max_ack_pending": 32,
-  "filter_subject": "evt.identity.signup.school-granted.v1",
+  "filter_subjects": [
+    "evt.identity.signup.school-granted.v1",
+    "evt.identity.student.verified.v1"
+  ],
   "deliver_policy": "all",
   "replay_policy": "instant"
 }

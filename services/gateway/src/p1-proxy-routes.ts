@@ -23,6 +23,7 @@ import {
   feedPage,
   feedQuery,
   identityMe,
+  academicRoutes,
   internalNewComment,
   newComment,
   newPost,
@@ -64,10 +65,12 @@ import type { FastifyReply, FastifyRequest } from '@ltt/service-kit';
 import type { createInternalHttp } from './internal-http.js';
 
 type Upstream = (typeof p1Routes)[keyof typeof p1Routes];
-type CommunityUpstream = Exclude<
-  (typeof communityRoutes)[keyof typeof communityRoutes],
-  { permission: 'SERVICE' }
->;
+type CommunityUpstream =
+  | Exclude<
+      (typeof communityRoutes)[keyof typeof communityRoutes],
+      { permission: 'SERVICE' }
+    >
+  | (typeof academicRoutes)[keyof typeof academicRoutes];
 type ModerationUpstream =
   (typeof moderationRoutes)[keyof typeof moderationRoutes];
 type MessagingUpstream =
@@ -168,7 +171,10 @@ function emptyInput(request: FastifyRequest) {
     return {};
 }
 
-export function registerP1Proxies(expose: ExposeRoute) {
+export function registerP1Proxies(
+  expose: ExposeRoute,
+  call: ReturnType<typeof createInternalHttp>,
+) {
   for (const [path, route] of [
     [p1Paths.savedPosts, p1Routes.savedPosts],
     [p1Paths.hashtagFeed, p1Routes.hashtagFeed],
@@ -435,9 +441,10 @@ export function registerP1Proxies(expose: ExposeRoute) {
     async (request, reply, send) => {
       const query = feedQuery.safeParse(request.query);
       if (!query.success) return invalid(reply);
-      const { cursor, limit } = query.data;
+      const { cursor, limit, scope } = query.data;
       const response = await send({
         query: {
+          ...(scope && { scope }),
           ...(cursor !== undefined && { cursor }),
           ...(limit !== undefined && { limit: String(limit) }),
         },
@@ -519,11 +526,22 @@ export function registerP1Proxies(expose: ExposeRoute) {
 
   expose(
     upstreamRoute(p1Paths.me, p1Routes.me),
-    async (_request, reply, send) => {
+    async (request, reply, send) => {
       const response = await send();
-      return response.ok
-        ? reply.send(identityMe.parse(await response.json()))
-        : reply;
+      if (!response.ok) return reply;
+      const profile = identityMe.parse(await response.json());
+      const academic = await call('community', academicRoutes.me, {
+        authorization: request.headers.authorization ?? '',
+        requestId: request.id,
+      })
+        .then(async (result) => {
+          if (result.ok)
+            return academicRoutes.me.result.parse(await result.json());
+          await result.body?.cancel();
+          return undefined;
+        })
+        .catch(() => undefined);
+      return reply.send(identityMe.parse({ ...profile, ...academic }));
     },
     true,
   );

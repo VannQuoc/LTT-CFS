@@ -4,6 +4,24 @@ Tài liệu này là hợp đồng tạm giữa nhánh backend `feat/content/t13
 
 Mọi đường dẫn đều đi qua Caddy, rồi tới Gateway với tiền tố `/api`. Xác thực bằng access token như các API của identity hiện có. Lỗi theo dạng lỗi chung của các service hiện có.
 
+## Bổ sung đăng ký khối/lớp (A2)
+
+```http
+POST /api/v1/auth/register
+Content-Type: application/json
+
+{"email":"hoc-sinh@example.test","password":"<mật khẩu>","displayName":"Học sinh","birthDate":"2010-01-15","schoolName":"THPT Lý Tự Trọng","grade":10,"className":"10A1"}
+```
+
+Giữ phản hồi đăng ký và quy tắc chống dò tài khoản hiện có. Ba trường thêm đều tuỳ chọn: `grade` chỉ nhận 10/11/12, gửi `classId` (UUID) hoặc `className`, không đồng thời cả hai. Đăng ký không tự xác minh tư cách trường. Identity giữ lựa chọn đến khi email được xác minh rồi phát `identity.student.verified.v1` qua outbox; Community ghi lựa chọn và xử lý sau khi có tư cách trường theo luồng hiện có. Thứ tự sự kiện xác minh và cấp trường không ảnh hưởng kết quả.
+
+```http
+GET /api/identity/me
+Authorization: Bearer <access_token>
+```
+
+Ngoài các trường hiện có, Gateway có thể bổ sung `"grade":10,"cohort":"K61","class":{"id":"01900000-0000-7000-8000-000000000002","name":"10A1"}`. Các trường là **tuỳ chọn**, nhận null khi chưa có; trong lúc triển khai lệch phiên bản hoặc Community không sẵn sàng có thể vắng mặt. Frontend cần cho phép tải lại sau xác minh/duyệt lớp (đồng bộ sự kiện). Xem [API Community](community.md#khối-khoá-và-lớp-a2) để đổi lớp, liệt kê lớp và quy tắc riêng tư.
+
 ## Quy tắc ẩn danh (bất biến)
 
 Bài đăng có `anonymous: true` thì không lộ người đăng ở bất kỳ phản hồi nào, kể cả phản hồi cho quản trị viên, và cả trong log, sự kiện. Lúc đó `author` luôn là `null`. Riêng `mine` vẫn được tính cho chính người đăng, để họ xoá được bài của mình.

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { lockSignupSchoolUser } from './signup-school-lock.js';
 import {
   activityEvent,
   communityActivitySubjects,
@@ -69,15 +70,26 @@ export class PgGroupSession implements GroupTransaction {
 
   private readonly db: DbSession;
   private readonly template: GroupTemplate;
+  private readonly joined: (
+    tx: DbSession,
+    user: string,
+    group: string,
+  ) => Promise<void>;
 
   constructor(
     database: ServiceDatabase,
     db: DbSession,
     template = defaultTemplate,
+    joined: (
+      tx: DbSession,
+      user: string,
+      group: string,
+    ) => Promise<void> = async () => {},
   ) {
     this.db = db;
     this.snapshots = new PgPermissionSnapshots(database, db);
     this.template = template;
+    this.joined = joined;
   }
 
   permissions(actor: string, groupId: string, spaceId?: string) {
@@ -201,17 +213,23 @@ export class PgGroupSession implements GroupTransaction {
   }
 
   async addMember(groupId: string, userId: string) {
+    await lockSignupSchoolUser(this.db, userId);
     const [inserted] = await this.db.execute(sql`
       INSERT INTO memberships (group_id, user_id) VALUES (${groupId}, ${userId})
       ON CONFLICT (group_id, user_id) DO NOTHING RETURNING user_id
     `);
-    if (inserted) return true;
+    if (inserted) {
+      await this.joined(this.db, userId, groupId);
+      return true;
+    }
     const [existing] = await this.db.execute<{
       status: Membership['status'];
     }>(sql`
       SELECT status FROM memberships WHERE group_id = ${groupId} AND user_id = ${userId}
       FOR UPDATE
     `);
+    if (existing?.status === 'active')
+      await this.joined(this.db, userId, groupId);
     return existing?.status === 'active';
   }
 
@@ -397,10 +415,24 @@ export class PgGroupSession implements GroupTransaction {
 export class PgGroups implements GroupStore {
   private readonly db: ServiceDatabase;
   private readonly template: GroupTemplate;
+  private readonly joined: (
+    tx: DbSession,
+    user: string,
+    group: string,
+  ) => Promise<void>;
 
-  constructor(db: ServiceDatabase, template = defaultTemplate) {
+  constructor(
+    db: ServiceDatabase,
+    template = defaultTemplate,
+    joined: (
+      tx: DbSession,
+      user: string,
+      group: string,
+    ) => Promise<void> = async () => {},
+  ) {
     this.db = db;
     this.template = template;
+    this.joined = joined;
   }
 
   read<T>(run: (reader: GroupReader) => Promise<T>) {
@@ -408,14 +440,16 @@ export class PgGroups implements GroupStore {
       await session.execute(
         sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`,
       );
-      return run(new PgGroupSession(this.db, session, this.template));
+      return run(
+        new PgGroupSession(this.db, session, this.template, this.joined),
+      );
     });
   }
 
   async transaction<T>(run: (tx: GroupTransaction) => Promise<T>) {
     try {
       return await this.db.transaction((session) =>
-        run(new PgGroupSession(this.db, session, this.template)),
+        run(new PgGroupSession(this.db, session, this.template, this.joined)),
       );
     } catch (error) {
       if (invalidHierarchy(error)) throw new GroupFailure('p1.invalid_request');

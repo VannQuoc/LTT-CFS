@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { config, defineConfigSection } from './registry.js';
 
 export const feedConfig = defineConfigSection('feed', 'Bảng tin', {
+  'feed.followingAuthorsLimit': config(
+    z.int().min(1).max(40000),
+    10000,
+    'Số tác giả trong bảng tin theo dõi',
+    'Giới hạn tập tài khoản theo dõi và bạn bè dùng trong một truy vấn bảng tin.',
+    ['community'],
+  ),
   'feed.pageSize': config(
     z.int().min(1),
     20,

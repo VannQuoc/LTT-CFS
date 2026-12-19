@@ -57,6 +57,20 @@ Agent kiểm tra tag mới mỗi phút. Agent dùng lock `/var/lib/ltt/operation
 
 ## Bí mật và nâng cấu hình stack
 
+Trước mỗi lần deploy, dùng checkout tin cậy của tag đã ký để kiểm tra cấu hình các service lõi đang có. Chạy trong phiên SSH Tailscale của quản trị.
+
+```sh
+cd /opt/ltt/src
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/upgrade-core vX.Y.Z m --check
+# Khi báo thiếu env hoặc secret:
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/upgrade-core vX.Y.Z m
+sudo --preserve-env=SSH_CONNECTION bash ops/scripts/upgrade-core vX.Y.Z m --check
+```
+
+Đổi `m` thành `l` theo hồ sơ VPS. Script xác minh tag bằng `release.py verify`, giữ khoá triển khai và đọc stack, production.env, profile cùng `/etc/ltt/bootstrap.env`. Cấp Docker secret còn thiếu theo runbook được in ra rồi chạy lại. Identity production cần đủ cấu hình nhật ký xoá, xem `provision-erasure-ledger` trong [runbook xoá tài khoản](erasure.md).
+
+Script bổ sung env/secret thiếu bằng một lần cập nhật cho mỗi service. Khi env đã có giá trị khác stack, script báo tên biến và giữ giá trị hiện có để quản trị đối chiếu. Slot thu hồi phiên và cờ participant do release agent quản lý được bỏ qua. Chạy lại `--check` đạt rồi mới chạy deploy. Staging thử bỏ `NODE_OPTIONS` trên Sample và dùng cùng lõi so sánh để phát hiện, bổ sung, kiểm lại.
+
 - Đầu vào thủ công gồm credential ký phát hành, token Tunnel, B2, Grafana và Telegram. Google và Turnstile dùng secret riêng khi bật. Bootstrap sinh khoá ký Gateway/Identity, seed NATS, mật khẩu DB/Valkey và ba khoá Identity. Nạp lại các khoá Identity khi khôi phục. [Danh sách file và chế độ quyền](bootstrap.md#đầu-vào-production)
 - Hai durable `gateway-revocations-a` và `gateway-revocations-b` do bootstrap cấp. Agent đổi slot cho task mới ở mỗi rollout hoặc rollback digest để task cũ vẫn nhận đủ sự kiện. Cấu hình này dùng một replica Gateway thường trực. Dùng cửa sổ bảo trì khi thay cấu hình stack để tránh hai task dùng chung slot.
 - Trước lần phát hành đầu tiên chứa T11.15c, cấp hai Docker secret nhật ký xoá, gắn cấu hình B2 vào Identity và áp cấu hình NATS từ tag đã ký. Deploy agent giữ cấu hình hiện có khi cập nhật image. Làm theo [runbook xoá tài khoản](erasure.md).

@@ -144,6 +144,12 @@ Mười bốn khóa `notification.email.<loại>` hiện có thêm giá trị gh
 
 ## Rà soát dịch vụ và ngoại lệ
 
+### Bổ sung A1–A3
+
+Các khoá `feed.followingAuthorsLimit`, `media.api.assetBatchLimit` ở platform; các khoá `community.academic.{yearStart,cohortBaseYear,graduatingGrade,gradePrefixes,joinPolicy,classListLimit}` ở platform/school. Tất cả áp dụng trực tiếp, có nhãn/diễn giải tiếng Việt, schema cận/enum và nhóm trong registry chung. Nhóm con `academic` hiển thị “Khối, khoá và lớp”. `privacy.schoolInfoVisibility` là lựa chọn riêng của người dùng; không phải quyền sửa settings của trường. Mặc định và ví dụ xem [Community](community.md#khối-khoá-và-lớp-a2), [feed](content-discovery.md#bảng-tin-đang-theo-dõi-a1), [Media](media.md).
+
+Ngoại lệ mã cố định mới: `LIMIT 1` chọn một trường cho bản ghi học sinh đơn nhất; `LIMIT 2` phát hiện tên lớp không duy nhất (không phải cỡ trang). Các khối 10/11/12 và cận tên lớp trong hợp đồng/DB là bất biến schema; tháng/ngày và số 1 trong công thức năm tốt nghiệp là phép tính lịch. Mốc 1968, khối tốt nghiệp, tiền tố tên lớp, ranh giới năm học và cỡ trang đều đọc từ settings.
+
 | Service      | Điểm cấu hình đã đối chiếu                                                         |
 | ------------ | ---------------------------------------------------------------------------------- |
 | Content      | Feed, hashtag, tìm kiếm, làm tròn thời điểm ẩn danh, giới hạn bản xem trước        |

@@ -105,6 +105,9 @@ export async function eraseUser(db: ServiceDatabase, event: EventEnvelope) {
     await transferPages(tx, userId);
     await tx.execute(sql`DELETE FROM accounts WHERE user_id = ${userId}`);
     await tx.execute(sql`DELETE FROM memberships WHERE user_id = ${userId}`);
+    await tx.execute(
+      sql`DELETE FROM student_profiles WHERE user_id = ${userId}`,
+    );
     await tx.execute(sql`DELETE FROM join_requests WHERE user_id = ${userId}`);
     await tx.execute(
       sql`UPDATE join_requests SET decided_by = NULL WHERE decided_by = ${userId}`,

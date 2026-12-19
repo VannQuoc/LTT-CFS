@@ -192,7 +192,7 @@ export class PgExports {
 
   private async *identityPart(tx: DbSession, userId: string) {
     const rows = await tx.execute(sql`
-      SELECT id, email, display_name AS "displayName", appearance_preferences AS "appearancePreferences", email_verified_at AS "emailVerifiedAt",
+      SELECT id, email, display_name AS "displayName", appearance_preferences AS "appearancePreferences", registration_academic AS "registrationAcademic", email_verified_at AS "emailVerifiedAt",
         created_at AS "createdAt"
       FROM users WHERE id = ${userId}
     `);

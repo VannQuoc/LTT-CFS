@@ -74,6 +74,7 @@ const hashtagProjection = sql`(SELECT jsonb_agg(
   FROM post_hashtags h WHERE h.post_id = p.id) AS hashtags`;
 
 type PostCollection =
+  | { kind: 'following' }
   | { kind: 'saved' }
   | { kind: 'tag'; key: string }
   | { kind: 'profile'; accountId: string; ownerId: string | null };
@@ -363,6 +364,12 @@ export class PgPosts implements PostStore {
           OR (p.author_account_id IS NULL AND p.author_id = ${collection.ownerId})
         )`
         : sql``;
+    const following =
+      collection?.kind === 'following'
+        ? sql`AND NOT p.anonymous AND (
+          p.author_account_id = ANY(${sql.param(viewer.followingAccountIds ?? [])}::uuid[])
+          OR (p.author_account_id IS NULL AND p.author_id = ANY(${sql.param(viewer.followingUserIds ?? [])}::uuid[])))`
+        : sql``;
     const positionAt = saved ? sql`s.saved_at` : sql`p.created_at`;
     const before = cursor
       ? sql`AND (${positionAt}, p.id) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
@@ -379,7 +386,7 @@ export class PgPosts implements PostStore {
       FROM posts p ${joined}
       LEFT JOIN anonymous_authorship a
         ON a.content_type = 'post' AND a.content_id = p.id AND a.user_id = ${actor}
-      WHERE (${visible}) ${byId} ${byStatus} ${tagged} ${authored} ${before}
+      WHERE (${visible}) ${byId} ${byStatus} ${tagged} ${authored} ${following} ${before}
       ORDER BY ${positionAt} DESC, p.id DESC LIMIT ${limit}
     `);
     const mentions = await this.#mentions?.read(
@@ -392,6 +399,16 @@ export class PgPosts implements PostStore {
       post: mapPost({ ...row, mentions: mentions?.get(row.positionId) }),
       position: { id: row.positionId, createdAt: row.positionCreatedAt },
     }));
+  }
+
+  listFollowing(
+    actor: string,
+    cursor: PostPosition | undefined,
+    limit: number,
+  ) {
+    return this.list(actor, cursor, limit, 'visible', true, undefined, {
+      kind: 'following',
+    });
   }
 
   async read(actor: string, id: string) {

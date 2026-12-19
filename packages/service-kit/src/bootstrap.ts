@@ -44,6 +44,7 @@ export function authenticateBearer(token: string) {
 export async function createServiceApp(
   service: ServiceDefinition,
   logger: ReturnType<typeof createLogger>,
+  initializing?: () => void,
 ) {
   const adapter = new FastifyAdapter({
     genReqId: (request: IncomingMessage) =>
@@ -130,6 +131,7 @@ export async function createServiceApp(
   try {
     service.routes(server);
     await app.init();
+    initializing?.();
     await service.initialize();
     initialized = true;
     return { app, server, close };
@@ -152,11 +154,16 @@ type RunOptions = {
 export async function bootstrap(configure: () => RunOptions) {
   let stopTracing: (() => Promise<void>) | undefined;
   let running: Awaited<ReturnType<typeof createServiceApp>> | undefined;
+  let phase = 'configure';
   try {
     const options = configure();
+    phase = 'create';
     const logger = createLogger(options.logLevel);
     stopTracing = startTracing(options.name, options.traceUrl);
-    running = await createServiceApp(options.create(logger), logger);
+    running = await createServiceApp(options.create(logger), logger, () => {
+      phase = 'initialize';
+    });
+    phase = 'listen';
     await running.app.listen(options.port, options.host);
     logger.log('info', 'service.started');
     const terminate = () => {
@@ -182,6 +189,25 @@ export async function bootstrap(configure: () => RunOptions) {
         ? `${error.message}\n`
         : 'Không khởi động được service.\n',
     );
+    if (!(error instanceof EnvError)) {
+      const name =
+        error instanceof Error &&
+        /^(?:Error|TypeError|RangeError|ReferenceError|SyntaxError|URIError|EvalError|AggregateError|AbortError|TimeoutError|ConnectionError|RequestError|NatsError)$/u.test(
+          error.name,
+        )
+          ? error.name
+          : 'Error';
+      const code =
+        error instanceof Error &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        /^[A-Z0-9][A-Z0-9_]{1,23}$/u.test(error.code)
+          ? error.code
+          : undefined;
+      process.stderr.write(
+        JSON.stringify({ phase, name, ...(code && { code }) }) + '\n',
+      );
+    }
     process.exitCode = 1;
   }
 }

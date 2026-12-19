@@ -44,6 +44,7 @@ async function fixture(
         position,
       },
     ]),
+    listFollowing: vi.fn(async () => []),
     edit: vi.fn(async () => true),
     remove: vi.fn(async (actor) => actor === owner),
     moderate: vi.fn(async () => true),
@@ -142,6 +143,44 @@ it('Content kiểm lại vai trò khi ghi và lấy tên hiển thị từ Commu
 const headers = (actor: string) => ({
   'x-service-token': 'service-gateway',
   authorization: 'Bearer ' + actor,
+});
+
+it('feed theo dõi dùng nhánh riêng và không nhận con trỏ của feed thường', async () => {
+  const { app, store } = await fixture();
+  try {
+    const response = await app.server.inject({
+      url: '/internal/v1/content/feed?scope=following',
+      headers: headers(owner),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(store.listFollowing).toHaveBeenCalledOnce();
+    expect(store.list).not.toHaveBeenCalled();
+    vi.mocked(store.list).mockResolvedValueOnce([
+      { post: { ...anonymous, mine: true }, position },
+      {
+        post: { ...anonymous, mine: true },
+        position: { ...position, id: owner },
+      },
+    ]);
+    const regular = await app.server.inject({
+      url: '/internal/v1/content/feed?limit=1',
+      headers: headers(owner),
+    });
+    const cursor = (regular.json() as { nextCursor: string }).nextCursor;
+    expect(cursor).toBeTypeOf('string');
+    expect(
+      (
+        await app.server.inject({
+          url:
+            '/internal/v1/content/feed?scope=following&limit=1&cursor=' +
+            cursor,
+          headers: headers(owner),
+        })
+      ).statusCode,
+    ).toBe(400);
+  } finally {
+    await app.close();
+  }
 });
 
 it('đọc trang tiếp theo của feed bằng con trỏ do HTTP trả về', async () => {

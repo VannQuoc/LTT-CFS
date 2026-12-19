@@ -4,11 +4,19 @@ import type { ServiceDatabase } from '@ltt/db-kit';
 import { effectivePermissions } from '../../permissions/application/permissions.js';
 import { PgPermissionSnapshots } from '../../permissions/infrastructure/pg-permissions.js';
 import type { AudienceDetailsStore } from '../application/audience.js';
+import { settingsRegistry } from '@ltt/contracts';
 
 export class PgAudience implements AudienceDetailsStore {
   private readonly database: ServiceDatabase;
 
-  constructor(database: ServiceDatabase) {
+  private readonly followingLimit: () => number;
+
+  constructor(
+    database: ServiceDatabase,
+    followingLimit = () =>
+      settingsRegistry['feed.followingAuthorsLimit'].default,
+  ) {
+    this.followingLimit = followingLimit;
     this.database = database;
   }
 
@@ -102,7 +110,31 @@ export class PgAudience implements AudienceDetailsStore {
       }
       for (const id of state.follows) keys.add('followers:' + id);
       if (state.accountId) keys.add('followers:' + state.accountId);
+      const targets = await tx.execute<{
+        id: string;
+        userId: string | null;
+      }>(sql`
+        SELECT a.id, a.user_id AS "userId" FROM accounts a
+        WHERE a.status = 'active' AND (
+          EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${userId} AND f.account_id = a.id AND f.status = 'active')
+          OR (a.type = 'personal' AND EXISTS (SELECT 1 FROM friendships f
+            WHERE (f.user_low = ${userId} AND f.user_high = a.user_id)
+              OR (f.user_high = ${userId} AND f.user_low = a.user_id)))
+        ) AND NOT EXISTS (SELECT 1 FROM blocks b
+          WHERE (b.blocker_user_id, b.blocked_user_id) IN ((${userId}, a.user_id), (a.user_id, ${userId})))
+        AND NOT EXISTS (SELECT 1 FROM mutes m WHERE m.muter_user_id = ${userId} AND m.account_id = a.id)
+        ORDER BY a.id LIMIT ${this.followingLimit() + 1}`);
+      if (targets.length > this.followingLimit())
+        throw new Error('Tập theo dõi vượt giới hạn.');
+      const muted = await tx.execute<{ id: string }>(
+        sql`SELECT account_id AS id FROM mutes WHERE muter_user_id = ${userId}`,
+      );
       return {
+        followingAccountIds: targets.map(({ id }) => id),
+        followingUserIds: targets.flatMap(({ userId }) =>
+          userId ? [userId] : [],
+        ),
+        mutedAccountIds: muted.map(({ id }) => id),
         keys: [...keys],
         revision: state.revision,
         blockedUserIds: state.blockedUserIds,

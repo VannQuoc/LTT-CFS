@@ -5,6 +5,7 @@ import type {
   storyProfilesRoute,
   campusClassesRoute,
   schoolNewsAccountRoute,
+  academicRoutes,
 } from '@ltt/contracts';
 import type {
   FastifyReply,
@@ -21,7 +22,8 @@ type Route =
   | (typeof communityRoutes)[keyof typeof communityRoutes]
   | typeof storyProfilesRoute
   | typeof campusClassesRoute
-  | typeof schoolNewsAccountRoute;
+  | typeof schoolNewsAccountRoute
+  | (typeof academicRoutes)[keyof typeof academicRoutes];
 type ServiceRoute = Extract<Route, { permission: 'SERVICE' | 'PUBLIC' }>;
 type UserRoute = Exclude<Route, ServiceRoute>;
 type Server = Parameters<ServiceDefinition['routes']>[0];

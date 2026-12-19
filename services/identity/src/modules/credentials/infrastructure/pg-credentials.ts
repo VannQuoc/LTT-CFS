@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { academicRegistration } from '@ltt/contracts';
 import { sql } from '@ltt/db-kit';
 import type { DbSession, ServiceDatabase } from '@ltt/db-kit';
 import type {
   CredentialStore,
+  RegistrationAcademic,
   VerifiedCredential,
 } from '../application/ports.js';
 import { redeemSignupInvite } from './pg-signup-invites.js';
@@ -26,8 +28,15 @@ export class PgCredentials implements CredentialStore {
     email: string,
     passwordHash: string,
     displayName = 'Thành viên',
+    academic?: RegistrationAcademic,
   ) {
-    return this.insert(this.#database, email, passwordHash, displayName);
+    return this.insert(
+      this.#database,
+      email,
+      passwordHash,
+      displayName,
+      academic,
+    );
   }
 
   async createWithInvite(
@@ -35,12 +44,19 @@ export class PgCredentials implements CredentialStore {
     passwordHash: string,
     displayName: string | undefined,
     code: string,
+    academic?: RegistrationAcademic,
   ) {
     try {
       return await this.#database.transaction(async (tx) => {
         const invite = await redeemSignupInvite(tx, code);
         if (!invite) throw new InvalidSignupInvite();
-        const id = await this.insert(tx, email, passwordHash, displayName);
+        const id = await this.insert(
+          tx,
+          email,
+          passwordHash,
+          displayName,
+          academic,
+        );
         if (!id) throw new SignupEmailTaken();
         if (this.#grantsSchool(invite.schoolId)) {
           await tx.execute(sql`
@@ -62,11 +78,12 @@ export class PgCredentials implements CredentialStore {
     email: string,
     passwordHash: string,
     displayName = 'Thành viên',
+    academic?: RegistrationAcademic,
   ) {
     if (email.endsWith('@erased.invalid')) return;
     const [created] = await tx.execute<{ id: string }>(sql`
-      INSERT INTO users (id, email, password_hash, display_name)
-      VALUES (${randomUUID()}, ${email}, ${passwordHash}, ${displayName})
+      INSERT INTO users (id, email, password_hash, display_name, registration_academic)
+      VALUES (${randomUUID()}, ${email}, ${passwordHash}, ${displayName}, ${academic ? JSON.stringify(academicRegistration.parse(academic)) : null}::jsonb)
       ON CONFLICT (email) DO NOTHING
       RETURNING id
     `);

@@ -164,6 +164,7 @@ export function createPostAudienceClient(
 export function postAudienceCondition(viewer: Snapshot) {
   const blocked = sql.param(viewer.blockedUserIds);
   return sql`p.audience_key = ANY(${sql.param(viewer.keys)}::text[])
+    AND (p.anonymous OR p.author_account_id IS NULL OR NOT (p.author_account_id = ANY(${sql.param(viewer.mutedAccountIds ?? [])}::uuid[])))
     AND (p.space_id IS NULL OR p.space_id = ANY(${sql.param(viewer.spaces)}::uuid[]))
     AND (p.anonymous OR NOT coalesce(p.actor_user_id = ANY(${blocked}::uuid[])
       OR (p.author_account_id IS NULL AND p.author_id = ANY(${blocked}::uuid[])), false))`;

@@ -68,7 +68,14 @@ export function registerMediaProxies(
           return;
         return {
           params: params.data,
-          query: {},
+          query:
+            route === mediaRoutes.assets
+              ? {
+                  ids: mediaRoutes.assets.query
+                    .parse(request.query)
+                    .ids.join(','),
+                }
+              : {},
           ...(route.method !== 'GET' && { body: body.data }),
         };
       },

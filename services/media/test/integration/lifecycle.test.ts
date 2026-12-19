@@ -104,6 +104,7 @@ function fixture() {
       uploadSeconds: () => 600,
       imageTypes: () => ['image/png'],
       maxBytes: () => 1_048_576,
+      assetBatchLimit: () => 4,
       signedSeconds: () => 3600,
       storyTypeBatch: () => 20,
       orphanHours: () => 24,
@@ -159,6 +160,30 @@ function fixture() {
   };
   return { buckets, stores, purge, media, failed, run, owner, ticket, upload };
 }
+
+it('đọc media theo lô bằng một lookup, bỏ ảnh riêng của người khác và id không tồn tại', async () => {
+  const { media, owner, upload } = fixture();
+  const mine = await upload();
+  const other = await fixture().upload();
+  const ids = [mine.id, other.id, randomUUID(), mine.id];
+  const execute = vi.spyOn(database, 'execute');
+  try {
+    const result = await media.assets(owner, ids);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(result.items.map((item) => item.id)).toEqual([mine.id]);
+    expect(result.items[0]).toEqual(await media.asset(owner, mine.id));
+    media.settings.assetBatchLimit = () => 1;
+    await expect(media.assets(owner, ids)).rejects.toMatchObject({
+      code: 'p1.invalid_request',
+    });
+    await database.execute(
+      sql`UPDATE media_assets SET expires_at = statement_timestamp() - interval '1 second' WHERE id = ${mine.id}`,
+    );
+    expect((await media.assets(owner, [mine.id])).items).toEqual([]);
+  } finally {
+    execute.mockRestore();
+  }
+});
 
 it('xác minh MP4 theo ETag, giữ byte gốc và chỉ phát video đã gắn poster ảnh', async () => {
   const { media, owner, stores, buckets, run } = fixture();

@@ -3,6 +3,7 @@ import {
   commonServiceEnv,
   consumerEnv,
   defineEnv,
+  EnvError,
   outboxEnv,
 } from '@ltt/service-kit';
 import type { ObjectStoreOptions } from '@ltt/object-store';
@@ -188,7 +189,14 @@ export function readAuthEnv(values: ReturnType<typeof env.read>) {
     { clientId: string; clientSecret: string; redirectUri: string } | undefined;
   if (clientId || clientSecret || redirectUri) {
     if (!clientId || !clientSecret || !redirectUri)
-      throw new Error('Thiếu cấu hình Google OIDC hợp lệ.');
+      throw new EnvError(
+        ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI']
+          .filter((name) => !values[name as keyof typeof values])
+          .map((name) => ({
+            name: name === 'GOOGLE_CLIENT_SECRET' ? name + '_FILE' : name,
+            reason: 'thiếu' as const,
+          })),
+      );
     google = { clientId, clientSecret, redirectUri };
   }
   return { google, mfaKey: values.MFA_ENCRYPTION_KEY };
@@ -208,5 +216,15 @@ export function readErasureLedgerEnv(
     return { endpoint, region, bucket, accessKeyId, secretAccessKey };
   if (values.APP_ENV !== 'production' && !endpoint && !region && !bucket)
     return undefined;
-  throw new Error('Thiếu cấu hình kho nhật ký xoá.');
+  throw new EnvError(
+    [
+      ['ERASURE_LEDGER_ENDPOINT', endpoint],
+      ['ERASURE_LEDGER_REGION', region],
+      ['ERASURE_LEDGER_BUCKET', bucket],
+      ['ERASURE_LEDGER_KEY_ID_FILE', accessKeyId],
+      ['ERASURE_LEDGER_APP_KEY_FILE', secretAccessKey],
+    ]
+      .filter(([, value]) => !value)
+      .map(([name]) => ({ name: name!, reason: 'thiếu' as const })),
+  );
 }

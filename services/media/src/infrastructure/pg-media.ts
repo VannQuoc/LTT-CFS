@@ -85,6 +85,7 @@ export class PgMedia {
     maxBytes(): number;
     imageTypes(): ImageType[];
     signedSeconds(): number;
+    assetBatchLimit?: () => number;
     viewOnceSeconds?: () => number;
     storyTypeBatch?: () => number;
     orphanHours(): number;
@@ -236,6 +237,27 @@ export class PgMedia {
       AND (owner_account_id = ${owner} OR pool_id = 'public')`);
     if (!asset) throw new MediaError('p1.not_found');
     return this.describe(asset, owner);
+  }
+
+  async assets(owner: string, ids: string[]) {
+    const limit = this.settings.assetBatchLimit?.();
+    if (!limit || ids.length > limit)
+      throw new MediaError('p1.invalid_request');
+    const unique = [...new Set(ids)];
+    const rows = await this.db.execute<Asset>(sql`SELECT * FROM media_assets
+      WHERE id = ANY(${sql.param(unique)}::uuid[]) AND status <> 'deleted'
+        AND (expires_at IS NULL OR expires_at > statement_timestamp())
+        AND purpose NOT IN ('view_once', 'timetable')
+        AND (owner_account_id = ${owner} OR pool_id = 'public')`);
+    const found = new Map(rows.map((row) => [row.id, row]));
+    return {
+      items: await Promise.all(
+        unique.flatMap((id) => {
+          const asset = found.get(id);
+          return asset ? [this.describe(asset, owner)] : [];
+        }),
+      ),
+    };
   }
 
   async describe(
