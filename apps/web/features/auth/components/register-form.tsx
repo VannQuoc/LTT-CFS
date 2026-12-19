@@ -107,6 +107,29 @@ export function RegisterForm() {
         error={errors.schoolName?.message}
         {...register('schoolName')}
       />
+      <fieldset className="grade-picker">
+        <legend className="field-label">Khối (không bắt buộc)</legend>
+        <div className="segmented">
+          {(['10', '11', '12', ''] as const).map((value) => (
+            <label key={value || 'none'}>
+              <input
+                type="radio"
+                value={value}
+                className="sr-only"
+                {...register('grade')}
+              />
+              <span>{value || 'Bỏ qua'}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Input
+        label="Lớp (không bắt buộc)"
+        hint="Ví dụ 11A3. Lớp giúp hiện thời khoá biểu và nhóm lớp; ban cán sự lớp duyệt cho bạn vào."
+        autoComplete="off"
+        error={errors.className?.message}
+        {...register('className')}
+      />
       <Input
         label="Số điện thoại (không bắt buộc)"
         type="tel"

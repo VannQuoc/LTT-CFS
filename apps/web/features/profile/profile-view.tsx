@@ -143,6 +143,17 @@ export function ProfileView({ handle }: { handle: string }) {
             {typeLabel && <span className="profile-type">{typeLabel}</span>}
           </p>
         </div>
+        {(data.grade || data.cohort || data.class) && (
+          <p className="profile-school">
+            {[
+              data.class ? 'Lớp ' + data.class.name : null,
+              data.grade ? 'Khối ' + data.grade : null,
+              data.cohort,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
         {data.bio && <p className="profile-bio">{data.bio}</p>}
         <SocialLinks links={data.socialLinks ?? []} />
         <dl className="profile-counts">
