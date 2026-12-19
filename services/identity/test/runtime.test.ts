@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { ServiceDatabase } from '@ltt/db-kit';
 import {
   createLogger,
+  EnvError,
   createServiceApp,
   createServiceTokenSigner,
 } from '@ltt/service-kit';
@@ -96,7 +97,7 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
   const logger = createLogger('silent');
   expect(() =>
     createIdentityService({ ...options, APP_ENV: 'production' }, db, logger),
-  ).toThrow('Thiếu cấu hình kho nhật ký xoá.');
+  ).toThrow(EnvError);
   expect(() =>
     createIdentityService(
       {
@@ -106,7 +107,7 @@ it('kiểm probe và quyền token dịch vụ trên tuyến nội bộ Identity
       db,
       logger,
     ),
-  ).toThrow('Thiếu cấu hình kho nhật ký xoá.');
+  ).toThrow(EnvError);
   const app = await createServiceApp(
     createIdentityService(options, db, logger),
     logger,
