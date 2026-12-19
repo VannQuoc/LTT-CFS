@@ -543,6 +543,20 @@ export function fakeGateway(
     return resolveGuest(decodeURIComponent(path.slice(guestPath.length)));
   if (path === '/api/v1/auth/register')
     return new Response(null, { status: 202 });
+  if (path === '/api/v1/auth/password-reset')
+    return Response.json({ accepted: true }, { status: 202 });
+  if (path === '/api/v1/auth/password-reset/confirm')
+    return JSON.parse(String(init?.body)).token === 'expired'
+      ? Response.json(
+          {
+            type: 'about:blank',
+            title: 'Invalid reset token',
+            status: 400,
+            code: 'identity.invalid_reset_token',
+          },
+          { status: 400 },
+        )
+      : new Response(null, { status: 204 });
   if (path === '/api/v1/auth/login' || path === '/api/v1/auth/refresh') {
     const account = path.endsWith('/login')
       ? (accounts.find(

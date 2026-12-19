@@ -77,6 +77,33 @@ export function createAuthClient(request: Fetch = fetch) {
       return { ok: false, failure: await toFailure(response) };
     },
 
+    /**
+     * Xin thư đặt lại mật khẩu. Email có hay không có tài khoản đều trả 202 để không
+     * lộ ai đã đăng ký; thư chứa liên kết /reset-password#token=… (Identity).
+     */
+    async requestPasswordReset(
+      email: string,
+      challengeToken?: string,
+    ): Promise<AuthResult<null>> {
+      const response = await post('/password-reset', { email, challengeToken });
+      if (!response) return { ok: false, failure: { code: 'network' } };
+      if (response.ok) return { ok: true, value: null };
+      return { ok: false, failure: await toFailure(response) };
+    },
+
+    async confirmPasswordReset(
+      token: string,
+      password: string,
+    ): Promise<AuthResult<null>> {
+      const response = await post('/password-reset/confirm', {
+        token,
+        password,
+      });
+      if (!response) return { ok: false, failure: { code: 'network' } };
+      if (response.ok) return { ok: true, value: null };
+      return { ok: false, failure: await toFailure(response) };
+    },
+
     async login(
       form: LoginForm,
       device: string,

@@ -3740,3 +3740,19 @@ button.chat-once {
   color: var(--color-accent-ink);
   font-weight: 600;
 }
+
+/* Liên kết phụ dưới ô mật khẩu (Quên mật khẩu, Quay lại đăng nhập). */
+.auth-forgot {
+  align-self: flex-end;
+  min-height: 32px;
+  margin-top: -6px;
+  color: var(--color-fg-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.auth-forgot:hover {
+  color: var(--color-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -8,6 +8,14 @@ const copy = {
     title: 'Vào trường mình',
     lead: 'Tạo tài khoản cho học sinh và cựu học sinh Lý Tự Trọng.',
   },
+  forgot: {
+    title: 'Quên mật khẩu',
+    lead: 'Nhập email đã đăng ký, mình gửi liên kết đặt lại mật khẩu cho bạn.',
+  },
+  reset: {
+    title: 'Đặt mật khẩu mới',
+    lead: 'Chọn mật khẩu mới cho tài khoản của bạn.',
+  },
 } as const;
 
 /**
@@ -19,7 +27,7 @@ export function AuthShell({
   children,
   footer,
 }: {
-  mode: 'login' | 'register';
+  mode: keyof typeof copy;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -31,20 +39,22 @@ export function AuthShell({
         </ProgressLink>
         <h1 id="auth-title">{copy[mode].title}</h1>
         <p className="auth-lead">{copy[mode].lead}</p>
-        <nav className="auth-switch" aria-label="Chọn đăng nhập hoặc đăng ký">
-          <ProgressLink
-            href="/login"
-            aria-current={mode === 'login' ? 'page' : undefined}
-          >
-            Đăng nhập
-          </ProgressLink>
-          <ProgressLink
-            href="/register"
-            aria-current={mode === 'register' ? 'page' : undefined}
-          >
-            Đăng ký
-          </ProgressLink>
-        </nav>
+        {(mode === 'login' || mode === 'register') && (
+          <nav className="auth-switch" aria-label="Chọn đăng nhập hoặc đăng ký">
+            <ProgressLink
+              href="/login"
+              aria-current={mode === 'login' ? 'page' : undefined}
+            >
+              Đăng nhập
+            </ProgressLink>
+            <ProgressLink
+              href="/register"
+              aria-current={mode === 'register' ? 'page' : undefined}
+            >
+              Đăng ký
+            </ProgressLink>
+          </nav>
+        )}
         {useLocalFixtures && (
           <p className="fixture-banner">
             Dữ liệu thử. Dùng ban@example.test hoặc admin@example.test với mật
